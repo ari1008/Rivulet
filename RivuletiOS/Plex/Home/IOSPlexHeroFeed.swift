@@ -12,8 +12,8 @@ struct IOSPlexHeroFeed<Below: View>: View {
     let refresh: () async -> Void
     /// The hero's own lists (trending, watchlist) have arrived, so its first page will not change.
     var heroSettled = true
-    /// Home's Year in Review card, under Continue Watching.
-    var showsYearInReview = false
+    /// Home's own cards under Continue Watching: Year in Review and the streaming services.
+    var showsHomeCards = false
     /// Under the hub rows: Discover's own rows, which aren't hubs.
     @ViewBuilder let below: Below
     @EnvironmentObject private var browse: BrowseStore
@@ -27,6 +27,7 @@ struct IOSPlexHeroFeed<Below: View>: View {
     @State private var toldLaunch = false
     @State private var openYearInReview: YearInReviewSession?
     @State private var yearInReviewOnHome: YearInReviewSession?
+    @State private var collections: SmartCollections?
 
     var body: some View {
         let hero = !heroItems.isEmpty
@@ -42,8 +43,8 @@ struct IOSPlexHeroFeed<Below: View>: View {
                             .padding(.top, -proxy.safeAreaInsets.top)
                     }
                     ForEach(banners) { IOSServerFailureBanner(failure: $0) }
-                    if showsYearInReview, !rows.contains(where: { $0.id == browse.continueWatchingHub?.id }) {
-                        yearInReviewCard
+                    if showsHomeCards, !rows.contains(where: { $0.id == browse.continueWatchingHub?.id }) {
+                        homeCards
                     }
                     ForEach(rows) { hub in
                         if hub.id == FavoriteChannelsRow.identifier {
@@ -51,7 +52,7 @@ struct IOSPlexHeroFeed<Below: View>: View {
                         } else {
                             IOSPlexShelfView(hub: hub)
                         }
-                        if showsYearInReview, hub.id == browse.continueWatchingHub?.id { yearInReviewCard }
+                        if showsHomeCards, hub.id == browse.continueWatchingHub?.id { homeCards }
                     }
                     below
                 }
@@ -73,7 +74,8 @@ struct IOSPlexHeroFeed<Below: View>: View {
             }
             .iosPlexAmbient(hero ? heroItems.first { $0.ref == heroSelection } ?? heroItems.first : nil)
         }
-        .loadsYearInReview(into: $yearInReviewOnHome, when: showsYearInReview)
+        .loadsYearInReview(into: $yearInReviewOnHome, when: showsHomeCards)
+        .loadsSmartCollections(into: $collections, when: showsHomeCards)
         // The pages' full-screen backdrops are slow the first time; load them before they open.
         .task(id: yearInReviewOnHome?.id) {
             guard let art = yearInReviewOnHome?.artwork else { return }
@@ -82,6 +84,12 @@ struct IOSPlexHeroFeed<Below: View>: View {
         .fullScreenCover(item: $openYearInReview) { session in
             YearInReviewPages(session: session) { IOSPlexImage(url: $0) }
         }
+    }
+
+    @ViewBuilder
+    private var homeCards: some View {
+        yearInReviewCard
+        IOSStreamingShelf(platforms: collections?.platforms ?? [], opensAll: true)
     }
 
     private var yearInReviewCard: some View {
@@ -107,9 +115,9 @@ struct IOSPlexHeroFeed<Below: View>: View {
 
 extension IOSPlexHeroFeed where Below == EmptyView {
     init(rows: [MediaHub], heroItems: [MediaItem], banners: [BrowseStore.FailedServer] = [],
-         refresh: @escaping () async -> Void, heroSettled: Bool = true, showsYearInReview: Bool = false) {
+         refresh: @escaping () async -> Void, heroSettled: Bool = true, showsHomeCards: Bool = false) {
         self.init(rows: rows, heroItems: heroItems, banners: banners, refresh: refresh, heroSettled: heroSettled,
-                  showsYearInReview: showsYearInReview, below: { EmptyView() })
+                  showsHomeCards: showsHomeCards, below: { EmptyView() })
     }
 }
 

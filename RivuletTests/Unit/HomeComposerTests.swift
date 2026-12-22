@@ -69,10 +69,15 @@ final class StubMediaProvider: MediaProvider, @unchecked Sendable {
 
     /// What `catalogEntries(in:page:)` pages through, by library id; a missing library fails.
     var catalogByLibrary: [String: [CatalogEntry]] = [:]
+    /// A longer page, or one starting this far, fails.
+    var catalogLimit = Int.max
+    var catalogReach = Int.max
     private(set) var catalogRequests: [(libraryID: String, page: Page)] = []
     func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry> {
         catalogRequests.append((library.id, page))
-        guard let entries = catalogByLibrary[library.id] else { throw MediaProviderError.unreachable }
+        guard let entries = catalogByLibrary[library.id], page.limit <= catalogLimit, page.offset < catalogReach else {
+            throw MediaProviderError.unreachable
+        }
         let end = page.offset + page.limit
         return PagedResult(items: Array(entries.dropFirst(page.offset).prefix(page.limit)), total: entries.count,
                            nextPage: end < entries.count ? Page(offset: end, limit: page.limit) : nil)

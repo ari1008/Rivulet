@@ -94,7 +94,7 @@ nonisolated struct CatalogIndex: Sendable {
             for credit in entry.credits {
                 if var known = credits[credit.id] {
                     known.titles.insert(document)
-                    if known.credit.imageURL == nil, credit.imageURL != nil { known.credit = credit }
+                    if !known.credit.hasPhoto, credit.hasPhoto { known.credit = credit }
                     credits[credit.id] = known
                 } else {
                     order.append(credit.id)

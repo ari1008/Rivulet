@@ -37,7 +37,7 @@ final class LibraryCatalogTests: XCTestCase {
 
     func test_sync_downloadsEveryPage_andNamesTheLibrary() async {
         let server = provider(["1": (0..<650).map { Fixtures.entry("Movie\($0)") }])
-        let catalog = LibraryCatalog(files: files)
+        let catalog = LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero)
         await sync(catalog, server, [movies])
         XCTAssertEqual(server.catalogRequests.map(\.page.offset), [0, 300, 600])
         let found = await catalog.search("movie649", providerOrder: ["emby:srv"]).titles
@@ -47,10 +47,10 @@ final class LibraryCatalogTests: XCTestCase {
 
     func test_nextLaunch_readsTheDisk_andAsksOnlyForCounts() async {
         let server = provider(["1": [Fixtures.entry("Dune")]])
-        await sync(LibraryCatalog(files: files), server, [movies])
+        await sync(LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero), server, [movies])
 
         let nextLaunch = provider(["1": [Fixtures.entry("Dune")]])
-        let catalog = LibraryCatalog(files: files)
+        let catalog = LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero)
         await sync(catalog, nextLaunch, [movies])
         XCTAssertEqual(nextLaunch.catalogRequests.map(\.page), [Page(offset: 0, limit: 1)])
         let found = await titles("dune", in: catalog)
@@ -58,10 +58,10 @@ final class LibraryCatalogTests: XCTestCase {
     }
 
     func test_nextLaunch_downloadsAgainALibraryWhoseCountChanged() async {
-        await sync(LibraryCatalog(files: files), provider(["1": [Fixtures.entry("Dune")], "2": [Fixtures.entry("Dark", kind: .show)]]),
+        await sync(LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero), provider(["1": [Fixtures.entry("Dune")], "2": [Fixtures.entry("Dark", kind: .show)]]),
                    [movies, shows])
         let nextLaunch = provider(["1": [Fixtures.entry("Dune"), Fixtures.entry("Dunkirk")], "2": [Fixtures.entry("Dark", kind: .show)]])
-        let catalog = LibraryCatalog(files: files)
+        let catalog = LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero)
         await sync(catalog, nextLaunch, [movies, shows])
         let found = await titles("dun", in: catalog)
         XCTAssertEqual(Set(found), ["Dune", "Dunkirk"])
@@ -69,15 +69,58 @@ final class LibraryCatalogTests: XCTestCase {
     }
 
     func test_unreachableServer_keepsWhatTheDiskHolds() async {
-        await sync(LibraryCatalog(files: files), provider(["1": [Fixtures.entry("Dune")]]), [movies])
-        let catalog = LibraryCatalog(files: files)
+        await sync(LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero), provider(["1": [Fixtures.entry("Dune")]]), [movies])
+        let catalog = LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero)
         await sync(catalog, provider([:]), [movies])
         let found = await titles("dune", in: catalog)
         XCTAssertEqual(found, ["Dune"])
     }
 
+    private func movies(_ count: Int) -> [CatalogEntry] { (0..<count).map { Fixtures.entry("Movie\($0)") } }
+
+    func test_slowServer_isAskedForShorterPages() async {
+        let server = provider(["1": movies(250)])
+        server.catalogLimit = 100
+        let catalog = LibraryCatalog(files: files, retryDelay: .zero)
+        await sync(catalog, server, [movies])
+        XCTAssertEqual(server.catalogRequests.map(\.page.limit), [300, 100, 100, 100])
+        XCTAssertTrue(catalog.unfinished.isEmpty)
+        let found = await titles("movie249", in: catalog)
+        XCTAssertEqual(found.first, "Movie249")
+    }
+
+    func test_interruptedDownload_goesOnAtTheNextLaunch() async {
+        let failing = provider(["1": movies(900)])
+        failing.catalogReach = 600
+        let first = LibraryCatalog(files: files, retryDelay: .zero)
+        await sync(first, failing, [movies])
+        XCTAssertEqual(first.unfinished, ["emby:srv"])
+        XCTAssertNil(first.progress)
+        let partial = await titles("movie599", in: first)
+        XCTAssertEqual(partial.first, "Movie599", "what was read is searchable")
+
+        let answering = provider(["1": movies(900)])
+        let nextLaunch = LibraryCatalog(files: files, retryDelay: .zero)
+        await sync(nextLaunch, answering, [movies])
+        XCTAssertEqual(answering.catalogRequests.map(\.page.offset), [600])
+        XCTAssertTrue(nextLaunch.unfinished.isEmpty)
+        let found = await titles("movie899", in: nextLaunch)
+        XCTAssertEqual(found.first, "Movie899")
+    }
+
+    func test_failedRefresh_keepsTheWholeLibrary() async {
+        await sync(LibraryCatalog(files: files), provider(["1": movies(700)]), [movies])
+        let failing = provider(["1": movies(701)])
+        failing.catalogReach = 300
+        let catalog = LibraryCatalog(files: files, retryDelay: .zero)
+        await sync(catalog, failing, [movies])
+        let found = await titles("movie699", in: catalog)
+        XCTAssertEqual(found.first, "Movie699")
+        XCTAssertEqual(catalog.unfinished, ["emby:srv"])
+    }
+
     func test_signedOutServer_isLetGo() async {
-        let catalog = LibraryCatalog(files: files)
+        let catalog = LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero)
         await sync(catalog, provider(["1": [Fixtures.entry("Dune")]]), [movies])
         catalog.sync(providers: [], libraries: [])
         await catalog.waitForSync()
@@ -86,12 +129,26 @@ final class LibraryCatalogTests: XCTestCase {
     }
 
     func test_replace_showsTheNewWatchedMark() async {
-        let catalog = LibraryCatalog(files: files)
+        let catalog = LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero)
         await sync(catalog, provider(["1": [Fixtures.entry("Dune")]]), [movies])
         catalog.replace(Fixtures.entry("Dune", played: true).item)
         let found = await catalog.search("dune", providerOrder: ["emby:srv"]).titles
         XCTAssertEqual(found.map(\.userState.isPlayed), [true])
         XCTAssertEqual(found.map(\.libraryID), ["1"])
+    }
+
+    /// More titles than a part holds, in two libraries, one of them unfinished.
+    func test_file_givesBackWhatWasSaved() throws {
+        var full = CatalogSnapshot.Library(id: "1", total: 1_201, fetchedAt: .now)
+        full.entries = (0..<1_201).map { Fixtures.entry("Movie\($0)", credits: [Fixtures.credit("Zendaya", photo: true)]) }
+        let partial = CatalogSnapshot.Library(id: "2", total: 9, fetchedAt: .now, entries: [Fixtures.entry("Dark", kind: .show)], nextOffset: 1)
+        try files.save(CatalogSnapshot(libraries: [full, partial]), key: "server")
+        let read = try XCTUnwrap(files.load("server"))
+        XCTAssertEqual(read.libraries.map(\.id), ["1", "2"])
+        XCTAssertEqual(read.libraries.map(\.isComplete), [true, false])
+        XCTAssertEqual(read.entries.map(\.item), full.entries.map(\.item) + partial.entries.map(\.item))
+        XCTAssertEqual(read.entries[1_200].credits, full.entries[1_200].credits)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).count, 1, "no leftover")
     }
 
     func test_expiredFiles_areRemoved() throws {

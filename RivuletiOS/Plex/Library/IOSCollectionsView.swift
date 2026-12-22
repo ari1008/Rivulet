@@ -12,40 +12,39 @@ struct IOSCollectionsView: View {
     /// Nil until the first load lands.
     @State private var collections: SmartCollections?
     @State private var sagas: [MediaItem] = []
-    @State private var revision = 0
     @State private var isSyncing = false
+    @State private var isUnfinished = false
 
     var body: some View {
         Group {
             if let collections, !collections.isEmpty || !sagas.isEmpty {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 30) {
-                        if !collections.platforms.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                shelf(String(localized: "Streaming Services"), collections.platforms)
-                                // TMDB asks for JustWatch to be named wherever its data shows.
-                                if browse.catalog.guide != nil {
-                                    Text("Availability by JustWatch").font(.caption).foregroundStyle(.secondary)
-                                        .padding(.horizontal, IOSShelfGeometry.leading)
-                                }
-                            }
-                        }
-                        shelf(String(localized: "Moods"), collections.moods)
-                        shelf(String(localized: "Awards"), collections.awards)
+                        IOSCatalogProgress()
+                        IOSStreamingShelf(platforms: collections.platforms)
+                        IOSCollectionShelf(title: String(localized: "Moods"), collections: collections.moods)
+                        IOSCollectionShelf(title: String(localized: "Awards"), collections: collections.awards)
                         people(String(localized: "Directors"), collections.directors)
                         people(String(localized: "Writers"), collections.writers)
                         people(String(localized: "Actors"), collections.actors)
                         sagaShelf
-                        shelf(String(localized: "Studios"), collections.studios)
-                        shelf(String(localized: "Genres"), collections.genres)
-                        shelf(String(localized: "Countries"), collections.countries)
-                        shelf(String(localized: "Decades"), collections.decades)
+                        IOSCollectionShelf(title: String(localized: "Studios"), collections: collections.studios)
+                        IOSCollectionShelf(title: String(localized: "Genres"), collections: collections.genres)
+                        IOSCollectionShelf(title: String(localized: "Countries"), collections: collections.countries)
+                        IOSCollectionShelf(title: String(localized: "Decades"), collections: collections.decades)
                     }
                     .padding(.bottom, 24)
                 }
                 .refreshable { await browse.refresh() }
             } else if collections == nil || isSyncing {
-                ProgressView("Reading your libraries…")
+                VStack(spacing: 16) {
+                    ProgressView("Reading your libraries…")
+                    IOSCatalogProgress()
+                }
+            } else if isUnfinished {
+                IOSPlexErrorView(title: "Couldn't Read Your Libraries", message: String(localized: "The server did not answer in time.")) {
+                    await browse.refresh()
+                }
             } else {
                 ContentUnavailableView("No Collections", systemImage: "square.stack",
                                        description: Text("Collections appear here once your libraries hold a few titles."))
@@ -56,30 +55,10 @@ struct IOSCollectionsView: View {
         .toolbar {
             if showsAccount { IOSAccountToolbarItem() }
         }
-        .onReceive(browse.catalog.$revision) { revision = $0 }
         .onReceive(browse.catalog.$isSyncing) { isSyncing = $0 }
-        .task(id: Inputs(revision: revision, hidden: browse.hiddenSidebarLibraries)) {
-            collections = await browse.smartCollections()
-            browse.catalog.updateStreaming()
-        }
+        .onReceive(browse.catalog.$unfinished) { isUnfinished = !$0.isEmpty }
+        .loadsSmartCollections(into: $collections)
         .task(id: browse.shownLibraries) { sagas = await browse.serverCollections() }
-    }
-
-    private struct Inputs: Equatable {
-        let revision: Int
-        let hidden: Set<String>
-    }
-
-    @ViewBuilder
-    private func shelf(_ title: String, _ collections: [SmartCollection]) -> some View {
-        if !collections.isEmpty {
-            IOSShelfRow(kind: .landscape, items: collections) {
-                IOSPlexShelfHeader(title: title)
-            } tile: { collection, width in
-                NavigationLink(value: IOSCollectionRoute.smart(collection)) { IOSCollectionCard(collection: collection, width: width) }
-                    .buttonStyle(.plain)
-            }
-        }
     }
 
     @ViewBuilder
@@ -110,7 +89,9 @@ struct IOSCollectionsView: View {
 
 /// What a collection card opens.
 enum IOSCollectionRoute: Hashable {
-    case smart(SmartCollection)
+    /// The page of all the collections.
+    case all
+    case smart(SmartCollection.Kind)
     /// A collection kept by its server, whose titles are read when it opens.
     case server(MediaItem)
 }
@@ -139,15 +120,18 @@ struct IOSCollectionPage: View {
 
     private var title: String {
         switch route {
-        case .smart(let collection): collection.title
+        case .all: String(localized: "Collections")
+        case .smart(let kind): kind.title
         case .server(let item): item.title
         }
     }
 
     private func load() async {
         switch route {
-        case .smart(let collection):
-            items = await browse.smartCollections().collection(collection.kind)?.items ?? collection.items
+        case .all: break
+        case .smart(let kind):
+            // A kind that lost its titles keeps showing the last ones.
+            items = await browse.smartCollections().collection(kind)?.items ?? items ?? []
         case .server(let item):
             do {
                 items = try await browse.provider(for: item.ref).collectionItems(item.ref)
@@ -157,47 +141,6 @@ struct IOSCollectionPage: View {
                 self.error = error.localizedDescription
             }
         }
-    }
-}
-
-/// A collection's name over its cover.
-private struct IOSCollectionCard: View {
-    let collection: SmartCollection
-    let width: CGFloat
-    @EnvironmentObject private var browse: BrowseStore
-    @Environment(\.displayScale) private var displayScale
-
-    var body: some View {
-        let height = width * 9 / 16
-        IOSPlexImage(url: artwork(width: Int(width * displayScale), height: Int(height * displayScale)))
-            .frame(width: width, height: height)
-            .overlay(Color.black.opacity(0.45))
-            .overlay {
-                Text(verbatim: collection.title)
-                    .font(.title3.bold())
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(8)
-            }
-            .overlay(alignment: .bottomTrailing) {
-                Text(collection.items.count, format: .number)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .padding(8)
-            }
-            .clipShape(.rect(cornerRadius: 10, style: .continuous))
-            .tileHover(cornerRadius: 10)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: collection.title))
-            .accessibilityValue("\(collection.items.count) items")
-    }
-
-    private func artwork(width: Int, height: Int) -> URL? {
-        guard let cover = collection.cover else { return nil }
-        // A poster is asked at its own shape, which the card crops: fitted to the card's it would come back tiny.
-        return cover.artwork.backdrop == nil
-            ? browse.artworkURL(for: cover, kind: .poster, width: width, height: width * 3 / 2)
-            : browse.artworkURL(for: cover, kind: .backdrop, width: width, height: height)
     }
 }
 
