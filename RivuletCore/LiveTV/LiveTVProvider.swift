@@ -58,7 +58,7 @@ enum LiveTVSourceType: String, Codable, CaseIterable, Sendable {
 // MARK: - Channel Number
 
 /// A channel number as the source writes it: "7", or an OTA sub-channel "10.1" (#430).
-nonisolated struct ChannelNumber: Hashable, Comparable, Sendable, LosslessStringConvertible,
+nonisolated struct ChannelNumber: Hashable, Comparable, Codable, Sendable, LosslessStringConvertible,
                                   ExpressibleByIntegerLiteral {
     let major: Int
     let minor: Int?
@@ -90,7 +90,7 @@ nonisolated struct ChannelNumber: Hashable, Comparable, Sendable, LosslessString
 // MARK: - Unified Channel
 
 /// A unified channel representation that works across all Live TV sources
-nonisolated struct UnifiedChannel: Identifiable, Hashable, Sendable {
+nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
     let id: String
     let sourceType: LiveTVSourceType
     let sourceId: String
@@ -203,7 +203,7 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Sendable {
 // MARK: - Unified Program (EPG)
 
 /// A unified EPG program representation
-nonisolated struct UnifiedProgram: Identifiable, Hashable, Sendable {
+nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
     let id: String
     let channelId: String
     let title: String

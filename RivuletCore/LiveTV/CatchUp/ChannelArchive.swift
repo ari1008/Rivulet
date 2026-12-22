@@ -4,8 +4,8 @@
 import Foundation
 
 /// How far back a channel can be replayed, and how its provider names a moment of the past.
-nonisolated struct ChannelArchive: Hashable, Sendable {
-    enum Style: Hashable, Sendable {
+nonisolated struct ChannelArchive: Hashable, Codable, Sendable {
+    enum Style: Hashable, Codable, Sendable {
         /// `/timeshift/user/pass/<minutes>/<start>/<id>.ts`, the start in the panel's own time zone.
         case xtream(timeZone: String?)
         /// A full address with the start and end to fill in.

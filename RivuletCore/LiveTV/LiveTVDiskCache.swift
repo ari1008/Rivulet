@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (C) 2025-2026 Bain Gurley
+
+import CryptoKit
+import Foundation
+
+/// The last lineup and the coming day of its guide, kept on this device so Live TV opens with them while the
+/// sources are read again: a big provider's list takes many seconds to download.
+/// Encrypted with a key from the Keychain, because an IPTV stream address holds the account's password.
+/// Losing any of it costs nothing but that wait.
+actor LiveTVDiskCache {
+    struct Guide: Codable, Sendable {
+        let through: Date
+        let programs: [String: [UnifiedProgram]]
+    }
+
+    /// How much of the guide is worth keeping: past a day the saved one is mostly over.
+    static let guideHours = 24
+
+    private let directory: URL
+    private let readKey: @Sendable () -> SymmetricKey?
+    private lazy var key = readKey()
+
+    init(directory: URL = .cachesDirectory.appending(path: "LiveTV", directoryHint: .isDirectory),
+         key: @escaping @Sendable () -> SymmetricKey? = LiveTVDiskCache.keychainKey) {
+        self.directory = directory
+        readKey = key
+    }
+
+    func channels() -> [UnifiedChannel] { read([UnifiedChannel].self, "channels") ?? [] }
+
+    func save(_ channels: [UnifiedChannel]) { write(channels, "channels") }
+
+    /// The saved guide, unless all of it is over.
+    func guide(now: Date = Date()) -> Guide? {
+        read(Guide.self, "guide").flatMap { $0.through > now ? $0 : nil }
+    }
+
+    /// Keeps what is on now and in the next `guideHours`, for `channelIds`.
+    func save(guide: [String: [UnifiedProgram]], through: Date, for channelIds: Set<String>, now: Date = Date()) {
+        let end = min(through, now.addingTimeInterval(Double(Self.guideHours) * 3600))
+        let programs = guide.compactMapValues { programs in
+            let kept = programs.filter { $0.endTime > now && $0.startTime < end }
+            return kept.isEmpty ? nil : kept
+        }
+        write(Guide(through: end, programs: programs.filter { channelIds.contains($0.key) }), "guide")
+    }
+
+    func clear() { try? FileManager.default.removeItem(at: directory) }
+
+    // MARK: Files
+
+    private func file(_ name: String) -> URL { directory.appending(path: name) }
+
+    private func read<Value: Decodable>(_ type: Value.Type, _ name: String) -> Value? {
+        guard let sealed = try? Data(contentsOf: file(name)), let key else { return nil }
+        guard let box = try? AES.GCM.SealedBox(combined: sealed), let packed = try? AES.GCM.open(box, using: key),
+              let json = try? (packed as NSData).decompressed(using: .lz4) else { return nil }
+        return try? JSONDecoder().decode(type, from: json as Data)
+    }
+
+    private func write(_ value: some Encodable, _ name: String) {
+        guard let key, let json = try? JSONEncoder().encode(value),
+              let packed = try? (json as NSData).compressed(using: .lz4),
+              let sealed = try? AES.GCM.seal(packed as Data, using: key).combined else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? sealed.write(to: file(name), options: .atomic)
+    }
+
+    /// Made on first use. Nil when the Keychain won't keep it: then nothing is saved.
+    private static func keychainKey() -> SymmetricKey? {
+        let name = "liveTVDiskCacheKey"
+        if let saved = KeychainHelper.get(name).flatMap({ Data(base64Encoded: $0) }), saved.count == 32 {
+            return SymmetricKey(data: saved)
+        }
+        let key = SymmetricKey(size: .bits256)
+        let text = key.withUnsafeBytes { Data($0).base64EncodedString() }
+        return KeychainHelper.set(text, forKey: name) ? key : nil
+    }
+}

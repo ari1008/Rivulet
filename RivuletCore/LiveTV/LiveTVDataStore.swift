@@ -128,6 +128,13 @@ class LiveTVDataStore: ObservableObject {
     /// Bumped when the source set changes. A load started for an older set is
     /// cancelled; one for the current set is waited on (see `loadChannels`).
     private var providersGeneration = 0
+    /// What the last run left on disk, shown until the sources answer. Reading a big lineup back takes a
+    /// second or so, and a load that fails waits for it to know what it can keep.
+    private let diskCache = LiveTVDiskCache()
+    private var restoring: Task<Void, Never>?
+    /// `channels` or `epg` is still the last run's. Both are then loaded as if they were empty.
+    private var showsSavedChannels = false
+    private var showsSavedGuide = false
     /// Servers and tokens the Plex sources were checked under.
     private var plexSourceKeys: Set<String> = []
     private var plexSync: Task<Void, Never>?
@@ -252,8 +259,51 @@ class LiveTVDataStore: ObservableObject {
         viewings = userDefaults.data(forKey: viewingsKey)
             .flatMap { try? JSONDecoder().decode([LiveViewing].self, from: $0) } ?? []
         loadSavedSources()
+        restoring = Task { await restoreFromDisk() }
         observeAppLifecycle()
         plexContentTokenChanged()
+    }
+
+    // MARK: - Saved lineup
+
+    /// Sources saved on this device and in use. A server's own Live TV follows its sign-in, so it is left out.
+    private var savedSourceIds: Set<String> { Set(providers.lazy.filter { !$0.value.sourceType.followsServer }.map(\.key)) }
+
+    private func restoreFromDisk() async {
+        guard !savedSourceIds.isEmpty else { return }
+        async let guide = diskCache.guide()
+        let saved = await diskCache.channels()
+        // Asked again after each wait: a source may have left, or the real list may be in already.
+        guard channels.isEmpty, lastChannelsLoad == nil else { return }
+        let sources = savedSourceIds
+        let kept = saved.filter { sources.contains($0.sourceId) }
+        guard !kept.isEmpty else { return }
+        channels = kept
+        showsSavedChannels = true
+        guard let guide = await guide, epg.isEmpty, lastEPGLoad == nil else { return }
+        let ids = Set(channels.map(\.id))
+        epg = guide.programs.filter { ids.contains($0.key) }
+        epgLoadedThrough = guide.through
+        showsSavedGuide = !epg.isEmpty
+        DiagLog.notice(.liveTV, "Live TV restored: \(channels.count) channels, \(epg.count) with a guide")
+    }
+
+    private func saveChannelsToDisk() {
+        let sources = savedSourceIds, channels = channels
+        guard !sources.isEmpty else { return }
+        Task.detached(priority: .utility) { [diskCache] in
+            await diskCache.save(channels.filter { sources.contains($0.sourceId) })
+        }
+    }
+
+    private func saveGuideToDisk() {
+        guard !showsSavedGuide, !epg.isEmpty, let through = epgLoadedThrough else { return }
+        let sources = savedSourceIds, channels = channels, epg = epg
+        guard !sources.isEmpty else { return }
+        Task.detached(priority: .utility) { [diskCache] in
+            let ids = Set(channels.lazy.filter { sources.contains($0.sourceId) }.map(\.id))
+            await diskCache.save(guide: epg, through: through, for: ids)
+        }
     }
 
     // MARK: - Freshness / refresh
@@ -333,7 +383,10 @@ class LiveTVDataStore: ObservableObject {
                 try? await Task.sleep(for: ContinuousClock.now - started)
             }
             // A cancelled fill was already replaced by `loadEPG`, or paused for playback.
-            if !Task.isCancelled { self?.fillTask = nil }
+            if !Task.isCancelled {
+                self?.fillTask = nil
+                self?.saveGuideToDisk()
+            }
         }
     }
 
@@ -478,6 +531,8 @@ class LiveTVDataStore: ObservableObject {
     /// Takes these sources' providers, channels and guide out of use.
     private func dropSources(_ ids: Set<String>) {
         guard !ids.isEmpty else { return }
+        // The saved lineup holds the source's address and login: the next load saves what is left.
+        if !savedSourceIds.isDisjoint(with: ids) { Task { await diskCache.clear() } }
         for id in ids { providers.removeValue(forKey: id) }
         // Collected before the channels go, or there is nothing left to purge.
         let removed = Set(channels.lazy.filter { ids.contains($0.sourceId) }.map(\.id))
@@ -960,12 +1015,14 @@ class LiveTVDataStore: ObservableObject {
 
     /// Fetches every provider in parallel and merges one sorted lineup. Off the
     /// main actor: a 100k-channel M3U without `tvg-chno` sorts by Unicode collation.
+    /// A source that fails keeps its channels from `current`. `answered` is false when none gave any.
     private nonisolated static func fetchAndMergeChannels(
         from providerEntries: [(key: String, value: any LiveTVProvider)],
-        refreshing: Bool
-    ) async -> (channels: [UnifiedChannel], errors: [String]) {
+        refreshing: Bool, current: @Sendable () async -> [UnifiedChannel]
+    ) async -> (channels: [UnifiedChannel], errors: [String], answered: Bool) {
         var allChannels: [UnifiedChannel] = []
         var errors: [String] = []
+        var failed: Set<String> = []
 
         await withTaskGroup(of: (String, Result<[UnifiedChannel], Error>).self) { group in
             for (id, provider) in providerEntries {
@@ -987,12 +1044,15 @@ class LiveTVDataStore: ObservableObject {
                     allChannels.append(contentsOf: LiveGroupOrder.ranked(channels))
                 case .failure(let error):
                     errors.append("\(sourceId): \(error.localizedDescription)")
+                    failed.insert(sourceId)
                     DiagLog.error(.liveTV, "Channels failed for source \(sourceId.prefix(12)): \(DiagLog.describe(error))")
                 }
             }
         }
 
         DiagLog.notice(.liveTV, "Channels loaded: \(allChannels.count), failed sources: \(errors.count)")
+        let answered = !allChannels.isEmpty
+        if !failed.isEmpty { allChannels += await current().filter { failed.contains($0.sourceId) } }
         // Sort channels by number, then name
         allChannels.sort { c1, c2 in
             if let n1 = c1.channelNumber, let n2 = c2.channelNumber {
@@ -1006,7 +1066,7 @@ class LiveTVDataStore: ObservableObject {
             }
         }
 
-        return (allChannels, errors)
+        return (allChannels, errors, answered)
     }
 
     /// Load channels from all sources
@@ -1038,7 +1098,7 @@ class LiveTVDataStore: ObservableObject {
         // does not change isolation, so `Task(priority:)` is not a substitute.
         // The MainActor.run below is the only main hop.
         let task = Task.detached { [providerEntries] in
-            let merged = await Self.fetchAndMergeChannels(from: providerEntries, refreshing: false)
+            let merged = await Self.fetchAndMergeChannels(from: providerEntries, refreshing: false) { await self.channelsOnceRestored() }
 
             // A cancelled (superseded) task must NOT publish: its partial
             // results would clobber whatever the newer loadChannels wrote, and
@@ -1055,7 +1115,11 @@ class LiveTVDataStore: ObservableObject {
                 // an all-providers-failed run must stay stale so the next
                 // visit retries rather than sitting on an empty list for 30
                 // minutes.
-                if !merged.channels.isEmpty { self.lastChannelsLoad = Date() }
+                if merged.answered {
+                    self.lastChannelsLoad = Date()
+                    self.showsSavedChannels = false
+                    self.saveChannelsToDisk()
+                }
             }
 
             // Not awaited: nothing reads the probe result before it publishes `sources`.
@@ -1065,6 +1129,11 @@ class LiveTVDataStore: ObservableObject {
 
         await task.value
         if channelLoad?.task == task { channelLoad = nil }
+    }
+
+    private func channelsOnceRestored() async -> [UnifiedChannel] {
+        await restoring?.value
+        return channels
     }
 
     /// Refresh channels from all sources
@@ -1078,10 +1147,14 @@ class LiveTVDataStore: ObservableObject {
         // from a Settings action, so the freeze would be squarely on a tap.
         let providerEntries = Array(providers)
         let merged = await Task.detached { [providerEntries] in
-            await Self.fetchAndMergeChannels(from: providerEntries, refreshing: true)
+            await Self.fetchAndMergeChannels(from: providerEntries, refreshing: true) { await self.channelsOnceRestored() }
         }.value
 
         channels = merged.channels
+        if merged.answered {
+            showsSavedChannels = false
+            saveChannelsToDisk()
+        }
         isLoadingChannels = false
         if !merged.errors.isEmpty {
             channelsError = merged.errors.joined(separator: "\n")
@@ -1109,10 +1182,11 @@ class LiveTVDataStore: ObservableObject {
     /// `force` (a user's refresh, or a changed backup guide) skips the wait after a failed load
     /// and never settles for a load already in flight.
     func loadEPG(startDate: Date = Date(), hours: Int = 24, force: Bool = false) async {
-        guard !providers.isEmpty, !channels.isEmpty else {
+        // Not for the saved lineup: a source matches its guide by names only its own answer carries.
+        guard !providers.isEmpty, !channels.isEmpty, !showsSavedChannels else {
             return
         }
-        if !force, epg.isEmpty,
+        if !force, epg.isEmpty || showsSavedGuide,
            Self.waitsAfterFailure(lastEPGFailure, generation: providersGeneration, now: Date()) {
             return
         }
@@ -1233,14 +1307,22 @@ class LiveTVDataStore: ObservableObject {
             let finalIssues = issues
             let finalLogos = xmltvLogos
             await MainActor.run {
-                self.epg = finalEPG
                 self.isLoadingEPG = false
                 self.epgIssues = finalIssues
-                self.epgLoadedThrough = endDate
+                // Every source failed: the saved guide is better than none.
+                if !(self.showsSavedGuide && finalEPG.isEmpty && !finalIssues.isEmpty) {
+                    self.epg = finalEPG
+                    self.epgLoadedThrough = endDate
+                    self.showsSavedGuide = false
+                }
                 self.applyXMLTVChannelLogos(finalLogos)
                 self.lastEPGFailure = finalEPG.isEmpty && !finalIssues.isEmpty ? (Date(), generation) : nil
                 // See the note in loadChannels: an empty grid is not "fresh".
-                if !finalEPG.isEmpty { self.lastEPGLoad = Date(); self.lastFullEPGLoad = Date() }
+                if !finalEPG.isEmpty {
+                    self.lastEPGLoad = Date()
+                    self.lastFullEPGLoad = Date()
+                    self.saveGuideToDisk()
+                }
             }
         }
 
@@ -1301,7 +1383,7 @@ class LiveTVDataStore: ObservableObject {
     /// Extends the loaded window by one fill chunk. False when there is
     /// nothing left to fetch, no source answered, or a full load replaced the grid.
     private func extendEPG() async -> Bool {
-        guard !isLoadingEPG, let from = epgLoadedThrough else { return false }
+        guard !isLoadingEPG, !showsSavedGuide, let from = epgLoadedThrough else { return false }
         let horizon = Self.fillHorizonHours(liveTVScreenSeen: liveTVScreenSeen)
         let ceiling = Date().addingTimeInterval(Double(horizon) * 3600)
         let to = min(from.addingTimeInterval(Double(Self.fillChunkHours) * 3600), ceiling)
@@ -1455,14 +1537,14 @@ class LiveTVDataStore: ObservableObject {
             }
 
             // Load channels first (if not already loaded)
-            if channels.isEmpty && !isLoadingChannels {
+            if (channels.isEmpty || showsSavedChannels) && !isLoadingChannels {
                 await loadChannels()
             }
 
             guard !Task.isCancelled else { return }
 
             // Then load EPG (if not already loaded)
-            if epg.isEmpty && !isLoadingEPG && !channels.isEmpty {
+            if (epg.isEmpty || showsSavedGuide) && !isLoadingEPG && !channels.isEmpty {
                 await loadEPG(startDate: Date(), hours: 6)
             }
         }
@@ -1479,7 +1561,7 @@ class LiveTVDataStore: ObservableObject {
         }
 
         // If already loaded, nothing to do
-        guard epg.isEmpty else {
+        guard epg.isEmpty || showsSavedGuide || showsSavedChannels else {
             return
         }
 
@@ -1487,12 +1569,12 @@ class LiveTVDataStore: ObservableObject {
         backgroundPreloadTask?.cancel()
         backgroundPreloadTask = nil
 
-        // Load with default (high) priority
-        if channels.isEmpty && !isLoadingChannels {
+        // Load with default (high) priority. Over a saved lineup this joins a load already running.
+        if showsSavedChannels || (channels.isEmpty && !isLoadingChannels) {
             await loadChannels()
         }
 
-        if epg.isEmpty && !isLoadingEPG && !channels.isEmpty {
+        if (epg.isEmpty || showsSavedGuide) && !isLoadingEPG && !channels.isEmpty {
             await loadEPG(startDate: Date(), hours: 6)
         }
     }
