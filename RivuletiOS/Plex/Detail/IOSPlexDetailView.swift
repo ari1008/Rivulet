@@ -296,6 +296,8 @@ private struct IOSPlexDetailHeader: View {
     /// What Versions plays (a show's Play episode) and the other copies of it.
     @State private var versionSubject: MediaItemDetail?
     @State private var otherCopies: [VersionPicker.Copy] = []
+    @State private var rating: TrackedTitle?
+    private let tracking = TrackingHub.shared
 
     private var isWide: Bool { size.width > size.height }
 
@@ -433,6 +435,9 @@ private struct IOSPlexDetailHeader: View {
                         actions.setFavorite(item, !isFavorite)
                     }
                 }
+                if let tracked = detail.flatMap(TrackedTitle.init)?.whole, !tracking.connected.isEmpty || isRated(tracked) {
+                    circleButton(isRated(tracked) ? "star.fill" : "star", label: "Rate") { rating = tracked }
+                }
                 if canPlay, let subject = versionSubject {
                     let options = VersionPicker.options(for: subject, copies: otherCopies)
                     if !options.isEmpty { versionMenu(options, subject: subject.item) }
@@ -456,6 +461,7 @@ private struct IOSPlexDetailHeader: View {
         }
         .frame(maxWidth: 480)
         .controlSize(.large)
+        .sheet(item: $rating) { IOSRatingSheet(title: $0) }
         .task(id: item.ref) { await loadWatchlistState() }
         .task(id: [detail?.item.ref, playTarget?.ref]) { await loadVersions() }
         .onReceive(PlexWatchlistService.shared.$watchlistItems.dropFirst()) { _ in
@@ -557,6 +563,8 @@ private struct IOSPlexDetailHeader: View {
         .buttonBorderShape(.circle)
         .accessibilityLabel("Version")
     }
+
+    private func isRated(_ title: TrackedTitle) -> Bool { !tracking.opinion(of: title).isEmpty }
 
     private func circleButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {

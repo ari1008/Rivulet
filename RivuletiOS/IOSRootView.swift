@@ -171,6 +171,7 @@ struct IOSRootView: View {
         .onChange(of: splashGone) { presentWhatsNewIfReady() }
         .onChange(of: splashGone, initial: true) { _, gone in if gone { IOSExtrasStage.playSeasonal() } }
         .iosPlaybackHost(playback)
+        .modifier(IOSRatingPrompt(playback: playback))
         .task { showWhatsNewIfUpdated() }
         #if DEBUG
         .task { await applyScreenshotState() }
@@ -185,6 +186,7 @@ struct IOSRootView: View {
             case .background:
                 backgroundedAt = .now
             case .active:
+                TrackingHub.shared.retryPending()
                 // The one foreground trigger: re-test a connection left for a while, then refetch stale content.
                 let longAway = backgroundedAt.map { Date.now.timeIntervalSince($0) > 5 * 60 } ?? false
                 Task {

@@ -591,6 +591,16 @@
         }
       }
     },
+    "After a movie, or a show's last episode." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après un film ou le dernier épisode d’une série."
+          }
+        }
+      }
+    },
     "Album" : {
       "localizations" : {
         "de" : {
@@ -915,6 +925,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "藝人"
+          }
+        }
+      }
+    },
+    "Ask for Stars at the End" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander des étoiles à la fin"
           }
         }
       }
@@ -1469,6 +1489,12 @@
         }
       }
     },
+    "Client ID" : {
+      "shouldTranslate" : false
+    },
+    "Code" : {
+      "shouldTranslate" : false
+    },
     "Codec" : {
       "localizations" : {
         "de" : {
@@ -1549,6 +1575,16 @@
         }
       }
     },
+    "Connect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecter"
+          }
+        }
+      }
+    },
     "Container" : {
       "localizations" : {
         "de" : {
@@ -1595,6 +1631,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d’annuler la demande"
+          }
+        }
+      }
+    },
+    "Couldn't Connect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion impossible"
           }
         }
       }
@@ -1683,6 +1729,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法傳送診斷資訊"
+          }
+        }
+      }
+    },
+    "Create an App on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une app sur %@"
+          }
+        }
+      }
+    },
+    "Create an app on %@'s site, then paste its client ID here. It isn't a password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créez une app sur le site de %@, puis collez ici son « client ID ». Ce n’est pas un mot de passe."
           }
         }
       }
@@ -1857,6 +1923,16 @@
         }
       }
     },
+    "Did You Like It?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez aimé ?"
+          }
+        }
+      }
+    },
     "Dimensions" : {
       "localizations" : {
         "de" : {
@@ -1973,6 +2049,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "直接串流"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déconnecter"
           }
         }
       }
@@ -2311,6 +2397,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "增強層"
+          }
+        }
+      }
+    },
+    "Export Movies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter les films"
           }
         }
       }
@@ -2675,6 +2771,26 @@
         }
       }
     },
+    "Letterboxd doesn't let personal apps connect. Export the movies you finished here with your stars, then import the file." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letterboxd ne laisse pas les apps personnelles se connecter. Exportez les films finis ici avec vos étoiles, puis importez le fichier."
+          }
+        }
+      }
+    },
+    "Like" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J’aime"
+          }
+        }
+      }
+    },
     "Map" : {
       "localizations" : {
         "de" : {
@@ -2941,6 +3057,26 @@
         }
       }
     },
+    "No movies watched yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun film vu pour l’instant"
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        }
+      }
+    },
     "On Its Way" : {
       "localizations" : {
         "fr" : {
@@ -2981,6 +3117,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "歷史上的今天"
+          }
+        }
+      }
+    },
+    "Open %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir %@"
+          }
+        }
+      }
+    },
+    "Open Letterboxd Import" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir l’import Letterboxd"
           }
         }
       }
@@ -3365,6 +3521,16 @@
         }
       }
     },
+    "Rate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noter"
+          }
+        }
+      }
+    },
     "Recording in Progress" : {
       "localizations" : {
         "de" : {
@@ -3509,6 +3675,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rivulet 免費且開源。打賞有助於它持續發展。"
+          }
+        }
+      }
+    },
+    "Rivulet uses Trakt but is not endorsed or certified by Trakt." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rivulet utilise Trakt, mais n’est ni approuvé ni certifié par Trakt."
           }
         }
       }
@@ -3739,6 +3915,26 @@
     "Services" : {
       "shouldTranslate" : false
     },
+    "Sign In Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À reconnecter"
+          }
+        }
+      }
+    },
+    "Sign in again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnectez-vous."
+          }
+        }
+      }
+    },
     "Sign In With" : {
       "localizations" : {
         "fr" : {
@@ -3931,6 +4127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "標準"
+          }
+        }
+      }
+    },
+    "Stars" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étoiles"
           }
         }
       }
@@ -4187,6 +4393,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "謝謝"
+          }
+        }
+      }
+    },
+    "The code has expired. Try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code a expiré. Réessayez."
           }
         }
       }
@@ -4835,6 +5051,56 @@
         }
       }
     },
+    "The service answered with an error (%lld)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a répondu par une erreur (%lld)."
+          }
+        }
+      }
+    },
+    "The service can't be reached. Check your connection." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service est injoignable. Vérifiez votre connexion."
+          }
+        }
+      }
+    },
+    "The service doesn't know this client ID." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service ne connaît pas ce « client ID »."
+          }
+        }
+      }
+    },
+    "The service doesn't know this title." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service ne connaît pas ce titre."
+          }
+        }
+      }
+    },
+    "The sign-in was refused." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion a été refusée."
+          }
+        }
+      }
+    },
     "There are no seasons left to request." : {
       "localizations" : {
         "fr" : {
@@ -4911,6 +5177,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "吞吐量"
+          }
+        }
+      }
+    },
+    "Tracking" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi"
           }
         }
       }
@@ -5321,6 +5597,16 @@
         }
       }
     },
+    "Waiting for you to approve on %@…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de votre accord sur %@…"
+          }
+        }
+      }
+    },
     "Watch Live" : {
       "localizations" : {
         "de" : {
@@ -5408,6 +5694,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 已離開"
+          }
+        }
+      }
+    },
+    "What you watch, your stars and your likes go to every connected service." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous regardez, vos étoiles et vos « j’aime » vont vers chaque service connecté."
           }
         }
       }
@@ -6129,6 +6425,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : " "
+          }
+        }
+      }
+    },
+    "%@ has stars but no likes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a des étoiles, mais pas de « j’aime »."
           }
         }
       }

@@ -211,6 +211,15 @@ struct IOSAccountView: View {
                     Label("Seerr", systemImage: "tray.and.arrow.down")
                 }
             }
+            NavigationLink {
+                IOSTrackingView()
+            } label: {
+                LabeledContent {
+                    Text(verbatim: TrackingHub.shared.connected.map(\.name).formatted(.list(type: .and)))
+                } label: {
+                    Label("Tracking", systemImage: "star")
+                }
+            }
         }
     }
 
