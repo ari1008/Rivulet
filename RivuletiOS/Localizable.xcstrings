@@ -20971,6 +20971,46 @@
         }
       }
     },
+    "No Episodes Available" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Folgen verfügbar"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν υπάρχουν διαθέσιμα επεισόδια"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun épisode disponible"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет доступных серий"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有可播放的剧集"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有可播放的劇集"
+          }
+        }
+      }
+    },
     "No Favorites" : {
       "localizations" : {
         "de" : {
@@ -41130,6 +41170,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器"
+          }
+        }
+      }
+    },
+    "Your server lists this season’s episodes but has no files for them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Server führt die Folgen dieser Staffel auf, hat aber keine Dateien dafür."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο διακομιστής σου εμφανίζει τα επεισόδια αυτής της σεζόν, αλλά δεν έχει αρχεία για αυτά."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton serveur liste les épisodes de cette saison, mais n’a aucun fichier pour les lire."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер показывает серии этого сезона, но файлов для них нет."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器列出了本季的剧集，但没有对应的文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器列出了本季的劇集，但沒有對應的檔案。"
+          }
+        }
+      }
+    },
+    "Your server sent no episodes for this season." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Server hat für diese Staffel keine Folgen gesendet."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο διακομιστής σου δεν έστειλε επεισόδια για αυτή τη σεζόν."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton serveur n’a renvoyé aucun épisode pour cette saison."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер не прислал серий для этого сезона."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器未返回本季的任何剧集。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器未傳回本季的任何劇集。"
           }
         }
       }

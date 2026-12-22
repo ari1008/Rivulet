@@ -223,6 +223,83 @@ final class EmbyProviderTests: XCTestCase {
         let listing = try await provider.seasonListing(season, of: ref("1661"))
         XCTAssertTrue(listing.episodes.isEmpty)
         XCTAssertEqual(listing.elsewhere?.seasonNumber, 1)
+        XCTAssertFalse(listing.lacksFiles)
+    }
+
+    /// Hand-built. The show route has placeholders only; the folder's episode has a source.
+    func test_seasonListing_virtualEpisodeWithASource_isKept_unverified() async throws {
+        let (provider, season) = try await seasonOfPlaceholders()
+        server.respond(items, query: ["ParentId": season.ref.itemID], body: ##"{"Items":[{"Id":"9","Name":"Real","Type":"Episode","LocationType":"Virtual","MediaSources":[{"Id":"a","Container":"mkv"}]},{"Id":"10","Name":"Unaired","Type":"Episode","LocationType":"Virtual","PremiereDate":"2999-01-01T00:00:00.0000000Z","MediaSources":[{"Id":"b"}]}]}"##)
+        server.respond(items, body: #"{"Items":[]}"#)
+        let listing = try await provider.seasonListing(season, of: ref("1661"))
+        XCTAssertEqual(listing.episodes.map(\.ref.itemID), ["9"])
+    }
+
+    func test_seasonListing_onlyPlaceholders_saysThereAreNoFiles() async throws {
+        let (provider, season) = try await seasonOfPlaceholders()
+        server.respond(items, body: #"{"Items":[]}"#)
+        let listing = try await provider.seasonListing(season, of: ref("1661"))
+        XCTAssertTrue(listing.episodes.isEmpty)
+        XCTAssertNil(listing.elsewhere)
+        XCTAssertTrue(listing.lacksFiles)
+    }
+
+    /// Only the episode played once is a file yet; the folder still names the others.
+    func test_children_oneFileAmongVirtualOnes_keepsThemAll() async throws {
+        let (provider, season) = try await seasonOfPlaceholders(playedID: "1717")
+        server.respond(items, query: ["ParentId": season.ref.itemID, "IsMissing": "false"], body: virtualEpisodes(playedID: "1717"))
+        let episodes = try await provider.children(of: season.ref)
+        XCTAssertEqual(episodes.map(\.ref.itemID), ["1716", "1717", "1718"])
+    }
+
+    /// One episode found does not end the search: the show's other entry has the rest.
+    func test_seasonListing_oneEpisodeFound_stillFillsTheSeason() async throws {
+        let (provider, season) = try await seasonOfPlaceholders(playedID: "1717")
+        server.respond(items, query: ["IncludeItemTypes": "Series", "SearchTerm": "Abbott Elementary"],
+                       body: #"{"Items":[{"Id":"77","Name":"Abbott Elementary","Type":"Series"}]}"#)
+        server.respond(items, body: #"{"Items":[]}"#)
+        server.respond("/Shows/77/Episodes", body: EmbyBrowseFixtures.episodesAbbott
+            .replacingOccurrences(of: #""Id":"17"#, with: #""Id":"27"#))
+        let listing = try await provider.seasonListing(season, of: ref("1661"))
+        XCTAssertEqual(listing.episodes.map(\.ref.itemID), ["2716", "1717", "2718"], "the season's own episode 2 stays")
+    }
+
+    /// The season hangs off one series entry, its files off another of the same name.
+    func test_seasonListing_takesTheEpisodesOfTheShowsOtherEntry() async throws {
+        let (provider, season) = try await seasonOfPlaceholders()
+        server.respond(items, query: ["IncludeItemTypes": "Series", "SearchTerm": "Abbott Elementary"],
+                       body: #"{"Items":[{"Id":"1661","Name":"Abbott Elementary","Type":"Series"},{"Id":"77","Name":"Abbott Elementary","Type":"Series"},{"Id":"78","Name":"Abbott","Type":"Series"}]}"#)
+        server.respond(items, body: #"{"Items":[]}"#)
+        server.respond("/Shows/77/Episodes", body: EmbyBrowseFixtures.episodesAbbott)
+        let listing = try await provider.seasonListing(season, of: ref("1661"))
+        XCTAssertEqual(listing.episodes.map(\.ref.itemID), ["1716", "1717", "1718"])
+        XCTAssertFalse(paths().contains("/Shows/78/Episodes"), "another show")
+    }
+
+    func test_seasonListing_takesARecentEpisodeThatNamesTheShow() async throws {
+        let (provider, season) = try await seasonOfPlaceholders()
+        server.respond(items, query: ["SortBy": "DateCreated"], body: #"{"Items":[{"Id":"5","Name":"Pilot","Type":"Episode","SeriesName":"abbott elementary","SeriesId":"99","ParentIndexNumber":1,"IndexNumber":1},{"Id":"6","Name":"Other","Type":"Episode","SeriesName":"Dexter","ParentIndexNumber":1}]}"#)
+        server.respond(items, body: #"{"Items":[]}"#)
+        let listing = try await provider.seasonListing(season, of: ref("1661"))
+        XCTAssertEqual(listing.episodes.map(\.ref.itemID), ["5"])
+    }
+
+    private func virtualEpisodes(playedID: String?) -> String {
+        let all = EmbyBrowseFixtures.episodesAbbott
+            .replacingOccurrences(of: #""Type":"Episode""#, with: #""Type":"Episode","LocationType":"Virtual""#)
+        guard let playedID, let start = all.range(of: "\"Id\":\"\(playedID)\""),
+              let mark = all.range(of: #","LocationType":"Virtual""#, range: start.upperBound..<all.endIndex) else { return all }
+        return all.replacingCharacters(in: mark, with: "")
+    }
+
+    private func seasonOfPlaceholders(playedID: String? = nil) async throws -> (EmbyProvider, MediaItem) {
+        let provider = provider()
+        server.respond("/Shows/1661/Seasons", body: EmbyBrowseFixtures.seasonsAbbott)
+        server.respond("\(items)/1661", body: EmbyBrowseFixtures.seriesDetail)
+        server.respond("\(items)/1665", body: EmbyTestJSON.item(EmbyBrowseFixtures.seasonsAbbott))
+        server.respond("/Shows/1661/Episodes", body: virtualEpisodes(playedID: playedID))
+        let seasons = try await provider.children(of: ref("1661"))
+        return (provider, try XCTUnwrap(seasons.first { $0.ref.itemID == "1665" }))
     }
 
     func test_allEpisodes_putSeasonZeroLast() async throws {

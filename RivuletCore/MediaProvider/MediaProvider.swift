@@ -68,6 +68,10 @@ protocol MediaProvider: Sendable, Identifiable {
     /// All episodes flattened across all seasons of a show. For shows only.
     /// Plex: getAllLeaves. Jellyfin: /Shows/{id}/Episodes.
     func allEpisodes(of showRef: MediaItemRef) async throws -> [MediaItem]
+    /// Episodes of this show the server keeps under another entry of it; asked when a season comes back empty.
+    func strayEpisodes(of showRef: MediaItemRef) async -> [MediaItem]
+    /// The server lists episodes of this season it holds no file for.
+    func listsEpisodesWithoutFiles(of showRef: MediaItemRef, seasonNumber: Int?) async -> Bool
 
     // MARK: - Detail
     func fullDetail(for itemRef: MediaItemRef) async throws -> MediaItemDetail
@@ -355,6 +359,8 @@ extension MediaProvider {
     }
     func canRemoveFromContinueWatching(_ item: MediaItem) -> Bool { item.kind != .episode }
     func canDownloadMedia() async -> Bool { false }
+    func strayEpisodes(of showRef: MediaItemRef) async -> [MediaItem] { [] }
+    func listsEpisodesWithoutFiles(of showRef: MediaItemRef, seasonNumber: Int?) async -> Bool { false }
     func downloadSource(for itemRef: MediaItemRef, sourceID: String?) async throws -> DownloadSource {
         throw MediaProviderError.backendSpecific(underlying: "downloads not supported")
     }

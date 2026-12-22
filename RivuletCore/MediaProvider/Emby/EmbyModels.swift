@@ -192,6 +192,14 @@ nonisolated struct EmbyItem: Decodable, Sendable {
     let height: Int?
     let path: String?
 
+    /// A source the server has probed: a placeholder's, when it has one, names no container and no streams.
+    var hasMediaFile: Bool {
+        (mediaSources ?? []).contains { $0.container?.isEmpty == false || $0.mediaStreams?.isEmpty == false }
+    }
+
+    /// Not dated in the future.
+    var hasAired: Bool { EmbyJSON.date(premiereDate).map { $0 <= Date() } ?? true }
+
     /// Provider ids come with mixed key case on one server (`Imdb` on a movie, `IMDB` on a series).
     func providerID(_ name: String) -> String? {
         providerIds?.first { $0.key.caseInsensitiveCompare(name) == .orderedSame && !$0.value.isEmpty }?.value
