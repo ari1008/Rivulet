@@ -52,6 +52,18 @@ final class ChannelNameTests: XCTestCase {
         XCTAssertEqual(ChannelName("M6 | HD").station, "m6")
     }
 
+    func test_aThemeInPlaceOfTheCountryTakesTheFoldersCountry() {
+        XCTAssertEqual(ChannelName.resolvingLabel("ENF| GULLI HD", folder: "FR| ENFANTS HD"), "fr| GULLI HD")
+        XCTAssertEqual(ChannelName.resolvingLabel("PRIME| 13EME RUE", folder: "FR| PRIME ᴿᴬᵂ"), "fr| 13EME RUE")
+        // Another country's channel in a French folder stays its own, and a folder without a country tells nothing.
+        XCTAssertEqual(ChannelName.resolvingLabel("AF| CANAL+ SPORT", folder: "FR| SPORT"), "AF| CANAL+ SPORT")
+        XCTAssertEqual(ChannelName.resolvingLabel("SP| GOLF+", folder: "Golf"), "SP| GOLF+")
+    }
+
+    func test_lowQualityIsNotPartOfTheStation() {
+        XCTAssertEqual(ChannelName("FR| M6 LQ").station, "m6")
+    }
+
     func test_countryOfAGuideId() {
         XCTAssertEqual(ChannelName.country(ofGuideId: "TF1.fr"), "fr")
         XCTAssertEqual(ChannelName.country(ofGuideId: "Sky.uk"), "gb")
