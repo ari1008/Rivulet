@@ -103,6 +103,8 @@ class SideListPageViewController: UIViewController {
                 layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height)), subitems: [item])
             line.interItemSpacing = .fixed(Metrics.gap)
             let layout = NSCollectionLayoutSection(group: line)
+            // The margins are `Metrics`' own: the screen's safe area would add its own to them.
+            layout.contentInsetsReference = .none
             layout.interGroupSpacing = Metrics.gap
             layout.contentInsets = .init(top: Metrics.growth, leading: Metrics.growth, bottom: Metrics.gap, trailing: Metrics.growth)
             if hasHeaders(section) {
@@ -126,6 +128,9 @@ class SideListPageViewController: UIViewController {
         grid.contentInsetAdjustmentBehavior = .never
         grid.contentInset.bottom = 60
         grid.addGestureRecognizer(TileLongPress.makeRecognizer(target: self, action: #selector(gridHeld)))
+        let play = UITapGestureRecognizer(target: self, action: #selector(playPausePressed))
+        play.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
+        grid.addGestureRecognizer(play)
 
         messageLabel.font = .systemFont(ofSize: 30, weight: .medium)
         messageLabel.textColor = UIColor.white.withAlphaComponent(0.6)
@@ -179,6 +184,7 @@ class SideListPageViewController: UIViewController {
         list.backgroundColor = .clear
         list.delegate = self
         list.contentInsetAdjustmentBehavior = .never
+        list.sectionHeaderTopPadding = 0
         list.rowHeight = SideListCell.height
         list.register(SideListCell.self, forCellReuseIdentifier: SideListCell.reuseID)
         rows = UITableViewDiffableDataSource(tableView: list) { [weak self] table, indexPath, id in
@@ -250,7 +256,13 @@ class SideListPageViewController: UIViewController {
         DispatchQueue.main.async { [weak self] in self?.moveFocus(toGrid: true) }
     }
 
-    // MARK: Hold
+    // MARK: Play/Pause and hold
+
+    /// Play/Pause on a cell does what Select does, as on a tvOS poster.
+    @objc private func playPausePressed() {
+        guard let indexPath = TileLongPress.focusedCell(in: grid) else { return }
+        grid.delegate?.collectionView?(grid, didSelectItemAt: indexPath)
+    }
 
     /// A held Select on the cell at `indexPath`.
     func gridItemHeld(at indexPath: IndexPath, frame: CGRect?) {}
@@ -325,7 +337,7 @@ private final class SideListCell: UITableViewCell {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        backgroundColor = .clear
+        backgroundConfiguration = .clear()
         focusStyle = .custom
         selectionStyle = .none
         plate.layer.cornerRadius = 16
@@ -345,8 +357,8 @@ private final class SideListCell: UITableViewCell {
         contentView.addSubview(plate)
         [plate, stack].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
         NSLayoutConstraint.activate([
-            plate.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 3),
-            plate.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -3),
+            plate.topAnchor.constraint(equalTo: contentView.topAnchor),
+            plate.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             plate.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             plate.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
             stack.leadingAnchor.constraint(equalTo: plate.leadingAnchor, constant: 20),

@@ -195,6 +195,7 @@ final class LiveChannelsViewController: SideListPageViewController {
 
 extension LiveChannelsViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: false)
         if let station = station(at: indexPath) { play(station.channel) }
     }
 }
