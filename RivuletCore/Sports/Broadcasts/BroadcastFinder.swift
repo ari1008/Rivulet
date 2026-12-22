@@ -44,6 +44,14 @@ nonisolated struct Broadcast: Hashable, Identifiable, Sendable {
     var id: String { channel.id }
 }
 
+extension [Broadcast] {
+    /// Without the programmes that are over. All of them when none is left: a match can outlast its listing.
+    nonisolated func worthWatching(at now: Date) -> [Broadcast] {
+        let left = filter { $0.program.endTime > now }
+        return left.isEmpty ? self : left
+    }
+}
+
 /// Finds which channels show an event, from the titles and descriptions in the TV guide.
 nonisolated struct BroadcastFinder: Sendable {
     private struct Airing: Sendable {

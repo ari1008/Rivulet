@@ -99,6 +99,15 @@ final class BroadcastFinderTests: XCTestCase {
         XCTAssertEqual(shown, 1)
     }
 
+    func test_aProgrammeThatIsOverGivesWayToOnesStillOn() {
+        let event = match("nba", "Cavaliers", "Knicks")
+        let over = finder(["Early": "NBA: Cavaliers v Knicks"], at: kickOff.addingTimeInterval(-3600)).broadcasts(of: [event])[event.id] ?? []
+        let on = finder(["Late": "NBA: Cavaliers v Knicks"], at: kickOff).broadcasts(of: [event])[event.id] ?? []
+        let now = kickOff.addingTimeInterval(5400)
+        XCTAssertEqual((over + on).worthWatching(at: now).map(\.channel.name), ["Late"])
+        XCTAssertEqual(over.worthWatching(at: now).map(\.channel.name), ["Early"], "a match can outlast its listing")
+    }
+
     // MARK: Helpers
 
     private func match(_ competition: String, _ home: String, _ away: String) -> SportEvent {

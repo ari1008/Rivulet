@@ -80,6 +80,8 @@ final class SportsFeedTests: XCTestCase {
         let playing = #"{"displayClock": "8:01", "period": 2, "type": {"name": "STATUS_IN_PROGRESS", "state": "in", "shortDetail": "8:01 - 2nd"}}"#
         XCTAssertEqual(try clock(playing, "nba"), "Q2 8:01")
         XCTAssertEqual(try clock(playing, "ncaa-basketball"), "H2 8:01")
+        let breakTime = #"{"displayClock": "0.0", "period": 3, "type": {"name": "STATUS_END_PERIOD", "state": "in", "shortDetail": "End of 3rd"}}"#
+        XCTAssertEqual(try clock(breakTime, "nba"), "End of Q3")
         let football = #"{"displayClock": "63'", "period": 2, "type": {"name": "STATUS_SECOND_HALF", "state": "in", "shortDetail": "63'"}}"#
         XCTAssertEqual(try clock(football, "ligue-1"), "63'")
     }
