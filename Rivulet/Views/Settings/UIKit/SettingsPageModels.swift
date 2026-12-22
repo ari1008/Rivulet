@@ -205,6 +205,7 @@ enum SettingsContent {
         case .emby:        return emby
         case .embyAddUser: return embyAddUser
         case .embyRemoveUser: return embyRemoveUser
+        case .embyConnect: return embyConnect
         case .jellyfinAddUser: return jellyfinAddUser
         case .jellyfinRemoveUser: return jellyfinRemoveUser
         case .libraries:   return libraries

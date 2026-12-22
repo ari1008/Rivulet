@@ -6,7 +6,8 @@
 //  Rivulet
 //
 //  Settings > Servers > Emby Server. Signed out: the Jellyfin page's form
-//  (shared draft and failure popup) without Quick Connect, which Emby lacks.
+//  (shared draft and failure popup) without Quick Connect, which Emby lacks,
+//  and Emby Connect on a page of its own (EmbyConnectSettingsContent.swift).
 //  Signed in: the server, the user, Refresh and Sign Out.
 //
 
@@ -60,7 +61,7 @@ extension SettingsContent {
         }
 
         guard let draft = addSourceDraft else { return [] }
-        return embySteps(draft).map(\.row) + [
+        return [embyConnectRow] + embySteps(draft).map(\.row) + [
             SettingsRowItem(id: "embySignIn",
                             title: draft.status == .checking ? "Signing In…" : "Sign In",
                             kind: .action(destructive: false, handler: { vc in
