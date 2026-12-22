@@ -253,7 +253,8 @@ actor IPTVProvider: LiveTVProvider {
             let occurrence = occurrences[parsed.channelKey, default: 0]
             occurrences[parsed.channelKey] = occurrence + 1
             let channel = parsed.toUnifiedChannel(sourceType: sourceType, sourceId: sourceId, occurrence: occurrence)
-            candidates[channel.id] = [parsed.tvgId, parsed.tvgName, parsed.name].compactMap { $0 }
+            candidates[channel.id] = [parsed.tvgId, parsed.tvgName, parsed.name].compactMap(\.self)
+                .map { ChannelName.resolvingLabel($0, folder: channel.groupTitle) }
             return channel
         }
 
