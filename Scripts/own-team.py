@@ -50,7 +50,9 @@ def project(text):
 
 
 def shared_ids(text):
-    return text.replace(CONTAINER, f"iCloud.{args.bundle_id}").replace(GROUP, f"group.{args.bundle_id}")
+    text = text.replace(CONTAINER, f"iCloud.{args.bundle_id}").replace(GROUP, f"group.{args.bundle_id}")
+    # iOS refuses a continued background task (downloads, recordings) whose name doesn't start with the app's id.
+    return re.sub(re.escape(APP_ID) + r"(\.[a-z]+\.activity)", args.bundle_id + r"\1", text)
 
 
 def without_carplay(text):
