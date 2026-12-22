@@ -7,6 +7,8 @@ import Foundation
 nonisolated enum SyncCatalog {
     /// Device-local: this device's switch, and what the mirror last agreed with the cloud.
     static let enabledKey = "iCloudSyncEnabled"
+    /// Device-local too: whether sign-ins and Live TV sources go along. On until turned off.
+    static let accountsKey = "iCloudSyncAccounts"
     static let stateKey = "iCloudSyncState"
     static let accountStateKey = "iCloudAccountState"
     static let accountPrintKey = "iCloudAccountPrint"
@@ -47,6 +49,9 @@ nonisolated enum SyncCatalog {
         // Live TV (not recents, viewings or event slots: device habit)
         "liveTVLayout", "combineLiveTVSources", "liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds",
         "liveTVHiddenPlexServers", "liveTVHideJellyfin", "liveTVHideEmby",
+        ChannelListStore.storageKey,
+        // Followed teams and competitions
+        SportFollowStore.storageKey,
         // Servers the user turned off, by machine id
         "plexDisabledServers",
         // Photos
@@ -101,12 +106,26 @@ nonisolated enum SyncCatalog {
 
     /// The local value as the cloud may see it.
     static func outgoing(_ key: String, _ value: Any) -> Any {
+        if key == ChannelListStore.storageKey {
+            return SyncMerge.decode(ChannelListStore.Saved.self, value)
+                .flatMap { SyncMerge.encode($0.keeping(isSyncableChannelId)) } ?? value
+        }
         guard channelListKeys.contains(key), let ids = value as? [String] else { return value }
         return ids.filter(isSyncableChannelId)
     }
 
     /// What this device keeps after taking the cloud's value: the cloud's ids, then the local ones that stay home.
     static func incoming(_ key: String, cloud: Any?, local: Any?) -> Any? {
+        if key == ChannelListStore.storageKey {
+            guard let shared = SyncMerge.decode(ChannelListStore.Saved.self, cloud)?.keeping(isSyncableChannelId) else { return cloud }
+            let local = SyncMerge.decode(ChannelListStore.Saved.self, local) ?? .init()
+            // A list the cloud no longer has was deleted elsewhere: its home channels go with it.
+            let known = Set(shared.lists.map(\.id))
+            var home = local.keeping { !isSyncableChannelId($0) }
+            home.lists.removeAll { !known.contains($0.id) }
+            home.pins.removeAll { if case .list = $0 { true } else { false } }
+            return SyncMerge.encode(shared.joined(with: home))
+        }
         guard channelListKeys.contains(key) else { return cloud }
         let shared = (cloud as? [String] ?? []).filter(isSyncableChannelId)
         let home = (local as? [String] ?? []).filter { !isSyncableChannelId($0) }

@@ -8945,6 +8945,40 @@
         }
       }
     },
+    "Include Sign-Ins" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldungen einschließen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclure les connexions"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включая входы"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包括登录信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包括登入資訊"
+          }
+        }
+      }
+    },
     "Instant" : {
       "localizations" : {
         "de" : {
@@ -9571,6 +9605,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器正在轉換"
+          }
+        }
+      }
+    },
+    "Shares your sign-ins and Live TV sources, passwords included, encrypted in iCloud, so you enter them once. Off: sign in on each device. Settings, favorites, channel lists and teams still sync." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilt Anmeldungen und Live-TV-Quellen samt Passwörtern verschlüsselt über iCloud. Aus: auf jedem Gerät anmelden. Einstellungen, Favoriten, Listen und Teams bleiben synchron."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partage vos connexions et sources TV, mots de passe compris, chiffrés dans iCloud. Désactivé : connectez-vous sur chaque appareil. Réglages, favoris, listes et équipes restent synchronisés."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Передаёт входы и источники ТВ с паролями через iCloud в зашифрованном виде. Выкл.: входите на каждом устройстве. Настройки, избранное и списки синхронизируются."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 iCloud 加密共享登录信息和电视直播源（包括密码），只需输入一次。关闭后需在每台设备上登录。设置、收藏、频道列表和球队仍会同步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過 iCloud 加密共享登入資訊和電視直播來源（包括密碼），只需輸入一次。關閉後需在每部裝置上登入。設定、喜好項目、頻道列表和球隊仍會同步。"
           }
         }
       }

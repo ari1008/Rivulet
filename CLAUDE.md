@@ -1084,17 +1084,23 @@ owner steps (developer portal, CloudKit schema deploy, profiles) are in
   `PreferenceMirror` reconciles them with `UserDefaults`, which stays the source of
   truth. A new setting does not sync until it is listed. **Never put a secret in KVS**:
   it is unencrypted on disk, and a key that can embed access (a list source URL) stays out.
+- **When two devices both changed a value, the cloud's wins, except for what `SyncMerge` joins**
+  (favorite channels, channel lists, followed teams). A new collection the viewer builds by hand
+  conforms to `SyncMergeable` and is encoded with `SyncMerge.encode`: unsorted JSON never settles.
 - **Credentials ride one CloudKit record, encrypted with `encryptedValues`.**
   `AccountVault` holds the record, `AccountSyncCoordinator` runs a cycle, and the
-  kinds (`SyncedAccountKind`: Plex, Live TV, Jellyfin, Emby) live in RivuletCore beside
+  kinds (`SyncedAccountKind`: Plex, Live TV, backup guides, Jellyfin, Emby) live in RivuletCore beside
   their sessions. A new account type is one kind registered in `CloudSync.accountKinds`,
   not a per-app hook. Adoption verifies the token with one authenticated call first.
 - **Sign-out asks "this device only" or "all devices" when the account is shared**
   (`CloudSync.isSynced(accountID:)`); a token that was ever shared is revoked only
   by "all devices". A tombstone makes the other devices sign out without revoking.
 - **One per-device switch, `iCloudSyncEnabled`, off by default**, never itself synced.
+  `iCloudSyncAccounts` (on by default) leaves sign-ins and Live TV sources out of it.
   Order at launch: the Live TV store (it re-keys old M3U ids) and the provider registry
   populate first, then `CloudSync.shared.start()`.
+- **A build signed by another team needs its own ids**: `Scripts/own-team.py` swaps the team,
+  bundle ids, container and app group. Never commit its result.
 - **Adoption reaches the UI through the existing paths**: Plex through
   `PlexAuthManager.onAuthenticated`/`onSignedOut`, Jellyfin and Emby through the
   registry's `populateFromCurrentAuth` (iOS follows `onSecondaryProvidersChanged`).

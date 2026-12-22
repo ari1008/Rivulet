@@ -16,7 +16,7 @@ final class CloudSync: ObservableObject {
     /// Set by the host at launch, before `start()`: stores that cache a synced key reload here.
     static var onPreferencesApplied: ((Set<String>) -> Void)?
     /// Every account type the vault carries; both apps sign all of them in.
-    static var accountKinds: [SyncedAccountKind] { [.plex, .liveTV, .jellyfin, .emby] }
+    static var accountKinds: [SyncedAccountKind] { [.plex, .liveTV, .guide, .jellyfin, .emby] }
     /// Accounts or sources were signed in or out here because another device changed them.
     static var onAccountsChanged: (() -> Void)?
 
@@ -58,6 +58,16 @@ final class CloudSync: ObservableObject {
         enabled ? activate() : deactivate()
     }
 
+    /// Whether sign-ins and Live TV sources go along with the preferences.
+    var sharesAccounts: Bool { defaults.object(forKey: SyncCatalog.accountsKey) as? Bool ?? true }
+
+    /// Off leaves what iCloud already holds for the other devices; this one stops reading and writing it.
+    func setSharesAccounts(_ shares: Bool) {
+        objectWillChange.send()
+        defaults.set(shares, forKey: SyncCatalog.accountsKey)
+        if shares { refreshAccountSoon() } else { accountDebounce?.cancel() }
+    }
+
     /// Call once at launch, after the host has set its hooks.
     func start() {
         guard !started else { return }
@@ -83,7 +93,7 @@ final class CloudSync: ObservableObject {
 
     /// Whether this account or source is shared with the other devices now. Sign-out asks only then.
     func isSynced(accountID: String) -> Bool {
-        SyncAvailability.isSynced(enabled: isEnabled, status: status,
+        SyncAvailability.isSynced(enabled: isEnabled && sharesAccounts, status: status,
                                   suppressed: coordinator.isSuppressed(accountID),
                                   blocked: blockedAccountIDs.contains(accountID))
     }
@@ -185,6 +195,8 @@ final class CloudSync: ObservableObject {
                 guard !Task.isCancelled else { return }
                 LiveTVDataStore.shared.syncedPreferencesChanged(applied)
                 PlexExtraServers.shared.syncedPreferencesChanged(applied)
+                if applied.contains(ChannelListStore.storageKey) { ChannelListStore.shared.reload() }
+                if applied.contains(SportFollowStore.storageKey) { SportFollowStore.shared.reload() }
                 if applied.contains(JellyfinLiveTVProvider.hiddenKey) {
                     _ = JellyfinLiveTVProvider.setHidden(defaults.bool(forKey: JellyfinLiveTVProvider.hiddenKey))
                 }
@@ -207,7 +219,7 @@ final class CloudSync: ObservableObject {
     }
 
     private func scheduleAccountSync(after delay: Duration = .seconds(3)) {
-        guard isEnabled, status == .on, identityKnown else { accountsReady = true; return }
+        guard isEnabled, sharesAccounts, status == .on, identityKnown else { accountsReady = true; return }
         accountDebounce?.cancel()
         accountDebounce = Task { [weak self] in
             if delay > .zero { try? await Task.sleep(for: delay) }
@@ -217,12 +229,12 @@ final class CloudSync: ObservableObject {
     }
 
     private func runAccountSync() async {
-        guard isEnabled, status == .on, identityKnown else { accountsReady = true; return }
+        guard isEnabled, sharesAccounts, status == .on, identityKnown else { accountsReady = true; return }
         if accountsRunning { accountsAgain = true; return }
         accountsRunning = true
         do {
             let check = accountCheck
-            if try await coordinator.sync(isCurrent: { self.identityKnown && self.accountCheck == check }) {
+            if try await coordinator.sync(isCurrent: { self.identityKnown && self.sharesAccounts && self.accountCheck == check }) {
                 Self.onAccountsChanged?()
             }
         } catch let error as VaultError {

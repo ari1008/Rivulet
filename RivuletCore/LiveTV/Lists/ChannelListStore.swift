@@ -24,14 +24,33 @@ final class ChannelListStore: ObservableObject {
     static let shared = ChannelListStore()
     nonisolated static let storageKey = "liveTVChannelLists"
 
-    private nonisolated struct Saved: Codable {
+    nonisolated struct Saved: SyncMergeable {
         var lists: [ChannelList] = []
         var pins: [PinnedCollection] = []
+
+        func joined(with other: Self) -> Self {
+            let theirs = Dictionary(other.lists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let shared = lists.map { list in
+                var list = list
+                list.channelIds = SyncMerge.union(list.channelIds, theirs[list.id]?.channelIds ?? [])
+                return list
+            }
+            let known = Set(lists.map(\.id))
+            return Saved(lists: shared + other.lists.filter { !known.contains($0.id) }, pins: SyncMerge.union(pins, other.pins))
+        }
+
+        /// Only the channels and pinned folders `isIncluded` accepts, by channel or source id.
+        func keeping(_ isIncluded: (String) -> Bool) -> Self {
+            let kept = lists.map { ChannelList(id: $0.id, name: $0.name, channelIds: $0.channelIds.filter(isIncluded)) }
+            return Saved(lists: kept, pins: pins.filter {
+                if case .folder(let folder) = $0 { isIncluded(folder.sourceId) } else { true }
+            })
+        }
     }
 
     @Published private var saved: Saved {
         didSet {
-            guard let data = try? JSONEncoder().encode(saved) else { return }
+            guard let data = SyncMerge.encode(saved) else { return }
             defaults.set(data, forKey: Self.storageKey)
         }
     }
@@ -43,8 +62,15 @@ final class ChannelListStore: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        saved = defaults.data(forKey: Self.storageKey).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
+        saved = Self.load(defaults)
     }
+
+    private static func load(_ defaults: UserDefaults) -> Saved {
+        SyncMerge.decode(Saved.self, defaults.data(forKey: storageKey)) ?? Saved()
+    }
+
+    /// iCloud changed the lists under us.
+    func reload() { saved = Self.load(defaults) }
 
     // MARK: Lists
 

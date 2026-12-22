@@ -1274,15 +1274,18 @@ class LiveTVDataStore: ObservableObject {
     /// Adds or removes a backup guide, then reloads the guide with it.
     func addBackupGuide(_ guide: BackupGuide) async {
         BackupGuideList.shared.add(guide)
+        CloudSync.shared.accountsChanged()
         await reloadBackupGuides()
     }
 
     func removeBackupGuide(_ guide: BackupGuide) async {
+        // Like a favorite, not a sign-in: removed here means removed on every device.
+        CloudSync.shared.signedOut(accountID: BackupGuideList.syncID(for: guide), identity: nil, scope: .everywhere)
         BackupGuideList.shared.remove(guide)
         await reloadBackupGuides()
     }
 
-    private func reloadBackupGuides() async {
+    func reloadBackupGuides() async {
         await BackupGuideReader.shared.discardCache()
         await loadEPG(startDate: Date(), hours: Self.refreshWindowHours, force: true)
     }

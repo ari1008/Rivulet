@@ -11,14 +11,18 @@ final class SportFollowStore: ObservableObject {
     static let shared = SportFollowStore()
     nonisolated static let storageKey = "sportFollows"
 
-    private nonisolated struct Saved: Codable {
+    nonisolated struct Saved: SyncMergeable {
         var teams: [SportTeam] = []
         var competitions: [String] = []
+
+        func joined(with other: Self) -> Self {
+            Saved(teams: SyncMerge.union(teams, other.teams), competitions: SyncMerge.union(competitions, other.competitions))
+        }
     }
 
     @Published private var saved: Saved {
         didSet {
-            guard let data = try? JSONEncoder().encode(saved) else { return }
+            guard let data = SyncMerge.encode(saved) else { return }
             defaults.set(data, forKey: Self.storageKey)
         }
     }
@@ -30,8 +34,15 @@ final class SportFollowStore: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        saved = defaults.data(forKey: Self.storageKey).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
+        saved = Self.load(defaults)
     }
+
+    private static func load(_ defaults: UserDefaults) -> Saved {
+        SyncMerge.decode(Saved.self, defaults.data(forKey: storageKey)) ?? Saved()
+    }
+
+    /// iCloud changed the follows under us.
+    func reload() { saved = Self.load(defaults) }
 
     func follows(_ team: SportTeam) -> Bool { saved.teams.contains(team) }
     func follows(_ competition: Competition) -> Bool { saved.competitions.contains(competition.id) }

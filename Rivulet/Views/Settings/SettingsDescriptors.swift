@@ -360,6 +360,10 @@ enum SettingsDescriptorStore {
             icon: "icloud",
             description: "Keeps your settings, servers and Live TV sources the same on every Apple TV, iPhone, iPad and Mac on your Apple Account. Sign-ins are encrypted in iCloud. Watch progress stays with your servers."
         ),
+        "iCloudSyncAccounts": SettingDescriptor(
+            icon: "key.icloud",
+            description: "Shares your sign-ins and Live TV sources, passwords included, encrypted in iCloud, so you enter them once. Off: sign in on each device. Settings, favorites, channel lists and teams still sync."
+        ),
         "forceRefresh": SettingDescriptor(
             icon: "arrow.clockwise",
             description: "Reloads your libraries from all your servers. Cached images are kept."

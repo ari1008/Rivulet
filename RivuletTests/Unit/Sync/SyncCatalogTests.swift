@@ -62,8 +62,9 @@ final class SyncCatalogTests: XCTestCase {
             "picturePosition", "pictureNudgeTop", "pictureNudgeBottom",
             "recentSearchItems", "iosRecentSearches", "lastSeenBuild", "setupComplete",
             "liveTVRecentChannelIds", "liveTVViewings", "liveTVEventSlotChannelIds",
+            "liveTVDeviceRecordings", "sportBroadcastLog", "releaseWatch",
             // The switch itself and its bookkeeping.
-            SyncCatalog.enabledKey, SyncCatalog.stateKey, SyncCatalog.accountStateKey, SyncCatalog.accountPrintKey, SyncCatalog.heldKey,
+            SyncCatalog.enabledKey, SyncCatalog.accountsKey, SyncCatalog.stateKey, SyncCatalog.accountStateKey, SyncCatalog.accountPrintKey, SyncCatalog.heldKey,
         ]
         for key in never { XCTAssertFalse(SyncCatalog.isSynced(key), key) }
     }
