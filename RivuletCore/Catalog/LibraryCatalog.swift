@@ -53,6 +53,7 @@ final class LibraryCatalog: ObservableObject {
     private let files: CatalogFiles
     /// Nil when the app cannot ask where titles stream.
     let guide: StreamingGuide?
+    private var keyObserver: AnyCancellable?
     private var catalogs: [String: Loaded] = [:]
     private var syncing: Task<Void, Never>?
     /// What `syncing` was started for.
@@ -83,6 +84,12 @@ final class LibraryCatalog: ObservableObject {
         self.guide = guide
         self.retryDelay = retryDelay
         self.checkpointInterval = checkpointInterval
+        keyObserver = NotificationCenter.default.publisher(for: .tmdbKeyChanged)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.titlesChanged()
+                self?.updateStreaming()
+            }
     }
 
     private func titlesChanged() {

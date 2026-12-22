@@ -56,6 +56,9 @@ struct IOSDiscoverView: View {
         .task {
             if discover.rows.isEmpty { await discover.load() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .tmdbKeyChanged)) { _ in
+            Task { await discover.load() }
+        }
         // Once per load and server list: coming back from a title keeps the answers.
         .task(id: ownershipKey) {
             let key = ownershipKey

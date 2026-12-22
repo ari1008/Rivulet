@@ -244,6 +244,15 @@ struct IOSAccountView: View {
                 }
             }
             NavigationLink {
+                IOSTMDBView()
+            } label: {
+                LabeledContent {
+                    if TMDBAccount.shared.hasKey { Text("Connected") }
+                } label: {
+                    Label { Text(verbatim: "TMDB") } icon: { Image(systemName: "film") }
+                }
+            }
+            NavigationLink {
                 IOSTrackingView()
             } label: {
                 LabeledContent {

@@ -7,7 +7,7 @@
 //
 //  The one way to reach TMDB. Callers name a proxy path ("tmdb/details/603",
 //  `type=movie`) and get the proxy's JSON back: from the App-Attested proxy, or,
-//  in a self-build with its own key (`TMDBCredential.bundled`), from TMDB's v3 API,
+//  with a key typed in the settings or built in (`TMDBCredential.current`), from TMDB's v3 API,
 //  reshaped to match (`TMDBDirectAPI`). Each caller keeps its own session.
 //
 
@@ -15,6 +15,15 @@ import Foundation
 import Synchronization
 
 nonisolated enum TMDBTransport {
+    /// A session for TMDB, with no URL cache: an API key rides the query, and the cache would write it to disk.
+    static func makeSession(requestTimeout: TimeInterval = 15, resourceTimeout: TimeInterval = 30) -> URLSession {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = requestTimeout
+        config.timeoutIntervalForResource = resourceTimeout
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }
+
     /// The JSON for a proxy `path`; throws on a non-2xx answer. A `baseURL` other than
     /// the proxy (tests) always goes to that base, key or not.
     static func data(
@@ -22,7 +31,7 @@ nonisolated enum TMDBTransport {
         query: [URLQueryItem],
         session: URLSession,
         baseURL: URL = TMDBConfig.proxyBaseURL,
-        credential: TMDBCredential? = TMDBCredential.bundled
+        credential: TMDBCredential? = TMDBCredential.current
     ) async throws -> Data {
         guard baseURL == TMDBConfig.proxyBaseURL, let credential else {
             let request = try proxyRequest(path, query: query, baseURL: baseURL)
@@ -34,9 +43,15 @@ nonisolated enum TMDBTransport {
               let request = credential.request(route.path, query: route.query) else {
             throw URLError(.unsupportedURL)
         }
-        let (data, response) = try await session.data(for: request)
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            // The error as thrown names the URL, and the key with it.
+            throw URLError(error.code)
+        }
         if (response as? HTTPURLResponse)?.statusCode == 401, refusalLogged.exchange(true, ordering: .relaxed) == false {
-            DiagLog.error(.network, "TMDB refused the built-in key")
+            DiagLog.error(.network, "TMDB refused the key")
         }
         let body = try succeeded(data, response)
         return route.foldsDetails ? TMDBDirectAPI.foldDetails(body) : body

@@ -48,34 +48,42 @@ final class StreamingGuide {
 
     private let file: URL
     private let fetch: Fetch
+    /// False while the app has no TMDB key: nothing is asked, and nothing already known shows.
+    private let available: () -> Bool
     private var answers: [String: Answer]?
     private var updating: Task<Void, Never>?
 
-    init(file: URL, fetch: @escaping Fetch) {
+    init(file: URL, available: @escaping () -> Bool = { true }, fetch: @escaping Fetch) {
         self.file = file
+        self.available = available
         self.fetch = fetch
     }
 
-    /// The guide for the device's region, in a build with its own TMDB key. Nil in any other: the
-    /// App Store's proxy does not serve this route.
-    static func bundled() -> StreamingGuide? {
-        guard TMDBCredential.bundled != nil, let region = Locale.current.region?.identifier else { return nil }
-        return StreamingGuide(file: .cachesDirectory.appending(path: "StreamingGuide-\(region).json")) { title in
+    var isAvailable: Bool { available() }
+
+    /// The guide for the device's region, available with a TMDB key, typed or built in: the App
+    /// Store's proxy does not serve this route.
+    static func local() -> StreamingGuide? {
+        guard let region = Locale.current.region?.identifier else { return nil }
+        let session = TMDBTransport.makeSession()
+        return StreamingGuide(file: .cachesDirectory.appending(path: "StreamingGuide-\(region).json"),
+                              available: { TMDBCredential.current != nil }) { title in
             let data = try await TMDBTransport.data("tmdb/watch_providers/\(title.id)",
-                                                    query: [URLQueryItem(name: "type", value: title.type.rawValue)], session: .shared)
+                                                    query: [URLQueryItem(name: "type", value: title.type.rawValue)], session: session)
             return try platforms(in: data, region: region)
         }
     }
 
     /// The services each known title streams on, by `Title.key`; an empty set streams nowhere.
     func platforms() async -> [String: Set<StreamingPlatform>] {
-        await load().mapValues(\.platforms)
+        guard isAvailable else { return [:] }
+        return await load().mapValues(\.platforms)
     }
 
     /// Asks for the titles not known yet, then the old ones, in the order given. `onChange` runs as answers land. One
     /// update runs at a time: a call during another is dropped.
     func update(_ titles: [Title], onChange: @escaping () -> Void) {
-        guard updating == nil else { return }
+        guard isAvailable, updating == nil else { return }
         updating = Task {
             await fetchMissing(titles, onChange: onChange)
             updating = nil

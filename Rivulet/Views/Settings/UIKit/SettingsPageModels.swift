@@ -204,6 +204,7 @@ enum SettingsContent {
         case .jellyfin:    return jellyfin
         case .emby:        return emby
         case .seerr:       return seerr
+        case .tmdb:        return tmdb
         case .embyAddUser: return embyAddUser
         case .embyRemoveUser: return embyRemoveUser
         case .embyConnect: return embyConnect
@@ -882,7 +883,10 @@ enum SettingsContent {
                 id: "seerrServer", title: "Seerr",
                 kind: .navigationAction(.seerr,
                                         value: { SeerrSession.shared.account?.serverName ?? "" },
-                                        prepare: { addSourceDraft = AddSourceDraft() }))
+                                        prepare: { addSourceDraft = AddSourceDraft() })),
+            SettingsRowItem(
+                id: "tmdbServer", title: "TMDB",
+                kind: .navigationAction(.tmdb, value: { tmdbStatus }, prepare: { addSourceDraft = AddSourceDraft() }))
         ] + iCloudRows
     }
 

@@ -19,6 +19,7 @@ struct RivuletApp: App {
     init() {
         AppleTVUsers.install()
         HostPlatform.installUIKit()
+        _ = TMDBAccount.shared
         AudioRouteCache.start()
         AetherPlayer.discardsKeptCacheInBackground()
         MusicHost.installTV()

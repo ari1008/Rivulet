@@ -10,7 +10,7 @@ import Foundation
 final class DeviceCatalog {
     static let shared = DeviceCatalog()
 
-    let catalog = LibraryCatalog(guide: .bundled())
+    let catalog = LibraryCatalog(guide: .local())
     private var observer: AnyCancellable?
 
     private init() {}

@@ -483,6 +483,26 @@ enum SettingsDescriptorStore {
             icon: "rectangle.portrait.and.arrow.right",
             description: "Sign out of this Seerr server and remove its saved credentials."
         ),
+        "tmdbServer": SettingDescriptor(
+            icon: "film",
+            description: "Your own TMDB key, for Discover and the collections by streaming service."
+        ),
+        "tmdbStatus": SettingDescriptor(
+            icon: "checkmark.circle",
+            description: "Discover and the collections by streaming service use your key."
+        ),
+        "tmdbKey": SettingDescriptor(
+            icon: "key",
+            description: "Create a free key at themoviedb.org/settings/api. It is kept in the Keychain."
+        ),
+        "tmdbConnect": SettingDescriptor(
+            icon: "link",
+            description: "Check the key with TMDB and save it."
+        ),
+        "tmdbRemove": SettingDescriptor(
+            icon: "trash",
+            description: "Remove your key from this Apple TV."
+        ),
         "embyServerInfo": SettingDescriptor(
             icon: "server.rack",
             description: "The \(embyName) server you are signed in to."
@@ -817,6 +837,7 @@ enum SettingsDescriptorStore {
         case .jellyfin: return ("server.rack", .systemPurple)
         case .emby: return ("server.rack", .systemGreen)
         case .seerr: return ("tray.and.arrow.down.fill", .systemIndigo)
+        case .tmdb: return ("film", .systemTeal)
         case .jellyfinAddUser, .jellyfinRemoveUser: return ("person.2.fill", .systemPurple)
         case .embyAddUser, .embyRemoveUser: return ("person.2.fill", .systemGreen)
         case .embyConnect: return ("link", .systemGreen)

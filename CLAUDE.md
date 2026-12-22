@@ -1321,7 +1321,9 @@ and `TMDBTransport` then asks TMDB directly through `TMDBDirectAPI`, which mirro
 `tmdb-proxy` worker's routes and reply trimming. A new or changed proxy route must be added there
 too, or self-builds lose that feature (App Store builds are unaffected). The reverse case is
 `watch_providers` (where a title streams, `StreamingGuide`): the proxy does not serve it, so App
-Store builds sort the Collections page's services by studio instead.
+Store builds sort the Collections page's services by studio instead. A key typed in the settings (`TMDBAccount`,
+Keychain, tvOS and iOS) comes before the built-in one: `TMDBCredential.current`. TMDB sessions come from
+`TMDBTransport.makeSession()`, which keeps no URL cache, as an API key rides the URL.
 
 It lives in `RivuletCore/` rather than `Rivulet/Config/` because tvOS and iOS both start Sentry through `RivuletCore/Diagnostics/SentryStartup.swift`. The rest of `Rivulet/Config/` (`TMDBConfig`, `InsightsConfig`, `InputConfig`) is tracked, tvOS-only, and present in a fresh clone. Copying the template is the whole step: every target uses Xcode buildable-folder references (`PBXFileSystemSynchronizedRootGroup`), so files are picked up from disk and never need adding to the project. Both `RivuletApp.swift` and `RivuletiOSApp.swift` read `Secrets.sentryDSN`, so neither app compiles without it.
 

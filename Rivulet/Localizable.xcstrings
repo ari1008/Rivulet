@@ -7873,6 +7873,16 @@
         }
       }
     },
+    "Built-In Key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé intégrée"
+          }
+        }
+      }
+    },
     "By Country" : {
       "localizations" : {
         "fr" : {
@@ -8937,6 +8947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請檢查與伺服器的連線，然後再試一次。"
+          }
+        }
+      }
+    },
+    "Check the key with TMDB and save it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier la clé auprès de TMDB et l’enregistrer."
           }
         }
       }
@@ -10041,6 +10061,16 @@
         }
       }
     },
+    "Connect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecter"
+          }
+        }
+      }
+    },
     "Connect a Live TV source you already have access to: your Plex server's tuners, a login or playlist from an IPTV provider, or a server you run yourself." : {
       "localizations" : {
         "de" : {
@@ -10517,6 +10547,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在連線到 Plex…"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion…"
           }
         }
       }
@@ -11144,6 +11184,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d’annuler la demande"
+          }
+        }
+      }
+    },
+    "Couldn't Connect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion impossible"
           }
         }
       }
@@ -12484,6 +12534,26 @@
         }
       }
     },
+    "Create a free key at themoviedb.org/settings/api." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créez une clé gratuite sur themoviedb.org/settings/api."
+          }
+        }
+      }
+    },
+    "Create a free key at themoviedb.org/settings/api. It is kept in the Keychain." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créez une clé gratuite sur themoviedb.org/settings/api. Elle est gardée dans le trousseau."
+          }
+        }
+      }
+    },
     "Credits" : {
       "localizations" : {
         "de" : {
@@ -13782,6 +13852,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "探索"
+          }
+        }
+      }
+    },
+    "Discover and the collections by streaming service use your key." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrir et les collections par service de streaming utilisent votre clé."
           }
         }
       }
@@ -35087,6 +35167,16 @@
         }
       }
     },
+    "Remove Key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la clé"
+          }
+        }
+      }
+    },
     "Remove Source" : {
       "localizations" : {
         "de" : {
@@ -35271,6 +35361,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除使用者"
+          }
+        }
+      }
+    },
+    "Remove your key from this Apple TV." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer votre clé de cette Apple TV."
+          }
+        }
+      }
+    },
+    "Remove your TMDB key?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer votre clé TMDB ?"
           }
         }
       }
@@ -45231,6 +45341,16 @@
         }
       }
     },
+    "The key couldn't be saved in the Keychain." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé n’a pas pu être enregistrée dans le trousseau."
+          }
+        }
+      }
+    },
     "The language subtitles are shown in." : {
       "localizations" : {
         "de" : {
@@ -46477,6 +46597,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le certificat du serveur n’est pas fiable."
+          }
+        }
+      }
+    },
+    "The service answered with an error (%lld)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a répondu par une erreur (%lld)."
+          }
+        }
+      }
+    },
+    "The service can't be reached. Check your connection." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service est injoignable. Vérifiez votre connexion."
           }
         }
       }
@@ -48483,6 +48623,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "海報下方顯示標題"
+          }
+        }
+      }
+    },
+    "TMDB doesn't know this API key." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDB ne connaît pas cette clé API."
           }
         }
       }
@@ -53013,6 +53163,16 @@
         }
       }
     },
+    "You can enter it again at any time." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pourrez la saisir de nouveau à tout moment."
+          }
+        }
+      }
+    },
     "You can sign back in at any time." : {
       "localizations" : {
         "fr" : {
@@ -53983,6 +54143,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tes sources de TV en direct n'ont renvoyé aucune chaîne."
+          }
+        }
+      }
+    },
+    "Your own TMDB key, for Discover and the collections by streaming service." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre clé TMDB, pour Découvrir et les collections par service de streaming."
           }
         }
       }

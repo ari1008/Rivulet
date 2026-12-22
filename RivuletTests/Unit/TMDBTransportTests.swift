@@ -196,6 +196,18 @@ final class TMDBTransportTests: XCTestCase {
         }
     }
 
+    func testAFailureDoesNotNameTheKey() async {
+        RecordingURLProtocol.failure = URLError(.notConnectedToInternet)
+        do {
+            _ = try await TMDBTransport.data("tmdb/person/1", query: [], session: RecordingURLProtocol.session(), credential: key)
+            XCTFail("offline must throw")
+        } catch {
+            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertFalse(String(reflecting: error).contains(hex))
+            XCTAssertFalse("\((error as NSError).userInfo)".contains(hex))
+        }
+    }
+
     func testAnotherBaseIgnoresTheKey() async throws {
         _ = try await TMDBTransport.data("tmdb/list/popular", query: [q("type", "movie")],
                                          session: RecordingURLProtocol.session(),

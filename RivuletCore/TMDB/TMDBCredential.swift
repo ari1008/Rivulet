@@ -8,10 +8,12 @@
 //  A self-builder's own TMDB key. A build from source can't pass App Attest, so the
 //  proxy refuses it; `Scripts/enthusiast-build.py --tmdb-key` writes the key to the
 //  gitignored `TMDBKey.txt` beside this folder's config, and `TMDBTransport` then asks
-//  TMDB directly. App Store builds never carry the file.
+//  TMDB directly. App Store builds never carry the file. A key typed in the settings
+//  (`TMDBAccount`) comes first.
 //
 
 import Foundation
+import Synchronization
 
 nonisolated enum TMDBCredential: Equatable, Sendable {
     /// The API Read Access Token, sent as `Authorization: Bearer`.
@@ -48,4 +50,12 @@ nonisolated enum TMDBCredential: Equatable, Sendable {
     static let bundled: TMDBCredential? = Bundle.main.url(forResource: "TMDBKey", withExtension: "txt")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
         .flatMap(TMDBCredential.init)
+
+    private static let typed = Mutex<TMDBCredential?>(nil)
+
+    /// Only `TMDBAccount` sets it, from the Keychain.
+    static func setTyped(_ credential: TMDBCredential?) { typed.withLock { $0 = credential } }
+
+    /// The key requests use now: the one typed in the settings, else the one built in.
+    static var current: TMDBCredential? { typed.withLock { $0 } ?? bundled }
 }

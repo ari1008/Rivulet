@@ -23,10 +23,7 @@ actor InsightsShowIDResolver {
         if let session {
             self.session = session
         } else {
-            let cfg = URLSessionConfiguration.default
-            cfg.timeoutIntervalForRequest = 10
-            cfg.timeoutIntervalForResource = 15
-            self.session = URLSession(configuration: cfg)
+            self.session = TMDBTransport.makeSession(requestTimeout: 10, resourceTimeout: 15)
         }
     }
 

@@ -120,10 +120,7 @@ final class TMDBClient: @unchecked Sendable {
     private let cacheTTL = TMDBConfig.localCacheTTL
 
     private init() {
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 30
-        session = URLSession(configuration: config)
+        session = TMDBTransport.makeSession()
 
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: NSTemporaryDirectory())
         cacheDirectory = caches.appendingPathComponent("TMDBCache", isDirectory: true)

@@ -60,7 +60,7 @@ Les fichiers ne contiennent ni compte, ni clé, ni mot de passe : chacun ajoute 
 ### Limites de ces fichiers
 
 - Pas de synchronisation iCloud.
-- Pas de page Découvrir ni de collections exactes par service de streaming : elles demandent une clé TMDB. Pour utiliser la tienne, il faut fabriquer l'app soi-même avec `python3 Scripts/enthusiast-build.py --tmdb-key <clé>`. La clé est lisible dans l'app obtenue : ne la partage pas.
+- La page Découvrir et les collections exactes par service de streaming demandent une clé TMDB, gratuite. Crée-la sur [themoviedb.org](https://www.themoviedb.org/settings/api), puis colle-la dans l'app : Compte > TMDB sur iPhone et iPad, Réglages > Serveurs > TMDB sur Apple TV. Elle reste dans le trousseau de l'appareil.
 - Les widgets de l'écran d'accueil et la rangée du haut sur Apple TV peuvent rester vides.
 
 ## Fabriquer l'app

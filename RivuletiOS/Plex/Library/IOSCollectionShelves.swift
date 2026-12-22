@@ -15,7 +15,7 @@ struct IOSStreamingShelf: View {
             VStack(alignment: .leading, spacing: 8) {
                 IOSCollectionShelf(title: String(localized: "Streaming Services"), collections: platforms, opensAll: opensAll)
                 // TMDB asks for JustWatch to be named wherever its data shows.
-                if browse.catalog.guide != nil {
+                if browse.catalog.guide?.isAvailable == true {
                     Text("Availability by JustWatch").font(.caption).foregroundStyle(.secondary)
                         .padding(.horizontal, IOSShelfGeometry.leading)
                 }

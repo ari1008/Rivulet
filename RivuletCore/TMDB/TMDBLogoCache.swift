@@ -45,10 +45,7 @@ actor TMDBLogoCache {
         if let session {
             self.session = session
         } else {
-            let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 15
-            config.timeoutIntervalForResource = 30
-            self.session = URLSession(configuration: config)
+            self.session = TMDBTransport.makeSession()
         }
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())

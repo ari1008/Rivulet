@@ -913,18 +913,11 @@ final class PlexHomeViewController: UIViewController {
             loadFilterOptions()
         case .discover:
             // Discover page: the 8 TMDB curated sections, For You and the hero.
-            Task { @MainActor in
-                isLoadingDiscover = true
-                updateHomeState()
-                await discoverModel.load()
-                isLoadingDiscover = false
-                applySnapshot(animated: false)
-                updateHomeState()
-                refreshDiscoverHeroState()
-                updateBackdropForCurrentHeroItem()
-                await discoverModel.checkOwnership()
-                refreshDiscoverHeroState()
-            }
+            loadDiscover()
+            NotificationCenter.default.publisher(for: .tmdbKeyChanged)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.loadDiscover() }
+                .store(in: &dataStoreObservers)
             // The other servers sign in after launch: ask again when they arrive or go.
             ServerDataStore.shared.$sources
                 .dropFirst()
@@ -969,6 +962,21 @@ final class PlexHomeViewController: UIViewController {
             collectionView.showsVerticalScrollIndicator = false
             collectionView.indexDisplayMode = .alwaysHidden
             loadGridPage(containing: 0)
+        }
+    }
+
+    private func loadDiscover() {
+        Task { @MainActor in
+            isLoadingDiscover = true
+            updateHomeState()
+            await discoverModel.load()
+            isLoadingDiscover = false
+            applySnapshot(animated: false)
+            updateHomeState()
+            refreshDiscoverHeroState()
+            updateBackdropForCurrentHeroItem()
+            await discoverModel.checkOwnership()
+            refreshDiscoverHeroState()
         }
     }
 

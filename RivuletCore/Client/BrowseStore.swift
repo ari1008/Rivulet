@@ -70,7 +70,7 @@ final class BrowseStore: ObservableObject {
 
     let registry = MediaProviderRegistry.shared
     /// The libraries' titles on the device, for Search and Collections.
-    let catalog = LibraryCatalog(guide: .bundled())
+    let catalog = LibraryCatalog(guide: .local())
     private let loader = HomeFeedLoader()
     private let heroSources = HomeHeroSources()
     private var cwRows: [[MediaItem]] = []

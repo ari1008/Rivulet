@@ -6398,6 +6398,16 @@
         }
       }
     },
+    "Built-In Key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé intégrée"
+          }
+        }
+      }
+    },
     "By Country" : {
       "localizations" : {
         "fr" : {
@@ -10624,6 +10634,16 @@
         }
       }
     },
+    "Create a Key on TMDB" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une clé sur TMDB"
+          }
+        }
+      }
+    },
     "Create an App on %@" : {
       "localizations" : {
         "fr" : {
@@ -11944,6 +11964,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "探索"
+          }
+        }
+      }
+    },
+    "Discover and the collections by streaming service come from TMDB. A key is free with a TMDB account. It stays in this device's Keychain." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrir et les collections par service de streaming viennent de TMDB. Une clé est gratuite avec un compte TMDB. Elle reste dans le trousseau de cet appareil."
           }
         }
       }
@@ -28327,6 +28357,16 @@
         }
       }
     },
+    "Remove Key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la clé"
+          }
+        }
+      }
+    },
     "Remove Source" : {
       "localizations" : {
         "de" : {
@@ -35340,6 +35380,16 @@
         }
       }
     },
+    "The key couldn't be saved in the Keychain." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé n’a pas pu être enregistrée dans le trousseau."
+          }
+        }
+      }
+    },
     "The M3U link from your provider." : {
       "localizations" : {
         "de" : {
@@ -37916,6 +37966,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "標題 Z-A"
+          }
+        }
+      }
+    },
+    "TMDB doesn't know this API key." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TMDB ne connaît pas cette clé API."
           }
         }
       }
