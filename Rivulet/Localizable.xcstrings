@@ -843,6 +843,16 @@
         }
       }
     },
+    "%@: %lld of %lld titles read" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : %2$lld titres lus sur %3$lld"
+          }
+        }
+      }
+    },
     "%lld Episodes" : {
       "localizations" : {
         "de" : {
@@ -4079,6 +4089,16 @@
         }
       }
     },
+    "Actors" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acteurs"
+          }
+        }
+      }
+    },
     "Add Anyway" : {
       "localizations" : {
         "fr" : {
@@ -6853,6 +6873,16 @@
         }
       }
     },
+    "Awards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récompenses"
+          }
+        }
+      }
+    },
     "Away" : {
       "localizations" : {
         "de" : {
@@ -8811,6 +8841,16 @@
         }
       }
     },
+    "Collections appear here once your libraries hold a few titles." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les collections apparaissent ici dès que vos bibliothèques contiennent quelques titres."
+          }
+        }
+      }
+    },
     "Composes both layers of Dolby Vision Profile 7 FEL on a Dolby Vision TV. Plays without AirPlay or Picture in Picture, and E-AC3 Atmos loses its objects." : {
       "localizations" : {
         "de" : {
@@ -8921,12 +8961,42 @@
         }
       }
     },
+    "Countries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pays"
+          }
+        }
+      }
+    },
+    "Decades" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décennies"
+          }
+        }
+      }
+    },
     "Declined" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refusé"
+          }
+        }
+      }
+    },
+    "Directors" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réalisateurs"
           }
         }
       }
@@ -9203,6 +9273,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Football"
+          }
+        }
+      }
+    },
+    "For a Good Cry" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour être ému"
+          }
+        }
+      }
+    },
+    "For a Good Scare" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour frissonner"
+          }
+        }
+      }
+    },
+    "For a Laugh" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour rire"
+          }
+        }
+      }
+    },
+    "For an Adrenaline Rush" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plein d’action"
+          }
+        }
+      }
+    },
+    "For Romance" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Romantique"
+          }
+        }
+      }
+    },
+    "For the Whole Family" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En famille"
           }
         }
       }
@@ -9527,6 +9657,16 @@
         }
       }
     },
+    "Moods" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envies du moment"
+          }
+        }
+      }
+    },
     "Most Anticipated" : {
       "localizations" : {
         "fr" : {
@@ -9693,6 +9833,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponible en partie"
+          }
+        }
+      }
+    },
+    "People and Sagas" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnes et sagas"
           }
         }
       }
@@ -10145,6 +10295,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rugby"
+          }
+        }
+      }
+    },
+    "Sagas" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagas"
           }
         }
       }
@@ -10615,6 +10775,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仍在等待伺服器"
+          }
+        }
+      }
+    },
+    "Streaming Services" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plateformes de streaming"
+          }
+        }
+      }
+    },
+    "Studios" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studios"
           }
         }
       }
@@ -21892,7 +22072,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Insights"
+            "value" : "Anecdotes"
           }
         },
         "ru" : {
@@ -29764,6 +29944,12 @@
             "state" : "translated",
             "value" : "播放選項"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options de lecture"
+          }
         }
       }
     },
@@ -30979,6 +31165,26 @@
         }
       }
     },
+    "To Get Away from It All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour s’évader"
+          }
+        }
+      }
+    },
+    "To Learn Something" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour apprendre"
+          }
+        }
+      }
+    },
     "Today" : {
       "localizations" : {
         "fr" : {
@@ -31266,6 +31472,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寬螢幕"
+          }
+        }
+      }
+    },
+    "Writers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scénaristes"
           }
         }
       }
@@ -48620,6 +48836,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一起看"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder ensemble"
           }
         }
       }

@@ -270,13 +270,15 @@ class SideListPageViewController: UIViewController {
 
     // MARK: Play/Pause and hold
 
-    /// Play/Pause on a cell does what Select does, as on a tvOS poster.
     @objc private func playPausePressed() {
-        TileLongPress.focusedCell(in: grid).map(gridItemSelected)
+        TileLongPress.focusedCell(in: grid).map(gridItemPlayed)
     }
 
-    /// Select or Play/Pause on the cell at `indexPath`.
+    /// Select on the cell at `indexPath`.
     func gridItemSelected(at indexPath: IndexPath) {}
+
+    /// Play/Pause on the cell at `indexPath`. What Select does, unless the page can start it at once.
+    func gridItemPlayed(at indexPath: IndexPath) { gridItemSelected(at: indexPath) }
 
     /// A held Select on the cell at `indexPath`.
     func gridItemHeld(at indexPath: IndexPath, frame: CGRect?) {}
@@ -363,7 +365,12 @@ private final class SideListCell: UITableViewCell {
     private let detailLabel = UILabel()
 
     /// Its content is in the grid.
-    var isOpen = false { didSet { applyColors(focused: isFocused) } }
+    var isOpen = false {
+        didSet {
+            applyColors(focused: isFocused)
+            accessibilityTraits = isOpen ? [.button, .selected] : .button
+        }
+    }
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -411,7 +418,6 @@ private final class SideListCell: UITableViewCell {
         symbolView.isHidden = symbolView.image == nil
         self.isOpen = isOpen
         accessibilityLabel = [item.title, item.detail].compactMap(\.self).joined(separator: ", ")
-        accessibilityTraits = isOpen ? [.button, .selected] : .button
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {

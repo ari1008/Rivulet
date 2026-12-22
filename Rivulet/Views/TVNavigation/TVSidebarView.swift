@@ -134,7 +134,8 @@ struct TVSidebarView: View {
     }
 
     private var offeredPages: [SidebarPage] {
-        SidebarPage.offered(hasLiveTV: !liveTVDataStore.sources.isEmpty, hasSeerr: SeerrSession.shared.isSignedIn)
+        SidebarPage.offered(hasLiveTV: !liveTVDataStore.sources.isEmpty, hasSeerr: SeerrSession.shared.isSignedIn,
+                                       hasLibraries: !DeviceCatalog.shared.collectionLibraries.isEmpty)
     }
 
     /// The open page left the sidebar: hidden in Settings, or its source is gone.
@@ -711,6 +712,7 @@ struct TVSidebarView: View {
             case .channels: return LiveChannelsViewController()
             case .sport: return SportViewController()
             case .requests: return RequestsViewController()
+            case .collections: return CollectionsViewController()
             }
         case .library(let key):
             // The shell caches per `SidebarTab`, so each library key gets its

@@ -1390,7 +1390,8 @@ enum SettingsContent {
             showWatchTogether: PlexAuthManager.shared.hasCredentials || ServerDataStore.shared.isSignedIn,
             playlistServers: PlaylistServer.current(PlaylistAvailability.shared.providerIDs),
             pages: SidebarPage.offered(hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty,
-                                       hasSeerr: SeerrSession.shared.isSignedIn))
+                                       hasSeerr: SeerrSession.shared.isSignedIn,
+                                       hasLibraries: !DeviceCatalog.shared.collectionLibraries.isEmpty))
         let byKey = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         return SidebarArrangement.arrange(rows.map(\.key), order: LibrarySettingsManager.shared.libraryOrder)
             .compactMap { byKey[$0] }
