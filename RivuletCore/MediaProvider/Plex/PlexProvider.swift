@@ -134,6 +134,30 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
         }
     }
 
+    /// Most collections of a library, and most titles of a collection, asked for.
+    private static let collectionLimit = 1000
+
+    /// Type 18 is a collection. An empty one is a separator or an emptied list.
+    func collections(in library: MediaLibrary) async throws -> [MediaItem] {
+        try await plexCall {
+            try await networkManager.getLibraryItemsWithTotal(
+                serverURL: serverURL, authToken: authToken, sectionId: library.id, size: Self.collectionLimit, type: 18
+            ).items.filter { ($0.childCount ?? 0) > 0 }.map {
+                PlexMediaMapper.item($0, providerID: id, serverURL: serverURL, authToken: authToken)
+            }
+        }
+    }
+
+    /// Not `children(of:)`: `/library/metadata/{id}/children` returns nothing for a smart collection.
+    func collectionItems(_ collection: MediaItemRef) async throws -> [MediaItem] {
+        try await plexCall {
+            try await networkManager.getHubItems(
+                serverURL: serverURL, authToken: authToken, hubKey: "/library/collections/\(collection.itemID)/children",
+                count: Self.collectionLimit
+            ).items.map { PlexMediaMapper.item($0, providerID: id, serverURL: serverURL, authToken: authToken) }
+        }
+    }
+
     func filterOptions(in library: MediaLibrary) async throws -> LibraryFilterOptions {
         try await plexCall {
             try await networkManager.getLibraryFilterOptions(serverURL: serverURL, authToken: authToken, sectionId: library.id)

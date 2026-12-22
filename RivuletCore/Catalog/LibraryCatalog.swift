@@ -19,6 +19,8 @@ final class LibraryCatalog: ObservableObject {
 
     /// Bumps when titles change, so an open search or page reads them again.
     @Published private(set) var revision = 0
+    /// A download or a check is under way.
+    @Published private(set) var isSyncing = false
 
     private let files: CatalogFiles
     private var catalogs: [String: Loaded] = [:]
@@ -51,6 +53,17 @@ final class LibraryCatalog: ObservableObject {
         }
     }
 
+    /// The collections the titles make, less those of `hiddenLibraries` (`SidebarLibraryVisibility` keys).
+    func smartCollections(providerOrder: [String], hiddenLibraries: Set<String>) async -> SmartCollections {
+        let entries = providerOrder.compactMap { catalogs[$0]?.entries }
+        return await Self.offMain {
+            SmartCollections(entries.joined().filter { entry in
+                guard let libraryID = entry.item.libraryID else { return true }
+                return !hiddenLibraries.contains(SidebarLibraryVisibility.key(providerID: entry.item.ref.providerID, libraryID: libraryID))
+            })
+        }
+    }
+
     // MARK: - Keeping up to date
 
     /// Loads and refreshes these servers' catalogs in the background; others are let go. While one
@@ -63,11 +76,15 @@ final class LibraryCatalog: ObservableObject {
         if running != nil, wanted == syncedLibraries { return }
         running?.cancel()
         syncedLibraries = wanted
+        isSyncing = true
         syncing = Task {
             await running?.value
             guard !Task.isCancelled else { return }
             await update(providers: providers, libraries: libraries)
-            if !Task.isCancelled { syncing = nil }
+            if !Task.isCancelled {
+                syncing = nil
+                isSyncing = false
+            }
         }
     }
 

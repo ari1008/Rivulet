@@ -265,7 +265,7 @@ struct IOSRootView: View {
         .onChange(of: showsWatchlist) { dropOrphanedLibraryTab() }
     }
 
-    /// The iPad sidebar's own tabs: Downloads, Favorites, Watchlist, each library, music library and playlist list.
+    /// The iPad sidebar's own tabs: Downloads, Favorites, Watchlist, Collections, each library, music library and playlist list.
     @TabContentBuilder<String>
     private var sidebarLibraryTabs: some TabContent<String> {
         if showsSidebarLibraries {
@@ -288,6 +288,13 @@ struct IOSRootView: View {
             }
             .defaultVisibility(.hidden, for: .tabBar)
             .customizationID("watchlist")
+        }
+        if showsSidebarLibraries, showsCollections {
+            Tab("Collections", systemImage: "square.stack", value: "collections") {
+                sidebarStack("collections") { IOSCollectionsView(showsAccount: true) }
+            }
+            .defaultVisibility(.hidden, for: .tabBar)
+            .customizationID("collections")
         }
         // Not by `id`: that is the server's own section number, so two servers collide and UIKit's sidebar throws.
         ForEach(showsSidebarLibraries ? videoLibraries : [], id: \.self) { library in
@@ -484,6 +491,7 @@ struct IOSRootView: View {
 
     private static func isSidebarTab(_ tab: String) -> Bool {
         tab.hasPrefix("library:") || tab.hasPrefix("playlists:") || tab == "downloads" || tab == "favorites" || tab == "watchlist"
+            || tab == "collections"
     }
 
     private func tab(for selection: IOSLibrarySelection) -> String {
@@ -491,6 +499,7 @@ struct IOSRootView: View {
         case .downloads: "downloads"
         case .favorites: "favorites"
         case .watchlist: "watchlist"
+        case .collections: "collections"
         case .library(let library), .music(let library): libraryTab(library)
         case .playlists(let providerID): playlistsTab(providerID)
         }
@@ -500,6 +509,7 @@ struct IOSRootView: View {
         if tab == "downloads" { return .downloads }
         if tab == "favorites", showsFavorites { return .favorites }
         if tab == "watchlist", showsWatchlist { return .watchlist }
+        if tab == "collections", showsCollections { return .collections }
         if let library = videoLibraries.first(where: { libraryTab($0) == tab }) { return .library(library) }
         if let library = musicLibraries.first(where: { libraryTab($0) == tab }) { return .music(library) }
         if let id = playlistServers.first(where: { playlistsTab($0) == tab }) { return .playlists(providerID: id) }
@@ -511,6 +521,7 @@ struct IOSRootView: View {
         guard showsSidebarLibraries else { return [] }
         return videoLibraries.map(libraryTab) + musicLibraries.map(libraryTab) + playlistServers.map(playlistsTab) + ["downloads"]
             + (showsFavorites ? ["favorites"] : []) + (showsWatchlist ? ["watchlist"] : [])
+            + (showsCollections ? ["collections"] : [])
     }
 
     /// The Library list's Favorites row, which Account > Library turns on.
@@ -518,6 +529,9 @@ struct IOSRootView: View {
 
     /// The Plex account's Watchlist, with Plex signed in.
     private var showsWatchlist: Bool { plex.isSignedIn }
+
+    /// With a movie or TV library to make them from.
+    private var showsCollections: Bool { !browse.collectionLibraries.isEmpty }
 
     /// iPad only: a Plus/Max/Air iPhone is regular width in landscape, and tabs added
     /// there crashed UIKit's tab bar rebuild on rotation.
