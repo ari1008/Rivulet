@@ -69,6 +69,29 @@ nonisolated struct ChannelName: Hashable, Sendable {
         return "\(country)|\(rest)"
     }
 
+    /// The name as a viewer would write it: "FR| CANAL+ SPORT FHD ᴿᴬᵂ" is "CANAL+ SPORT".
+    static func title(of raw: String) -> String {
+        let text = raw.precomposedStringWithCompatibilityMapping
+            .replacingOccurrences(of: "full hd", with: "FHD", options: .caseInsensitive)
+        let words = withoutPrefix(text).split(whereSeparator: \.isWhitespace)
+        let kept = words.enumerated().filter { index, word in
+            // As in `init`, the first word is always the station's.
+            guard index > 0 else { return true }
+            let parts = Self.words(in: String(word))
+            return parts.isEmpty || !parts.allSatisfy { qualities[$0] != nil || encodings.contains($0) }
+        }
+        return kept.map { String($0.element) }.joined(separator: " ")
+    }
+
+    /// Drops the mark a panel files its channels under, known ("FR:") or not ("SW|", "4K|").
+    private static func withoutPrefix(_ text: String) -> Substring {
+        if text.uppercased().hasPrefix("4K|") { return text.dropFirst(3) }
+        guard let (code, rest) = splitPrefix(text), !rest.allSatisfy(\.isWhitespace) else { return text[...] }
+        let isMark = prefixCountries[code] != nil || labels.contains(code)
+            || (code.count <= 4 && text.drop { !$0.isLetter }.dropFirst(code.count).drop { $0 == " " }.first == "|")
+        return isMark ? rest : text[...]
+    }
+
     // MARK: Words
 
     /// Lowercased, accent-free words; "+" is the word "plus".
@@ -136,6 +159,30 @@ nonisolated struct ChannelName: Hashable, Sendable {
         "fr": "fr", "france": "fr", "uk": "gb", "usa": "us", "us": "us", "de": "de", "es": "es", "it": "it",
         "be": "be", "ch": "ch", "pt": "pt", "nl": "nl",
     ]
+
+    /// The country a folder is about: the one it names, as in "SK| SOUTH KOREA", then the one its mark stands for.
+    static func country(ofFolder title: String) -> String? {
+        let rest = splitPrefix(title)?.rest ?? title[...]
+        let words = words(in: String(rest)).prefix(4)
+        for length in stride(from: words.count, to: 0, by: -1) {
+            if let named = countryNames[words.prefix(length).joined()] { return named }
+        }
+        return splitCountryPrefix(title).country
+    }
+
+    /// ISO codes by English name, and by the other names playlists use.
+    private static let countryNames: [String: String] = {
+        let english = Locale(identifier: "en_US")
+        var names: [String: String] = [
+            "china": "cn", "bosnia": "ba", "macedonia": "mk", "kosovo": "xk", "turkiye": "tr", "turkey": "tr", "hongkong": "hk",
+            "kazachstan": "kz", "azerbaycan": "az", "uk": "gb", "usa": "us", "espana": "es", "nederland": "nl",
+        ]
+        for region in Locale.Region.isoRegions where region.identifier.count == 2 {
+            guard let name = english.localizedString(forRegionCode: region.identifier) else { continue }
+            names[words(in: name).joined()] = region.identifier.lowercased()
+        }
+        return names
+    }()
 
     /// The country an XMLTV id ends with: "TF1.fr" is French, "ESPN.us" American.
     static func country(ofGuideId id: String) -> String? {

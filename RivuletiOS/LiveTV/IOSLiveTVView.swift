@@ -16,6 +16,7 @@ struct IOSLiveTVView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @StateObject private var recorder = LiveRecorder()
     @StateObject private var catalogModel = ChannelCatalogModel()
+    @StateObject private var countryModel = CountryLineupModel()
     @AppStorage("iosLiveTVMenuShown") private var showsSideMenu = true
     @State private var scope = LiveTVScope.mine
     @State private var showingMenuSheet = false
@@ -68,6 +69,7 @@ struct IOSLiveTVView: View {
         case .mine: String(localized: "My Channels")
         case .whatsOn: String(localized: "What's On")
         case .allChannels: String(localized: "All Channels")
+        case .countries: String(localized: "By Country")
         case .list(let id): lists.list(id)?.name ?? ""
         case .folder(let folder): folder.title
         }
@@ -129,6 +131,9 @@ struct IOSLiveTVView: View {
         } else if scope == .whatsOn {
             IOSLiveWhatsOnView(onWatch: play, onDetails: { selection = $0 }, onAddToList: { channelToList = $0 }, onRecordHere: recordHere) { banner }
                 .refreshable { await reloadEverything() }
+        } else if scope == .countries {
+            IOSCountryChannelsView(model: countryModel, play: play, menu: menu) { banner }
+                .refreshable { await reloadEverything() }
         } else {
             VStack(spacing: 0) {
                 banner
@@ -185,11 +190,7 @@ struct IOSLiveTVView: View {
                 play: play,
                 details: { selection = $0 },
                 menu: { channel, program in
-                    LiveMenu.uiMenu(LiveMenu.sections(
-                        channel: channel, program: program, recorder: recorder,
-                        watch: play, details: { selection = $0 }, addToList: { channelToList = $0 }, recordHere: recordHere,
-                        addToMultiview: playback.openMultiview
-                    ))
+                    LiveMenu.uiMenu(menu(channel, program))
                 }
             ),
             headings: LiveTVPage.headings(of: sections)
@@ -205,7 +206,7 @@ struct IOSLiveTVView: View {
             ToolbarItem(placement: .topBarLeading) {
                 Button(action: toggleMenu) { Label("Channel Menu", systemImage: "list.bullet.indent") }
             }
-            if scope != .whatsOn {
+            if scope != .whatsOn, scope != .countries {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { jumpToken += 1 } label: { Text("Now") }
                         .accessibilityLabel("Jump to Now")
@@ -270,6 +271,14 @@ struct IOSLiveTVView: View {
 
     private func play(_ channel: UnifiedChannel) {
         playback.playLive(channel)
+    }
+
+    private func menu(_ channel: UnifiedChannel, _ program: UnifiedProgram?) -> [[LiveMenuAction]] {
+        LiveMenu.sections(
+            channel: channel, program: program, recorder: recorder,
+            watch: play, details: { selection = $0 }, addToList: { channelToList = $0 }, recordHere: recordHere,
+            addToMultiview: playback.openMultiview
+        )
     }
 
     private func recordHere(_ channel: UnifiedChannel, _ program: UnifiedProgram?) {

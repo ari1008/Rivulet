@@ -40389,6 +40389,26 @@
           }
         }
       }
+    },
+    "By Country" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par pays"
+          }
+        }
+      }
+    },
+    "Other Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres chaînes"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

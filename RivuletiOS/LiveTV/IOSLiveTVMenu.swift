@@ -62,6 +62,7 @@ struct IOSLiveTVMenu: View {
         Section {
             row("My Channels", systemImage: "star", opens: .mine)
             row("What's On", systemImage: "sparkles.tv", opens: .whatsOn)
+            row("By Country", systemImage: "globe.europe.africa", opens: .countries)
             row("All Channels", systemImage: "tv", opens: .allChannels, count: catalog.channels.count)
             Button(action: openSport) { Label("Sport", systemImage: "sportscourt") }
         }

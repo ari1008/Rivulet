@@ -10,6 +10,8 @@ nonisolated enum LiveTVScope: Hashable, Sendable {
     /// Rows of what is on now.
     case whatsOn
     case allChannels
+    /// Every station once, by country.
+    case countries
     case list(id: String)
     case folder(ChannelFolder)
 }
@@ -26,7 +28,7 @@ nonisolated enum LiveTVPage {
     static func sections(for scope: LiveTVScope, catalog: ChannelCatalog, favorites: [UnifiedChannel],
                          lists: [ChannelList], pins: [PinnedCollection]) -> [ChannelSection] {
         let sections: [ChannelSection] = switch scope {
-        case .whatsOn: []
+        case .whatsOn, .countries: []
         case .allChannels: [ChannelSection(title: nil, channels: catalog.channels)]
         case .list(let id): [section(.list(id: id), catalog, lists)]
         case .folder(let folder): [section(.folder(folder), catalog, lists)]
