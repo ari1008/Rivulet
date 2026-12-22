@@ -33,15 +33,23 @@ nonisolated struct FuzzyIndex: Sendable {
 
     init(_ documents: [[Text]]) {
         var byWord: [String: [Posting]] = [:]
+        // Actors come back title after title, and taking a name apart is the slow part.
+        var known: [String: Set<String>] = [:]
+        func words(_ text: String) -> Set<String> {
+            if let words = known[text] { return words }
+            let words = Self.indexedWords(text)
+            known[text] = words
+            return words
+        }
         for (document, texts) in documents.enumerated() {
             var best: [String: UInt8] = [:]
             for text in texts {
-                for word in Self.indexedWords(text.value) { best[word] = min(best[word] ?? .max, text.field) }
+                for word in words(text.value) { best[word] = min(best[word] ?? .max, text.field) }
             }
             for (word, field) in best { byWord[word, default: []].append(Posting(document: Int32(document), field: field)) }
         }
         let sorted = byWord.map { (Array($0.key.utf16), $0.value) }.sorted { $0.0.lexicographicallyPrecedes($1.0) }
-        words = sorted.map(\.0)
+        self.words = sorted.map(\.0)
         postings = sorted.map(\.1)
     }
 

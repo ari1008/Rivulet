@@ -41,8 +41,10 @@ final class StreamingGuide {
     private static let maxAge: TimeInterval = 7 * 24 * 3600
     /// Asked at once, under TMDB's limit of about 40 requests a second.
     private nonisolated static let concurrentRequests = 4
-    /// Titles asked between two saves.
+    /// Titles asked before looking at how many failed.
     private static let batchSize = 100
+    /// Between two saves: each one is written whole, and sorts the collections again.
+    private static let saveInterval: Duration = .seconds(10)
 
     private let file: URL
     private let fetch: Fetch
@@ -70,7 +72,7 @@ final class StreamingGuide {
         await load().mapValues(\.platforms)
     }
 
-    /// Asks for the titles not known yet, then the old ones. `onChange` runs as answers land. One
+    /// Asks for the titles not known yet, then the old ones, in the order given. `onChange` runs as answers land. One
     /// update runs at a time: a call during another is dropped.
     func update(_ titles: [Title], onChange: @escaping () -> Void) {
         guard updating == nil else { return }
@@ -84,17 +86,28 @@ final class StreamingGuide {
 
     private func fetchMissing(_ titles: [Title], onChange: () -> Void) async {
         var known = await load()
-        let unique = Array(Set(titles))
+        var seen = Set<Title>()
+        let unique = titles.filter { seen.insert($0).inserted }
         let old = unique.filter { title in known[title.key].map { Date.now.timeIntervalSince($0.fetchedAt) > Self.maxAge } ?? false }
         let wanted = unique.filter { known[$0.key] == nil } + old
+        var savedAt: ContinuousClock.Instant?
+        var unsaved = false
+        func save() {
+            guard unsaved else { return }
+            answers = known
+            try? JSONEncoder().encode(known).write(to: file, options: .atomic)
+            onChange()
+            savedAt = .now
+            unsaved = false
+        }
+        defer { save() }
         for start in stride(from: 0, to: wanted.count, by: Self.batchSize) {
             let batch = Array(wanted[start..<min(start + Self.batchSize, wanted.count)])
             let found = await Self.fetchAll(batch, fetch)
             if !found.isEmpty {
                 known.merge(found.map { ($0.key.key, Answer(platforms: $0.value, fetchedAt: .now)) }) { $1 }
-                answers = known
-                try? JSONEncoder().encode(known).write(to: file, options: .atomic)
-                onChange()
+                unsaved = true
+                if savedAt.map({ ContinuousClock.now - $0 >= Self.saveInterval }) ?? true { save() }
             }
             // Offline, a refused key or too many requests: the rest waits for the next update.
             if found.count * 2 < batch.count { return }

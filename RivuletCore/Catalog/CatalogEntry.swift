@@ -17,10 +17,60 @@ nonisolated struct CatalogEntry: Codable, Sendable {
 nonisolated struct CatalogCredit: Codable, Hashable, Sendable {
     enum Job: String, Codable, Sendable { case actor, director, writer }
 
-    let id: String
-    let name: String
+    /// By reference, so everyone's titles can share one copy (`CreditPool`): a large library has a million credits.
+    fileprivate final class Person: Hashable, Sendable {
+        let id: String
+        let name: String
+        /// As text, several times smaller than a URL.
+        let photo: String?
+
+        init(id: String, name: String, photo: String?) {
+            self.id = id
+            self.name = name
+            self.photo = photo
+        }
+
+        static func == (a: Person, b: Person) -> Bool { a === b || (a.id == b.id && a.name == b.name && a.photo == b.photo) }
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(id)
+            hasher.combine(name)
+        }
+    }
+
+    fileprivate let person: Person
     let job: Job
-    let imageURL: URL?
+
+    var id: String { person.id }
+    var name: String { person.name }
+    var hasPhoto: Bool { person.photo != nil }
+    var imageURL: URL? { person.photo.flatMap(URL.init(string:)) }
+
+    init(id: String, name: String, job: Job, imageURL: URL?) {
+        self.init(person: Person(id: id, name: name, photo: imageURL?.absoluteString), job: job)
+    }
+
+    fileprivate init(person: Person, job: Job) {
+        self.person = person
+        self.job = job
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, name, job, photo }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(person: Person(id: try values.decode(String.self, forKey: .id), name: try values.decode(String.self, forKey: .name),
+                                 photo: try values.decodeIfPresent(String.self, forKey: .photo)),
+                  job: try values.decode(Job.self, forKey: .job))
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(name, forKey: .name)
+        try values.encode(job, forKey: .job)
+        try values.encodeIfPresent(person.photo, forKey: .photo)
+    }
 
     /// Billing beyond this is extras: it would grow the index more than it helps a search.
     static let actorLimit = 15
@@ -49,5 +99,14 @@ nonisolated struct CatalogCredit: Codable, Hashable, Sendable {
         var person = MediaPerson(id: id, name: name, role: nil, imageURL: imageURL, providerID: providerID)
         if job != .actor { person.originFilter = job.rawValue }
         return person
+    }
+}
+
+/// Gives the credits of one person one copy of their name and photo.
+nonisolated struct CreditPool {
+    private var people = Set<CatalogCredit.Person>()
+
+    mutating func share(_ credits: [CatalogCredit]) -> [CatalogCredit] {
+        credits.map { CatalogCredit(person: people.insert($0.person).memberAfterInsert, job: $0.job) }
     }
 }

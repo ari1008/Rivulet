@@ -4,7 +4,7 @@
 import Foundation
 
 /// Titles that belong together, found on the device from what the servers say about each one.
-nonisolated struct SmartCollection: Identifiable, Hashable, Sendable {
+nonisolated struct SmartCollection: Identifiable, Sendable {
     enum Kind: Hashable, Sendable {
         case platform(StreamingPlatform)
         case genre(String)
@@ -14,26 +14,38 @@ nonisolated struct SmartCollection: Identifiable, Hashable, Sendable {
         case studio(String)
         /// A region code.
         case country(String)
+
+        var title: String {
+            switch self {
+            case .platform(let platform): platform.name
+            case .genre(let name): name
+            case .decade(let year): LibraryFilter.decadeTitle(year)
+            case .award(let award): award.name
+            case .mood(let mood): mood.title
+            case .studio(let name): name
+            case .country(let code): CountryName.title(code)
+            }
+        }
     }
 
     let kind: Kind
-    /// Newest first.
-    let items: [MediaItem]
+    /// Every title of the libraries, shared by all the collections: a title is in half a dozen, and
+    /// copied into each, a large library would fill the memory.
+    private let titles: [MediaItem]
+    /// Those of the collection, newest first.
+    fileprivate let positions: [Int]
     /// The title whose art stands for the collection; nil when none has any.
     var cover: MediaItem?
 
     var id: Kind { kind }
+    var title: String { kind.title }
+    var count: Int { positions.count }
+    var items: [MediaItem] { positions.map { titles[$0] } }
 
-    var title: String {
-        switch kind {
-        case .platform(let platform): platform.name
-        case .genre(let name): name
-        case .decade(let year): LibraryFilter.decadeTitle(year)
-        case .award(let award): award.name
-        case .mood(let mood): mood.title
-        case .studio(let name): name
-        case .country(let code): CountryName.title(code)
-        }
+    fileprivate init(kind: Kind, positions: [Int], titles: [MediaItem]) {
+        self.kind = kind
+        self.positions = positions
+        self.titles = titles
     }
 }
 
@@ -85,46 +97,50 @@ nonisolated struct SmartCollections: Sendable {
         // A title on two servers is listed once, from the first.
         let listed = Set(HomeHero.deduplicated(entries.map(\.item)).map(\.ref))
         let newestFirst = entries.filter { listed.contains($0.item.ref) }.sorted { ($1.item.year ?? 0, $0.item.title) < ($0.item.year ?? 0, $1.item.title) }
-        platforms = StreamingPlatform.allCases.compactMap { platform in
-            let items = newestFirst.filter { entry in
-                guard let title = StreamingGuide.Title(entry.item), let known = streaming[title.key] else { return platform.made(entry) }
-                return known.contains(platform)
-            }.map(\.item)
-            return items.isEmpty ? nil : SmartCollection(kind: .platform(platform), items: items)
+        let titles = newestFirst.map(\.item)
+        func collection(_ kind: SmartCollection.Kind, _ positions: [Int]?) -> SmartCollection? {
+            guard let positions, !positions.isEmpty else { return nil }
+            return SmartCollection(kind: kind, positions: positions, titles: titles)
         }
-        awards = FilmAward.allCases.compactMap { award in
-            let items = newestFirst.map(\.item).filter { winners.won(award, $0) }
-            return items.isEmpty ? nil : SmartCollection(kind: .award(award), items: items)
+        func largestFirst(_ groups: [String: [Int]], kind: (String) -> SmartCollection.Kind) -> [SmartCollection] {
+            groups.compactMap { collection(kind($0.key), $0.value) }
+                .sorted { ($1.count, $0.title) < ($0.count, $1.title) }
         }
+        let byPlatform = Self.grouped(newestFirst, minimum: 1) { entry in
+            if let title = StreamingGuide.Title(entry.item), let known = streaming[title.key] { return Array(known) }
+            return StreamingPlatform.allCases.filter { $0.made(entry) }
+        }
+        platforms = StreamingPlatform.allCases.compactMap { collection(.platform($0), byPlatform[$0]) }
+        let byAward = Self.grouped(newestFirst, minimum: 1) { entry in FilmAward.allCases.filter { winners.won($0, entry.item) } }
+        awards = FilmAward.allCases.compactMap { collection(.award($0), byAward[$0]) }
         let byMood = Self.grouped(newestFirst) { entry in
             let genres = Mood.Genre.named(entry.item.genres ?? [])
             return Mood.allCases.filter { $0.suits(genres) }
         }
-        moods = Mood.allCases.compactMap { mood in byMood[mood].map { SmartCollection(kind: .mood(mood), items: $0) } }
-        genres = Self.largestFirst(Self.grouped(newestFirst) { $0.item.genres ?? [] }) { .genre($0) }
-        studios = Array(Self.largestFirst(Self.grouped(newestFirst, by: \.studios)) { .studio($0) }.prefix(Self.studioLimit))
-        countries = Self.largestFirst(Self.grouped(newestFirst, by: \.countries)) { .country($0) }
-        decades = Self.grouped(newestFirst) { entry in entry.item.year.flatMap { $0 > 0 ? [$0 / 10 * 10] : nil } ?? [] }
-            .sorted { $0.key > $1.key }
-            .map { SmartCollection(kind: .decade($0.key), items: $0.value) }
+        moods = Mood.allCases.compactMap { collection(.mood($0), byMood[$0]) }
+        genres = largestFirst(Self.grouped(newestFirst) { $0.item.genres ?? [] }) { .genre($0) }
+        studios = Array(largestFirst(Self.grouped(newestFirst, by: \.studios)) { .studio($0) }.prefix(Self.studioLimit))
+        countries = largestFirst(Self.grouped(newestFirst, by: \.countries)) { .country($0) }
+        let byDecade = Self.grouped(newestFirst) { entry in entry.item.year.flatMap { $0 > 0 ? [$0 / 10 * 10] : nil } ?? [] }
+        decades = byDecade.keys.sorted(by: >).compactMap { collection(.decade($0), byDecade[$0]) }
         directors = Self.people(entries, job: .director, minimum: Self.minimumTitles)
         writers = Self.people(entries, job: .writer, minimum: Self.minimumTitles)
         actors = Self.people(entries, job: .actor, minimum: Self.minimumActorTitles)
-        pickCovers()
+        pickCovers(from: titles)
     }
 
     /// A new film tops its service, genre, country and decade at once: each card takes the newest
     /// title the fewest others show, in the order the page lists them. Wide art first, else a poster.
-    private mutating func pickCovers() {
-        var uses: [MediaItemRef: Int] = [:]
+    private mutating func pickCovers(from titles: [MediaItem]) {
+        var uses: [Int: Int] = [:]
         func covered(_ collections: [SmartCollection]) -> [SmartCollection] {
             collections.map { collection in
-                let wide = collection.items.filter { $0.artwork.backdrop != nil }
-                let pictured = wide.isEmpty ? collection.items.filter { $0.artwork.poster != nil } : wide
-                guard let cover = pictured.min(by: { uses[$0.ref, default: 0] < uses[$1.ref, default: 0] }) else { return collection }
-                uses[cover.ref, default: 0] += 1
+                let wide = collection.positions.filter { titles[$0].artwork.backdrop != nil }
+                let pictured = wide.isEmpty ? collection.positions.filter { titles[$0].artwork.poster != nil } : wide
+                guard let cover = pictured.min(by: { uses[$0, default: 0] < uses[$1, default: 0] }) else { return collection }
+                uses[cover, default: 0] += 1
                 var collection = collection
-                collection.cover = cover
+                collection.cover = titles[cover]
                 return collection
             }
         }
@@ -137,17 +153,14 @@ nonisolated struct SmartCollections: Sendable {
         decades = covered(decades)
     }
 
-    private static func grouped<Key: Hashable>(_ entries: [CatalogEntry], by keys: (CatalogEntry) -> [Key]) -> [Key: [MediaItem]] {
-        var groups: [Key: [MediaItem]] = [:]
-        for entry in entries {
-            for key in Set(keys(entry)) { groups[key, default: []].append(entry.item) }
+    /// The places in `entries` of each key's titles, for the keys with at least `minimum`.
+    private static func grouped<Key: Hashable>(_ entries: [CatalogEntry], minimum: Int = minimumTitles,
+                                               by keys: (CatalogEntry) -> [Key]) -> [Key: [Int]] {
+        var groups: [Key: [Int]] = [:]
+        for (position, entry) in entries.enumerated() {
+            for key in Set(keys(entry)) { groups[key, default: []].append(position) }
         }
-        return groups.filter { $0.value.count >= minimumTitles }
-    }
-
-    private static func largestFirst(_ groups: [String: [MediaItem]], kind: (String) -> SmartCollection.Kind) -> [SmartCollection] {
-        groups.map { SmartCollection(kind: kind($0.key), items: $0.value) }
-            .sorted { ($1.items.count, $0.title) < ($0.items.count, $1.title) }
+        return groups.filter { $0.value.count >= minimum }
     }
 
     /// Those with at least `minimum` titles on one server, most titles first. A person opens on
@@ -160,7 +173,7 @@ nonisolated struct SmartCollections: Sendable {
                 let key = Key(providerID: entry.item.ref.providerID, id: credit.id)
                 var known = found[key] ?? (credit, [])
                 known.titles.insert(entry.item.ref)
-                if known.credit.imageURL == nil { known.credit = credit }
+                if !known.credit.hasPhoto { known.credit = credit }
                 found[key] = known
             }
         }
