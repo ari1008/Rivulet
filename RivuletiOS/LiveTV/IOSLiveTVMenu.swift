@@ -8,6 +8,7 @@ import SwiftUI
 struct IOSLiveTVMenu: View {
     @Binding var scope: LiveTVScope
     let catalog: ChannelCatalog
+    let openSport: () -> Void
     @ObservedObject private var store = ChannelListStore.shared
     @State private var query = ""
     @State private var collapsedSources: Set<String> = []
@@ -62,6 +63,7 @@ struct IOSLiveTVMenu: View {
             row("My Channels", systemImage: "star", opens: .mine)
             row("What's On", systemImage: "sparkles.tv", opens: .whatsOn)
             row("All Channels", systemImage: "tv", opens: .allChannels, count: catalog.channels.count)
+            Button(action: openSport) { Label("Sport", systemImage: "sportscourt") }
         }
     }
 

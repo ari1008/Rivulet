@@ -7,6 +7,8 @@ import SwiftUI
 /// folders they pinned. The menu reaches everything else, beside the page on a wide
 /// screen and in a sheet on a narrow one. The root supplies the NavigationStack.
 struct IOSLiveTVView: View {
+    /// Shows Sport on top of this page, in the same stack.
+    let openSport: () -> Void
     @ObservedObject private var store = LiveTVDataStore.shared
     @ObservedObject private var lists = ChannelListStore.shared
     @ObservedObject private var deviceRecorder = DeviceRecorder.shared
@@ -32,7 +34,7 @@ struct IOSLiveTVView: View {
     var body: some View {
         HStack(spacing: 0) {
             if hasChannels, isWide, showsSideMenu {
-                IOSLiveTVMenu(scope: $scope, catalog: catalog)
+                IOSLiveTVMenu(scope: $scope, catalog: catalog, openSport: openSport)
                     .frame(width: 300)
                 Divider().ignoresSafeArea()
             }
@@ -42,6 +44,7 @@ struct IOSLiveTVView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .navigationDestination(for: IOSLiveRoute.self) { _ in IOSLiveRecordingsView() }
+        .sportDestinations()
         .sheet(item: $selection, onDismiss: playPending) { selection in
             IOSLiveProgrammeSheet(selection: selection) { pendingPlay = $0 }
         }
@@ -74,7 +77,10 @@ struct IOSLiveTVView: View {
 
     private var menuSheet: some View {
         NavigationStack {
-            IOSLiveTVMenu(scope: Binding(get: { scope }, set: { scope = $0; showingMenuSheet = false }), catalog: catalog)
+            IOSLiveTVMenu(scope: Binding(get: { scope }, set: { scope = $0; showingMenuSheet = false }), catalog: catalog) {
+                showingMenuSheet = false
+                openSport()
+            }
                 .navigationTitle("Live TV")
                 .navigationBarTitleDisplayMode(.inline)
         }

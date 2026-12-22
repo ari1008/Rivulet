@@ -47,6 +47,7 @@ struct IOSRootView: View {
     @State private var librarySelection: IOSLibrarySelection?
     @State private var libraryColumn = NavigationSplitViewColumn.sidebar
     @State private var libraryPath = NavigationPath()
+    @State private var liveTVPath = NavigationPath()
     /// Each sidebar library tab's pushed pages, by tab value, so they can follow the
     /// library into the Library tab when the window narrows and the tab goes away.
     @State private var sidebarPaths: [String: NavigationPath] = [:]
@@ -122,11 +123,17 @@ struct IOSRootView: View {
             }
             // Only with a source, as tvOS's sidebar: adding the first one is under Account > Live TV.
             Tab("Live TV", systemImage: "play.tv", value: "live-tv") {
-                NavigationStack { IOSLiveTVView() }
+                NavigationStack(path: $liveTVPath) { IOSLiveTVView { liveTVPath.append(IOSSportRoute.home) } }
                     .reportsTabBarPlacement($tabBarPlacement)
             }
             .customizationID("live-tv")
             .hidden(!showsLiveTV)
+            Tab("Sport", systemImage: "sportscourt", value: "sport") {
+                NavigationStack { IOSSportView().sportDestinations() }
+                    .reportsTabBarPlacement($tabBarPlacement)
+            }
+            .customizationID("sport")
+            .hidden(!showsSport)
             Tab(value: "search", role: .search) {
                 tabStack(searchZoom) { IOSPlexSearchView() }
             }
@@ -363,13 +370,16 @@ struct IOSRootView: View {
     /// older build, or a library not loaded yet), for which the tab view shows its first tab, Home.
     private var showsHome: Bool {
         selectedTab == "home" || !(["library", "search"] + (showsSecondTab ? ["discover"] : [])
-            + (showsLiveTV ? ["live-tv"] : []) + sidebarTabs).contains(selectedTab)
+            + (showsLiveTV ? ["live-tv"] : []) + (showsSport ? ["sport"] : []) + sidebarTabs).contains(selectedTab)
     }
 
     /// TMDB's rows, offered with Plex signed in, as on tvOS.
     private var showsDiscover: Bool { plex.isSignedIn }
 
     private var showsLiveTV: Bool { !liveTV.sources.isEmpty }
+
+    /// iPhone's tab bar holds five tabs and is full: there, the Live TV menu opens Sport.
+    private var showsSport: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     /// The library picked for the tab after Home, once loaded and not hidden.
     private var secondLibrary: MediaLibrary? {
