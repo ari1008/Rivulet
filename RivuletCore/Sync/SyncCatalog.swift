@@ -47,6 +47,8 @@ nonisolated enum SyncCatalog {
         // Live TV (not recents, viewings or event slots: device habit)
         "liveTVLayout", "combineLiveTVSources", ChannelFailover.enabledKey, "liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds",
         "liveTVHiddenPlexServers", "liveTVHideJellyfin", "liveTVHideEmby",
+        // Sport
+        ScoreGuard.enabledKey, ScoreGuard.revealedKey,
         // Servers the user turned off, by machine id
         "plexDisabledServers",
         // Photos
