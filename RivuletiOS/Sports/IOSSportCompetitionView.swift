@@ -9,6 +9,9 @@ struct IOSSportCompetitionView: View {
 
     let competition: Competition
     @ObservedObject private var follows = SportFollowStore.shared
+    @ObservedObject private var scores = ScoreGuard.shared
+    /// The table tells who won last, so it waits for a tap while scores are hidden.
+    @State private var showsTable = false
     @State private var page = Page.matches
     @State private var events: [SportEvent]?
     @State private var broadcasts: [String: [Broadcast]] = [:]
@@ -26,6 +29,15 @@ struct IOSSportCompetitionView: View {
             .listRowBackground(Color.clear)
             switch page {
             case .matches: matches
+            case .table where scores.isOn && !showsTable:
+                ContentUnavailableView {
+                    Label("Table Hidden", systemImage: "eye.slash")
+                } description: {
+                    Text("It would give away the latest results.")
+                } actions: {
+                    Button("Show Table") { showsTable = true }.buttonStyle(.glass)
+                }
+                .listRowBackground(Color.clear)
             case .table: ForEach(tables) { table in Section(table.name) { ForEach(table.rows) { tableRow($0) } } }
             case .teams: ForEach(teams) { IOSSportTeamRow(team: $0) }
             }
@@ -112,6 +124,7 @@ struct IOSSportTeamRow: View {
 /// What the viewer follows, then every competition by sport.
 struct IOSSportBrowseView: View {
     @ObservedObject private var follows = SportFollowStore.shared
+    @ObservedObject private var scores = ScoreGuard.shared
 
     var body: some View {
         List {
@@ -122,6 +135,9 @@ struct IOSSportBrowseView: View {
             }
             Section {
                 NavigationLink { IOSAlertSettingsView() } label: { Label("Alerts", systemImage: "bell") }
+                Toggle(isOn: $scores.isOn) { Label("Hide Scores", systemImage: "eye.slash") }
+            } footer: {
+                Text("A score shows once you have watched the replay to its end, or when you ask for it.")
             }
             ForEach(Sport.allCases) { sport in
                 Section(sport.title) {

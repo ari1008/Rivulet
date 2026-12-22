@@ -621,6 +621,16 @@
         }
       }
     },
+    "A score shows once you have watched the replay to its end, or when you ask for it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un score s'affiche quand vous avez regardé le replay jusqu'à la fin, ou quand vous le demandez."
+          }
+        }
+      }
+    },
     "Add a Channel" : {
       "localizations" : {
         "fr" : {
@@ -2585,6 +2595,36 @@
         }
       }
     },
+    "Hide Score" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer le score"
+          }
+        }
+      }
+    },
+    "Hide Scores" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les scores"
+          }
+        }
+      }
+    },
+    "It would give away the latest results." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il révélerait les derniers résultats."
+          }
+        }
+      }
+    },
     "Leave a Tip" : {
       "localizations" : {
         "de" : {
@@ -3473,6 +3513,16 @@
         }
       }
     },
+    "Score Hidden" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Score masqué"
+          }
+        }
+      }
+    },
     "Send Diagnostics" : {
       "localizations" : {
         "de" : {
@@ -3669,6 +3719,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器已傳送"
+          }
+        }
+      }
+    },
+    "Show Score" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le score"
+          }
+        }
+      }
+    },
+    "Show Table" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le classement"
           }
         }
       }
@@ -4037,6 +4107,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer si une chaîne coupe"
+          }
+        }
+      }
+    },
+    "Table Hidden" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classement masqué"
           }
         }
       }

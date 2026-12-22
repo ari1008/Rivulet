@@ -5,7 +5,8 @@ import SwiftUI
 
 /// One match or race: score, where to watch it live or again, what happened.
 struct IOSSportEventView: View {
-    @State var event: SportEvent
+    @State private var loaded: SportEvent
+    @ObservedObject private var scores = ScoreGuard.shared
     @ObservedObject private var liveTV = LiveTVDataStore.shared
     @EnvironmentObject private var playback: IOSPlaybackController
     @State private var recap = EventRecap()
@@ -16,20 +17,27 @@ struct IOSSportEventView: View {
 
     private let directory = SportsDirectory()
 
+    init(event: SportEvent) { _loaded = State(initialValue: event) }
+
+    /// Without its result while that is hidden.
+    private var event: SportEvent { scores.shown(loaded) }
+    private var hidesScore: Bool { scores.hides(loaded) }
+
     var body: some View {
         List {
             Section { scoreboard }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             watch
-            if !recap.moments.isEmpty { Section("Key Moments") { ForEach(recap.moments) { momentRow($0) } } }
+            if !hidesScore, !recap.moments.isEmpty { Section("Key Moments") { ForEach(recap.moments) { momentRow($0) } } }
             periods
-            if !recap.figures.isEmpty { Section("Statistics") { ForEach(recap.figures) { figureRow($0) } } }
+            if !hidesScore, !recap.figures.isEmpty { Section("Statistics") { ForEach(recap.figures) { figureRow($0) } } }
             classification
         }
         .navigationTitle(event.competition?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .deviceRecordingSheet($recordingDraft)
+        .animation(.default, value: hidesScore)
         .task(id: liveTV.isLoadingEPG) { await findChannels() }
         .task { await follow() }
     }
@@ -54,6 +62,9 @@ struct IOSSportEventView: View {
             } else {
                 Text(event.name).font(.title.bold()).multilineTextAlignment(.center)
                 IOSEventStatus(event: event, showsDay: true).font(.headline)
+            }
+            if hidesScore {
+                Button("Show Score", systemImage: "eye") { scores.reveal(loaded.id) }.buttonStyle(.glass)
             }
         }
         .foregroundStyle(.white)
@@ -109,7 +120,7 @@ struct IOSSportEventView: View {
         if !replays.isEmpty {
             Section(event.state == .live ? "Watch from the Start" : "Watch Again") {
                 ForEach(replays) { replay in
-                    Button { playback.playReplay(replay) } label: { Label(replay.channel.name, systemImage: "backward.end.fill") }
+                    Button { playback.playReplay(replay) { [id = loaded.id] in ScoreGuard.shared.reveal(id) } } label: { Label(replay.channel.name, systemImage: "backward.end.fill") }
                 }
             }
         }
@@ -179,11 +190,12 @@ struct IOSSportEventView: View {
     private func follow() async {
         guard let competition = event.competition else { return }
         while !Task.isCancelled {
-            if event.state != .scheduled, let loaded = try? await directory.recap(of: event, in: competition) { recap = loaded }
+            // Asked for the event as loaded: the hidden one has no sides to match a race's recap with.
+            if event.state != .scheduled, let found = try? await directory.recap(of: loaded, in: competition) { recap = found }
             guard event.state == .live || (event.state == .scheduled && event.start < Date().addingTimeInterval(1800)) else { return }
             try? await Task.sleep(for: .seconds(30))
             let day = Calendar.current.dateInterval(of: .day, for: event.start)!
-            if let fresh = try? await directory.events(in: competition, during: day).first(where: { $0.id == event.id }) { event = fresh }
+            if let fresh = try? await directory.events(in: competition, during: day).first(where: { $0.id == event.id }) { loaded = fresh }
         }
     }
 

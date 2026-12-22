@@ -98,12 +98,19 @@ struct IOSFollowButton: View {
 
 /// One line of a schedule: time, both teams and scores, and the channel.
 struct IOSSportEventRow: View {
-    let event: SportEvent
-    var broadcasts: [Broadcast] = []
-    var showsDay = false
+    private let loaded: SportEvent
+    private let broadcasts: [Broadcast]
+    private let showsDay: Bool
+    @ObservedObject private var scores = ScoreGuard.shared
+
+    init(event: SportEvent, broadcasts: [Broadcast] = [], showsDay: Bool = false) {
+        (loaded, self.broadcasts, self.showsDay) = (event, broadcasts, showsDay)
+    }
+
+    private var event: SportEvent { scores.shown(loaded) }
 
     var body: some View {
-        NavigationLink(value: IOSSportRoute.event(event)) {
+        NavigationLink(value: IOSSportRoute.event(loaded)) {
             HStack(spacing: 12) {
                 IOSEventStatus(event: event, showsDay: showsDay)
                     .font(.caption)
@@ -123,11 +130,13 @@ struct IOSSportEventRow: View {
                     }
                     Spacer(minLength: 0)
                 }
+                if scores.hides(loaded) { IOSHiddenScore() }
                 if let broadcast = broadcasts.first { IOSBroadcastBadge(broadcast: broadcast, more: broadcasts.count - 1) }
             }
             .contentShape(.rect)
         }
         .accessibilityElement(children: .combine)
+        .scoreMenu(loaded)
     }
 
     private func side(_ side: SportEvent.Side) -> some View {
@@ -140,6 +149,32 @@ struct IOSSportEventRow: View {
         .fontWeight(side.isWinner ? .semibold : .regular)
         // Only a loser fades: a draw has none.
         .foregroundStyle(!side.isWinner && event.sides.contains(where: \.isWinner) ? .secondary : .primary)
+    }
+}
+
+/// Stands where a hidden score would.
+struct IOSHiddenScore: View {
+    var body: some View {
+        Image(systemName: "eye.slash").foregroundStyle(.secondary).accessibilityLabel("Score Hidden")
+    }
+}
+
+extension View {
+    /// Touch and hold to see one score, or to hide it again.
+    @ViewBuilder
+    func scoreMenu(_ event: SportEvent) -> some View {
+        let scores = ScoreGuard.shared
+        if scores.isOn, event.state == .live || event.state == .finished {
+            contextMenu {
+                if scores.hides(event) {
+                    Button("Show Score", systemImage: "eye") { scores.reveal(event.id) }
+                } else {
+                    Button("Hide Score", systemImage: "eye.slash") { scores.hideAgain(event.id) }
+                }
+            }
+        } else {
+            self
+        }
     }
 }
 

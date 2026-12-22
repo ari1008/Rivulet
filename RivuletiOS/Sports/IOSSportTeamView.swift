@@ -7,6 +7,7 @@ import SwiftUI
 struct IOSSportTeamView: View {
     let team: SportTeam
     @ObservedObject private var follows = SportFollowStore.shared
+    @ObservedObject private var scores = ScoreGuard.shared
     @State private var events: [SportEvent]?
     @State private var broadcasts: [String: [Broadcast]] = [:]
     @State private var ranking: (table: StandingsTable, row: StandingsTable.Row)?
@@ -42,7 +43,7 @@ struct IOSSportTeamView: View {
             IOSTeamLogo(team: team, size: 84)
             VStack(alignment: .leading, spacing: 6) {
                 Text(team.name).font(.title.bold())
-                if let ranking {
+                if let ranking, !scores.isOn {
                     Text("No. \(ranking.row.rank) in \(ranking.table.name)").font(.subheadline)
                 }
                 let isFollowed = follows.follows(team)

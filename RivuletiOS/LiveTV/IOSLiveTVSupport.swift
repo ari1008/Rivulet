@@ -18,8 +18,9 @@ extension IOSPlaybackController {
     }
 
     /// Plays something a channel showed earlier.
-    func playReplay(_ replay: ChannelReplay) {
-        start(IOSVideoPlayback(replay))
+    /// `onSeen` runs once the end of it is near.
+    func playReplay(_ replay: ChannelReplay, onSeen: (() -> Void)? = nil) {
+        start(IOSVideoPlayback(replay, onSeen: onSeen))
     }
 }
 
