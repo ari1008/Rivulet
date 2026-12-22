@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ allows %lld streams at a time, and all are in use. Starting %@ may stop another one." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ autorise %2$lld flux en même temps, et tous sont utilisés. Lancer %3$@ peut en couper un autre."
+          }
+        }
+      }
+    },
     "%@ stopped. Now on %@, from %@." : {
       "localizations" : {
         "fr" : {
@@ -607,6 +617,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 首歌曲"
+          }
+        }
+      }
+    },
+    "Add a Channel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une chaîne"
+          }
+        }
+      }
+    },
+    "Add Anyway" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter quand même"
           }
         }
       }
@@ -1445,6 +1475,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已快取"
+          }
+        }
+      }
+    },
+    "Change Channel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de chaîne"
           }
         }
       }
@@ -2495,6 +2535,16 @@
         }
       }
     },
+    "Full Screen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plein écran"
+          }
+        }
+      }
+    },
     "HDR10 Base Layer" : {
       "localizations" : {
         "de" : {
@@ -2571,6 +2621,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小額贊助"
+          }
+        }
+      }
+    },
+    "Live Matches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matchs en direct"
+          }
+        }
+      }
+    },
+    "Make Bigger" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrandir"
           }
         }
       }
@@ -2723,6 +2793,26 @@
         }
       }
     },
+    "Multiview" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multi-écran"
+          }
+        }
+      }
+    },
+    "Muted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son coupé"
+          }
+        }
+      }
+    },
     "Muxed" : {
       "localizations" : {
         "de" : {
@@ -2827,6 +2917,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有符合此篩選條件的我的最愛。"
+          }
+        }
+      }
+    },
+    "No live match on your channels." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun match en direct sur vos chaînes."
+          }
+        }
+      }
+    },
+    "No Stream Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun flux disponible"
           }
         }
       }
@@ -3349,6 +3459,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rivulet 免費且開源。打賞有助於它持續發展。"
+          }
+        }
+      }
+    },
+    "Same Size" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Même taille"
           }
         }
       }
@@ -5051,6 +5171,16 @@
         }
       }
     },
+    "Watch in Multiview" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder en multi-écran"
+          }
+        }
+      }
+    },
     "Watch Live" : {
       "localizations" : {
         "de" : {
@@ -5075,6 +5205,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "觀看直播"
+          }
+        }
+      }
+    },
+    "Watch up to four channels at once." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regardez jusqu'à quatre chaînes à la fois."
           }
         }
       }
@@ -5178,6 +5318,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寬螢幕"
+          }
+        }
+      }
+    },
+    "With Sound" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec le son"
           }
         }
       }
@@ -5298,6 +5448,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的代碼是 %@。請在 GitHub issue 或訊息中附上它，以便找到這份報告。"
+          }
+        }
+      }
+    },
+    "Your provider may not allow more streams at once." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre fournisseur n'autorise peut-être pas plus de flux à la fois."
           }
         }
       }

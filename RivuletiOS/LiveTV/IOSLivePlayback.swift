@@ -21,6 +21,9 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
     /// Says that the app changed channel by itself, for a few seconds.
     @Published private(set) var switchNotice: String?
     var onItemChange: (() -> Void)?
+    /// In multiview the channel joins live without asking, and leaves alone the ones already shown.
+    var isTile = false { didSet { player.isTile = isTile } }
+    var takenChannels: () -> Set<String> = { [] }
     /// The next join is Go Live from such a session: no question, the edge.
     private var joinsLiveWithoutAsking = false
     /// The recording this session plays from (Start from Beginning), and where it was loaded.
@@ -258,7 +261,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         let stopped = channel
         if !copies.contains(where: { $0.id == stopped.id }) { await findCopies() }
         guard !Task.isCancelled, channel.id == stopped.id,
-              let copy = failover.next(after: stopped, cut: cut, copies: copies) else { return false }
+              let copy = failover.next(after: stopped, cut: cut, copies: copies, excluding: takenChannels()) else { return false }
         show(copy)
         announceSwitch(from: stopped, to: copy)
         join()
@@ -310,7 +313,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
 
         // A no-op unless the URL is a Plex tuned session.
         keepalive.start(url: url)
-        let asksForStart = !joinsLiveWithoutAsking
+        let asksForStart = !joinsLiveWithoutAsking && !isTile
         joinsLiveWithoutAsking = false
         var fromStart: LiveRecordingStart?
         if asksForStart, let recordingStart {
@@ -422,7 +425,7 @@ private struct IOSLivePlayerScreen: View {
             }
         }
         .sheet(isPresented: $showsChannels) {
-            IOSLiveChannelPicker(current: session.channel) { session.switchChannel(to: $0) }
+            IOSLiveChannelPicker(playing: [session.channel.id]) { session.switchChannel(to: $0) }
         }
         .sheet(isPresented: $showsVariants) {
             IOSLiveQualityPicker(variants: session.copies, current: session.channel) { session.switchChannel(to: $0) }
@@ -525,6 +528,8 @@ private struct IOSLivePlayerScreen: View {
         let channel = session.channel
         glassButton("Channels", systemImage: "list.bullet") { showsChannels = true }
 
+        glassButton("Multiview", systemImage: "rectangle.split.2x2") { controller.openMultiview() }
+
         if session.copies.count > 1 { qualityButton }
 
         let isFavorite = store.isFavorite(channel)
@@ -584,7 +589,10 @@ private struct IOSLivePlayerScreen: View {
 
 /// Every channel, favourites first, with what is on now. Picking one switches in place.
 struct IOSLiveChannelPicker: View {
-    let current: UnifiedChannel
+    /// The channels on screen now, by id.
+    let playing: Set<String>
+    /// Lists the matches on now first.
+    var sports: SportsHub?
     let onPick: (UnifiedChannel) -> Void
     @ObservedObject private var store = LiveTVDataStore.shared
     @Environment(\.dismiss) private var dismiss
@@ -593,11 +601,14 @@ struct IOSLiveChannelPicker: View {
     var body: some View {
         NavigationStack {
             List {
+                if let sports {
+                    IOSLiveMatchesSection(hub: sports, query: query) { onPick($0); dismiss() }
+                }
                 let favorites = filtered(store.favorites(in: store.channels))
                 if !favorites.isEmpty {
                     Section("Favorites") { ForEach(favorites) { row($0) } }
                 }
-                Section(favorites.isEmpty ? "" : "All Channels") {
+                Section(favorites.isEmpty && sports == nil ? "" : "All Channels") {
                     ForEach(filtered(store.channels)) { row($0) }
                 }
             }
@@ -637,20 +648,20 @@ struct IOSLiveChannelPicker: View {
                 IOSLiveLogo(url: channel.logoURL)
                     .frame(width: 52, height: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(channel.numberAndName).foregroundStyle(.primary)
+                    Text(channel.numberAndName).foregroundStyle(Color.primary)
                     if let programme = store.getCurrentProgram(for: channel) {
                         Text(programme.displayTitle)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
-                if channel.id == current.id {
+                if playing.contains(channel.id) {
                     Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
                 }
             }
         }
-        .accessibilityAddTraits(channel.id == current.id ? .isSelected : [])
+        .accessibilityAddTraits(playing.contains(channel.id) ? .isSelected : [])
     }
 }
