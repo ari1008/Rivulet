@@ -13,7 +13,7 @@ nonisolated enum BroadcastLanguage: Int, Comparable, Codable, Sendable {
     /// The country marked on the name, the folder or the guide id; failing that, the language
     /// the programme is described in. Nil when nothing tells.
     init?(channel: UnifiedChannel, program: UnifiedProgram) {
-        let country = ChannelName(channel.name).country
+        let country = ChannelName(channel).country
             ?? channel.groupTitle.flatMap { ChannelName($0).country }
             ?? channel.tvgId.flatMap(ChannelName.country(ofGuideId:))
         switch country {
@@ -54,7 +54,7 @@ nonisolated struct BroadcastFinder: Sendable {
     init(channels: [UnifiedChannel], guide: [String: [UnifiedProgram]], during span: DateInterval) {
         var stations: [String: (channel: UnifiedChannel, quality: Int)] = [:]
         for channel in channels where guide[channel.id]?.isEmpty == false {
-            let name = ChannelName(channel.name)
+            let name = ChannelName(channel)
             let key = "\(name.station)|\(name.country ?? "")"
             let quality = name.quality?.rawValue ?? -1
             if let known = stations[key], known.quality >= quality { continue }
