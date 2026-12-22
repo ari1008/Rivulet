@@ -29,6 +29,8 @@ actor M3UParser {
         let key: String?
         /// Position of the group in the source's category list, when it publishes one (Xtream).
         let groupRank: Int?
+        /// What the source keeps of the channel's past.
+        let archive: ChannelArchive?
 
         init(
             tvgId: String?,
@@ -40,8 +42,10 @@ actor M3UParser {
             streamURL: URL,
             httpHeaders: [String: String] = [:],
             key: String? = nil,
-            groupRank: Int? = nil
+            groupRank: Int? = nil,
+            archive: ChannelArchive? = nil
         ) {
+            self.archive = archive
             self.key = key
             self.groupRank = groupRank
             self.tvgId = tvgId
@@ -211,7 +215,10 @@ actor M3UParser {
             channelNumber: channelNumber,
             name: name,
             streamURL: streamURL,
-            httpHeaders: httpHeaders
+            httpHeaders: httpHeaders,
+            archive: ChannelArchive(catchup: Self.extractAttribute(from: attributesPart, name: "catchup"),
+                                    days: Self.extractAttribute(from: attributesPart, name: "catchup-days"),
+                                    source: Self.extractAttribute(from: attributesPart, name: "catchup-source"))
         )
     }
 

@@ -119,6 +119,9 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Sendable {
     /// Position of `groupTitle` in its source's own category order.
     let groupRank: Int?
 
+    /// What the source keeps of the channel's past, when it keeps any.
+    let archive: ChannelArchive?
+
     init(
         id: String,
         sourceType: LiveTVSourceType,
@@ -134,7 +137,8 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Sendable {
         httpHeaders: [String: String]? = nil,
         isFavourite: Bool = false,
         favouriteRank: Int? = nil,
-        groupRank: Int? = nil
+        groupRank: Int? = nil,
+        archive: ChannelArchive? = nil
     ) {
         self.id = id
         self.sourceType = sourceType
@@ -151,6 +155,7 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Sendable {
         self.isFavourite = isFavourite
         self.favouriteRank = favouriteRank
         self.groupRank = groupRank
+        self.archive = archive
     }
 
     /// Create a unique identifier combining source and channel
@@ -180,7 +185,8 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Sendable {
             httpHeaders: httpHeaders,
             isFavourite: isFavourite,
             favouriteRank: favouriteRank,
-            groupRank: groupRank
+            groupRank: groupRank,
+            archive: archive
         )
     }
 
@@ -189,7 +195,7 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Sendable {
             id: id, sourceType: sourceType, sourceId: sourceId, channelNumber: channelNumber,
             name: name, callSign: callSign, logoURL: logoURL, streamURL: streamURL, tvgId: tvgId,
             groupTitle: groupTitle, isHD: isHD, httpHeaders: httpHeaders,
-            isFavourite: isFavourite, favouriteRank: favouriteRank, groupRank: rank
+            isFavourite: isFavourite, favouriteRank: favouriteRank, groupRank: rank, archive: archive
         )
     }
 }
@@ -463,7 +469,8 @@ extension M3UParser.ParsedChannel {
             groupTitle: groupTitle,
             isHD: isHD,
             httpHeaders: httpHeaders.isEmpty ? nil : httpHeaders,
-            groupRank: groupRank
+            groupRank: groupRank,
+            archive: archive
         )
     }
 }

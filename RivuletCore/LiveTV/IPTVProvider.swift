@@ -216,7 +216,7 @@ actor IPTVProvider: LiveTVProvider {
             } else if let xtreamService {
                 let info = try await xtreamService.verify()
                 parsedChannels = try await xtreamService.fetchChannels(
-                    format: XtreamService.streamFormat(allowed: info.allowedFormats))
+                    format: XtreamService.streamFormat(allowed: info.allowedFormats), timeZone: info.timeZone)
             } else if let tvheadendService {
                 parsedChannels = try await tvheadendService.fetchChannels().map { channel in
                     M3UParser.ParsedChannel(tvgId: channel.uuid, tvgName: nil, tvgLogo: channel.iconURL?.absoluteString,

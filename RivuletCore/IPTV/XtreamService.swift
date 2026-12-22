@@ -25,6 +25,8 @@ struct XtreamAccountInfo: Sendable, Equatable {
     let maxConnections: Int?
     let activeConnections: Int?
     let allowedFormats: [String]
+    /// The panel's own time zone: replays are asked for in its local time.
+    var timeZone: String?
 }
 
 enum XtreamError: Error, Equatable {
@@ -126,7 +128,7 @@ actor XtreamService {
 
     /// Live channels with their categories as groups, ready for the shared
     /// channel pipeline. A category list that fails only costs the groups.
-    func fetchChannels(format: String) async throws -> [M3UParser.ParsedChannel] {
+    func fetchChannels(format: String, timeZone: String? = nil) async throws -> [M3UParser.ParsedChannel] {
         let report = LoadingActivity.begin(.channels)
         defer { report.finish() }
         async let streams = json(endpoint("player_api.php", query: [URLQueryItem(name: "action", value: "get_live_streams")]),
@@ -135,7 +137,7 @@ actor XtreamService {
                                                    query: [URLQueryItem(name: "action", value: "get_live_categories")]))
         let list = try await streams
         report.processing()
-        return Self.channels(from: list, categories: categories, service: self, format: format)
+        return Self.channels(from: list, categories: categories, service: self, format: format, timeZone: timeZone)
     }
 
     private func json(_ url: URL, progress: LoadingReport? = nil) async throws -> Any {
@@ -192,13 +194,14 @@ actor XtreamService {
         return XtreamAccountInfo(expiresAt: expiry,
                                  maxConnections: int(user["max_connections"]),
                                  activeConnections: int(user["active_cons"]),
-                                 allowedFormats: (user["allowed_output_formats"] as? [Any])?.compactMap(string) ?? [])
+                                 allowedFormats: (user["allowed_output_formats"] as? [Any])?.compactMap(string) ?? [],
+                                 timeZone: string((root["server_info"] as? [String: Any])?["timezone"]))
     }
 
     /// One malformed entry is skipped, not the whole list. Panels send `[]`,
     /// `{}`, `false` or `null` for an empty list.
     nonisolated static func channels(from streams: Any, categories: Any?, service: XtreamService,
-                                     format: String) -> [M3UParser.ParsedChannel] {
+                                     format: String, timeZone: String? = nil) -> [M3UParser.ParsedChannel] {
         var groups: [String: String] = [:]
         var ranks: [String: Int] = [:]
         for (index, category) in (categories as? [[String: Any]] ?? []).enumerated() {
@@ -224,7 +227,9 @@ actor XtreamService {
                 streamURL: service.streamURL(streamId: id, format: format),
                 // The panel's id: unlike epg_channel_id it survives renumbering.
                 key: "xc\(id)",
-                groupRank: string(stream["category_id"]).flatMap { ranks[$0] })
+                groupRank: string(stream["category_id"]).flatMap { ranks[$0] },
+                archive: int(stream["tv_archive"]) == 1
+                    ? ChannelArchive(days: max(int(stream["tv_archive_duration"]) ?? 1, 1), style: .xtream(timeZone: timeZone)) : nil)
         }
     }
 
