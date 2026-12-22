@@ -283,22 +283,7 @@ struct IOSPlexInformationSection: View {
 
     var body: some View {
         if let ratings = detail?.ratings, !ratings.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Ratings").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                ScrollView(.horizontal) {
-                    HStack(alignment: .top, spacing: 24) {
-                        ForEach(ratings, id: \.source) { rating in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: rating.badgeText + (rating.scale ?? "")).font(.title3.weight(.semibold))
-                                Text(verbatim: rating.name).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-                .scrollIndicators(.hidden)
-            }
-            .padding(.bottom, 16)
+            IOSRatingsRow(ratings: ratings).padding(.bottom, 16)
         }
         if let reviews = detail?.reviews, !reviews.isEmpty {
             VStack(alignment: .leading, spacing: 12) {

@@ -129,6 +129,25 @@ nonisolated struct SeerrClient: Sendable {
         return try await get("\(id.type.rawValue)/\(id.tmdbID)", ["language": Self.language], decoder: decoder)
     }
 
+    /// Rotten Tomatoes, and for a movie IMDb, as Seerr's own title page shows them.
+    func ratings(_ id: SeerrTitle.ID) async throws -> [MediaRating] {
+        nonisolated struct Score: Decodable { let criticsScore: Double?; let audienceScore: Double? }
+        nonisolated struct Combined: Decodable { let rt: Score?; let imdb: Score? }
+        let tomatoes: Score?, imdb: Score?
+        switch id.type {
+        case .movie:
+            let both: Combined = try await get("movie/\(id.tmdbID)/ratingscombined")
+            (tomatoes, imdb) = (both.rt, both.imdb)
+        case .tv:
+            (tomatoes, imdb) = (try await get("tv/\(id.tmdbID)/ratings"), nil)
+        }
+        return MediaRating.ordered([
+            MediaRating((tomatoes?.criticsScore).map { $0 / 10 }, source: .rottenTomatoes),
+            MediaRating((tomatoes?.audienceScore).map { $0 / 10 }, source: .rottenTomatoesAudience),
+            MediaRating(imdb?.criticsScore, source: .imdb)
+        ])
+    }
+
     // MARK: - Requests
 
     /// Newest first. `user` keeps to one person's: an administrator would otherwise see everyone's.

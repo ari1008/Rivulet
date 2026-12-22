@@ -212,6 +212,15 @@ struct IOSAccountView: View {
                 }
             }
             NavigationLink {
+                IOSMDBListView()
+            } label: {
+                LabeledContent {
+                    if MDBListAccount.shared.isConnected { Text("Connected") }
+                } label: {
+                    Label { Text(verbatim: "MDBList") } icon: { Image(systemName: "list.star") }
+                }
+            }
+            NavigationLink {
                 IOSTrackingView()
             } label: {
                 LabeledContent {

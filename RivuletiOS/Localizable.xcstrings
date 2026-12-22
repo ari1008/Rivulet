@@ -591,6 +591,16 @@
         }
       }
     },
+    "A free key is at the bottom of mdblist.com's preferences. It brings Rotten Tomatoes and other scores." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une clé gratuite se trouve en bas des préférences de mdblist.com. Elle apporte les notes Rotten Tomatoes et d’autres."
+          }
+        }
+      }
+    },
     "After a movie, or a show's last episode." : {
       "localizations" : {
         "fr" : {
@@ -2825,6 +2835,16 @@
         }
       }
     },
+    "MDBList doesn't know this API key." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MDBList ne connaît pas cette clé API."
+          }
+        }
+      }
+    },
     "Memory" : {
       "localizations" : {
         "de" : {
@@ -3137,6 +3157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir l’import Letterboxd"
+          }
+        }
+      }
+    },
+    "Open MDBList Preferences" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les préférences MDBList"
           }
         }
       }
@@ -5824,6 +5854,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年度回顧"
+          }
+        }
+      }
+    },
+    "You've reached MDBList's limit for today." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez atteint la limite MDBList pour aujourd’hui."
           }
         }
       }

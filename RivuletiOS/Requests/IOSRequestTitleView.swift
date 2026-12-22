@@ -11,6 +11,7 @@ struct IOSRequestTitleView: View {
     /// The list's entry until the title page answers with its seasons and genres.
     @State private var title: SeerrTitle
     @State private var hasDetail = false
+    @State private var ratings: [MediaRating] = []
     @State private var loadFailure: String?
     @State private var requestFailure: String?
     @State private var isRequesting = false
@@ -51,12 +52,14 @@ struct IOSRequestTitleView: View {
                 if let overview = title.overview, !overview.isEmpty {
                     Text(verbatim: overview).frame(maxWidth: 760, alignment: .leading)
                 }
+                if !ratings.isEmpty { IOSRatingsRow(ratings: ratings) }
             }
             .padding(IOSShelfGeometry.leading)
         }
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task(id: session.revision) { await load() }
+        .task { ratings = await RatingsClient.shared.ratings(type: id.type == .movie ? "movie" : "show", tmdbID: "\(id.tmdbID)") }
         .sheet(isPresented: $choosingSeasons) {
             IOSSeasonRequestSheet(title: title) { request(seasons: $0) }
         }
