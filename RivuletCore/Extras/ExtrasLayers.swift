@@ -106,22 +106,22 @@ enum ExtrasLayers {
 
     // MARK: Overlays
 
-    /// The splash's R line swims across the screen in the icon's colors, then "+30 lives".
+    /// Rivulet's R line swims across the screen in the icon's colors, then "+30 lives".
     private static func swim(_ size: CGSize, scale: CGFloat) -> (CALayer, TimeInterval) {
         let root = CALayer()
-        let art = LaunchSplashStroke.artSize
+        let art = RiverStroke.artSize
         let fit = min(size.height * 0.7 / art.height, size.width * 0.85 / art.width)
         let box = CGSize(width: art.width * fit, height: art.height * fit)
         var place = CGAffineTransform(translationX: (size.width - box.width) / 2, y: (size.height - box.height) / 2)
 
-        let (line, anchors) = LaunchSplashStroke.polyline(LaunchSplashStroke.line, in: box)
-        let (fan, _) = LaunchSplashStroke.polyline(LaunchSplashStroke.fan, in: box)
+        let (line, anchors) = RiverStroke.polyline(RiverStroke.line, in: box)
+        let (fan, _) = RiverStroke.polyline(RiverStroke.fan, in: box)
         let travel: CFTimeInterval = 1.3, tail: CFTimeInterval = 0.9
         let now = CACurrentMediaTime()
         let mask = CALayer()
-        let strokes: [(LaunchSplashStroke.Polyline, CFTimeInterval, CFTimeInterval)] = [
+        let strokes: [(RiverStroke.Polyline, CFTimeInterval, CFTimeInterval)] = [
             (line, 0, travel),
-            (fan, travel * Double(anchors[LaunchSplashStroke.fanFrom] / line.length), travel * Double(fan.length / line.length)),
+            (fan, travel * Double(anchors[RiverStroke.fanFrom] / line.length), travel * Double(fan.length / line.length)),
         ]
         for (polyline, start, length) in strokes {
             let shape = CAShapeLayer()

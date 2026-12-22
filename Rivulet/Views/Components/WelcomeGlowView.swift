@@ -93,7 +93,7 @@ final class WelcomeGlowView: UIView {
         if !moving { metalView.setNeedsDisplay() }
         for star in stars.sublayers ?? [] {
             star.removeAllAnimations()
-            if moving { SplashStar.addTwinkle(to: star) }
+            if moving { WelcomeStar.addTwinkle(to: star) }
         }
     }
 
@@ -110,7 +110,7 @@ final class WelcomeGlowView: UIView {
 
     /// Stars gathered around the R, thinning toward the edges.
     private func scatterStars() {
-        let image = SplashStar.image
+        let image = WelcomeStar.image
         for _ in 0..<Layout.starCount {
             let x = (CGFloat.random(in: 0...1) + CGFloat.random(in: 0...1)) / 2
             let y = (CGFloat.random(in: 0...1) + CGFloat.random(in: 0...1)) / 2

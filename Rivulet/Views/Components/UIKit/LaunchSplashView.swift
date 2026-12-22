@@ -4,13 +4,9 @@
 import UIKit
 
 /// The launch splash on tvOS: hosts `LaunchSplashAnimation`, the layer tree every app shares.
-/// Clear itself: the splash's own black fades with it, so Home shows through the exit.
+/// Clear itself: the splash's own background fades with it, so Home shows through the exit.
 final class LaunchSplashView: UIView {
-    private let splash = LaunchSplashAnimation(
-        river: UIImage(named: "LaunchRiver")?.cgImage,
-        sky: UIImage(named: "WelcomeStars")?.cgImage,
-        screenBlend: "screenBlendMode",
-        reduceMotion: UIAccessibility.isReduceMotionEnabled)
+    private let splash = LaunchSplashAnimation(reduceMotion: UIAccessibility.isReduceMotionEnabled)
 
     override init(frame: CGRect) {
         super.init(frame: frame)

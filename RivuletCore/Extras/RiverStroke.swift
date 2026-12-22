@@ -3,15 +3,10 @@
 
 import CoreGraphics
 
-/// The line that draws the launch splash's R: one centre line along the ribbon of `LaunchRiver`,
-/// from the top stroke's left tip round the bowl, through the middle and out the tail, plus the strands
-/// that fan down-left once the line passes the middle.
-///
-/// The splash moves the line's head along it, and uncovers the art by `LaunchRiverArrivals.bin`: how far
-/// along the line each part of the R is reached. `tools/launch-splash` writes that map from this file,
-/// so a change here means running it again.
-enum LaunchSplashStroke {
-    /// The points are traced on the 772x658 art, top-left origin.
+/// Rivulet's R as one centre line, from the top stroke's left tip round the bowl, through the middle
+/// and out the tail, plus the strands that fan down-left once the line passes the middle.
+enum RiverStroke {
+    /// The points are traced on 772x658 art, top-left origin.
     static let artSize = CGSize(width: 772, height: 658)
 
     static let line: [CGPoint] = [
@@ -20,15 +15,11 @@ enum LaunchSplashStroke {
         CGPoint(x: 290, y: 305), CGPoint(x: 295, y: 372), CGPoint(x: 340, y: 432), CGPoint(x: 425, y: 482),
         CGPoint(x: 550, y: 532), CGPoint(x: 670, y: 572), CGPoint(x: 772, y: 602),
     ]
-    /// How wide the ribbon is along `line`, in art px, from the point each width starts at: the map
-    /// gives each stretch the art within half its width.
-    static let widths: [(from: Int, width: CGFloat)] = [(0, 140), (3, 150), (7, 400), (10, 250)]
     /// The down-left fan, reached once the line passes point `fanFrom`.
     static let fan: [CGPoint] = [
         CGPoint(x: 300, y: 250), CGPoint(x: 210, y: 320), CGPoint(x: 130, y: 400), CGPoint(x: 50, y: 470),
     ]
     static let fanFrom = 7
-    static let fanWidth: CGFloat = 190
 
     /// A dense polyline with its length so far at each point, so a point along it is a plain distance.
     struct Polyline {
@@ -40,21 +31,6 @@ enum LaunchSplashStroke {
             let step = points.last.map { hypot(point.x - $0.x, point.y - $0.y) } ?? 0
             points.append(point)
             lengths.append((lengths.last ?? 0) + step)
-        }
-
-        func point(at distance: CGFloat) -> CGPoint {
-            guard let first = points.first else { return .zero }
-            guard distance > 0 else { return first }
-            guard distance < length else { return points[points.count - 1] }
-            var low = 0, high = lengths.count - 1
-            while high - low > 1 {
-                let mid = (low + high) / 2
-                if lengths[mid] < distance { low = mid } else { high = mid }
-            }
-            let span = lengths[high] - lengths[low]
-            let fraction = span > 0 ? (distance - lengths[low]) / span : 0
-            return CGPoint(x: points[low].x + (points[high].x - points[low].x) * fraction,
-                           y: points[low].y + (points[high].y - points[low].y) * fraction)
         }
 
         func path() -> CGPath {
