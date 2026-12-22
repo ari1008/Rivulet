@@ -16,13 +16,13 @@ nonisolated enum GuideGaps {
     /// lineup: "FR: TF1 4K" with no guide id shows what "FR: TF1 HD" has.
     static func sharingBetweenSameStations(_ guide: [String: [UnifiedProgram]],
                                            channels: [UnifiedChannel]) -> [String: [UnifiedProgram]] {
-        let empty = channelsWithoutGuide(channels, in: guide).map { ($0, ChannelName($0.name)) }
+        let empty = channelsWithoutGuide(channels, in: guide).map { ($0, ChannelName($0)) }
         guard !empty.isEmpty else { return guide }
         let wanted = Set(empty.map(\.1.station))
 
         var donors: [String: [(country: String?, channelId: String)]] = [:]
         for channel in channels where guide[channel.id]?.isEmpty == false {
-            let name = ChannelName(channel.name)
+            let name = ChannelName(channel)
             guard wanted.contains(name.station), !name.station.isEmpty else { continue }
             donors[name.station, default: []].append((name.country, channel.id))
         }
