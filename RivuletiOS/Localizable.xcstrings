@@ -3118,6 +3118,16 @@
         }
       }
     },
+    "A downloaded episode is deleted from this device once you finish it. Movies stay, and nothing is deleted on the server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un épisode téléchargé est supprimé de cet appareil dès qu’il est terminé. Les films restent, et rien n’est supprimé sur le serveur."
+          }
+        }
+      }
+    },
     "A free key is at the bottom of mdblist.com's preferences. It brings Rotten Tomatoes and other scores, and your lists as ideas in Requests." : {
       "localizations" : {
         "fr" : {
@@ -4360,6 +4370,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有集"
+          }
+        }
+      }
+    },
+    "All Episodes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les épisodes"
           }
         }
       }
@@ -8542,6 +8562,16 @@
         }
       }
     },
+    "Couldn't Download Show" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de télécharger la série"
+          }
+        }
+      }
+    },
     "Couldn't Join" : {
       "localizations" : {
         "de" : {
@@ -10838,6 +10868,16 @@
         }
       }
     },
+    "Delete Watched Episodes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les épisodes vus"
+          }
+        }
+      }
+    },
     "Delete “%@ · %@”?" : {
       "localizations" : {
         "de" : {
@@ -12134,6 +12174,16 @@
         }
       }
     },
+    "Download Show" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger la série"
+          }
+        }
+      }
+    },
     "Downloaded" : {
       "localizations" : {
         "de" : {
@@ -12768,6 +12818,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Emby Connect 不接受該電子郵件和密碼。"
+          }
+        }
+      }
+    },
+    "Emby converts only with Emby Premiere. Jellyfin always downloads the original file." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby ne convertit qu’avec Emby Premiere. Jellyfin télécharge toujours le fichier original."
           }
         }
       }
@@ -20481,6 +20541,16 @@
         }
       }
     },
+    "Next %lld to Watch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les %lld prochains à voir"
+          }
+        }
+      }
+    },
     "Next Episode" : {
       "localizations" : {
         "de" : {
@@ -22645,40 +22715,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "僅錄影時需要。如果只是觀看，請將兩項都留空。"
-          }
-        }
-      }
-    },
-    "Only Plex converts. Jellyfin and Emby always download the original file." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur Plex konvertiert. Jellyfin und Emby laden immer die Originaldatei herunter."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seul Plex convertit. Jellyfin et Emby téléchargent toujours le fichier original."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Конвертирует только Plex. Jellyfin и Emby всегда загружают исходный файл."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有 Plex 会转换。Jellyfin 和 Emby 始终下载原始文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有 Plex 會轉換。Jellyfin 和 Emby 一律下載原始檔案。"
           }
         }
       }
@@ -35398,6 +35434,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器已停止轉換。"
+          }
+        }
+      }
+    },
+    "The server won't convert this item. Check Emby Premiere, or choose Original in Download Quality" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur refuse de convertir ce titre. Vérifiez Emby Premiere, ou choisissez Original dans la qualité de téléchargement"
           }
         }
       }

@@ -18,6 +18,8 @@ nonisolated enum DownloadRules {
     static let multiPartReason = String(localized: "This version is split into parts; choose a converted quality")
     static let noFileReason = String(localized: "This item has no downloadable file")
     static let conversionGoneReason = String(localized: "The server no longer has this conversion")
+    static let conversionFailedReason = String(localized: "The server couldn't convert this item")
+    static let conversionRefusedReason = String(localized: "The server won't convert this item. Check Emby Premiere, or choose Original in Download Quality")
     static let notAllowedReason = String(localized: "This account isn't allowed to download from the server")
     static let mismatchReason = String(localized: "The downloaded file didn't match the server's copy")
     static let shortFileReason = String(localized: "The download was cut short")
@@ -39,13 +41,19 @@ nonisolated enum DownloadRules {
         return .original(partID: part.id)
     }
 
+    /// The size to ask of a server beside Plex: Original when the file is already as small, or no size was asked.
+    static func quality(asked rawValue: String, sourceKbps: Int?) -> StreamingQuality {
+        guard case .step(let step)? = StreamingQuality(rawValue: rawValue), step.kbps < (sourceKbps ?? .max) else { return .original }
+        return .step(step)
+    }
+
     /// The record state a queue item maps to. `.downloading` means the file is ready to fetch.
     static func state(for item: PlexDownloadQueueItem) -> DownloadState {
         switch item.status {
         case .deciding, .processing, .unknown: .preparing(progress: item.progress ?? 0)
         case .waiting: .waitingForServer
         case .available: .downloading
-        case .error: .failed(reason: item.errorText ?? String(localized: "The server couldn't convert this item"))
+        case .error: .failed(reason: item.errorText ?? conversionFailedReason)
         case .expired: .failed(reason: conversionGoneReason)
         }
     }
@@ -140,6 +148,21 @@ extension DownloadRules {
             let owner = String(name.prefix { $0 != "." })
             return UUID(uuidString: owner) != nil && !owned.contains(owner)
         }.sorted()
+    }
+
+    /// The next `count` episodes to watch: after the last one watched, else the first ones never watched.
+    /// Specials are left out; they have no place in the order.
+    static func nextToWatch(_ episodes: [MediaItem], count: Int) -> [MediaItem] {
+        func position(_ episode: MediaItem) -> (Int, Int) { (episode.seasonNumber ?? 0, episode.episodeNumber ?? 0) }
+        let ordered = episodes.filter { ($0.seasonNumber ?? 0) > 0 }.sorted { position($0) < position($1) }
+        let afterLast = ordered.lastIndex { $0.userState.isPlayed }.map { ordered[($0 + 1)...] } ?? ordered[...]
+        let unwatched = afterLast.isEmpty ? ordered.filter { !$0.userState.isPlayed }[...] : afterLast
+        return Array(unwatched.prefix(count))
+    }
+
+    /// Only a downloaded episode goes once watched; a movie stays until the user removes it.
+    static func deletesAfterWatching(_ record: DownloadRecord, enabled: Bool) -> Bool {
+        enabled && record.state == .completed && record.item.kind == .episode
     }
 
     /// The records that need work now: unsettled, visible, and without a transfer.

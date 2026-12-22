@@ -8,6 +8,7 @@ import SwiftUI
 struct MacDownloadSettingsView: View {
     @AppStorage(DownloadCenter.qualityKey) private var quality = StreamingQuality.original
     @AppStorage(DownloadTransfer.cellularKey) private var overCellular = false
+    @AppStorage(DownloadCenter.deleteWatchedKey) private var deleteWatched = false
     @ObservedObject private var downloads = DownloadCenter.shared
     @State private var confirmingDeleteAll = false
 
@@ -20,7 +21,7 @@ struct MacDownloadSettingsView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Original saves the file as it is on the server. Smaller sizes are converted by the server first, and a size at or above the file's own downloads the Original.")
-                    Text("Only Plex converts. Jellyfin and Emby always download the original file.")
+                    Text("Emby converts only with Emby Premiere. Jellyfin always downloads the original file.")
                 }
             }
 
@@ -28,6 +29,12 @@ struct MacDownloadSettingsView: View {
                 Toggle("Download over Cellular", isOn: $overCellular)
             } footer: {
                 Text("When off, downloads wait for Wi-Fi on cellular, a personal hotspot or Low Data Mode.")
+            }
+
+            Section {
+                Toggle("Delete Watched Episodes", isOn: $deleteWatched)
+            } footer: {
+                Text("A downloaded episode is deleted from this device once you finish it. Movies stay, and nothing is deleted on the server.")
             }
 
             Section {
