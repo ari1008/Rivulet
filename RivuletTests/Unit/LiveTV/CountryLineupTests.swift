@@ -13,6 +13,13 @@ final class CountryLineupTests: XCTestCase {
                        ["TF1", "France 2", "France 3", "Canal+", "M6", "RTL9", "SYFY"])
     }
 
+    func test_americanNetworksComeFirst_withTheirNewYorkStations() {
+        let names = ["CNN HD", "ESPN 2 HD", "ABC 9 SYRACUSE NY (WSYR)", "NBC 4 NEW YORK NY (WNBC)", "ESPN HD", "ABC HD", "ABC 7 NEW YORK NY (WABC)"]
+        let stations = CountryLineup(channels: names.map { channel("US| \($0)", "US| ENTERTAINMENT") }, locale: french).countries[0].stations
+        XCTAssertEqual(stations.map(\.name), ["ABC", "NBC", "ESPN", "ESPN2", "CNN", "ABC 9 SYRACUSE NY (WSYR)"])
+        XCTAssertEqual(stations[0].copies.count, 2)
+    }
+
     func test_copiesOfAStationAreOneLine_bestPictureFirst() {
         let stations = lineup(["TF1 HD ᴿᴬᵂ", "TF1 4K", "TF1 LQ", "TF1 SERIES 4K", "TF1 SÉRIES FILMS FHD"], in: "FR| FRANCE").countries[0].stations
         XCTAssertEqual(stations.map(\.name), ["TF1", "TF1 Séries Films"])
@@ -30,10 +37,11 @@ final class CountryLineupTests: XCTestCase {
         XCTAssertNil(ChannelName.country(ofFolder: ""))
     }
 
-    func test_homeComesFirst_thenByName_andTheUnknownLast() {
+    func test_homeComesFirst_thenThePopular_thenByName_andTheUnknownLast() {
         let channels = [channel("4K RELAX", "4K RELAX"), channel("UK| BBC 1", "UK| GENERAL"), channel("DE| ZDF", "DE| ALLGEMEIN"),
+                        channel("US| CNN", "US| NEWS NETWORK"),
                         channel("FR| TF1", "FR| FRANCE HD")]
-        XCTAssertEqual(CountryLineup(channels: channels, home: ["fr"], locale: french).countries.map(\.code), ["fr", "de", "gb", nil])
+        XCTAssertEqual(CountryLineup(channels: channels, home: ["fr"], locale: french).countries.map(\.code), ["fr", "gb", "us", "de", nil])
         XCTAssertEqual(CountryLineup.homeCountries(Locale(identifier: "fr_BE")), ["be", "fr"])
     }
 
