@@ -53,6 +53,61 @@ final class BroadcastFinderTests: XCTestCase {
         XCTAssertEqual(finder.broadcasts(of: events)[events[0].id]?.map(\.channel.name), ["FR: AUTOMOTO"])
     }
 
+    func test_theNewsNamingBothTeamsIsNotTheMatch() {
+        let match = match("ligue-1", "Lyon", "Lens")
+        func shown(_ title: String) -> [Broadcast]? {
+            let program = UnifiedProgram(id: "p", channelId: "c", title: title, description: "Lyon reçoit Lens ce soir.",
+                                         startTime: kickOff, endTime: kickOff.addingTimeInterval(7200))
+            let channel = UnifiedChannel(id: "c", sourceType: .genericM3U, sourceId: "s", name: "FR: TF1")
+            return BroadcastFinder(channels: [channel], guide: ["c": [program]], during: evening).broadcasts(of: [match])["m"]
+        }
+        XCTAssertNil(shown("Journal"))
+        XCTAssertEqual(shown("Football")?.count, 1)
+    }
+
+    func test_channelsInOtherLanguagesAreLeftOut() {
+        XCTAssertEqual(channels(for: match("ligue-1", "Lyon", "Lens"), ["DE: SKY SPORT 1": "Lyon - Lens"]), [])
+        XCTAssertEqual(channels(for: match("ligue-1", "Lyon", "Lens"), ["BG| DIEMA SPORT 3 4K": "Lyon - Lens"]), [])
+    }
+
+    func test_foldingWithAndWithoutAccentsAgree() {
+        XCTAssertEqual(TeamNames.folded("  St. Louis: Blues-Wild (HD)!"), "st louis blues wild hd")
+        XCTAssertEqual(TeamNames.folded("Bahreïn / Équipe 2"), "bahrein equipe 2")
+    }
+
+    func test_phrasesAreWholeWords() {
+        let phrases = PhraseSet(["ligue 1", "nba"])
+        XCTAssertTrue(phrases.appears(in: TeamNames.searchable("Foot : Ligue 1")))
+        XCTAssertTrue(phrases.appears(in: TeamNames.searchable("NBA Live")))
+        XCTAssertFalse(phrases.appears(in: TeamNames.searchable("Ligue 10")))
+        XCTAssertFalse(phrases.appears(in: TeamNames.searchable("WNBA")))
+    }
+
+    @MainActor
+    func test_theGuideIsReadAgainOnlyWhenItChanges() async {
+        let match = match("ligue-1", "Lyon", "Lens"), channel = UnifiedChannel(id: "c", sourceType: .genericM3U, sourceId: "s", name: "FR: BEIN 1")
+        var source = BroadcastGuide.Source(channels: [channel])
+        let guide = BroadcastGuide { source }
+        func count() async -> Int { await guide.broadcasts(of: [match], now: kickOff)["m"]?.count ?? 0 }
+        var shown = await count()
+        XCTAssertEqual(shown, 0)
+        source.programs = ["c": [UnifiedProgram(id: "p", channelId: "c", title: "Lyon - Lens", startTime: kickOff, endTime: kickOff.addingTimeInterval(7200))]]
+        shown = await count()
+        XCTAssertEqual(shown, 0, "same version, same reading")
+        source.version = 1
+        shown = await count()
+        XCTAssertEqual(shown, 1)
+    }
+
+    func test_aProgrammeThatIsOverGivesWayToOnesStillOn() {
+        let event = match("nba", "Cavaliers", "Knicks")
+        let over = finder(["Early": "NBA: Cavaliers v Knicks"], at: kickOff.addingTimeInterval(-3600)).broadcasts(of: [event])[event.id] ?? []
+        let on = finder(["Late": "NBA: Cavaliers v Knicks"], at: kickOff).broadcasts(of: [event])[event.id] ?? []
+        let now = kickOff.addingTimeInterval(5400)
+        XCTAssertEqual((over + on).worthWatching(at: now).map(\.channel.name), ["Late"])
+        XCTAssertEqual(over.worthWatching(at: now).map(\.channel.name), ["Early"], "a match can outlast its listing")
+    }
+
     // MARK: Helpers
 
     private func match(_ competition: String, _ home: String, _ away: String) -> SportEvent {

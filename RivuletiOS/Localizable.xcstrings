@@ -39107,6 +39107,36 @@
           }
         }
       }
+    },
+    "End of OT" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin prol."
+          }
+        }
+      }
+    },
+    "End of H%lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin MT%lld"
+          }
+        }
+      }
+    },
+    "End of Q%lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin QT%lld"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

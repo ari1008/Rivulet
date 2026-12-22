@@ -73,10 +73,9 @@ final class IOSAlertCenter: ObservableObject {
             sportAlerts = []
             return await replace(Self.sportPrefix, with: [])
         }
-        let live = LiveTVDataStore.shared
         // Without the guide no channel is known: keep the alerts already planned.
-        guard !live.epg.isEmpty else { return }
-        let alerts = await SportAlertPlanner().alerts(follows: .shared, channels: live.channels, guide: live.epg)
+        guard !LiveTVDataStore.shared.epg.isEmpty else { return }
+        let alerts = await SportAlertPlanner().alerts(follows: .shared)
         guard !Task.isCancelled else { return }
         sportAlerts = alerts.sorted { $0.date < $1.date }
         await replace(Self.sportPrefix, with: alerts)

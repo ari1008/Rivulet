@@ -5,25 +5,43 @@ import Foundation
 
 /// The names a TV guide may give a team, French spellings included.
 nonisolated struct TeamNames: Sendable {
-    private let variants: [String]
+    let variants: PhraseSet
 
     init(_ team: SportTeam) {
         let names = [team.name, team.shortName].map(Self.folded)
         let bare = names.map(Self.withoutClubWords).filter { $0.count > 3 && !Self.ambiguous.contains($0) }
         let known = (names + bare).flatMap { Self.aliases[$0] ?? [] }
-        variants = Array(Set(names + bare + known)).filter { $0.count > 1 }.map { " \($0) " }
+        variants = PhraseSet((names + bare + known).filter { $0.count > 1 })
     }
 
     /// `text` comes from `searchable`.
-    func appear(in text: String) -> Bool { variants.contains { text.contains($0) } }
+    func appear(in text: String) -> Bool { variants.appears(in: text) }
 
     /// Folded and padded, so a search for " lens " finds whole words only.
     static func searchable(_ text: String) -> String { " \(folded(text)) " }
 
     /// Lowercased words without accents or punctuation.
     static func folded(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        foldedPlain(text) ?? text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             .split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
+    }
+
+    /// The same for text without accents, many times faster: a guide holds hundreds of thousands of titles.
+    private static func foldedPlain(_ text: String) -> String? {
+        var words: [UInt8] = []
+        words.reserveCapacity(text.utf8.count)
+        var isBetweenWords = false
+        for byte in text.utf8 {
+            guard byte < 0x80 else { return nil }
+            switch byte {
+            case UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "0")...UInt8(ascii: "9"):
+                if isBetweenWords, !words.isEmpty { words.append(UInt8(ascii: " ")) }
+                isBetweenWords = false
+                words.append(byte >= 0x41 && byte <= 0x5A ? byte | 0x20 : byte)
+            default: isBetweenWords = true
+            }
+        }
+        return String(decoding: words, as: UTF8.self)
     }
 
     private static func withoutClubWords(_ name: String) -> String {

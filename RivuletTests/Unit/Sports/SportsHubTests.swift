@@ -67,7 +67,7 @@ final class SportsHubTests: XCTestCase {
     }
 
     private func hub(_ events: [String: [SportEvent]], failing: Set<String> = []) async -> SportsHub {
-        let hub = SportsHub(feed: Feed(events: events, failing: failing), day: now, guide: { ([], [:]) })
+        let hub = SportsHub(feed: Feed(events: events, failing: failing), day: now, guide: BroadcastGuide { .init() })
         await hub.show(now)
         return hub
     }
