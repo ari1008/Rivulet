@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// The collections the libraries make by themselves (`SmartCollections`): by streaming service,
-/// by person, by genre and by decade, with the servers' own (sagas). A Library tab row and an iPad sidebar tab.
+/// mood, award, person, studio, genre, country and decade, with the servers' own (sagas). A Library tab row and an iPad sidebar tab.
 struct IOSCollectionsView: View {
     /// Only a tab root shows the avatar; the page beside the Library list does not.
     var showsAccount = false
@@ -30,11 +30,15 @@ struct IOSCollectionsView: View {
                                 }
                             }
                         }
+                        shelf(String(localized: "Moods"), collections.moods)
+                        shelf(String(localized: "Awards"), collections.awards)
                         people(String(localized: "Directors"), collections.directors)
                         people(String(localized: "Writers"), collections.writers)
                         people(String(localized: "Actors"), collections.actors)
                         sagaShelf
+                        shelf(String(localized: "Studios"), collections.studios)
                         shelf(String(localized: "Genres"), collections.genres)
+                        shelf(String(localized: "Countries"), collections.countries)
                         shelf(String(localized: "Decades"), collections.decades)
                     }
                     .padding(.bottom, 24)

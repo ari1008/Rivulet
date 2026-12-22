@@ -143,7 +143,7 @@ extension EmbyProvider {
     }
 
     func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry> {
-        let fields = URLQueryItem(name: "Fields", value: Self.listFieldNames + ",People,Studios")
+        let fields = URLQueryItem(name: "Fields", value: Self.listFieldNames + ",People,Studios,ProductionLocations")
         return try await listing(libraryQuery(library, sort: .titleAsc), page: page, fields: fields) {
             EmbyMediaMapper.catalogEntry($0, providerID: self.id, baseURL: self.baseURL)
         }

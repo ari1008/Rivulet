@@ -160,7 +160,8 @@ enum EmbyMediaMapper {
                 return CatalogCredit(id: id.value, name: name, job: job,
                                      imageURL: imageURL(baseURL, itemID: id, type: "Primary", tag: person.primaryImageTag))
             },
-            studios: (dto.studios ?? []).compactMap(\.name)
+            studios: (dto.studios ?? []).compactMap(\.name),
+            countries: (dto.productionLocations ?? []).compactMap(CountryName.code)
         )
     }
 

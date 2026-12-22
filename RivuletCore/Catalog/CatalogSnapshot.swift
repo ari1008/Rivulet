@@ -22,7 +22,7 @@ nonisolated struct CatalogSnapshot: Codable, Sendable {
 /// Snapshots in Caches, one compressed file per server and account. Losing one only costs a new download.
 nonisolated struct CatalogFiles: Sendable {
     /// Part of the file name: raise it when `CatalogEntry` changes shape.
-    private static let version = 1
+    private static let version = 2
     /// A file not written for this long belongs to a server or account no longer used.
     private static let lifetime: TimeInterval = 30 * 24 * 3600
 
