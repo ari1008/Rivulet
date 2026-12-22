@@ -1489,6 +1489,16 @@
         }
       }
     },
+    "Choose the type “TV, devices & command line”. It can't be changed later." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le type « TV, devices & command line ». Il ne peut plus être changé ensuite."
+          }
+        }
+      }
+    },
     "Client ID" : {
       "shouldTranslate" : false
     },
@@ -1625,6 +1635,16 @@
         }
       }
     },
+    "Copy its client ID and paste it below." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiez son « client ID » et collez-le ci-dessous."
+          }
+        }
+      }
+    },
     "Couldn't Cancel Request" : {
       "localizations" : {
         "fr" : {
@@ -1743,12 +1763,12 @@
         }
       }
     },
-    "Create an app on %@'s site, then paste its client ID here. It isn't a password." : {
+    "Create an app. It can stay in Development, and any redirect address will do." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Créez une app sur le site de %@, puis collez ici son « client ID ». Ce n’est pas un mot de passe."
+            "value" : "Créez une app. Elle peut rester en « Development », et n’importe quelle adresse de redirection convient."
           }
         }
       }
@@ -3935,6 +3955,26 @@
         }
       }
     },
+    "Sign in on Simkl and create a new app with AUTH V2. An older AUTH V1 app doesn't work." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous à Simkl et créez une nouvelle app avec AUTH V2. Une ancienne app AUTH V1 ne marche pas."
+          }
+        }
+      }
+    },
+    "Sign in on Trakt's developer site and connect a GitHub account. Trakt requires one to create an app." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous au site développeur de Trakt et reliez un compte GitHub. Trakt l’exige pour créer une app."
+          }
+        }
+      }
+    },
     "Sign In With" : {
       "localizations" : {
         "fr" : {
@@ -4393,6 +4433,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "謝謝"
+          }
+        }
+      }
+    },
+    "The client ID isn't a password. The client secret is never needed here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le « client ID » n’est pas un mot de passe. Le « client secret » n’est jamais demandé ici."
           }
         }
       }
@@ -5071,12 +5121,12 @@
         }
       }
     },
-    "The service doesn't know this client ID." : {
+    "The service doesn't know this client ID. Copy the client ID again, not the client secret." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le service ne connaît pas ce « client ID »."
+            "value" : "Le service ne connaît pas ce « client ID ». Copiez à nouveau le « client ID », pas le « client secret »."
           }
         }
       }
@@ -5087,6 +5137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le service ne connaît pas ce titre."
+          }
+        }
+      }
+    },
+    "The service refused: %@ (%lld)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a refusé : %1$@ (%2$lld)."
           }
         }
       }
@@ -5117,6 +5177,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun serveur Seerr prêt à cette adresse."
+          }
+        }
+      }
+    },
+    "This app was created for servers and needs a secret. Create another one of the type “TV, devices & command line”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app a été créée pour un serveur et exige un secret. Créez-en une autre du type « TV, devices & command line »."
+          }
+        }
+      }
+    },
+    "This client ID is from an old AUTH V1 app. Create a new app with AUTH V2, then paste its client ID." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce « client ID » vient d’une ancienne app AUTH V1. Créez une nouvelle app avec AUTH V2, puis collez son « client ID »."
           }
         }
       }

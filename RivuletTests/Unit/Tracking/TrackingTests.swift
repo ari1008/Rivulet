@@ -118,6 +118,47 @@ final class TrackingClientTests: XCTestCase {
         XCTAssertEqual(waits.all, [5, 5, 10])
     }
 
+    private func codeFailure(_ service: TrackingService, _ status: Int, _ body: String) async -> TrackingError? {
+        server.answer(service == .trakt ? "/oauth/device/code" : "/oauth2/device", (status, body))
+        do { _ = try await client(service).deviceCode(); return nil } catch { return error as? TrackingError }
+    }
+
+    func test_deviceSignIn_tellsAnUnknownClientIDFromAnOldOne() async {
+        let unknown = #"{"error":"invalid_client","error_description":"Unknown or missing client_id"}"#
+        let old = #"{"error":"invalid_client","error_description":"This client_id is not enabled for OAuth 2.0"}"#
+        let simkl = await codeFailure(.simkl, 401, unknown)
+        XCTAssertEqual(simkl, .wrongClientID)
+        let v1 = await codeFailure(.simkl, 401, old)
+        XCTAssertEqual(v1, .oldClientID)
+        let trakt = await codeFailure(.trakt, 401, #"{"error":"invalid_client","error_description":"client not found"}"#)
+        XCTAssertEqual(trakt, .wrongClientID)
+    }
+
+    func test_deviceSignIn_doesNotBlameTheClientIDForOtherRefusals() async {
+        let refused = await codeFailure(.simkl, 400, #"{"error":"invalid_request","error_description":"about id"}"#)
+        XCTAssertEqual(refused, .refused(400, "invalid_request"))
+        let page = await codeFailure(.simkl, 403, "<html></html>")
+        XCTAssertEqual(page, .server(403))
+        let down = await codeFailure(.trakt, 503, #"{"error":"unavailable"}"#)
+        XCTAssertEqual(down, .server(503))
+    }
+
+    func test_deviceSignIn_simkl_saysWhenTheAppNeedsASecret() async throws {
+        server.answer("/oauth2/device", (200, """
+        {"device_code":"D","user_code":"AB-CD","verification_uri":"https://simkl.com/pin","expires_in":900,"interval":5}
+        """))
+        server.answer("/oauth2/token", (401, #"{"error":"invalid_client"}"#))
+        let code = try await client(.simkl).deviceCode()
+        do {
+            _ = try await client(.simkl).tokens(for: code) { _ in }
+            XCTFail("expected needsSecret")
+        } catch { XCTAssertEqual(error as? TrackingError, .needsSecret) }
+    }
+
+    func test_clientID_losesWhatACopyBringsAlong() {
+        XCTAssertEqual(TrackingClient(service: .simkl, clientID: " \u{FEFF}ab\n12\u{200B}\u{00A0}CD\t").clientID, "ab12CD")
+    }
+
     func test_deviceSignIn_trakt_stopsWhenRefused() async throws {
         server.answer("/oauth/device/code", (200, """
         {"device_code":"D","user_code":"X","verification_url":"https://auth.trakt.tv/activate","expires_in":600,"interval":1}

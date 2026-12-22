@@ -99,14 +99,18 @@ private struct IOSTrackingServiceView: View {
                 }
             } else {
                 Section {
-                    IOSFormField("Client ID", text: $clientID, prompt: "Required")
-                    Button("Connect", action: connect)
-                        .disabled(trimmedID.isEmpty || connecting != nil)
-                } footer: {
-                    Text("Create an app on \(service.name)'s site, then paste its client ID here. It isn't a password.")
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        Label { Text(step) } icon: { Image(systemName: "\(index + 1).circle") }
+                    }
+                    Link("Create an App on \(service.name)", destination: service.registrationURL)
                 }
                 Section {
-                    Link("Create an App on \(service.name)", destination: service.registrationURL)
+                    // Not plain text: that kind adds a capital, which would spoil a typed client ID.
+                    IOSFormField("Client ID", text: $clientID, prompt: "Required", kind: .username)
+                    Button("Connect", action: connect)
+                        .disabled(TrackingClient.cleaned(clientID).isEmpty || connecting != nil)
+                } footer: {
+                    Text("The client ID isn't a password. The client secret is never needed here.")
                 }
             }
         }
@@ -119,10 +123,24 @@ private struct IOSTrackingServiceView: View {
         }
     }
 
-    private var trimmedID: String { clientID.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// What to do on the service's site, in its own words for the choices it offers there.
+    private var steps: [LocalizedStringKey] {
+        switch service {
+        case .trakt: [
+            "Sign in on Trakt's developer site and connect a GitHub account. Trakt requires one to create an app.",
+            "Create an app. It can stay in Development, and any redirect address will do.",
+            "Copy its client ID and paste it below.",
+        ]
+        case .simkl: [
+            "Sign in on Simkl and create a new app with AUTH V2. An older AUTH V1 app doesn't work.",
+            "Choose the type “TV, devices & command line”. It can't be changed later.",
+            "Copy its client ID and paste it below.",
+        ]
+        }
+    }
 
     private func connect() {
-        let client = hub.client(service, id: trimmedID)
+        let client = hub.client(service, id: clientID)
         connecting = Task {
             do {
                 let code = try await client.deviceCode()
