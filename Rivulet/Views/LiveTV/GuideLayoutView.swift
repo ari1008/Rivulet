@@ -499,6 +499,11 @@ struct GuideLayoutView: View {
                 let corner = miniSession
                 miniSession = nil
                 presentMultiview(adopting: corner, adding: channel)
+            },
+            onReplay: { replay in
+                miniSession?.stop()
+                miniSession = nil
+                ReplayPlayerViewController.present(replay, from: top)
             }
         )
     }

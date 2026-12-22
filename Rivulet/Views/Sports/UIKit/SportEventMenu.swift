@@ -9,10 +9,11 @@ enum SportEventMenu {
     /// Channels past these are copies of little use, and the menu must fit the screen.
     private static let channelLimit = 6
 
-    static func make(for event: SportEvent, broadcasts: [Broadcast], sourceFrame: CGRect?,
-                     play: @escaping (UnifiedChannel) -> Void) -> UIViewController {
+    static func make(for event: SportEvent, broadcasts: [Broadcast], replays: [ChannelReplay], sourceFrame: CGRect?,
+                     play: @escaping (UnifiedChannel) -> Void,
+                     playReplay: @escaping (ChannelReplay) -> Void) -> UIViewController {
         TileMenuPopupViewController(
-            sections: [watch(event, broadcasts, play), score(event), follow(event)].filter { !$0.isEmpty },
+            sections: [watch(event, broadcasts, play), watchAgain(event, replays, playReplay), score(event), follow(event)].filter { !$0.isEmpty },
             sourceFrame: sourceFrame,
             header: header(event, broadcasts))
     }
@@ -38,6 +39,15 @@ enum SportEventMenu {
             TileMenuAction(title: "Watch \(ChannelName.title(of: broadcast.channel.name))", systemImage: "play.fill") {
                 play(broadcast.channel)
             }
+        }
+    }
+
+    private static func watchAgain(_ event: SportEvent, _ replays: [ChannelReplay],
+                                   _ play: @escaping (ChannelReplay) -> Void) -> [TileMenuAction] {
+        replays.prefix(channelLimit).map { replay in
+            let channel = ChannelName.title(of: replay.channel.name)
+            return TileMenuAction(title: event.state == .live ? "From the Start on \(channel)" : "Watch Again on \(channel)",
+                                  systemImage: "backward.end.fill") { play(replay) }
         }
     }
 

@@ -939,7 +939,12 @@ final class AetherPlayer: ObservableObject {
             await engine.seek(to: target - partStart)
             refusals.cancel()
         }
-        if isRefused { try? await openReplay(replay, at: target, keepingTransport: true) }
+        guard isRefused else { return }
+        if let offset = replay.reopening(forJumpTo: target, from: currentTime) {
+            try? await openReplay(replay, at: offset, keepingTransport: true)
+        } else {
+            pendingSeekTarget = nil
+        }
     }
 
     func seekToLiveEdge() async {

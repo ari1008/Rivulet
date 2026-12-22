@@ -199,9 +199,20 @@ final class SportViewController: SideListPageViewController {
 
     override func gridItemHeld(at indexPath: IndexPath, frame: CGRect?) {
         guard let event = event(at: indexPath) else { return }
-        present(SportEventMenu.make(for: event, broadcasts: hub.broadcasts[event.id] ?? [], sourceFrame: frame) { [weak self] channel in
+        Task { await presentMenu(for: event, frame: frame) }
+    }
+
+    private func presentMenu(for event: SportEvent, frame: CGRect?) async {
+        let broadcasts = hub.broadcasts[event.id] ?? []
+        let replays = await EventReplays.find(for: event, broadcasts: broadcasts)
+        guard presentedViewController == nil else { return }
+        let menu = SportEventMenu.make(for: event, broadcasts: broadcasts, replays: replays, sourceFrame: frame, play: { [weak self] channel in
             if let self { LivePlayerPresenter.play(channel, from: self) }
-        }, animated: false)
+        }, playReplay: { [weak self] replay in
+            // Once seen, the result is no secret any more.
+            if let self { ReplayPlayerViewController.present(replay, from: self) { ScoreGuard.shared.reveal(event.id) } }
+        })
+        present(menu, animated: false)
     }
 
     override func gridItemSelected(at indexPath: IndexPath) {

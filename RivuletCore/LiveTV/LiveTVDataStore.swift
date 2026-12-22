@@ -1531,6 +1531,14 @@ class LiveTVDataStore: ObservableObject {
         return programs.filter { $0.endTime > startDate && $0.startTime < endDate }
     }
 
+    /// What the guide still lists of a channel's past and the channel kept, newest first.
+    func endedPrograms(on channel: UnifiedChannel, now: Date = Date()) -> [UnifiedProgram] {
+        guard let archive = channel.archive else { return [] }
+        return (epg[channel.id] ?? [])
+            .filter { $0.endTime <= now && !$0.id.contains(":placeholder:") && archive.covers($0.startTime, now: now) }
+            .sorted { $0.startTime > $1.startTime }
+    }
+
     // MARK: - DVR
 
     /// Upcoming and in-progress recordings across every source that records.

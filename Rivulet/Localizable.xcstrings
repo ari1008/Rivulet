@@ -9057,6 +9057,16 @@
         }
       }
     },
+    "Earlier Programs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programmes précédents"
+          }
+        }
+      }
+    },
     "EHF Champions League" : {
       "localizations" : {
         "fr" : {
@@ -9343,6 +9353,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Formule 1"
+          }
+        }
+      }
+    },
+    "From the Start on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis le début sur %@"
           }
         }
       }
@@ -10895,6 +10915,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "謝謝"
+          }
+        }
+      }
+    },
+    "The channel didn't send this program. Press Play to try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La chaîne n’a pas envoyé ce programme. Appuyez sur Lecture pour réessayer."
           }
         }
       }
@@ -31331,6 +31361,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En attente d’accord"
+          }
+        }
+      }
+    },
+    "Watch Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoir"
+          }
+        }
+      }
+    },
+    "Watch Again on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoir sur %@"
+          }
+        }
+      }
+    },
+    "Watch from the Start" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder depuis le début"
           }
         }
       }

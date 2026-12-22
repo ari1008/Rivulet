@@ -284,6 +284,9 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     /// The Scores pane's leading "Watch with Scores" card; hidden while nil.
     var onWatchWithScores: (() -> Void)?
 
+    /// The programme on screen from its start, when the channel kept it.
+    private var startOver: ChannelReplay?
+
     /// The scoreboard game the programme on screen shows, kept by `updateRailContent`.
     private(set) var matchedGame: (league: League, game: ScoreGame)?
     private var scoresObservation: AnyCancellable?
@@ -647,6 +650,12 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         }
     }
 
+    /// A subscription may allow one stream, so the channel stops before the replay asks for its own.
+    private func leave(for replay: ChannelReplay) {
+        guard let host = presentingViewController else { return }
+        dismissPlayer(animated: false) { ReplayPlayerViewController.present(replay, from: host) }
+    }
+
     /// A whole new join on the same channel, after the engine gave up on the
     /// source. Not counted against the fallback ladder: the source died, the
     /// route did not fail.
@@ -892,6 +901,9 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             if pill === self.railView.detailsButton { self.presentDetailsPanel() }
         }
         railView.onGoLive = { [weak self] in self?.goLive() }
+        railView.onStartOver = { [weak self] in
+            if let self, let startOver = self.startOver { self.leave(for: startOver) }
+        }
         railView.onRecord = { [weak self] in self?.presentRecordPanel() }
 
         updateRailContent()
@@ -1006,6 +1018,8 @@ final class LiveTVAetherPlayerViewController: UIViewController {
 
         timeshiftBadge.update(behindLiveSeconds: behind + liveLag, isLive: !isBehindLive, isPaused: isUserPaused)
         railView.setGoLiveAvailable(isBehindLive)
+        startOver = current.flatMap { ChannelReplay(program: $0, on: channel) }
+        railView.setStartOverAvailable(startOver != nil)
         railView.setRecordState(
             available: store.canRecord(channel) && current != nil,
             isRecording: current.map { store.activeRecording(for: $0) != nil } ?? false
@@ -1852,7 +1866,8 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         sidebar.onProgramSelected = { [weak self] program, programChannel, frame in
             guard let self else { return }
             LiveProgramMenu.present(program: program, channel: programChannel, from: self, sourceFrame: frame,
-                                    onWatch: { [weak self] in self?.switchChannel(to: $0) })
+                                    onWatch: { [weak self] in self?.switchChannel(to: $0) },
+                                    onReplay: { [weak self] in self?.leave(for: $0) })
         }
         // Topmost, so the full-screen content anchor never sits over its rows.
         view.addSubview(sidebar)
