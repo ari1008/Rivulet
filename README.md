@@ -155,6 +155,15 @@ open Rivulet.xcodeproj
 `Rivulet` is the tvOS scheme and `Rivulet iOS` is the iPhone and iPad scheme. `Rivulet/` holds the tvOS app, `RivuletiOS/` the iOS app, and `RivuletCore/` the code both share. See `CLAUDE.md` for the architecture.
 <br></br>
 
+## Tribune: install from an IPA
+
+This fork, Tribune, builds its own IPAs on every push to the `tribune` branch: `Tribune-iPhone-iPad.ipa` and `Tribune-AppleTV.ipa`. On GitHub, signed in, open **Actions > Build IPA**, the latest green run, then **Artifacts**. They are kept 90 days.
+
+The IPAs are unsigned. A sideloading tool signs them with your own Apple account: 7 days with a free account, a year with a paid one. Tribune is a modified copy of Rivulet by Bain Gurley, under the same noncommercial license.
+
+These copies have no iCloud sync, no TMDB (Discover) without your own key, and a home screen widget may stay empty. To build with your own TMDB key, see `Scripts/enthusiast-build.py --tmdb-key`, and keep that build to yourself.
+<br></br>
+
 ## Contributing
 
 Found a bug? [Open an issue](../../issues/new/choose) and pick the platform (tvOS or iOS). If the same bug shows up on both, open one issue per platform so each fix is tracked on its own.

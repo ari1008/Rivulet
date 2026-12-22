@@ -1102,6 +1102,8 @@ owner steps (developer portal, CloudKit schema deploy, profiles) are in
   populate first, then `CloudSync.shared.start()`.
 - **A build signed by another team needs its own ids**: `Scripts/own-team.py` swaps the team,
   bundle ids, container and app group. Never commit its result.
+  `build-ipa.yml` runs it too, and marks its unsigned IPAs `RivuletSideloaded` so they never
+  open CloudKit (`SyncCatalog.cloudAvailable`).
 - **Adoption reaches the UI through the existing paths**: Plex through
   `PlexAuthManager.onAuthenticated`/`onSignedOut`, Jellyfin and Emby through the
   registry's `populateFromCurrentAuth` (iOS follows `onSecondaryProvidersChanged`).
