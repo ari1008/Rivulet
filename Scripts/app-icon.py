@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Draws the standard app icon (the mosaic) for iOS and tvOS. Run from the repo root, then run Scripts/mac-icon.py.
 
-Change the colours or TILES below and run it again: every size comes from here.
+Change the colours or TILES below and run it again: every size comes from here. The launch splash draws the same
+mosaic from RivuletCore/Launch/LaunchMosaic.swift, so change that too (LaunchMosaicTests compares the two).
 """
 from math import hypot
 

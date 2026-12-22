@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Bain Gurley
 
 import AppKit
-import CoreImage
 import SwiftUI
 
 /// The launch splash over the main window, until `finished` turns true; then it plays the exit
@@ -18,22 +17,16 @@ struct MacLaunchSplash: NSViewRepresentable {
     }
 }
 
-/// Hosts `LaunchSplashAnimation` in AppKit. Clear itself: the splash's own black fades with it,
+/// Hosts `LaunchSplashAnimation` in AppKit. Clear itself: the splash's own background fades with it,
 /// so the window shows through the exit. It takes every click while it is up.
 @MainActor
 final class MacLaunchSplashView: NSView {
     private let splash = LaunchSplashAnimation(
-        river: NSImage(named: "LaunchRiver")?.cgImageRepresentation,
-        sky: NSImage(named: "WelcomeStars")?.cgImageRepresentation,
-        // AppKit layers take a Core Image filter where UIKit takes the filter's name.
-        screenBlend: CIFilter(name: "CIScreenBlendMode"),
         reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        // Without this AppKit ignores the screen blend's Core Image filter.
-        layerUsesCoreImageFilters = true
         layer?.addSublayer(splash.layer)
         setAccessibilityElement(false)
     }
@@ -60,7 +53,7 @@ final class MacLaunchSplashView: NSView {
         splash.finish(completion: completion)
     }
 
-    /// Layers added by hand draw at 1x; the R, the stars and the gradients follow the window's screen.
+    /// Layers added by hand draw at 1x; the mosaic follows the window's screen.
     private func applyBackingScale() {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         func apply(_ layer: CALayer) {

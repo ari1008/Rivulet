@@ -5,13 +5,9 @@ import SwiftUI
 import UIKit
 
 /// The launch splash on iOS and iPadOS: hosts `LaunchSplashAnimation`, the layer tree every app shares.
-/// Clear itself: the splash's own black fades with it, so Home shows through the exit.
+/// Clear itself: the splash's own background fades with it, so Home shows through the exit.
 final class IOSLaunchSplashView: UIView {
-    private let splash = LaunchSplashAnimation(
-        river: UIImage(named: "LaunchRiver")?.cgImage,
-        sky: UIImage(named: "WelcomeStars")?.cgImage,
-        screenBlend: "screenBlendMode",
-        reduceMotion: UIAccessibility.isReduceMotionEnabled)
+    private let splash = LaunchSplashAnimation(reduceMotion: UIAccessibility.isReduceMotionEnabled)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -21,7 +17,7 @@ final class IOSLaunchSplashView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// Every pass, so a rotation, Split View or Stage Manager resize keeps the R centred and fitted.
+    /// Every pass, so a rotation, Split View or Stage Manager resize keeps the mosaic centred and fitted.
     override func layoutSubviews() {
         super.layoutSubviews()
         splash.layout(in: bounds)
