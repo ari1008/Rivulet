@@ -144,9 +144,20 @@ nonisolated struct ESPNFeed: SportsFeed {
             id: prefix(competition) + (match.id ?? event.id), competitionId: competition.id,
             title: isRace || competition.sport == .tennis ? event.shortName ?? event.name : nil,
             stage: stage, start: start, hasTime: match.timeValid ?? true, state: state,
-            clock: state == .live ? status?.type?.shortDetail ?? status?.displayClock : nil,
+            clock: state == .live ? status.flatMap { clock($0, in: competition) } : nil,
             // A session lists its entrants before it runs, in no order that means anything.
             sides: isRace && state == .scheduled ? [] : sides, isRace: isRace)
+    }
+
+    /// "63'", "Half-time", "Q2 8:01". The boards write the last two in English words.
+    static func clock(_ status: ESPN.Status, in competition: Competition) -> String? {
+        if status.type?.name == "STATUS_HALFTIME" { return String(localized: "Half-time") }
+        guard let clock = status.displayClock, let period = status.period, period > 0,
+              competition.sport == .basketball || competition.sport == .americanFootball,
+              status.type?.name == "STATUS_IN_PROGRESS" else { return status.type?.shortDetail ?? status.displayClock }
+        let halves = competition.id == "ncaa-basketball"
+        if period > (halves ? 2 : 4) { return String(localized: "OT \(clock)") }
+        return halves ? String(localized: "H\(period) \(clock)") : String(localized: "Q\(period) \(clock)")
     }
 
     private static func side(_ competitor: ESPN.Competitor, competition: Competition) -> SportEvent.Side? {

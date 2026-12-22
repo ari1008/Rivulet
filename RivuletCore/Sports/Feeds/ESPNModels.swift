@@ -57,7 +57,7 @@ nonisolated enum ESPN {
         let competitors: Lenient<Competitor>
     }
 
-    struct Status: Decodable, Sendable { let displayClock: String?; let type: StatusType? }
+    struct Status: Decodable, Sendable { let displayClock: String?; let period: Int?; let type: StatusType? }
     struct StatusType: Decodable, Sendable { let name: String?; let state: String?; let shortDetail: String? }
 
     struct Competitor: Decodable, Sendable {

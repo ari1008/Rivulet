@@ -60,7 +60,7 @@ final class SportsHub: ObservableObject {
 
     private func load(_ competitions: [Competition]) async {
         guard !competitions.isEmpty else { return }
-        let day = day, span = span
+        let day = day, span = span, finder = finder()
         isLoading = true
         await withTaskGroup(of: (Competition, [SportEvent]?).self) { group in
             for competition in competitions where competition.source != .guideOnly {
@@ -70,6 +70,8 @@ final class SportsHub: ObservableObject {
                 if let found {
                     events[competition.id] = found
                     failed.remove(competition.id)
+                    // Now, not once the slowest source has answered.
+                    await findBroadcasts(of: found, with: finder, on: day)
                 } else {
                     failed.insert(competition.id)
                 }
@@ -78,23 +80,38 @@ final class SportsHub: ObservableObject {
         // Another day was picked meanwhile: that load owns the state now.
         guard day == self.day else { return }
         isLoading = false
-        await findBroadcasts()
+        await findGuideOnlyEvents(with: finder, on: day)
     }
+
+    // MARK: Channels
 
     /// Matches the day with the TV guide. Call again when the guide changes.
     func findBroadcasts() async {
-        let day = day, span = span, all = events.values.flatMap { $0 }
-        let (channels, programs) = guide()
-        let (found, airings) = await Task.detached {
-            let finder = BroadcastFinder(channels: channels, guide: programs, during: span)
-            let guideOnly = Competition.all.filter { $0.source == .guideOnly }
-            let airings = Dictionary(uniqueKeysWithValues: guideOnly.map { ($0.id, finder.airings(of: $0)) })
-            return (finder.broadcasts(of: all + airings.values.flatMap { $0 }), airings)
-        }.value
+        let day = day, finder = finder()
+        await findBroadcasts(of: events.values.flatMap { $0 }, with: finder, on: day)
+        await findGuideOnlyEvents(with: finder, on: day)
+    }
+
+    /// Reading a guide of tens of thousands of channels takes a moment: once per load, off the main thread.
+    private func finder() -> Task<BroadcastFinder, Never> {
+        let span = span, (channels, programs) = guide()
+        return Task.detached { BroadcastFinder(channels: channels, guide: programs, during: span) }
+    }
+
+    private func findBroadcasts(of events: [SportEvent], with finder: Task<BroadcastFinder, Never>, on day: Date) async {
+        let found = await Task.detached { await finder.value.broadcasts(of: events) }.value
         guard day == self.day else { return }
-        broadcasts = found
-        events.merge(airings) { $1 }
-        BroadcastLog.shared.remember(found, of: all)
+        for event in events { broadcasts[event.id] = found[event.id] }
+        BroadcastLog.shared.remember(found, of: events)
+    }
+
+    private func findGuideOnlyEvents(with finder: Task<BroadcastFinder, Never>, on day: Date) async {
+        for competition in Competition.all where competition.source == .guideOnly {
+            let airings = await Task.detached { await finder.value.airings(of: competition) }.value
+            guard day == self.day else { return }
+            events[competition.id] = airings
+            await findBroadcasts(of: airings, with: finder, on: day)
+        }
     }
 
     // MARK: What to show

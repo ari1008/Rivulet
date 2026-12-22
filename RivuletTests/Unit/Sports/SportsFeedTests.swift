@@ -72,4 +72,16 @@ final class SportsFeedTests: XCTestCase {
         var count = 0
         func add() { count += 1 }
     }
+    func test_liveClocksNameThePeriod() throws {
+        func clock(_ json: String, _ competition: String) throws -> String? {
+            let status = try JSONDecoder().decode(ESPN.Status.self, from: Data(json.utf8))
+            return ESPNFeed.clock(status, in: try XCTUnwrap(Competition.with(id: competition)))
+        }
+        let playing = #"{"displayClock": "8:01", "period": 2, "type": {"name": "STATUS_IN_PROGRESS", "state": "in", "shortDetail": "8:01 - 2nd"}}"#
+        XCTAssertEqual(try clock(playing, "nba"), "Q2 8:01")
+        XCTAssertEqual(try clock(playing, "ncaa-basketball"), "H2 8:01")
+        let football = #"{"displayClock": "63'", "period": 2, "type": {"name": "STATUS_SECOND_HALF", "state": "in", "shortDetail": "63'"}}"#
+        XCTAssertEqual(try clock(football, "ligue-1"), "63'")
+    }
+
 }
