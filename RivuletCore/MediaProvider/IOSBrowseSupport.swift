@@ -159,6 +159,20 @@ extension MediaItem {
     }
 }
 
+extension MediaProvider {
+    /// A season's episodes. When the server lists none (a season of placeholders, or one whose episodes
+    /// hang off another copy of it), the show's own list is asked: `episodes` are then those with this
+    /// season's number, and with none of those either, `elsewhere` is what the show has to play.
+    func seasonListing(_ season: MediaItem, of show: MediaItemRef?) async throws -> (episodes: [MediaItem], elsewhere: MediaItem?) {
+        let listed = try await children(of: season.ref).sortedByNumber()
+        guard listed.isEmpty, let show else { return (listed, nil) }
+        let all = (try? await allEpisodes(of: show)) ?? []
+        try Task.checkCancellation()
+        let numbered = season.seasonNumber.map { number in all.filter { $0.seasonNumber == number } } ?? []
+        return numbered.isEmpty ? ([], MediaItem.nextUp(in: all)) : (numbered.sortedByNumber(), nil)
+    }
+}
+
 extension Array where Element == MediaItem {
     /// By episode or season number; items without one keep the server's order.
     nonisolated func sortedByNumber() -> [MediaItem] {

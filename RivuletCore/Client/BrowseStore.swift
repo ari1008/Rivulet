@@ -583,7 +583,9 @@ final class BrowseStore: ObservableObject {
         let url: URL? = switch kind {
         case .poster: item.grandparentArtwork?.poster
             ?? (item.kind == .season ? item.parentArtwork?.poster : nil) ?? item.artwork.poster ?? item.parentArtwork?.poster
+        // An episode the server has no still for wears its show's art, not a grey tile.
         case .thumb: item.artwork.thumbnail ?? item.artwork.poster
+            ?? (item.kind == .episode ? item.grandparentArtwork?.backdrop ?? item.artwork.backdrop ?? item.grandparentArtwork?.poster : nil)
         case .backdrop: item.kind == .episode
             ? (item.grandparentArtwork?.backdrop ?? item.artwork.backdrop ?? item.artwork.thumbnail)
             : (item.artwork.backdrop ?? item.artwork.thumbnail)

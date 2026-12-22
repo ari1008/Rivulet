@@ -17,6 +17,8 @@ struct IOSPlexDetailView: View {
     @State private var seasonKey: MediaItemRef?
     @State private var episodes: [MediaItem] = []
     @State private var episodesSeasonKey: MediaItemRef?
+    /// What Play starts when the picked season lists no episode.
+    @State private var elsewhere: MediaItem?
     /// The picked season's own extras, shown with the show's.
     /// Review scores the server lacks.
     @State private var scores: [MediaRating] = []
@@ -194,7 +196,7 @@ struct IOSPlexDetailView: View {
         if shown.isPlayable { return shown }
         if shown.kind == .show, let next = detail?.nextEpisode { return next }
         guard episodesSeasonKey != nil else { return nil }
-        return MediaItem.nextUp(in: episodes)
+        return MediaItem.nextUp(in: episodes) ?? elsewhere
     }
 
     // MARK: - Loading
@@ -265,8 +267,10 @@ struct IOSPlexDetailView: View {
         guard let key = seasonKey, force || episodesSeasonKey != key,
               let season = seasons.first(where: { $0.ref == key }) else { return }
         do {
-            let loaded = try await browse.provider(for: season.ref).children(of: season.ref).sortedByNumber()
+            let (loaded, elsewhere) = try await browse.provider(for: season.ref)
+                .seasonListing(season, of: shown.kind == .show ? shown.ref : season.parentRef)
             guard seasonKey == key else { return }
+            self.elsewhere = elsewhere
             // A deleted episode fades out of the list.
             let shrank = episodesSeasonKey == key && loaded.count < episodes.count
             withAnimation(shrank ? .default : nil) { episodes = loaded }

@@ -193,6 +193,38 @@ final class EmbyProviderTests: XCTestCase {
         XCTAssertEqual(members.map(\.title), ["12 Years a Slave", "28 Years Later"])
     }
 
+    // MARK: - A season that lists nothing
+
+    /// The season's own request answers placeholders only; the show's has the files.
+    func test_seasonListing_emptySeason_takesTheShowsEpisodesOfThatNumber() async throws {
+        let provider = provider()
+        server.respond("/Shows/1661/Seasons", body: EmbyBrowseFixtures.seasonsAbbott)
+        server.respond("\(items)/1661", body: EmbyBrowseFixtures.seriesDetail)
+        let seasons = try await provider.children(of: ref("1661"))
+        let season = try XCTUnwrap(seasons.first { $0.seasonNumber == 1 })
+        server.respond("\(items)/\(season.ref.itemID)", body: EmbyTestJSON.item(EmbyBrowseFixtures.seasonsAbbott))
+        server.respond("/Shows/1661/Episodes", query: ["SeasonId": season.ref.itemID], body: #"{"Items":[],"TotalRecordCount":0}"#)
+        server.respond("/Shows/1661/Episodes", body: EmbyBrowseFixtures.episodesAbbott)
+        let listing = try await provider.seasonListing(season, of: ref("1661"))
+        XCTAssertEqual(listing.episodes.map(\.ref.itemID), ["1716", "1717", "1718"])
+        XCTAssertNil(listing.elsewhere)
+        XCTAssertEqual(paths().filter { $0 == "/Shows/1661/Episodes" }.count, 2, "the season, then the show")
+    }
+
+    func test_seasonListing_seasonNumberTheShowLacks_offersWhatTheShowHasToPlay() async throws {
+        let provider = provider()
+        server.respond("/Shows/1661/Seasons", body: EmbyBrowseFixtures.seasonsAbbott)
+        server.respond("\(items)/1661", body: EmbyBrowseFixtures.seriesDetail)
+        let seasons = try await provider.children(of: ref("1661"))
+        let season = try XCTUnwrap(seasons.first { $0.seasonNumber == 2 })
+        server.respond("\(items)/\(season.ref.itemID)", body: EmbyTestJSON.item(EmbyBrowseFixtures.seasonsAbbott))
+        server.respond("/Shows/1661/Episodes", query: ["SeasonId": season.ref.itemID], body: #"{"Items":[],"TotalRecordCount":0}"#)
+        server.respond("/Shows/1661/Episodes", body: EmbyBrowseFixtures.episodesAbbott)
+        let listing = try await provider.seasonListing(season, of: ref("1661"))
+        XCTAssertTrue(listing.episodes.isEmpty)
+        XCTAssertEqual(listing.elsewhere?.seasonNumber, 1)
+    }
+
     func test_allEpisodes_putSeasonZeroLast() async throws {
         server.respond("/Shows/13/Episodes", body: EmbyTestJSON.merged([EmbyBrowseFixtures.specialsEpisodes, EmbyBrowseFixtures.episodesAbbott]))
         let episodes = try await provider().allEpisodes(of: ref("13"))

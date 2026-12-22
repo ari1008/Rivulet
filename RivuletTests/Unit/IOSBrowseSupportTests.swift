@@ -178,6 +178,24 @@ final class IOSBrowseSupportTests: XCTestCase {
         XCTAssertNil(MediaItem.nextUp(in: []))
     }
 
+    @MainActor func test_episodeWithoutAStill_wearsItsShowsArt() {
+        func art(_ still: String?, _ backdrop: String?) -> MediaArtwork {
+            let url = still.flatMap(URL.init(string:))
+            return MediaArtwork(poster: url, backdrop: backdrop.flatMap(URL.init(string:)), thumbnail: url, logo: nil)
+        }
+        func wearing(_ artwork: MediaArtwork) -> MediaItem {
+            MediaItem(
+                ref: MediaItemRef(providerID: "emby:s", itemID: "a"), kind: .episode, title: "a", sortTitle: nil, overview: nil,
+                year: nil, runtime: nil, parentRef: nil, grandparentRef: nil, episodeNumber: 1, seasonNumber: 8, childProgress: nil,
+                userState: MediaUserState(isPlayed: false, viewOffset: 0, isFavorite: false, lastViewedAt: nil),
+                artwork: artwork, parentArtwork: nil,
+                grandparentArtwork: art("https://x/poster.jpg", "https://x/show.jpg"))
+        }
+        let store = BrowseStore()
+        XCTAssertEqual(store.artworkURL(for: wearing(art(nil, nil)), kind: .thumb)?.absoluteString, "https://x/show.jpg")
+        XCTAssertEqual(store.artworkURL(for: wearing(art("https://x/still.jpg", nil)), kind: .thumb)?.absoluteString, "https://x/still.jpg")
+    }
+
     func test_sidebarOrder_serversThenMoviesThenTitle() {
         func lib(_ id: String, _ title: String, _ kind: MediaLibrary.LibraryKind, _ provider: String) -> MediaLibrary {
             MediaLibrary(id: id, providerID: provider, title: title, kind: kind)
