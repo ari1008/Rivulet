@@ -40369,6 +40369,26 @@
           }
         }
       }
+    },
+    "Match Details and Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fiche du match et chaînes"
+          }
+        }
+      }
+    },
+    "Plays %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

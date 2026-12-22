@@ -112,33 +112,42 @@ struct IOSSportEventRow: View {
     private var event: SportEvent { scores.shown(loaded) }
 
     var body: some View {
-        NavigationLink(value: IOSSportRoute.event(loaded)) {
-            HStack(spacing: 12) {
-                IOSEventStatus(event: event, showsDay: showsDay)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
-                    .frame(width: 88, alignment: .leading)
-                if let home = event.home, let away = event.away {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let title = event.title { Text(title).font(.caption).foregroundStyle(.secondary) }
-                        side(home)
-                        side(away)
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(event.title ?? "")
-                        if let stage = event.stage { Text(stage).font(.subheadline).foregroundStyle(.secondary) }
-                    }
-                    Spacer(minLength: 0)
-                }
-                if scores.hides(loaded) { IOSHiddenScore() }
-                if let broadcast = broadcasts.first { IOSBroadcastBadge(broadcast: broadcast, more: broadcasts.count - 1) }
-            }
-            .contentShape(.rect)
+        let channel = loaded.liveChannel(among: broadcasts, at: Date())
+        HStack(spacing: 4) {
+            IOSSportEventLink(event: loaded, channel: channel) { line(playing: channel) }
+                .accessibilityElement(children: .combine)
+            if channel != nil { IOSSportEventInfoButton(event: loaded) }
         }
-        .accessibilityElement(children: .combine)
         .scoreMenu(loaded)
+    }
+
+    private func line(playing channel: UnifiedChannel?) -> some View {
+        HStack(spacing: 12) {
+            IOSEventStatus(event: event, showsDay: showsDay)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(width: 88, alignment: .leading)
+            if let home = event.home, let away = event.away {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let title = event.title { Text(title).font(.caption).foregroundStyle(.secondary) }
+                    side(home)
+                    side(away)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(event.title ?? "")
+                    if let stage = event.stage { Text(stage).font(.subheadline).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 0)
+            }
+            if scores.hides(loaded) { IOSHiddenScore() }
+            if let broadcast = broadcasts.first(where: { $0.channel == channel }) ?? broadcasts.first {
+                IOSBroadcastBadge(broadcast: broadcast, more: broadcasts.count - 1)
+            }
+            if channel != nil { Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(.tint).accessibilityHidden(true) }
+        }
+        .contentShape(.rect)
     }
 
     private func side(_ side: SportEvent.Side) -> some View {
