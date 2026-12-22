@@ -59,6 +59,7 @@ extension SettingsContent {
 
         guard let draft = addSourceDraft else { return [] }
         return jellyfinSteps(draft).map(\.row) + [
+            showPasswordRow(draft),
             SettingsRowItem(id: "jellyfinSignIn",
                             title: draft.status == .checking ? "Signing In…" : "Sign In",
                             kind: .action(destructive: false, handler: { vc in
@@ -105,6 +106,7 @@ extension SettingsContent {
     static var jellyfinAddUser: [SettingsRowItem] {
         guard JellyfinSession.account != nil, let draft = addSourceDraft else { return [] }
         return Array(jellyfinSteps(draft).dropFirst()).map(\.row) + [
+            showPasswordRow(draft),
             SettingsRowItem(id: "jellyfinSignIn",
                             title: draft.status == .checking ? "Signing In…" : "Sign In",
                             kind: .action(destructive: false, handler: { vc in
@@ -197,7 +199,7 @@ extension SettingsContent {
             // Not required: a Jellyfin user can have no password.
             EntryStep(id: "jellyfinPassword", title: "Password",
                       message: "Enter the password for this Jellyfin user. Leave it empty if the user has none.",
-                      placeholder: "None", keyboard: .asciiCapable, contentType: .password, isSecure: true,
+                      placeholder: "None", keyboard: .asciiCapable, contentType: .password, isSecure: !draft.showsPassword,
                       value: { draft.password }, set: { draft.password = $0; draft.status = .idle })
         ]
     }

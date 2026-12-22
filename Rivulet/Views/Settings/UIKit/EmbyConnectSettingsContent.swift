@@ -35,6 +35,7 @@ extension SettingsContent {
             }
         }
         return embyConnectSteps(draft).map(\.row) + [
+            showPasswordRow(draft),
             SettingsRowItem(id: "embyConnectSignIn", title: isChecking ? "Signing In…" : "Sign In",
                             kind: .action(destructive: false, handler: { vc in findEmbyConnectServers(draft, on: vc) }))
         ]
@@ -48,7 +49,7 @@ extension SettingsContent {
                       value: { draft.username }, set: { draft.username = $0; draft.status = .idle }),
             EntryStep(id: "embyConnectPassword", title: "Password",
                       message: "Used once, to sign in. Rivulet does not keep it.",
-                      placeholder: "Required", keyboard: .asciiCapable, contentType: .password, isSecure: true,
+                      placeholder: "Required", keyboard: .asciiCapable, contentType: .password, isSecure: !draft.showsPassword,
                       value: { draft.password }, set: { draft.password = $0; draft.status = .idle })
         ]
     }

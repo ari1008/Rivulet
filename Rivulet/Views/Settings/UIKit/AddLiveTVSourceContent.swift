@@ -23,6 +23,8 @@ final class AddSourceDraft {
     var displayName = ""
     var username = ""
     var password = ""
+    /// Show Password: the password is not masked, on its row or while typing.
+    var showsPassword = false
     var channelProfile = ""
     var m3uURL = ""
     var epgURL = ""
@@ -91,6 +93,13 @@ extension SettingsContent {
     /// `pendingSourceDetail` is: `SettingsPage` is `CaseIterable` and can't
     /// carry associated data.
     static var addSourceDraft: AddSourceDraft?
+
+    /// Under a sign-in form's password.
+    static func showPasswordRow(_ draft: AddSourceDraft) -> SettingsRowItem {
+        SettingsRowItem(id: "showPassword", title: "Show Password", kind: .toggle(
+            get: { draft.showsPassword }, set: { draft.showsPassword = $0 },
+            didChange: { _, vc in (vc as? SettingsPageViewController)?.reloadRows() }))
+    }
 
     // MARK: Picker
 

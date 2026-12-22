@@ -48,7 +48,7 @@ final class EmbySettingsTests: XCTestCase {
 
     func test_signedOut_isTheFormWithoutQuickConnect() {
         SettingsContent.addSourceDraft = AddSourceDraft()
-        XCTAssertEqual(ids(.emby), ["embyConnect", "embyURL", "embyUsername", "embyPassword", "embySignIn"])
+        XCTAssertEqual(ids(.emby), ["embyConnect", "embyURL", "embyUsername", "embyPassword", "showPassword", "embySignIn"])
     }
 
     func test_embyConnect_isAForm_thenTheServersToChooseFrom() {
@@ -58,7 +58,7 @@ final class EmbySettingsTests: XCTestCase {
         }
         XCTAssertEqual(page, .embyConnect)
         prepare()
-        XCTAssertEqual(ids(.embyConnect), ["embyConnectUsername", "embyConnectPassword", "embyConnectSignIn"])
+        XCTAssertEqual(ids(.embyConnect), ["embyConnectUsername", "embyConnectPassword", "showPassword", "embyConnectSignIn"])
         for id in ids(.embyConnect) { XCTAssertNotNil(SettingsDescriptorStore.descriptor(for: id), id) }
 
         SettingsContent.embyConnectServers = ["a", "b"].map {
@@ -68,6 +68,18 @@ final class EmbySettingsTests: XCTestCase {
         XCTAssertNotNil(SettingsDescriptorStore.descriptor(for: "embyConnectServer_a"))
         prepare()
         XCTAssertTrue(SettingsContent.embyConnectServers.isEmpty, "entering the page starts over")
+    }
+
+    func test_showPassword_unmasksTheRow_untilANewForm() throws {
+        let draft = AddSourceDraft()
+        draft.password = "s3cret"
+        SettingsContent.addSourceDraft = draft
+        func password() -> String? { SettingsContent.rows(for: .embyConnect).first { $0.id == "embyConnectPassword" }?.valueText }
+        XCTAssertNotEqual(password(), "s3cret")
+        guard case .toggle(_, let set, _) = SettingsContent.showPasswordRow(draft).kind else { return XCTFail("not a toggle") }
+        set(true)
+        XCTAssertEqual(password(), "s3cret")
+        XCTAssertFalse(AddSourceDraft().showsPassword)
     }
 
     func test_signedOut_withoutADraft_hasNoRows() {

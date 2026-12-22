@@ -487,6 +487,10 @@ enum SettingsDescriptorStore {
             icon: "key",
             description: "Used once, to sign in. Rivulet does not keep it."
         ),
+        "showPassword": SettingDescriptor(
+            icon: "eye",
+            description: "Shows the password as you type it and on its row."
+        ),
         "embyConnectSignIn": SettingDescriptor(
             icon: "link",
             description: "Sign in to Emby Connect and find your servers."
