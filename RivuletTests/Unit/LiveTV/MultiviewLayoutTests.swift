@@ -63,6 +63,15 @@ final class StreamShortageTests: XCTestCase {
         XCTAssertNil(StreamShortage.check(adding: channel, running: ["s", "s"], limit: 0, sourceName: "S"))
     }
 
+    func test_multiviewNeedsRoomForTwo() {
+        XCTAssertFalse(StreamShortage.allowsMultiview(limits: [1]))
+        XCTAssertTrue(StreamShortage.allowsMultiview(limits: [2]))
+        XCTAssertTrue(StreamShortage.allowsMultiview(limits: [nil]))
+        XCTAssertTrue(StreamShortage.allowsMultiview(limits: [0]))
+        XCTAssertTrue(StreamShortage.allowsMultiview(limits: [1, 1]))
+        XCTAssertTrue(StreamShortage.allowsMultiview(limits: []))
+    }
+
     func test_theLastStreamIsAllowed() {
         XCTAssertNil(StreamShortage.check(adding: channel, running: ["s"], limit: 2, sourceName: "S"))
     }

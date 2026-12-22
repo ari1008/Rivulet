@@ -832,7 +832,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         railView.setInsightsAvailable(false)
         railView.setLoading(false)
         railView.onMultiview = { [weak self] in self?.openMultiview() }
-        railView.setMultiviewAvailable(onOpenMultiview != nil)
+        railView.setMultiviewAvailable(onOpenMultiview != nil && LiveTVDataStore.shared.allowsMultiview)
         NSLayoutConstraint.activate([
             railView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             railView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
