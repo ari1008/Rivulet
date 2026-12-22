@@ -78,7 +78,7 @@ actor BackupGuideReader {
     private struct Cached {
         let fetchedAt: Date
         let channelIds: Set<String>
-        let listings: [String: [UnifiedProgram]]
+        let guide: StationGuide
     }
 
     private static let cacheDuration: TimeInterval = 6 * 3600
@@ -99,13 +99,10 @@ actor BackupGuideReader {
         var remaining = channels
         for guide in guides where !remaining.isEmpty {
             do {
-                let listings = try await listings(of: guide, for: remaining, now: now)
-                for channel in remaining {
-                    let shown = (listings[channel.id] ?? []).filter { $0.endTime > start && $0.startTime < end }
-                    if !shown.isEmpty { reading.listings[channel.id] = shown }
-                }
+                guard let stations = try await stations(of: guide, for: remaining, now: now) else { continue }
+                reading.listings.merge(stations.listings(for: remaining.map(\.id), from: start, to: end)) { own, _ in own }
                 // A channel this guide knows is settled, even with nothing on in this window.
-                remaining.removeAll { listings[$0.id] != nil }
+                remaining.removeAll { stations.covers($0.id) }
             } catch is CancellationError {
                 return reading
             } catch {
@@ -120,15 +117,16 @@ actor BackupGuideReader {
         failedAt = [:]
     }
 
-    private func listings(of guide: BackupGuide, for channels: [UnifiedChannel],
-                          now: Date) async throws -> [String: [UnifiedProgram]] {
+    /// Nil while a guide that failed waits for its retry, with nothing read before.
+    private func stations(of guide: BackupGuide, for channels: [UnifiedChannel],
+                          now: Date) async throws -> StationGuide? {
         let ids = Set(channels.map(\.id))
         if let cached = cache[guide.id], now.timeIntervalSince(cached.fetchedAt) < Self.cacheDuration,
            ids.isSubset(of: cached.channelIds) {
-            return cached.listings
+            return cached.guide
         }
         if let failed = failedAt[guide.id], now.timeIntervalSince(failed) < Self.retryDelay {
-            return cache[guide.id]?.listings ?? [:]
+            return cache[guide.id]?.guide
         }
         let candidates = Dictionary(channels.map { ($0.id, [$0.tvgId, ChannelName.resolvingLabel($0.name, folder: $0.groupTitle)].compactMap(\.self)) },
                                     uniquingKeysWith: { first, _ in first })
@@ -139,12 +137,9 @@ actor BackupGuideReader {
             failedAt[guide.id] = now
             throw error
         }
-        let listings = result.guideIds(for: candidates).reduce(into: [String: [UnifiedProgram]]()) { found, match in
-            guard let programs = result.programs[match.value], !programs.isEmpty else { return }
-            found[match.key] = programs.map { $0.toUnifiedProgram(unifiedChannelId: match.key) }
-        }
+        let stations = StationGuide(result, candidates: candidates)
         failedAt[guide.id] = nil
-        cache[guide.id] = Cached(fetchedAt: now, channelIds: ids, listings: listings)
-        return listings
+        cache[guide.id] = Cached(fetchedAt: now, channelIds: ids, guide: stations)
+        return stations
     }
 }

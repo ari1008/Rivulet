@@ -206,27 +206,58 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
 nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
     let id: String
     let channelId: String
-    let title: String
-    let subtitle: String?
-    let description: String?
     let startTime: Date
     let endTime: Date
-    let category: String?
-    let iconURL: URL?
+    /// What airs, apart from where. One copy serves every channel showing it: a big provider lists a
+    /// station five times (HD, 4K…), and a guide with a copy for each took over a gigabyte.
+    private let details: Shared<Details>
+
+    var title: String { details.value.title }
+    var subtitle: String? { details.value.subtitle }
+    var description: String? { details.value.description }
+    var category: String? { details.value.category }
+    var iconURL: URL? { details.value.iconURL }
     /// Preferred 2:3 (portrait) artwork for the guide poster, if the EPG offers one.
-    let posterURL: URL?
+    var posterURL: URL? { details.value.posterURL }
     /// Preferred 16:9 (landscape) artwork for the guide background, if offered.
-    let landscapeURL: URL?
-    let episodeNumber: String?
-    let isNew: Bool
+    var landscapeURL: URL? { details.value.landscapeURL }
+    var episodeNumber: String? { details.value.episodeNumber }
+    var isNew: Bool { details.value.isNew }
     /// The source's own identifier for what is airing (Plex `plex://episode/…`).
     /// DVR scheduling is keyed by it; nil for sources without one.
-    let sourceGuid: String?
-    let year: Int?
-    let contentRating: String?
-    let isMovie: Bool
+    var sourceGuid: String? { details.value.sourceGuid }
+    var year: Int? { details.value.year }
+    var contentRating: String? { details.value.contentRating }
+    var isMovie: Bool { details.value.isMovie }
     /// The source flagged this airing live (Plex's `live`).
-    let isLive: Bool
+    var isLive: Bool { details.value.isLive }
+
+    private struct Details: Hashable, Codable, Sendable {
+        let title: String
+        let subtitle: String?
+        let description: String?
+        let category: String?
+        let iconURL: URL?
+        let posterURL: URL?
+        let landscapeURL: URL?
+        let episodeNumber: String?
+        let isNew: Bool
+        var sourceGuid: String?
+        let year: Int?
+        let contentRating: String?
+        let isMovie: Bool
+        let isLive: Bool
+    }
+
+    private final class Shared<Value: Hashable & Codable & Sendable>: Hashable, Codable, Sendable {
+        let value: Value
+
+        init(_ value: Value) { self.value = value }
+        init(from decoder: any Decoder) throws { value = try Value(from: decoder) }
+        func encode(to encoder: any Encoder) throws { try value.encode(to: encoder) }
+        static func == (a: Shared, b: Shared) -> Bool { a === b || a.value == b.value }
+        func hash(into hasher: inout Hasher) { hasher.combine(value) }
+    }
 
     init(
         id: String,
@@ -250,23 +281,35 @@ nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
     ) {
         self.id = id
         self.channelId = channelId
-        self.title = title
-        self.subtitle = subtitle
-        self.description = description
         self.startTime = startTime
         self.endTime = endTime
-        self.category = category
-        self.iconURL = iconURL
-        self.posterURL = posterURL
-        self.landscapeURL = landscapeURL
-        self.episodeNumber = episodeNumber
-        self.isNew = isNew
-        self.sourceGuid = sourceGuid
-        self.year = year
-        self.contentRating = contentRating
-        self.isMovie = isMovie
-        self.isLive = isLive
+        details = Shared(Details(
+            title: title, subtitle: subtitle, description: description, category: category, iconURL: iconURL,
+            posterURL: posterURL, landscapeURL: landscapeURL, episodeNumber: episodeNumber, isNew: isNew,
+            sourceGuid: sourceGuid, year: year, contentRating: contentRating, isMovie: isMovie, isLive: isLive))
     }
+
+    /// This airing on another channel. The source's own id stays behind: it schedules recordings there.
+    func moved(to channelId: String) -> UnifiedProgram {
+        UnifiedProgram(airing: self, on: channelId)
+    }
+
+    private init(airing: UnifiedProgram, on channelId: String) {
+        id = "\(channelId):\(Int(airing.startTime.timeIntervalSince1970))"
+        self.channelId = channelId
+        startTime = airing.startTime
+        endTime = airing.endTime
+        if airing.sourceGuid == nil {
+            details = airing.details
+        } else {
+            var own = airing.details.value
+            own.sourceGuid = nil
+            details = Shared(own)
+        }
+    }
+
+    /// The same for a program and its `moved` copies, while one of them is alive.
+    var detailsID: ObjectIdentifier { ObjectIdentifier(details) }
 
     /// `title` without the guide's live or upcoming marker. Display only:
     /// Dispatcharr series rules match the raw title.
@@ -480,6 +523,7 @@ extension XMLTVParser.ParsedProgram {
     func toUnifiedProgram(unifiedChannelId: String) -> UnifiedProgram {
         // Create unique ID from channel and start time
         let id = "\(unifiedChannelId):\(Int(start.timeIntervalSince1970))"
+        let iconURL = icon.flatMap { URL(string: $0) }
 
         return UnifiedProgram(
             id: id,
@@ -490,9 +534,10 @@ extension XMLTVParser.ParsedProgram {
             startTime: start,
             endTime: stop,
             category: category,
-            iconURL: icon.flatMap { URL(string: $0) },
-            posterURL: posterIcon.flatMap { URL(string: $0) },
-            landscapeURL: landscapeIcon.flatMap { URL(string: $0) },
+            iconURL: iconURL,
+            // Usually the same picture: one URL then, as each costs some 700 bytes.
+            posterURL: posterIcon == icon ? iconURL : posterIcon.flatMap { URL(string: $0) },
+            landscapeURL: landscapeIcon == icon ? iconURL : landscapeIcon.flatMap { URL(string: $0) },
             episodeNumber: episodeNum,
             isNew: isNew,
             year: year
