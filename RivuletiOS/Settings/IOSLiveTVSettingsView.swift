@@ -3,10 +3,9 @@
 
 import SwiftUI
 
-/// Account > Live TV: sources, favorites and the default layout.
+/// Account > Live TV: sources, backup guides and favorites.
 struct IOSLiveTVSettingsView: View {
     @ObservedObject private var store = LiveTVDataStore.shared
-    @AppStorage(LiveLayout.storageKey) private var layoutRaw = LiveLayout.browse.rawValue
     @State private var showingAddSource = false
 
     var body: some View {
@@ -35,9 +34,6 @@ struct IOSLiveTVSettingsView: View {
                     IOSLiveFavoritesView()
                 } label: {
                     LabeledContent("Favorites", value: store.favoriteIds.isEmpty ? "" : "\(store.favoriteIds.count)")
-                }
-                Picker("Default Layout", selection: $layoutRaw) {
-                    ForEach(LiveLayout.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
                 }
             }
         }

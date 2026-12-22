@@ -16,7 +16,7 @@ nonisolated enum LiveTVScope: Hashable, Sendable {
 
 /// Channels under one heading in the guide.
 nonisolated struct ChannelSection: Equatable, Sendable {
-    /// Nil when the page's own title already says what this is.
+    /// Nil on a page with nothing to tell apart.
     let title: String?
     let channels: [UnifiedChannel]
 }
@@ -28,22 +28,32 @@ nonisolated enum LiveTVPage {
         let sections: [ChannelSection] = switch scope {
         case .whatsOn: []
         case .allChannels: [ChannelSection(title: nil, channels: catalog.channels)]
-        case .list(let id): [ChannelSection(title: nil, channels: channels(inList: id, of: lists, catalog))]
-        case .folder(let folder): [ChannelSection(title: nil, channels: catalog.channels(in: folder))]
+        case .list(let id): [section(.list(id: id), catalog, lists)]
+        case .folder(let folder): [section(.folder(folder), catalog, lists)]
         case .mine:
-            [ChannelSection(title: String(localized: "Favorite Channels"), channels: favorites)] + pins.map { pin in
-                switch pin {
-                case .list(let id):
-                    ChannelSection(title: lists.first { $0.id == id }?.name, channels: channels(inList: id, of: lists, catalog))
-                case .folder(let folder):
-                    ChannelSection(title: folder.title, channels: catalog.channels(in: folder))
-                }
-            }
+            [ChannelSection(title: String(localized: "Favorite Channels"), channels: favorites)] + pins.map { section($0, catalog, lists) }
         }
         return sections.filter { !$0.channels.isEmpty }
     }
 
-    private static func channels(inList id: String, of lists: [ChannelList], _ catalog: ChannelCatalog) -> [UnifiedChannel] {
-        catalog.channels(withIds: lists.first { $0.id == id }?.channelIds ?? [])
+    /// Each section's title, by the index of its first channel once the sections are laid end to end.
+    static func headings(of sections: [ChannelSection]) -> [Int: String] {
+        var headings: [Int: String] = [:]
+        var row = 0
+        for section in sections {
+            headings[row] = section.title
+            row += section.channels.count
+        }
+        return headings
+    }
+
+    private static func section(_ collection: PinnedCollection, _ catalog: ChannelCatalog, _ lists: [ChannelList]) -> ChannelSection {
+        switch collection {
+        case .list(let id):
+            let list = lists.first { $0.id == id }
+            return ChannelSection(title: list?.name, channels: catalog.channels(withIds: list?.channelIds ?? []))
+        case .folder(let folder):
+            return ChannelSection(title: folder.title, channels: catalog.channels(in: folder))
+        }
     }
 }

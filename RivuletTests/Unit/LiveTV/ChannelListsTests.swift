@@ -94,11 +94,15 @@ final class ChannelListsTests: XCTestCase {
             pins: [.list(id: "l"), .list(id: "empty"), .folder(ChannelFolder(sourceId: "s1", title: "FR| Sport"))])
         XCTAssertEqual(sections.map { $0.channels.map(\.id) }, [["m6"], ["espn"], ["bein"]])
         XCTAssertEqual(sections.dropFirst().map(\.title), ["Sport US", "FR| Sport"])
+        XCTAssertEqual(LiveTVPage.headings(of: sections)[2], "FR| Sport")
     }
 
-    func test_oneCollectionNeedsNoHeading() {
-        let sections = LiveTVPage.sections(for: .folder(ChannelFolder(sourceId: "s2", title: "Sport")), catalog: catalog,
-                                           favorites: [], lists: [], pins: [])
-        XCTAssertEqual(sections, [ChannelSection(title: nil, channels: catalog.channels(withIds: ["espn"]))])
+    func test_aFolderPageIsTitledAndAllChannelsIsNot() {
+        func sections(_ scope: LiveTVScope) -> [ChannelSection] {
+            LiveTVPage.sections(for: scope, catalog: catalog, favorites: [], lists: [], pins: [])
+        }
+        let folder = sections(.folder(ChannelFolder(sourceId: "s2", title: "Sport")))
+        XCTAssertEqual(folder, [ChannelSection(title: "Sport", channels: catalog.channels(withIds: ["espn"]))])
+        XCTAssertTrue(LiveTVPage.headings(of: sections(.allChannels)).isEmpty)
     }
 }

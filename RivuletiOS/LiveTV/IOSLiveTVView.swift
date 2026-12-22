@@ -3,42 +3,86 @@
 
 import SwiftUI
 
-/// Live TV tab root: What's On or the Guide, over every configured source.
-/// The root supplies the NavigationStack.
+/// Live TV tab root. Opens on the viewer's own channels: favorites, then the lists and
+/// folders they pinned. The menu reaches everything else, beside the page on a wide
+/// screen and in a sheet on a narrow one. The root supplies the NavigationStack.
 struct IOSLiveTVView: View {
     @ObservedObject private var store = LiveTVDataStore.shared
+    @ObservedObject private var lists = ChannelListStore.shared
     @EnvironmentObject private var playback: IOSPlaybackController
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @StateObject private var recorder = LiveRecorder()
-    @AppStorage(LiveLayout.storageKey) private var layoutRaw = LiveLayout.browse.rawValue
-    @AppStorage("iosLiveTVGuideFilter") private var guideFilter = ""
+    @StateObject private var catalogModel = ChannelCatalogModel()
+    @AppStorage("iosLiveTVMenuShown") private var showsSideMenu = true
+    @State private var scope = LiveTVScope.mine
+    @State private var showingMenuSheet = false
     @State private var selection: LiveProgrammeSelection?
     @State private var pendingPlay: UnifiedChannel?
+    @State private var channelToList: UnifiedChannel?
     @State private var showingAddSource = false
     @State private var jumpToken = 0
     @State private var dismissedIssues = ""
 
-    private static let favoritesFilter = "Favorites"
-
-    private var layout: LiveLayout { LiveLayout(rawValue: layoutRaw) ?? .browse }
+    private var catalog: ChannelCatalog { catalogModel.catalog }
+    private var isWide: Bool { sizeClass == .regular }
+    private var hasChannels: Bool { store.hasConfiguredSources && !store.channels.isEmpty }
 
     var body: some View {
-        content
-            .navigationTitle("Live TV")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar { toolbar }
-            .navigationDestination(for: IOSLiveRoute.self) { _ in IOSLiveRecordingsView() }
-            .sheet(item: $selection, onDismiss: playPending) { selection in
-                IOSLiveProgrammeSheet(selection: selection) { pendingPlay = $0 }
+        HStack(spacing: 0) {
+            if hasChannels, isWide, showsSideMenu {
+                IOSLiveTVMenu(scope: $scope, catalog: catalog)
+                    .frame(width: 300)
+                Divider().ignoresSafeArea()
             }
-            .sheet(isPresented: $showingAddSource) { IOSLiveAddSourceSheet() }
-            .liveRecorder(recorder)
-            .environmentObject(recorder)
-            .task(id: store.hasConfiguredSources) {
-                guard store.hasConfiguredSources else { return }
-                await store.elevatePreloadPriority()
-                await store.refreshIfStale()
-                await store.refreshScheduledRecordings()
-            }
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { toolbar }
+        .navigationDestination(for: IOSLiveRoute.self) { _ in IOSLiveRecordingsView() }
+        .sheet(item: $selection, onDismiss: playPending) { selection in
+            IOSLiveProgrammeSheet(selection: selection) { pendingPlay = $0 }
+        }
+        .sheet(item: $channelToList) { IOSAddToListSheet(channel: $0) }
+        .sheet(isPresented: $showingAddSource) { IOSLiveAddSourceSheet() }
+        .sheet(isPresented: $showingMenuSheet) { menuSheet }
+        .liveRecorder(recorder)
+        .environmentObject(recorder)
+        .onChange(of: lists.lists) { leaveDeletedList() }
+        .task(id: store.hasConfiguredSources) {
+            guard store.hasConfiguredSources else { return }
+            await store.elevatePreloadPriority()
+            await store.refreshIfStale()
+            await store.refreshScheduledRecordings()
+        }
+    }
+
+    private var title: String {
+        switch scope {
+        case .mine: String(localized: "My Channels")
+        case .whatsOn: String(localized: "What's On")
+        case .allChannels: String(localized: "All Channels")
+        case .list(let id): lists.list(id)?.name ?? ""
+        case .folder(let folder): folder.title
+        }
+    }
+
+    // MARK: Menu
+
+    private var menuSheet: some View {
+        NavigationStack {
+            IOSLiveTVMenu(scope: Binding(get: { scope }, set: { scope = $0; showingMenuSheet = false }), catalog: catalog)
+                .navigationTitle("Live TV")
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func toggleMenu() {
+        if isWide { withAnimation { showsSideMenu.toggle() } } else { showingMenuSheet = true }
+    }
+
+    private func leaveDeletedList() {
+        if case .list(let id) = scope, lists.list(id) == nil { scope = .mine }
     }
 
     // MARK: States
@@ -73,37 +117,57 @@ struct IOSLiveTVView: View {
                 .containerRelativeFrame([.horizontal, .vertical])
             }
             .refreshable { await reloadEverything() }
+        } else if scope == .whatsOn {
+            IOSLiveWhatsOnView(onWatch: play, onDetails: { selection = $0 }, onAddToList: { channelToList = $0 }) { banner }
+                .refreshable { await reloadEverything() }
         } else {
-            switch layout {
-            case .browse:
-                IOSLiveWhatsOnView(onWatch: play, onDetails: { selection = $0 }) { banner }
-                    .refreshable { await reloadEverything() }
-                    .safeAreaBar(edge: .top) { layoutPicker }
-            case .guide:
-                VStack(spacing: 0) {
-                    banner
-                    guide
-                }
-                .safeAreaBar(edge: .top) { layoutPicker }
+            VStack(spacing: 0) {
+                banner
+                guidePage
             }
         }
     }
 
-    private var layoutPicker: some View {
-        Picker("Layout", selection: $layoutRaw) {
-            ForEach(LiveLayout.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
-        }
-        .pickerStyle(.segmented)
-        .frame(maxWidth: 360)
-        .padding(.horizontal, 20)
-        .padding(.bottom, 8)
-    }
-
     // MARK: Guide
 
-    private var guide: some View {
+    @ViewBuilder
+    private var guidePage: some View {
+        let sections = LiveTVPage.sections(for: scope, catalog: catalog, favorites: store.favorites(in: catalog.channels),
+                                           lists: lists.lists, pins: lists.pins)
+        if sections.isEmpty {
+            emptyPage
+        } else {
+            guide(sections)
+                // Another page starts from its top, at the current time.
+                .id(scope)
+        }
+    }
+
+    @ViewBuilder
+    private var emptyPage: some View {
+        if catalog.channels.isEmpty {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if scope == .mine {
+            ContentUnavailableView {
+                Label("No Favorites Yet", systemImage: "star")
+            } description: {
+                Text("Touch and hold a channel to add it to your favorites or to a list. Tap the star beside a folder to show it here.")
+            } actions: {
+                Button("Browse All Channels") { scope = .allChannels }
+                    .buttonStyle(.glassProminent)
+            }
+        } else {
+            ContentUnavailableView {
+                Label("No Channels", systemImage: "list.bullet")
+            } description: {
+                Text("Touch and hold a channel, then choose Add to List.")
+            }
+        }
+    }
+
+    private func guide(_ sections: [ChannelSection]) -> some View {
         IOSLiveGuideView(
-            channels: guideChannels,
+            channels: sections.flatMap(\.channels),
             epg: store.epg,
             loadedThrough: store.epgLoadedThrough,
             recordingIds: store.recordingProgramIds(in: store.epg),
@@ -114,41 +178,29 @@ struct IOSLiveTVView: View {
                 menu: { channel, program in
                     LiveMenu.uiMenu(LiveMenu.sections(
                         channel: channel, program: program, recorder: recorder,
-                        watch: play, details: { selection = $0 }
+                        watch: play, details: { selection = $0 }, addToList: { channelToList = $0 }
                     ))
                 }
-            )
+            ),
+            headings: LiveTVPage.headings(of: sections)
         )
         .ignoresSafeArea(edges: .bottom)
-    }
-
-    private var groups: [String] {
-        LiveGroupOrder.titles(in: store.channels, sourceOrder: store.sources.map(\.id))
-    }
-
-    /// The filtered lineup. A filter whose channels vanished falls back to all.
-    private var guideChannels: [UnifiedChannel] {
-        if guideFilter == Self.favoritesFilter {
-            let favorites = store.favorites(in: store.channels)
-            return favorites.isEmpty ? store.channels : favorites
-        }
-        guard !guideFilter.isEmpty else { return store.channels }
-        let matching = store.channels.filter {
-            $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) == guideFilter
-        }
-        return matching.isEmpty ? store.channels : matching
     }
 
     // MARK: Toolbar
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if store.hasConfiguredSources, !store.channels.isEmpty, layout == .guide {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { jumpToken += 1 } label: { Text("Now") }
-                    .accessibilityLabel("Jump to Now")
+        if hasChannels {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: toggleMenu) { Label("Channel Menu", systemImage: "list.bullet.indent") }
             }
-            ToolbarItem(placement: .topBarTrailing) { filterMenu }
+            if scope != .whatsOn {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { jumpToken += 1 } label: { Text("Now") }
+                        .accessibilityLabel("Jump to Now")
+                }
+            }
         }
         if store.hasRecordingSources {
             ToolbarItem(placement: .topBarTrailing) {
@@ -158,24 +210,6 @@ struct IOSLiveTVView: View {
             }
         }
         IOSAccountToolbarItem()
-    }
-
-    private var filterMenu: some View {
-        let hasFavorites = !store.favorites(in: store.channels).isEmpty
-        let active = guideChannels.count != store.channels.count || guideFilter == Self.favoritesFilter
-        return Menu {
-            Picker("Channels", selection: $guideFilter) {
-                Text("All Channels").tag("")
-                if hasFavorites {
-                    Label("Favorites", systemImage: "star").tag(Self.favoritesFilter)
-                }
-                ForEach(groups, id: \.self) { Text($0).tag($0) }
-            }
-        } label: {
-            // The toolbar glass is the circle; an active filter tints the glyph.
-            Label("Filter", systemImage: "line.3.horizontal.decrease")
-        }
-        .tint(active ? .accentColor : nil)
     }
 
     // MARK: Banner

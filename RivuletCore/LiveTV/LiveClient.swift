@@ -128,7 +128,8 @@ enum LiveMenu {
         program: UnifiedProgram?,
         recorder: LiveRecorder,
         watch: @escaping (UnifiedChannel) -> Void,
-        details: ((LiveProgrammeSelection) -> Void)? = nil
+        details: ((LiveProgrammeSelection) -> Void)? = nil,
+        addToList: ((UnifiedChannel) -> Void)? = nil
     ) -> [[LiveMenuAction]] {
         let store = LiveTVDataStore.shared
         let airingNow = program?.isCurrentlyAiring ?? true
@@ -174,6 +175,10 @@ enum LiveMenu {
             title: isFavorite ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites"),
             systemImage: isFavorite ? "star.slash" : "star"
         ) { store.toggleFavorite(channel) })
+        if let addToList {
+            favoriteGroup.append(LiveMenuAction(id: "list", title: String(localized: "Add to List…"),
+                                                systemImage: "text.badge.plus") { addToList(channel) })
+        }
         return [watchGroup, recordGroup, favoriteGroup].filter { !$0.isEmpty }
     }
 }

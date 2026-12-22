@@ -26,6 +26,7 @@ private enum IOSLiveWhatsOnFeed {
 struct IOSLiveWhatsOnView<Header: View>: View {
     let onWatch: (UnifiedChannel) -> Void
     let onDetails: (LiveProgrammeSelection) -> Void
+    let onAddToList: (UnifiedChannel) -> Void
     @ViewBuilder let header: () -> Header
     @EnvironmentObject private var recorder: LiveRecorder
     @ObservedObject private var store = LiveTVDataStore.shared
@@ -39,9 +40,11 @@ struct IOSLiveWhatsOnView<Header: View>: View {
 
     init(onWatch: @escaping (UnifiedChannel) -> Void,
          onDetails: @escaping (LiveProgrammeSelection) -> Void,
+         onAddToList: @escaping (UnifiedChannel) -> Void,
          @ViewBuilder header: @escaping () -> Header) {
         self.onWatch = onWatch
         self.onDetails = onDetails
+        self.onAddToList = onAddToList
         self.header = header
     }
 
@@ -126,7 +129,7 @@ struct IOSLiveWhatsOnView<Header: View>: View {
                     .contextMenu {
                         IOSLiveMenuContent(sections: LiveMenu.sections(
                             channel: channel, program: item.program, recorder: recorder,
-                            watch: onWatch, details: onDetails
+                            watch: onWatch, details: onDetails, addToList: onAddToList
                         ))
                     } preview: {
                         IOSLiveCardPreview(item: item, now: now)
