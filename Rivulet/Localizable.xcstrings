@@ -4407,6 +4407,16 @@
         }
       }
     },
+    "American Football" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Football américain"
+          }
+        }
+      }
+    },
     "Artwork" : {
       "localizations" : {
         "de" : {
@@ -6903,6 +6913,16 @@
         }
       }
     },
+    "Basketball" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basket"
+          }
+        }
+      }
+    },
     "BUFFER / NETWORK" : {
       "localizations" : {
         "de" : {
@@ -7377,6 +7397,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在計算…"
+          }
+        }
+      }
+    },
+    "Champions League" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligue des champions"
           }
         }
       }
@@ -8721,6 +8751,16 @@
         }
       }
     },
+    "Club World Cup" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupe du monde des clubs"
+          }
+        }
+      }
+    },
     "Composes both layers of Dolby Vision Profile 7 FEL on a Dolby Vision TV. Plays without AirPlay or Picture in Picture, and E-AC3 Atmos loses its objects." : {
       "localizations" : {
         "de" : {
@@ -8857,6 +8897,26 @@
         }
       }
     },
+    "EHF Champions League" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligue des champions de handball"
+          }
+        }
+      }
+    },
+    "End of OT" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin prol."
+          }
+        }
+      }
+    },
     "Episode %lld · %@" : {
       "localizations" : {
         "de" : {
@@ -8957,6 +9017,66 @@
         }
       }
     },
+    "Finished" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé"
+          }
+        }
+      }
+    },
+    "Follow %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivre %@"
+          }
+        }
+      }
+    },
+    "Football" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Football"
+          }
+        }
+      }
+    },
+    "Formula 1" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formule 1"
+          }
+        }
+      }
+    },
+    "Half-time" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi-temps"
+          }
+        }
+      }
+    },
+    "Handball" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handball"
+          }
+        }
+      }
+    },
     "Height Speakers" : {
       "localizations" : {
         "de" : {
@@ -8981,6 +9101,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "天花板揚聲器"
+          }
+        }
+      }
+    },
+    "Hide All Scores" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer tous les scores"
+          }
+        }
+      }
+    },
+    "Hide Score" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer le score"
           }
         }
       }
@@ -9217,6 +9357,56 @@
         }
       }
     },
+    "Motorsport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sports mécaniques"
+          }
+        }
+      }
+    },
+    "NCAA Basketball" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NCAA basket"
+          }
+        }
+      }
+    },
+    "NCAA Football" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NCAA football américain"
+          }
+        }
+      }
+    },
+    "No answer for %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de réponse pour %@."
+          }
+        }
+      }
+    },
+    "No channel in your guide names this event yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune chaîne de votre guide n’annonce encore cet événement."
+          }
+        }
+      }
+    },
     "No favorites yet. Hold Select on a channel to add it here." : {
       "localizations" : {
         "fr" : {
@@ -9243,6 +9433,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune de ces chaînes n'est dans tes sources en ce moment."
+          }
+        }
+      }
+    },
+    "Nothing on this day." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ce jour-là."
+          }
+        }
+      }
+    },
+    "OT %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prol. %@"
           }
         }
       }
@@ -9363,6 +9573,46 @@
         }
       }
     },
+    "Postponed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reporté"
+          }
+        }
+      }
+    },
+    "Practice 1" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essais libres 1"
+          }
+        }
+      }
+    },
+    "Practice 2" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essais libres 2"
+          }
+        }
+      }
+    },
+    "Practice 3" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essais libres 3"
+          }
+        }
+      }
+    },
     "Profile 7 Mode" : {
       "localizations" : {
         "de" : {
@@ -9431,6 +9681,26 @@
         }
       }
     },
+    "Qualifying" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualifications"
+          }
+        }
+      }
+    },
+    "Race" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course"
+          }
+        }
+      }
+    },
     "Recording in Progress" : {
       "localizations" : {
         "de" : {
@@ -9465,6 +9735,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retirer de « %@ »"
+          }
+        }
+      }
+    },
+    "Results" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résultats"
           }
         }
       }
@@ -9545,6 +9825,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rivulet 免費且開源。一次性打賞有助於它持續發展，不會解鎖任何內容。"
+          }
+        }
+      }
+    },
+    "Round %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journée %@"
+          }
+        }
+      }
+    },
+    "Rugby" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rugby"
           }
         }
       }
@@ -9793,6 +10093,66 @@
         }
       }
     },
+    "Show All Scores" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher tous les scores"
+          }
+        }
+      }
+    },
+    "Show Score" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le score"
+          }
+        }
+      }
+    },
+    "Six Nations" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tournoi des Six Nations"
+          }
+        }
+      }
+    },
+    "Sport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sport"
+          }
+        }
+      }
+    },
+    "Sprint" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprint"
+          }
+        }
+      }
+    },
+    "Sprint Qualifying" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualifications sprint"
+          }
+        }
+      }
+    },
     "Standard" : {
       "localizations" : {
         "de" : {
@@ -9895,6 +10255,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer si une chaîne coupe"
+          }
+        }
+      }
+    },
+    "Tennis" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tennis"
           }
         }
       }
@@ -30179,6 +30549,26 @@
         }
       }
     },
+    "Today" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd’hui"
+          }
+        }
+      }
+    },
+    "Today by Sport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd'hui par sport"
+          }
+        }
+      }
+    },
     "Total Storage" : {
       "localizations" : {
         "de" : {
@@ -30215,6 +30605,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "總儲存空間"
+          }
+        }
+      }
+    },
+    "Unfollow %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus suivre %@"
           }
         }
       }

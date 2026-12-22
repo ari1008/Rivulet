@@ -707,6 +707,7 @@ struct TVSidebarView: View {
         case .page(let page):
             switch page {
             case .channels: return LiveChannelsViewController()
+            case .sport: return SportViewController()
             }
         case .library(let key):
             // The shell caches per `SidebarTab`, so each library key gets its
