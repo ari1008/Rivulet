@@ -129,6 +129,7 @@ nonisolated struct ChannelName: Hashable, Sendable {
         "de": "de", "ger": "de", "at": "at", "es": "es", "esp": "es", "it": "it", "ita": "it",
         "pt": "pt", "por": "pt", "br": "br", "nl": "nl", "pl": "pl", "tr": "tr", "ro": "ro",
         "gr": "gr", "se": "se", "no": "no", "dk": "dk", "fi": "fi",
+        "bg": "bg", "hr": "hr", "rs": "rs", "hu": "hu", "cz": "cz", "sk": "sk", "al": "al", "ru": "ru", "ua": "ua",
     ]
 
     private static let suffixCountries: [String: String] = [

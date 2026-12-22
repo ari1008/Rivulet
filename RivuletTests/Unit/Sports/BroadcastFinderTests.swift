@@ -67,6 +67,7 @@ final class BroadcastFinderTests: XCTestCase {
 
     func test_channelsInOtherLanguagesAreLeftOut() {
         XCTAssertEqual(channels(for: match("ligue-1", "Lyon", "Lens"), ["DE: SKY SPORT 1": "Lyon - Lens"]), [])
+        XCTAssertEqual(channels(for: match("ligue-1", "Lyon", "Lens"), ["BG| DIEMA SPORT 3 4K": "Lyon - Lens"]), [])
     }
 
     func test_foldingWithAndWithoutAccentsAgree() {
