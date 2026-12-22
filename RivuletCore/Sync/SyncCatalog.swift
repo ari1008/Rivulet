@@ -17,9 +17,12 @@ nonisolated enum SyncCatalog {
     /// Whether this build carries the iCloud entitlement. A free Apple ID cannot sign it, and CloudKit
     /// stops the app as soon as a container is made without it. Read from the provisioning profile
     /// Xcode embeds; App Store and TestFlight builds carry none and always have the entitlement.
-    static let cloudAvailable: Bool = cloudAvailable(
-        profile: Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision")
-            .flatMap { try? Data(contentsOf: $0) })
+    /// The IPA for sideloading (`build-ipa.yml`) never has it: the profile a sideloading tool embeds
+    /// can list iCloud while the signature leaves it out.
+    static let cloudAvailable: Bool = Bundle.main.object(forInfoDictionaryKey: "RivuletSideloaded") == nil
+        && cloudAvailable(
+            profile: Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision")
+                .flatMap { try? Data(contentsOf: $0) })
 
     /// No profile, or one that cannot be read, counts as available; a readable profile must list
     /// the iCloud services.

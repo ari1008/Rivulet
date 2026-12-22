@@ -1,0 +1,100 @@
+name: Build IPA
+
+# Unsigned Tribune apps to sideload: one IPA for iPhone and iPad, one for Apple TV.
+# No certificate, account or key is involved: the sideloading tool signs the IPA with
+# the Apple account of whoever installs it. To get them: open the run, then Artifacts.
+on:
+  push:
+    branches: [tribune]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # The main repo ships through the App Store.
+    if: github.repository != 'l984-451/Rivulet'
+    name: ${{ matrix.ipa }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ipa: Tribune-iPhone-iPad
+            scheme: Rivulet iOS
+            platform: iOS
+            products: Release-iphoneos
+          - ipa: Tribune-AppleTV
+            scheme: Rivulet
+            platform: tvOS
+            products: Release-appletvos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select the pinned Xcode
+        run: |
+          VERSION="$(cat .xcode-version)"
+          sudo xcode-select -s "/Applications/Xcode_$VERSION.app/Contents/Developer"
+          xcodebuild -version
+
+      # Writes Secrets.swift with empty values: the app then sends no crash reports.
+      - name: Write an empty Secrets.swift
+        run: CI_PRIMARY_REPOSITORY_PATH="$PWD" sh ci_scripts/ci_post_clone.sh
+
+      # Its own ids, so it installs beside the App Store's Rivulet.
+      - name: Use Tribune's app ids
+        run: python3 Scripts/own-team.py --bundle-id com.ari1008.tvapp
+
+      - name: Cache Swift packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('Rivulet.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Build (Release, unsigned)
+        run: |
+          xcodebuild \
+            -project Rivulet.xcodeproj \
+            -scheme "${{ matrix.scheme }}" \
+            -configuration Release \
+            -destination 'generic/platform=${{ matrix.platform }}' \
+            -derivedDataPath build \
+            -clonedSourcePackagesDirPath SourcePackages \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -skipMacroValidation \
+            -skipPackagePluginValidation \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      # RivuletSideloaded turns iCloud off (SyncCatalog). The license goes with every copy.
+      - name: Package the IPA
+        env:
+          APP: Payload/${{ matrix.scheme }}.app
+        run: |
+          mkdir Payload
+          cp -R "build/Build/Products/${{ matrix.products }}/${{ matrix.scheme }}.app" Payload/
+          plutil -insert RivuletSideloaded -bool true "$APP/Info.plist"
+          cp LICENSE "$APP/LICENSE.txt"
+          if [ -e "$APP/TMDBKey.txt" ]; then
+            echo "::error::A personal TMDB key is in the app."
+            exit 1
+          fi
+          zip -qry "${{ matrix.ipa }}.ipa" Payload
+
+      - name: Upload the IPA
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ matrix.ipa }}.ipa
+          archive: false
+          if-no-files-found: error
+          retention-days: 90

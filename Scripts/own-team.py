@@ -10,6 +10,7 @@ Touches files only: Xcode registers the ids with Apple when it first signs a bui
 
 All your devices must be signed with the same ids, or they won't share one iCloud.
 Needs a paid account: a free one has no iCloud, and the app then hides iCloud Sync.
+Leave --team out for a build that is not signed here (.github/workflows/build-ipa.yml).
 """
 import argparse
 import pathlib
@@ -22,7 +23,7 @@ GROUP = "group.com.bain.Rivulet"
 TEAM = "ZHB786H6YN"
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-parser.add_argument("--team", required=True, help="the 10 characters shown in Xcode > Settings > Accounts")
+parser.add_argument("--team", default=TEAM, help="the 10 characters shown in Xcode > Settings > Accounts")
 parser.add_argument("--bundle-id", required=True, help="an id of your own, such as com.example.rivulet")
 args = parser.parse_args()
 if not re.fullmatch(r"[A-Z0-9]{10}", args.team):
