@@ -731,6 +731,16 @@
         }
       }
     },
+    "A downloaded episode is deleted from this device once you finish it. Movies stay, and nothing is deleted on the server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un épisode téléchargé est supprimé de cet appareil dès qu’il est terminé. Les films restent, et rien n’est supprimé sur le serveur."
+          }
+        }
+      }
+    },
     "Album" : {
       "localizations" : {
         "de" : {
@@ -2187,6 +2197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要刪除所有下載嗎？"
+          }
+        }
+      }
+    },
+    "Delete Watched Episodes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les épisodes vus"
           }
         }
       }

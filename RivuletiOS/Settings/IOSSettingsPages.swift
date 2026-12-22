@@ -224,6 +224,7 @@ struct IOSPlaybackSettingsView: View {
 struct IOSDownloadSettingsView: View {
     @AppStorage(DownloadCenter.qualityKey) private var quality = StreamingQuality.original
     @AppStorage(DownloadTransfer.cellularKey) private var overCellular = false
+    @AppStorage(DownloadCenter.deleteWatchedKey) private var deleteWatched = false
     @EnvironmentObject private var downloads: DownloadCenter
     @State private var confirmingDeleteAll = false
 
@@ -244,6 +245,12 @@ struct IOSDownloadSettingsView: View {
                 Toggle("Download over Cellular", isOn: $overCellular)
             } footer: {
                 Text("When off, downloads wait for Wi-Fi on cellular, a personal hotspot or Low Data Mode.")
+            }
+
+            Section {
+                Toggle("Delete Watched Episodes", isOn: $deleteWatched)
+            } footer: {
+                Text("A downloaded episode is deleted from this device once you finish it. Movies stay, and nothing is deleted on the server.")
             }
 
             Section {

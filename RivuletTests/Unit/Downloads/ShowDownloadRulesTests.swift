@@ -35,4 +35,18 @@ final class ShowDownloadRulesTests: XCTestCase {
         XCTAssertEqual(next(5, of: [episode(1, 1), episode(1, 2, watched: true)]), ["1x1"])
         XCTAssertEqual(next(5, of: [episode(1, 1, watched: true)]), [])
     }
+
+    // MARK: - Deleting what was watched
+
+    private func record(_ kind: MediaKind, state: DownloadState = .completed) -> DownloadRecord {
+        DownloadRecord(providerID: "emby:srv", itemID: "1", quality: "original", state: state,
+                       item: DownloadFixtures.item("1", kind: kind, providerID: "emby:srv"), metadata: PlexMetadata(ratingKey: "1"))
+    }
+
+    func test_watched_onlyAFinishedEpisodeGoesAndOnlyWhenAsked() {
+        XCTAssertTrue(DownloadRules.deletesAfterWatching(record(.episode), enabled: true))
+        XCTAssertFalse(DownloadRules.deletesAfterWatching(record(.episode), enabled: false))
+        XCTAssertFalse(DownloadRules.deletesAfterWatching(record(.movie), enabled: true))
+        XCTAssertFalse(DownloadRules.deletesAfterWatching(record(.episode, state: .downloading), enabled: true))
+    }
 }

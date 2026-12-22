@@ -11,6 +11,8 @@ import Network
 final class DownloadCenter: ObservableObject {
     static let shared = DownloadCenter()
     static let qualityKey = "downloadQuality"
+    /// Deletes an episode's download once it is watched. Off until the user turns it on.
+    static let deleteWatchedKey = "downloadDeleteWatchedEpisodes"
     /// Original, then the converted sizes a phone can use.
     static let qualityChoices: [StreamingQuality] =
         [.original] + [8000, 4000, 2000, 1500, 720].compactMap(QualityStep.step(kbps:)).map { .step($0) }
@@ -264,6 +266,10 @@ final class DownloadCenter: ObservableObject {
             records[index].metadata.viewOffset = offsetMs
         }
         if persist { save() }
+        // Reported at the end or on leaving. A player still on the last frame keeps the file it has open.
+        if watched, DownloadRules.deletesAfterWatching(records[index], enabled: UserDefaults.standard.bool(forKey: Self.deleteWatchedKey)) {
+            delete(recordID: id)
+        }
     }
 
     // MARK: - Actions

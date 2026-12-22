@@ -160,6 +160,11 @@ extension DownloadRules {
         return Array(unwatched.prefix(count))
     }
 
+    /// Only a downloaded episode goes once watched; a movie stays until the user removes it.
+    static func deletesAfterWatching(_ record: DownloadRecord, enabled: Bool) -> Bool {
+        enabled && record.state == .completed && record.item.kind == .episode
+    }
+
     /// The records that need work now: unsettled, visible, and without a transfer.
     static func pending(_ records: [DownloadRecord], visibleIDs: Set<String>, activeIDs: Set<String>) -> [DownloadRecord] {
         records.filter { !$0.state.isSettled && visibleIDs.contains($0.id) && !activeIDs.contains($0.id) }
