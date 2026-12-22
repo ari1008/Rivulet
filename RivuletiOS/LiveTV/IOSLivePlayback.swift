@@ -382,6 +382,7 @@ private struct IOSLivePlayerScreen: View {
     @State private var showsVariants = false
     @State private var recordingDraft: IOSRecordingDraft?
     @State private var info: LiveProgrammeSelection?
+    @State private var sheetCount = 0
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
@@ -420,7 +421,8 @@ private struct IOSLivePlayerScreen: View {
                     retry: session.retry,
                     swipeDown: controller.dismissGesture
                 ),
-                liveScrub: liveScrub(now: context.date.addingTimeInterval(-session.liveLag))
+                liveScrub: liveScrub(now: context.date.addingTimeInterval(-session.liveLag)),
+                isCovered: sheetCount > 0
             ) { osdTop in
                 ZStack {
                     IOSPlayerSurface(surface: controller.surface)
@@ -439,14 +441,17 @@ private struct IOSLivePlayerScreen: View {
         }
         .sheet(isPresented: $showsChannels) {
             IOSLiveChannelPicker(playing: [session.channel.id]) { session.switchChannel(to: $0) }
+                .coversPlayer($sheetCount)
         }
         .sheet(isPresented: $showsVariants) {
             IOSLiveQualityPicker(variants: session.copies, current: session.channel) { session.switchChannel(to: $0) }
+                .coversPlayer($sheetCount)
         }
         .sheet(item: $info) { selection in
             IOSLiveProgrammeSheet(selection: selection, onWatch: nil)
+                .coversPlayer($sheetCount)
         }
-        .deviceRecordingSheet($recordingDraft)
+        .deviceRecordingSheet($recordingDraft, sheets: $sheetCount)
         .overlay(alignment: .top) { switchNotice }
         .task(id: session.channel.id) { await session.findCopies() }
         .liveRecorder(recorder)

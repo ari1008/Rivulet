@@ -338,7 +338,7 @@ struct MacPlayerView: View {
             }
             iconButton("Details", systemImage: "info.circle") { showsDetails.toggle() }
                 .popover(isPresented: $showsDetails, arrowEdge: .top) {
-                    MacPlayerDetailsPane { PlaybackDetails.sections(for: session.request, host: player.detailsHost, stats: player.advancedStats()) }
+                    MacPlayerDetailsPane(session: session)
                 }
             iconButton("Watch Together", systemImage: room.code == nil ? "person.2" : "person.2.fill") {
                 showsWatchTogether.toggle()

@@ -19,8 +19,8 @@ struct IOSRecordingDraft: Identifiable {
 
 extension View {
     /// The Schedule Recording sheet for `draft`.
-    func deviceRecordingSheet(_ draft: Binding<IOSRecordingDraft?>) -> some View {
-        sheet(item: draft) { IOSScheduleRecordingSheet(channel: $0.channel, plan: $0.plan) }
+    func deviceRecordingSheet(_ draft: Binding<IOSRecordingDraft?>, sheets: Binding<Int> = .constant(0)) -> some View {
+        sheet(item: draft) { IOSScheduleRecordingSheet(channel: $0.channel, plan: $0.plan).coversPlayer(sheets) }
     }
 }
 
