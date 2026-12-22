@@ -319,6 +319,12 @@
             "value" : "%@ ist beigetreten"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a rejoint la salle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -393,6 +399,12 @@
             "value" : "%1$@ left · Ends at %2$@"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reste %1$@ · Fin à %2$@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -461,6 +473,12 @@
             "value" : "%@ hat pausiert"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a mis en pause"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -489,6 +507,12 @@
             "value" : "%@ hat die Wiedergabe gestartet"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a lancé la lecture"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -515,6 +539,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ hat gespult"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a changé de position"
           }
         },
         "ru" : {
@@ -757,6 +787,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Anmeldung von %@ ist abgelaufen. Entferne diesen Benutzer und füge ihn erneut hinzu."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion de %@ a expiré. Supprimez cet utilisateur, puis ajoutez-le à nouveau."
           }
         },
         "ru" : {
@@ -3659,6 +3695,24 @@
             }
           }
         },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld épisode non vu"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld épisodes non vus"
+                }
+              }
+            }
+          }
+        },
         "ru" : {
           "variations" : {
             "plural" : {
@@ -4007,6 +4061,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "+30 Leben"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+30 vies"
           }
         },
         "ru" : {
@@ -5063,6 +5123,12 @@
             "value" : "Benutzer hinzufügen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un utilisateur"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6111,6 +6177,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fragt, wer zuschaut, wenn du nach einer Pause zu Rivulet zurückkehrst: vom Home-Bildschirm, aus einer anderen App oder vom Bildschirmschoner. „Sofort“ fragt jedes Mal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande qui regarde quand vous rouvrez Rivulet après une absence : sur l’écran d’accueil, dans une autre app ou sur l’économiseur d’écran. Immédiat demande à chaque fois."
           }
         },
         "ru" : {
@@ -7615,6 +7687,12 @@
             "value" : "Puffert"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise en mémoire tampon"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8905,6 +8983,12 @@
             "value" : "Lege fest, wie Musik abgespielt wird."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez comment la musique est lue."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9149,6 +9233,12 @@
     },
     "Choose whether the playback controls appear when a video starts." : {
       "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez si les commandes de lecture s’affichent au démarrage d’une vidéo."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10966,6 +11056,12 @@
             "value" : "Beitritt nicht möglich"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de rejoindre"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10992,6 +11088,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diesem Raum konnte nicht beigetreten werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de rejoindre cette salle."
           }
         },
         "ru" : {
@@ -11450,6 +11552,12 @@
             "value" : "Der Server ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre le serveur. Vérifiez la connexion et réessayez."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11476,6 +11584,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Watch Together ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre Regarder ensemble. Vérifiez votre connexion et réessayez."
           }
         },
         "ru" : {
@@ -11706,6 +11820,12 @@
             "value" : "Der Raum konnte nicht gestartet werden."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de créer une salle."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11774,6 +11894,12 @@
             "value" : "Wechsel zu %@ nicht möglich."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de passer à %@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11800,6 +11926,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Benutzer konnte nicht gewechselt werden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de changer d’utilisateur"
           }
         },
         "ru" : {
@@ -13058,6 +13190,12 @@
             "value" : "Andere Version"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version différente"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -13902,6 +14040,12 @@
             "value" : "Hat diesen Titel nicht"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "N’a pas ce titre"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14210,6 +14354,12 @@
             "value" : "Zwei Ebenen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Double couche"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -14236,6 +14386,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zwei Ebenen (FEL)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Double couche (FEL)"
           }
         },
         "ru" : {
@@ -14842,6 +14998,12 @@
             "value" : "Gib den Code vom Host ein und wähle „Fortfahren“."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez le code de la personne qui a créé la salle, puis sélectionnez Continuer."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15142,6 +15304,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gib den Benutzernamen ein."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez le nom d’utilisateur."
           }
         },
         "ru" : {
@@ -16200,6 +16368,12 @@
             "value" : "Episode %1$lld · %2$@"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épisode %1$lld · %2$@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17062,6 +17236,12 @@
             "value" : "Lieblingsalben"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albums favoris"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17278,6 +17458,12 @@
             "value" : "FEL-Kurven"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courbes FEL"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17300,6 +17486,12 @@
     },
     "FEL Curves adds the enhancement layer's brightness to Profile 7, Standard plays it as Profile 8.1, and HDR10 plays its HDR10 base layer." : {
       "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courbes FEL ajoute la luminosité de la couche d’amélioration au Profil 7, Standard le lit comme un Profil 8.1, et HDR10 lit sa couche de base HDR10."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18644,6 +18836,12 @@
             "value" : "Code zum Teilen erhalten"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtenir un code à partager"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19270,6 +19468,12 @@
             "value" : "Höhenlautsprecher"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enceintes en hauteur"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19332,6 +19536,12 @@
     },
     "Hidden" : {
       "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masqué"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19888,6 +20098,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Host • %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hôte • %@"
           }
         },
         "ru" : {
@@ -21482,6 +21698,12 @@
             "value" : "Einem Raum beitreten"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoindre une salle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21984,6 +22206,12 @@
             "value" : "Raum verlassen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter la salle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22091,6 +22319,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@er"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Années %@"
           }
         },
         "ru" : {
@@ -22401,6 +22635,12 @@
             "value" : "Sender werden geladen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargement des chaînes"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -22427,6 +22667,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Programm wird geladen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargement du guide"
           }
         },
         "ru" : {
@@ -22695,6 +22941,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lautstärke angleichen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume uniforme"
           }
         },
         "ru" : {
@@ -25653,6 +25905,12 @@
             "value" : "Kein Raum hat diesen Code. Ein Raum endet, sobald alle ihn verlassen haben."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune salle n’a ce code. Une salle se ferme quand tout le monde l’a quittée."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -25885,6 +26143,12 @@
             "value" : "Keiner deiner Server hat „%@“."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun de vos serveurs n’a %@."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26031,6 +26295,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nicht in deiner Mediathek"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas dans votre bibliothèque"
           }
         },
         "ru" : {
@@ -26603,6 +26873,12 @@
             "value" : "Öffne auf einem Gerät, das als hinzuzufügender Benutzer bei Jellyfin angemeldet ist, die Einstellungen, wähle Quick Connect und gib diesen Code ein."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur un appareil connecté à Jellyfin avec l’utilisateur à ajouter, ouvrez Réglages, choisissez Quick Connect et saisissez ce code."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26985,6 +27261,12 @@
             "value" : "Nur der Host kann ändern, was läuft."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul l’hôte peut changer ce qui est lu."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -27011,6 +27293,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nur der Host kann die Wiedergabe steuern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul l’hôte peut contrôler la lecture."
           }
         },
         "ru" : {
@@ -28620,6 +28908,12 @@
             "value" : "Trotzdem abspielen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire quand même"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29168,6 +29462,12 @@
             "value" : "Wiedergabeoptionen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options de lecture"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29618,6 +29918,12 @@
             "value" : "Spielt jeden Titel gleich laut ab, mit den Pegeln, die dein Plex- oder Jellyfin-Server gemessen hat. Jellyfin misst sie, sobald der LUFS-Scan seiner Musikmediathek aktiviert ist. Emby misst keine."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit tous les morceaux au même volume, d’après les niveaux mesurés par votre serveur Plex ou Jellyfin. Jellyfin les mesure une fois l’analyse LUFS activée dans sa bibliothèque musicale. Emby n’en mesure aucun."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29644,6 +29950,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spielt Surround-Ton als Stereo ab und mischt den Subwoofer-Kanal in links und rechts, für 2.1-Lautsprecher an einem Stereoanschluss."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit les pistes surround en stéréo, avec le canal du caisson de basses mélangé à gauche et à droite, pour des enceintes 2.1 sur une connexion stéréo."
           }
         },
         "ru" : {
@@ -30661,6 +30973,12 @@
             "value" : "Wird verarbeitet …"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traitement…"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -30847,6 +31165,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profil-7-Modus"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode Profil 7"
           }
         },
         "ru" : {
@@ -31607,6 +31931,12 @@
             "value" : "Bereit"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêt"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32069,6 +32399,12 @@
             "value" : "Verbindung zu Watch Together wird wiederhergestellt …"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnexion à Regarder ensemble…"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32417,6 +32753,12 @@
             "value" : "Aufnahme läuft"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement en cours"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32679,6 +33021,12 @@
             "value" : "Programm aktualisieren"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser le guide"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -32785,6 +33133,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Programm wird aktualisiert …"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualisation du guide…"
           }
         },
         "ru" : {
@@ -33135,6 +33489,12 @@
             "value" : "Lädt nur das Programm neu, etwa wenn es leer bleibt oder veraltet ist."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recharge seulement le guide, s’il reste vide ou n’est plus à jour."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33429,6 +33789,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Einen hinzugefügten Benutzer aus Rivulet entfernen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer de Rivulet un utilisateur que vous avez ajouté."
           }
         },
         "ru" : {
@@ -33859,6 +34225,12 @@
             "value" : "Diesen Benutzer aus Rivulet entfernen. Auf dem Server bleibt er erhalten."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer cet utilisateur de Rivulet. Il reste sur le serveur."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33885,6 +34257,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Benutzer entfernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer l’utilisateur"
           }
         },
         "ru" : {
@@ -34863,6 +35241,12 @@
             "value" : "Raumcode"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code de la salle"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34889,6 +35273,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Raumcodes bestehen aus 6 Buchstaben und Ziffern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un code de salle contient 6 lettres et chiffres."
           }
         },
         "ru" : {
@@ -36343,6 +36733,12 @@
             "value" : "Season %1$lld · %2$@"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saison %1$lld · %2$@"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36417,6 +36813,12 @@
             "value" : "Season %1$lld, Episode %2$lld"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saison %1$lld, épisode %2$lld"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -36449,6 +36851,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Season %1$lld, Episode %2$lld · %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saison %1$lld, épisode %2$lld · %3$@"
           }
         },
         "ru" : {
@@ -36881,6 +37289,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Drücke die Auswahltaste, um deine Lieblingsalben auf der Startseite ein- oder auszublenden. Werden sie angezeigt, halte die Taste gedrückt, um sie zu verschieben."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez pour afficher ou masquer vos albums favoris sur l’accueil. Une fois affichés, maintenez la sélection pour les déplacer vers le haut ou le bas."
           }
         },
         "ru" : {
@@ -37983,6 +38397,12 @@
     },
     "Shown" : {
       "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiché"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38487,6 +38907,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Einen weiteren Benutzer dieses Servers anmelden, etwa für ein Kind, und über das Profil in der Seitenleiste zwischen den Benutzern wechseln."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez un autre utilisateur de ce serveur, par exemple celui d’un enfant, et changez d’utilisateur depuis le profil dans la barre latérale."
           }
         },
         "ru" : {
@@ -39388,6 +39814,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diesmal aussetzen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer mon tour"
           }
         },
         "ru" : {
@@ -40718,6 +41150,12 @@
             "value" : "Standard"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40784,6 +41222,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Raum starten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une salle"
           }
         },
         "ru" : {
@@ -40968,6 +41412,12 @@
     },
     "Startup Controls" : {
       "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commandes au démarrage"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41022,6 +41472,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bleiben"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rester"
           }
         },
         "ru" : {
@@ -41136,6 +41592,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stereo mit Subwoofer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stéréo avec caisson de basses"
           }
         },
         "ru" : {
@@ -42161,6 +42623,12 @@
             "value" : "Zu diesem Benutzer wechseln. Jeder Benutzer hat sein eigenes „Weiter ansehen“, eigene Gesehen-Markierungen und Favoriten."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer à cet utilisateur. Chacun a ses propres lectures en cours, titres vus et favoris."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -42625,6 +43093,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Raum ist voll oder gesperrt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette salle est pleine ou verrouillée."
           }
         },
         "ru" : {
@@ -44913,6 +45387,12 @@
     },
     "This channel couldn't be played." : {
       "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire cette chaîne."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -49646,6 +50126,12 @@
             "value" : "Live ansehen"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder en direct"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -49714,6 +50200,12 @@
             "value" : "Watch Together"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder ensemble"
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -49740,6 +50232,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Watch Together wurde beendet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder ensemble est terminé"
           }
         },
         "ru" : {
@@ -49848,6 +50346,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nur gesehene"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vus uniquement"
           }
         },
         "ru" : {
@@ -49963,6 +50467,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%@ left"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a quitté la salle"
           }
         },
         "ru" : {
@@ -51355,6 +51865,12 @@
             }
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre copie dure %lld secondes de plus que celle de la salle : elle peut être décalée."
+          }
+        },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
@@ -51393,6 +51909,12 @@
                 }
               }
             }
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre copie dure %lld secondes de moins que celle de la salle : elle peut être décalée."
           }
         },
         "ru" : {
@@ -52659,6 +53181,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Jahr mit Rivulet: was du am meisten gesehen hast, dein stärkster Tag und wann du schaust."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre année sur Rivulet : ce que vous avez le plus regardé, votre plus grosse journée et vos heures préférées."
           }
         },
         "ru" : {

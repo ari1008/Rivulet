@@ -150,7 +150,8 @@ struct IOSRootView: View {
         .tabViewStyle(.sidebarAdaptable)
         .tabViewCustomization($tabCustomization)
         // Large loads (a large channel list or guide); the full-screen player covers it.
-        .overlay(alignment: .top) { LoadingPill() }
+        // On an iPhone it sits below the bar: its buttons reach the middle of the screen.
+        .overlay(alignment: .top) { LoadingPill(topInset: sizeClass == .compact ? 56 : 8) }
         .tabViewSearchActivation(.searchTabSelection)
         .tabBarMinimizeBehavior(.onScrollDown)
         .musicMiniPlayer(isEnabled: musicNow.track != nil, namespace: musicZoom) { showingNowPlaying = true }
