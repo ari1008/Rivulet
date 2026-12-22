@@ -36,6 +36,18 @@ final class EventReplaysTests: XCTestCase {
         XCTAssertNil(ChannelReplay(title: "", on: channel, from: now.addingTimeInterval(-3 * 86_400), to: now, now: now))
     }
 
+    func test_aJumpOpensTheArchiveAtTheMinuteBefore() throws {
+        let start = now.addingTimeInterval(-7200)
+        let replay = try XCTUnwrap(ChannelReplay(title: "", on: channel("FR| BEIN SPORTS 1 HD", archived: true),
+                                                 from: start, to: now.addingTimeInterval(3600), now: now))
+        XCTAssertEqual(replay.duration, 7200, "a match in progress ends now")
+        let jump = replay.opened(at: 1835, now: now)
+        XCTAssertEqual(jump.offset, 1800)
+        XCTAssertTrue(jump.url.absoluteString.contains("utc=\(Int(start.timeIntervalSince1970) + 1800)&"))
+        XCTAssertEqual(replay.opened(at: 20, now: now).url, replay.url)
+        XCTAssertEqual(replay.opened(at: 99_999, now: now).offset, 7140)
+    }
+
     private func replays(on channel: UnifiedChannel, in channels: [UnifiedChannel]) -> [ChannelReplay] {
         let program = UnifiedProgram(id: "p", channelId: channel.id, title: "Football", startTime: now.addingTimeInterval(-7800),
                                      endTime: now.addingTimeInterval(-600))

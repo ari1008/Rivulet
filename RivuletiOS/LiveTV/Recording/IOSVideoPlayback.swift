@@ -11,15 +11,24 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
     let title: String
     let subtitle: String
     var onItemChange: (() -> Void)?
-    private let url: URL
-    private let headers: [String: String]?
+    private let source: Source
     private var loadTask: Task<Void, Never>?
 
-    init(title: String, subtitle: String, url: URL, headers: [String: String]? = nil) {
+    private enum Source {
+        case file(URL)
+        case replay(ChannelReplay)
+    }
+
+    init(title: String, subtitle: String, file: URL) {
         self.title = title
         self.subtitle = subtitle
-        self.url = url
-        self.headers = headers
+        source = .file(file)
+    }
+
+    init(_ replay: ChannelReplay) {
+        title = replay.title
+        subtitle = replay.channel.name
+        source = .replay(replay)
     }
 
     var nowPlayingItem: IOSNowPlaying.Item {
@@ -27,16 +36,21 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
     }
 
     func begin() async {
-        load()
+        // A failure shows through the player's own state.
+        loadTask = Task {
+            switch source {
+            case .file(let url): try? await player.load(url: url)
+            case .replay(let replay): try? await player.load(replay)
+            }
+        }
         await loadTask?.value
     }
 
     func end() { loadTask?.cancel() }
 
-    func load() {
+    func retry() {
         loadTask?.cancel()
-        // A failure shows through the player's own state.
-        loadTask = Task { try? await player.load(url: url, headers: headers, startTime: nil) }
+        loadTask = Task { await player.retry() }
     }
 
     func screen(_ controller: IOSPlaybackController) -> AnyView {
@@ -76,7 +90,7 @@ private struct IOSVideoPlayerScreen: View {
                 pictureInPicture: controller.startPictureInPicture,
                 toggleMute: { player.setMuted(!player.isMuted) },
                 setFillsScreen: { player.fillsScreen = $0 },
-                retry: session.load,
+                retry: session.retry,
                 swipeDown: controller.dismissGesture
             )
         ) { osdTop in

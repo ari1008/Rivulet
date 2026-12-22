@@ -149,13 +149,18 @@ nonisolated struct ESPNFeed: SportsFeed {
             sides: isRace && state == .scheduled ? [] : sides, isRace: isRace)
     }
 
-    /// "63'", "Half-time", "Q2 8:01". The boards write the last two in English words.
+    /// "63'", "Half-time", "Q2 8:01", "End of Q3". The boards write all but the first in English words.
     static func clock(_ status: ESPN.Status, in competition: Competition) -> String? {
         if status.type?.name == "STATUS_HALFTIME" { return String(localized: "Half-time") }
         guard let clock = status.displayClock, let period = status.period, period > 0,
               competition.sport == .basketball || competition.sport == .americanFootball,
-              status.type?.name == "STATUS_IN_PROGRESS" else { return status.type?.shortDetail ?? status.displayClock }
+              let name = status.type?.name, ["STATUS_IN_PROGRESS", "STATUS_END_PERIOD"].contains(name)
+        else { return status.type?.shortDetail ?? status.displayClock }
         let halves = competition.id == "ncaa-basketball"
+        if name == "STATUS_END_PERIOD" {
+            if period > (halves ? 2 : 4) { return String(localized: "End of OT") }
+            return halves ? String(localized: "End of H\(period)") : String(localized: "End of Q\(period)")
+        }
         if period > (halves ? 2 : 4) { return String(localized: "OT \(clock)") }
         return halves ? String(localized: "H\(period) \(clock)") : String(localized: "Q\(period) \(clock)")
     }
