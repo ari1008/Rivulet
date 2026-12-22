@@ -65,6 +65,8 @@ struct IOSPlayerChromeActions {
     var toggleMute: () -> Void = {}
     var setFillsScreen: (Bool) -> Void = { _ in }
     var retry: () -> Void = {}
+    /// The AirPlay receiver is a TV: send it the picture too.
+    var showPictureOnReceiver: () -> Void = {}
     /// Swipe down: into PiP when that is possible, otherwise close.
     var swipeDown: (() -> Void)?
 }
@@ -100,6 +102,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     private let actions: IOSPlayerChromeActions
     private let liveScrub: IOSLiveScrub?
     private let isCovered: Bool
+    private let screen: PlaybackScreen
+    private let showsAirPlay: Bool
     private let video: (CGFloat?) -> Video
     private let trailing: () -> Trailing
 
@@ -131,6 +135,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     ///   - video: the picture and captions; receives the bottom bar's top edge
     ///     while the chrome is up, so captions can lift above it.
     ///   - isCovered: a sheet of the host is up; count them with `coversPlayer`.
+    ///   - screen: while a receiver has the picture the controls stay up, as a remote control.
+    ///   - showsAirPlay: false while a Chromecast plays, which AirPlay has no part in.
     ///   - trailing: host buttons for the bottom row (Live TV: Channels).
     init(
         title: String,
@@ -151,6 +157,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         actions: IOSPlayerChromeActions,
         liveScrub: IOSLiveScrub? = nil,
         isCovered: Bool = false,
+        screen: PlaybackScreen = .thisDevice,
+        showsAirPlay: Bool = true,
         @ViewBuilder video: @escaping (CGFloat?) -> Video,
         @ViewBuilder trailing: @escaping () -> Trailing
     ) {
@@ -172,6 +180,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         self.actions = actions
         self.liveScrub = liveScrub
         self.isCovered = isCovered
+        self.screen = screen
+        self.showsAirPlay = showsAirPlay
         self.video = video
         self.trailing = trailing
     }
@@ -189,6 +199,9 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 } action: { keepControlInsets($0) }
             video(chromeVisible ? bottomBarTop : nil)
                 .ignoresSafeArea()
+                .overlay {
+                    if screen.isElsewhere { cover }
+                }
 
             IOSPlayerInputSurface(
                 chromeVisible: chromeVisible,
@@ -207,6 +220,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 .ignoresSafeArea()
                 .opacity(chromeVisible ? 1 : 0)
                 .allowsHitTesting(chromeVisible)
+
+            if !screen.isElsewhere { cover }
 
             if isBusy, !chromeVisible, failure == nil {
                 ProgressView().controlSize(.large)
@@ -233,11 +248,21 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         .statusBarHidden(!chromeVisible && !isCovered && tracksSheetCount == 0)
         .persistentSystemOverlays(chromeVisible ? .automatic : .hidden)
         .animation(.easeInOut(duration: 0.25), value: chromeVisible)
-        .onAppear(perform: scheduleHide)
-        .onDisappear { hideTask?.cancel() }
+        .onAppear {
+            scheduleHide()
+            CastBrowser.shared.start()
+        }
+        .onDisappear {
+            hideTask?.cancel()
+            CastBrowser.shared.stop()
+        }
         .onChange(of: isPlaying) { _, playing in
             // Paused keeps the controls up, like the system player.
             if !playing { chromeVisible = true }
+            scheduleHide()
+        }
+        .onChange(of: screen) {
+            chromeVisible = true
             scheduleHide()
         }
         .onChange(of: failure) { _, failure in
@@ -251,6 +276,10 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     // MARK: - Layout
 
     private static var space: String { "ios-player-chrome" }
+
+    private var cover: some View {
+        IOSPlaybackScreenCover(screen: screen, showPictureOnReceiver: actions.showPictureOnReceiver)
+    }
 
     private var controls: some View {
         ZStack {
@@ -307,6 +336,9 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     glassButton("Close", systemImage: "xmark", action: actions.close)
+                    if screen.isElsewhere, let browse = actions.swipeDown {
+                        glassButton("Browse While Playing", systemImage: "chevron.down", action: browse)
+                    }
                     if canPictureInPicture {
                         glassButton("Picture in Picture", systemImage: "pip.enter", action: actions.pictureInPicture)
                     }
@@ -315,12 +347,15 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
             Spacer()
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    IOSRoutePicker()
-                        .frame(width: 44, height: 44)
-                        .glassEffect(.regular.interactive(), in: .circle)
-                        .contentShape(.hoverEffect, .circle)
-                        .hoverEffect()
-                        .accessibilityLabel("AirPlay")
+                    if showsAirPlay {
+                        IOSRoutePicker()
+                            .frame(width: 44, height: 44)
+                            .glassEffect(.regular.interactive(), in: .circle)
+                            .contentShape(.hoverEffect, .circle)
+                            .hoverEffect()
+                            .accessibilityLabel("AirPlay")
+                    }
+                    IOSCastButton()
                     if let details = actions.details {
                         glassButton("Details", systemImage: "info.circle", action: details)
                     }
@@ -580,7 +615,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 onSelectAudio: { id in actions.selectAudio(id) },
                 onSelectSubtitle: { id in actions.selectSubtitle(id) },
                 searchSubtitles: actions.searchSubtitles.map { search in { pendingSubtitleSearch = search } },
-                stepAudioDelay: actions.stepAudioDelay
+                stepAudioDelay: actions.stepAudioDelay,
+                showsSubtitleHeight: !screen.isElsewhere
             )
             .coversPlayer($tracksSheetCount)
         }
@@ -716,7 +752,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     /// keep the controls up.
     private func scheduleHide() {
         hideTask?.cancel()
-        guard chromeVisible, isPlaying, failure == nil, !voiceOverEnabled else { return }
+        guard chromeVisible, isPlaying, failure == nil, !voiceOverEnabled, !screen.isElsewhere else { return }
         hideTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled, scrubValue == nil else { return }
@@ -815,6 +851,8 @@ private struct IOSTracksSheet: View, Equatable {
     let onSelectSubtitle: (Int?) -> Void
     let searchSubtitles: (@MainActor () -> Void)?
     let stepAudioDelay: (@MainActor (Int) -> Void)?
+    /// The height applies to subtitles drawn on this device, not by a TV.
+    let showsSubtitleHeight: Bool
 
     @AppStorage(AudioSync.key) private var audioDelayMs = 0
     @AppStorage(CaptionHeight.key) private var captionHeightUnits = 0
@@ -826,6 +864,7 @@ private struct IOSTracksSheet: View, Equatable {
             && lhs.subtitleTracks == rhs.subtitleTracks && lhs.selectedSubtitleID == rhs.selectedSubtitleID
             && (lhs.searchSubtitles == nil) == (rhs.searchSubtitles == nil)
             && (lhs.stepAudioDelay == nil) == (rhs.stepAudioDelay == nil)
+            && lhs.showsSubtitleHeight == rhs.showsSubtitleHeight
     }
 
     var body: some View {
@@ -883,22 +922,24 @@ private struct IOSTracksSheet: View, Equatable {
                         .buttonStyle(.plain)
                     }
                 }
-                Section("Subtitle Height") {
-                    HStack {
-                        Button { CaptionHeight.step(by: -1) } label: { Label("Lower", systemImage: "minus") }
+                if showsSubtitleHeight {
+                    Section("Subtitle Height") {
+                        HStack {
+                            Button { CaptionHeight.step(by: -1) } label: { Label("Lower", systemImage: "minus") }
+                                .buttonStyle(.plain)
+                                .disabled(captionHeightUnits <= CaptionHeight.unitRange.lowerBound)
+                            Spacer()
+                            Button { CaptionHeight.units = 0 } label: {
+                                Text(CaptionHeight.formatted(captionHeightUnits))
+                            }
                             .buttonStyle(.plain)
-                            .disabled(captionHeightUnits <= CaptionHeight.unitRange.lowerBound)
-                        Spacer()
-                        Button { CaptionHeight.units = 0 } label: {
-                            Text(CaptionHeight.formatted(captionHeightUnits))
+                            .disabled(captionHeightUnits == 0)
+                            .accessibilityLabel("Reset subtitle height")
+                            Spacer()
+                            Button { CaptionHeight.step(by: 1) } label: { Label("Higher", systemImage: "plus") }
+                                .buttonStyle(.plain)
+                                .disabled(captionHeightUnits >= CaptionHeight.unitRange.upperBound)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(captionHeightUnits == 0)
-                        .accessibilityLabel("Reset subtitle height")
-                        Spacer()
-                        Button { CaptionHeight.step(by: 1) } label: { Label("Higher", systemImage: "plus") }
-                            .buttonStyle(.plain)
-                            .disabled(captionHeightUnits >= CaptionHeight.unitRange.upperBound)
                     }
                 }
             }

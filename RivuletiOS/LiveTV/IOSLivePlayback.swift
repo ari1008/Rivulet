@@ -198,6 +198,9 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         AnyView(IOSLivePlayerScreen(session: self, player: player, controller: controller))
     }
 
+    var canCast: Bool { true }
+    func castSource() -> (any IOSCastSource)? { IOSCastLiveSource(channel: channel) }
+
     func switchChannel(to newChannel: UnifiedChannel) {
         guard newChannel.id != channel.id else { return }
         switchNotice = nil
@@ -419,10 +422,12 @@ private struct IOSLivePlayerScreen: View {
                     toggleMute: { player.setMuted(!player.isMuted) },
                     setFillsScreen: { player.fillsScreen = $0 },
                     retry: session.retry,
+                    showPictureOnReceiver: player.showPictureOnReceiver,
                     swipeDown: controller.dismissGesture
                 ),
                 liveScrub: liveScrub(now: context.date.addingTimeInterval(-session.liveLag)),
-                isCovered: sheetCount > 0
+                isCovered: sheetCount > 0,
+                screen: player.screen
             ) { osdTop in
                 ZStack {
                     IOSPlayerSurface(surface: controller.surface)

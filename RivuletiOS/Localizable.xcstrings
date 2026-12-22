@@ -192,6 +192,16 @@
         }
       }
     },
+    "%@ can't show this picture, only play its sound." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne peut pas afficher cette image, seulement jouer le son."
+          }
+        }
+      }
+    },
     "%@ didn't accept that username and password." : {
       "localizations" : {
         "de" : {
@@ -318,6 +328,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 小時，主要是 %2$@"
+          }
+        }
+      }
+    },
+    "%@ is playing the sound only." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne joue que le son."
           }
         }
       }
@@ -3262,12 +3282,32 @@
         }
       }
     },
+    "A Chromecast can't read this channel's video format." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Chromecast ne sait pas lire le format vidéo de cette chaîne."
+          }
+        }
+      }
+    },
     "A downloaded episode is deleted from this device once you finish it. Movies stay, and nothing is deleted on the server." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un épisode téléchargé est supprimé de cet appareil dès qu’il est terminé. Les films restent, et rien n’est supprimé sur le serveur."
+          }
+        }
+      }
+    },
+    "A downloaded file can't be sent to a Chromecast. Play it from the server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un fichier téléchargé ne peut pas être envoyé à un Chromecast. Lance-le depuis le serveur."
           }
         }
       }
@@ -6234,6 +6274,16 @@
         }
       }
     },
+    "Browse While Playing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parcourir pendant la lecture"
+          }
+        }
+      }
+    },
     "Buffer" : {
       "localizations" : {
         "de" : {
@@ -8262,6 +8312,16 @@
         }
       }
     },
+    "Continue on This Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer sur cet appareil"
+          }
+        }
+      }
+    },
     "Continue Watching" : {
       "localizations" : {
         "de" : {
@@ -9514,6 +9574,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連線到伺服器。請檢查連線後再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn't reach the TV. Check that it is on and on the same Wi-Fi." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télé injoignable. Vérifie qu'elle est allumée et sur le même Wi-Fi."
           }
         }
       }
@@ -23691,6 +23761,16 @@
         }
       }
     },
+    "Opens the remote control" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre la télécommande"
+          }
+        }
+      }
+    },
     "Optional" : {
       "localizations" : {
         "de" : {
@@ -24879,6 +24959,16 @@
         }
       }
     },
+    "Play On" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire sur"
+          }
+        }
+      }
+    },
     "Play S%lld, E%lld" : {
       "localizations" : {
         "de" : {
@@ -25195,6 +25285,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在家以外的地方播放需要 Plex Pass 或 Remote Watch Pass。"
+          }
+        }
+      }
+    },
+    "Playing on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture sur %@"
           }
         }
       }
@@ -31109,6 +31209,16 @@
         }
       }
     },
+    "Show Picture on TV" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher l’image sur la télé"
+          }
+        }
+      }
+    },
     "Show Score" : {
       "localizations" : {
         "fr" : {
@@ -36650,6 +36760,36 @@
         }
       }
     },
+    "The TV couldn't play this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La télé n'a pas pu lire cette vidéo."
+          }
+        }
+      }
+    },
+    "The TV didn't open its player." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La télé n'a pas ouvert son lecteur."
+          }
+        }
+      }
+    },
+    "The TV gave an answer Rivulet doesn't understand." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La télé a donné une réponse que Rivulet ne comprend pas."
+          }
+        }
+      }
+    },
     "There are no seasons left to request." : {
       "localizations" : {
         "fr" : {
@@ -38807,6 +38947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pertes de balle"
+          }
+        }
+      }
+    },
+    "TV" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télé"
           }
         }
       }

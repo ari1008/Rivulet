@@ -10,8 +10,12 @@ nonisolated enum AudioRouteCache {
     nonisolated struct Snapshot: Sendable {
         var outputs: [AVAudioSession.Port] = []
         var outputLatency: TimeInterval = 0
+        var airPlay: AirPlayPicture.Route?
         var isAirPlay: Bool { outputs.contains(.airPlay) }
     }
+
+    /// Posted on the main thread after each read.
+    static let refreshedNotification = Notification.Name("rivulet.audioRouteRefreshed")
 
     private static let state = NSLock()
     nonisolated(unsafe) private static var stored = Snapshot()
@@ -38,9 +42,13 @@ nonisolated enum AudioRouteCache {
     static func refresh(again: Bool = true) {
         queue.async {
             let session = AVAudioSession.sharedInstance()
-            let snap = Snapshot(outputs: session.currentRoute.outputs.map(\.portType),
-                                outputLatency: session.outputLatency)
+            let outputs = session.currentRoute.outputs
+            let snap = Snapshot(outputs: outputs.map(\.portType),
+                                outputLatency: session.outputLatency,
+                                airPlay: outputs.first { $0.portType == .airPlay }
+                                    .map { AirPlayPicture.Route(id: $0.uid, name: $0.portName) })
             state.lock(); stored = snap; state.unlock()
+            DispatchQueue.main.async { NotificationCenter.default.post(name: refreshedNotification, object: nil) }
             if again, snap.isAirPlay {
                 queue.asyncAfter(deadline: .now() + 1) { refresh(again: false) }
             }

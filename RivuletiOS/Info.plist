@@ -51,6 +51,10 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_googlecast._tcp</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Rivulet connects to your Plex servers and Live TV sources on your local network to play your media.</string>
 	<key>UIApplicationSceneManifest</key>
