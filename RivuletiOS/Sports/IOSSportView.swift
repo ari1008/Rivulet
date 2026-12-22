@@ -188,7 +188,7 @@ struct IOSSportEventCard: View {
                         side(home)
                         VStack(spacing: 4) {
                             if let homeScore = home.score, let awayScore = away.score {
-                                Text("\(homeScore) – \(awayScore)").font(.title2.bold()).monospacedDigit()
+                                Text("\(homeScore) – \(awayScore)").font(.title2.bold()).monospacedDigit().fixedSize()
                             } else if scores.hides(loaded) {
                                 IOSHiddenScore().font(.title3)
                             }
