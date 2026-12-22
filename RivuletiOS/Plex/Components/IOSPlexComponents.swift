@@ -40,6 +40,12 @@ struct IOSPlexImage: View {
                     return
                 }
                 var fetched = await IOSArtworkCache.shared.image(for: url)
+                // A busy server drops some of a page's many requests: ask twice more before giving up.
+                for delay in [2, 6] where fetched == nil {
+                    try? await Task.sleep(for: .seconds(delay))
+                    guard !Task.isCancelled else { return }
+                    fetched = await IOSArtworkCache.shared.image(for: url)
+                }
                 if fetched == nil, !Task.isCancelled, let fallback, fallback != url {
                     fetched = await IOSArtworkCache.shared.image(for: fallback)
                 }

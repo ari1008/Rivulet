@@ -211,12 +211,79 @@ extension EmbyProvider {
 
     private var userQuery: URLQueryItem { URLQueryItem(name: "UserId", value: userID) }
 
-    /// A `Virtual` location is an unaired placeholder.
+    /// `Virtual` alone does not make a placeholder: a server that finds its files only when they are opened
+    /// calls every episode that until it has been played once. So when the show route has some, or nothing at
+    /// all, the folder is read again without the missing ones, and those it still names are kept unless unaired.
     private func episodes(of seriesID: String, seasonID: String?) async throws -> [MediaItem] {
+        let listed = try await listedEpisodes(of: seriesID, seasonID: seasonID)
+        var kept = listed.filter { $0.locationType != "Virtual" }
+        guard kept.isEmpty || kept.count < listed.count else { return map(kept) }
+        let inFolder = try? await query([
+            URLQueryItem(name: "ParentId", value: seasonID ?? seriesID),
+            URLQueryItem(name: "Recursive", value: "true"),
+            URLQueryItem(name: "IncludeItemTypes", value: "Episode"),
+            URLQueryItem(name: "IsMissing", value: "false"),
+            URLQueryItem(name: "Fields", value: Self.listFieldNames + ",MediaSources")
+        ])
+        try Task.checkCancellation()
+        let known = Set(kept.map(\.id.value))
+        kept += (inFolder?.items ?? []).filter { !known.contains($0.id.value) && ($0.locationType != "Virtual" || $0.hasMediaFile || $0.hasAired) }
+        func order(_ item: EmbyItem) -> (Int, Int) { (item.parentIndexNumber ?? 0, item.indexNumber ?? 0) }
+        return map(kept.count == known.count ? kept : kept.sorted { order($0) < order($1) })
+    }
+
+    private func listedEpisodes(of seriesID: String, seasonID: String?) async throws -> [EmbyItem] {
         var params = [userQuery, Self.listFields]
         if let seasonID { params.append(URLQueryItem(name: "SeasonId", value: seasonID)) }
         let result: EmbyQueryResult = try await client.get("Shows/\(seriesID)/Episodes", params)
-        return map((result.items ?? []).filter { $0.locationType != "Virtual" })
+        return result.items ?? []
+    }
+
+    /// Two folders of one show can be two series on the server, one holding the season and the other its
+    /// episodes. The others are found by provider id in each library and by name; a recently added episode
+    /// that names the show is taken too, since it plays whatever series it hangs off.
+    func strayEpisodes(of showRef: MediaItemRef) async -> [MediaItem] {
+        guard let show: EmbyItem = try? await client.get("\(itemsPath)/\(showRef.itemID)") else { return [] }
+        let name = show.name
+        func isNamed(_ other: String?) -> Bool { other?.localizedCaseInsensitiveCompare(name) == .orderedSame }
+        let ids = EmbyMediaMapper.externalIDs(show)
+        var copies: [String] = []
+        func take(_ series: [EmbyItem]?) {
+            for other in series ?? [] where other.id.value != showRef.itemID && !copies.contains(other.id.value) {
+                let theirs = EmbyMediaMapper.externalIDs(other)
+                let shared = ids.contains { theirs[$0.key] == $0.value }
+                let clash = ids.contains { key, value in theirs[key].map { $0 != value } ?? false }
+                let sameYear = show.productionYear == nil || other.productionYear == nil || show.productionYear == other.productionYear
+                if shared || (isNamed(other.name) && !clash && sameYear) { copies.append(other.id.value) }
+            }
+        }
+        if !ids.isEmpty {
+            let pairs = ids.sorted { $0.key < $1.key }.map { "\($0.key).\($0.value)" }.joined(separator: ",")
+            for library in (try? await libraries()) ?? [] where [.shows, .mixed].contains(library.kind) {
+                take(try? await query([
+                    URLQueryItem(name: "ParentId", value: library.id), URLQueryItem(name: "Recursive", value: "true"),
+                    URLQueryItem(name: "IncludeItemTypes", value: "Series"),
+                    URLQueryItem(name: "AnyProviderIdEquals", value: pairs), Self.listFields
+                ]).items)
+            }
+        }
+        take(try? await query([
+            URLQueryItem(name: "SearchTerm", value: name), URLQueryItem(name: "Recursive", value: "true"),
+            URLQueryItem(name: "IncludeItemTypes", value: "Series"), URLQueryItem(name: "Limit", value: "20"), Self.listFields
+        ]).items)
+        var found: [MediaItem] = []
+        for copy in copies.prefix(5) { found += (try? await episodes(of: copy, seasonID: nil)) ?? [] }
+        let recent = try? await query([
+            URLQueryItem(name: "Recursive", value: "true"), URLQueryItem(name: "IncludeItemTypes", value: "Episode"),
+            URLQueryItem(name: "SortBy", value: "DateCreated"), URLQueryItem(name: "SortOrder", value: "Descending"),
+            URLQueryItem(name: "Limit", value: "500"), Self.listFields
+        ])
+        return found + map((recent?.items ?? []).filter { isNamed($0.seriesName) && ($0.locationType != "Virtual" || $0.hasAired) })
+    }
+
+    func listsEpisodesWithoutFiles(of showRef: MediaItemRef, seasonNumber: Int?) async -> Bool {
+        let listed = (try? await listedEpisodes(of: showRef.itemID, seasonID: nil)) ?? []
+        return listed.contains { $0.locationType == "Virtual" && (seasonNumber == nil || $0.parentIndexNumber == seasonNumber) }
     }
 
     // MARK: - Search
@@ -295,7 +362,7 @@ extension EmbyProvider {
                 URLQueryItem(name: "Limit", value: "1"), Self.listFields
             ])
             progress = EmbyMediaMapper.showProgress(seasons: await seasons?.items ?? [])
-            next = await nextUp?.items?.first { $0.locationType != "Virtual" }
+            next = await nextUp?.items?.first { $0.locationType != "Virtual" || $0.hasAired }
         }
         return EmbyMediaMapper.detail(dto, nextEpisode: next, trailers: await trailers, specialFeatures: await features,
                                       showProgress: progress, providerID: id, baseURL: baseURL)

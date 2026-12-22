@@ -159,17 +159,52 @@ extension MediaItem {
     }
 }
 
+/// What a season shows and plays.
+struct SeasonListing {
+    var episodes: [MediaItem]
+    /// With no episode here, what the show has to play in another season.
+    var elsewhere: MediaItem?
+    /// With no episode here, the server names some but holds no file for them.
+    var lacksFiles = false
+}
+
+extension MediaItem {
+    /// This season, holding `episodes`, looks short: the server counts more, or their numbers run past them.
+    func isMissingSome(of episodes: [MediaItem]) -> Bool {
+        episodes.isEmpty || (childProgress?.total ?? 0) > episodes.count
+            || (episodes.compactMap(\.episodeNumber).max() ?? 0) > episodes.count
+    }
+}
+
 extension MediaProvider {
-    /// A season's episodes. When the server lists none (a season of placeholders, or one whose episodes
-    /// hang off another copy of it), the show's own list is asked: `episodes` are then those with this
-    /// season's number, and with none of those either, `elsewhere` is what the show has to play.
-    func seasonListing(_ season: MediaItem, of show: MediaItemRef?) async throws -> (episodes: [MediaItem], elsewhere: MediaItem?) {
-        let listed = try await children(of: season.ref).sortedByNumber()
-        guard listed.isEmpty, let show else { return (listed, nil) }
-        let all = (try? await allEpisodes(of: show)) ?? []
+    func seasonListing(_ season: MediaItem, of show: MediaItemRef?) async throws -> SeasonListing {
+        try await completing(try await children(of: season.ref).sortedByNumber(), of: season, in: show)
+    }
+
+    /// `listed` is what the season's own request gave. When that looks short (nothing, or one episode numbered
+    /// 7), the show's own list and then its other entries on the server fill the gaps by number.
+    func completing(_ listed: [MediaItem], of season: MediaItem, in show: MediaItemRef?) async throws -> SeasonListing {
+        var found = listed
+        guard let show, season.isMissingSome(of: found) else { return SeasonListing(episodes: found) }
+        var others: [MediaItem] = []
+        func add(_ more: [MediaItem]) {
+            for episode in more {
+                guard episode.seasonNumber == season.seasonNumber else { others.append(episode); continue }
+                let known = found.contains {
+                    $0.ref == episode.ref || ($0.episodeNumber != nil && $0.episodeNumber == episode.episodeNumber)
+                }
+                if !known { found.append(episode) }
+            }
+        }
+        do { add(try await allEpisodes(of: show)) } catch { if listed.isEmpty { throw error } }
+        if season.isMissingSome(of: found) { add(await strayEpisodes(of: show)) }
+        guard found.isEmpty else {
+            try Task.checkCancellation()
+            return SeasonListing(episodes: found.sortedByNumber())
+        }
+        let lacksFiles = await listsEpisodesWithoutFiles(of: show, seasonNumber: season.seasonNumber)
         try Task.checkCancellation()
-        let numbered = season.seasonNumber.map { number in all.filter { $0.seasonNumber == number } } ?? []
-        return numbered.isEmpty ? ([], MediaItem.nextUp(in: all)) : (numbered.sortedByNumber(), nil)
+        return SeasonListing(episodes: [], elsewhere: MediaItem.nextUp(in: others), lacksFiles: lacksFiles)
     }
 }
 

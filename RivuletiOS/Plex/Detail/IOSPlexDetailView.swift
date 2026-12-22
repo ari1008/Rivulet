@@ -17,8 +17,9 @@ struct IOSPlexDetailView: View {
     @State private var seasonKey: MediaItemRef?
     @State private var episodes: [MediaItem] = []
     @State private var episodesSeasonKey: MediaItemRef?
-    /// What Play starts when the picked season lists no episode.
-    @State private var elsewhere: MediaItem?
+    /// The picked season's answer: what Play starts, and why, when it has no episode.
+    @State private var listing: SeasonListing?
+    @State private var episodesFailed = false
     /// The picked season's own extras, shown with the show's.
     @State private var seasonExtras: [MediaItemDetail.Extra] = []
     @State private var related: [MediaItem] = []
@@ -42,6 +43,7 @@ struct IOSPlexDetailView: View {
                         detail: detail,
                         playTarget: playTarget,
                         isLoading: detail == nil && error == nil,
+                        nothingToPlay: isSeries && playTarget == nil && listing?.episodes.isEmpty == true && episodesSeasonKey == seasonKey,
                         size: CGSize(width: proxy.size.width, height: proxy.size.height + proxy.safeAreaInsets.top)
                     )
                     if detail == nil, let error {
@@ -130,8 +132,15 @@ struct IOSPlexDetailView: View {
     private func episodesSection(leading: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             seasonPicker.padding(.horizontal, leading)
-            if episodesSeasonKey != seasonKey {
+            if episodesSeasonKey != seasonKey, episodesFailed {
+                Button("Try Again") { Task { await loadEpisodes(force: true) } }.padding(.horizontal, leading)
+            } else if episodesSeasonKey != seasonKey {
                 ProgressView().frame(maxWidth: .infinity).padding()
+            } else if episodes.isEmpty, let listing {
+                Text(listing.lacksFiles ? "Your server lists this season’s episodes but has no files for them."
+                     : "Your server sent no episodes for this season.")
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, leading)
             } else if regular {
                 IOSShelfRow(kind: .landscape, items: episodes, initialID: nextUpID) {
                     EmptyView()
@@ -189,7 +198,7 @@ struct IOSPlexDetailView: View {
         if shown.isPlayable { return shown }
         if shown.kind == .show, let next = detail?.nextEpisode { return next }
         guard episodesSeasonKey != nil else { return nil }
-        return MediaItem.nextUp(in: episodes) ?? elsewhere
+        return MediaItem.nextUp(in: episodes) ?? listing?.elsewhere
     }
 
     // MARK: - Loading
@@ -258,19 +267,29 @@ struct IOSPlexDetailView: View {
     private func loadEpisodes(force: Bool = false) async {
         guard let key = seasonKey, force || episodesSeasonKey != key,
               let season = seasons.first(where: { $0.ref == key }) else { return }
+        episodesFailed = false
         do {
-            let (loaded, elsewhere) = try await browse.provider(for: season.ref)
-                .seasonListing(season, of: shown.kind == .show ? shown.ref : season.parentRef)
-            guard seasonKey == key else { return }
-            self.elsewhere = elsewhere
-            // A deleted episode fades out of the list.
-            let shrank = episodesSeasonKey == key && loaded.count < episodes.count
-            withAnimation(shrank ? .default : nil) { episodes = loaded }
-            episodesSeasonKey = key
+            let provider = try browse.provider(for: season.ref)
+            let listed = try await provider.children(of: season.ref).sortedByNumber()
+            // What the season has shows at once; filling its gaps takes more requests.
+            if !listed.isEmpty, episodesSeasonKey != key { show(SeasonListing(episodes: listed), for: key) }
+            show(try await provider.completing(listed, of: season, in: shown.kind == .show ? shown.ref : season.parentRef), for: key)
         } catch let error where isCancellationError(error) {
         } catch {
+            guard seasonKey == key else { return }
+            episodesFailed = true
             self.error = error.localizedDescription
         }
+    }
+
+    private func show(_ listing: SeasonListing, for key: MediaItemRef) {
+        guard seasonKey == key else { return }
+        self.listing = listing
+        error = nil
+        // A deleted episode fades out of the list.
+        let shrank = episodesSeasonKey == key && listing.episodes.count < episodes.count
+        withAnimation(shrank ? .default : nil) { episodes = listing.episodes }
+        episodesSeasonKey = key
     }
 
     private func loadSeasonExtras() async {
@@ -288,6 +307,8 @@ private struct IOSPlexDetailHeader: View {
     let detail: MediaItemDetail?
     let playTarget: MediaItem?
     let isLoading: Bool
+    /// Loaded, and the server holds no episode: said on the button instead of a mute grey Play.
+    let nothingToPlay: Bool
     /// Screen size including the area under the navigation bar.
     let size: CGSize
     @Environment(\.plexActions) private var actions
@@ -411,7 +432,7 @@ private struct IOSPlexDetailHeader: View {
                 watchlistButton.layoutPriority(1)
             }
             HStack(spacing: 12) {
-                if canPlay, item.kind == .show {
+                if canPlay, !nothingToPlay, item.kind == .show {
                     Button { actions.shuffleShow(item) } label: {
                         if actions.preparingID == IOSPlexActions.shuffleID(providerID: item.ref.providerID,
                                                                            itemID: item.ref.itemID) {
@@ -524,9 +545,9 @@ private struct IOSPlexDetailHeader: View {
             if actions.preparingID == playTarget?.ref.actionKey, playTarget != nil {
                 ProgressView()
             } else {
-                Image(systemName: "play.fill")
+                Image(systemName: nothingToPlay ? "play.slash.fill" : "play.fill")
             }
-            Text(playTarget?.isInProgress == true ? "Resume" : "Play")
+            Text(nothingToPlay ? "No Episodes Available" : playTarget?.isInProgress == true ? "Resume" : "Play")
             if let target = playTarget, target.isInProgress {
                 if bar, let fraction = target.progressBarFraction {
                     ProgressView(value: fraction)
