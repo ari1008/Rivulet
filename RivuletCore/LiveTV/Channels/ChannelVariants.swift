@@ -20,6 +20,11 @@ nonisolated enum ChannelVariants {
             .map(\.element.channel)
     }
 
+    /// `variants` off the main actor: every channel's name is read, and a lineup can hold 50,000.
+    static func search(for channel: UnifiedChannel, in channels: [UnifiedChannel]) async -> [UnifiedChannel] {
+        await Task.detached(priority: .userInitiated) { variants(of: channel, in: channels) }.value
+    }
+
     /// What tells a copy apart in a menu: its quality, then its folder.
     static func label(for channel: UnifiedChannel) -> (title: String, folder: String?) {
         (ChannelName(channel.name).quality?.label ?? String(localized: "Standard"), LiveGroupOrder.trimmed(channel.groupTitle))
