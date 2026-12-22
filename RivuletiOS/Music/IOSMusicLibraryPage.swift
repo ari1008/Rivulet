@@ -333,17 +333,27 @@ struct IOSMusicGenresView: View {
 }
 
 extension View {
-    /// The mini player above the tab bar, only while a song is loaded. `isEnabled` needs iOS 26.1; 26.0 uses an inset to keep the same tab hierarchy.
+    /// The mini player above the tab bar: the film a TV plays, else the loaded song. `isEnabled` needs iOS 26.1; 26.0 uses an inset to keep the same tab hierarchy.
     @ViewBuilder
-    func musicMiniPlayer(isEnabled: Bool, namespace: Namespace.ID, open: @escaping () -> Void) -> some View {
+    func miniPlayer(film: IOSPlaybackController, hasSong: Bool, namespace: Namespace.ID, open: @escaping () -> Void) -> some View {
+        let isEnabled = film.isMinimized || hasSong
         if #available(iOS 26.1, *) {
             tabViewBottomAccessory(isEnabled: isEnabled) {
-                IOSMiniPlayer(open: open)
-                    .matchedTransitionSource(id: "nowPlaying", in: namespace)
+                if film.isMinimized {
+                    IOSPlaybackMiniBar(controller: film)
+                } else {
+                    IOSMiniPlayer(open: open)
+                        .matchedTransitionSource(id: "nowPlaying", in: namespace)
+                }
             }
         } else {
             safeAreaInset(edge: .bottom) {
-                if isEnabled {
+                if film.isMinimized {
+                    IOSPlaybackMiniBar(controller: film)
+                        .frame(height: 54)
+                        .glassEffect()
+                        .padding(.horizontal, 12)
+                } else if hasSong {
                     IOSMiniPlayer(open: open)
                         .frame(height: 54)
                         .glassEffect()

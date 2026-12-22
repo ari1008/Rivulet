@@ -140,6 +140,19 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
         AnyView(IOSPlexPlayerScreen(session: self, player: player, controller: controller))
     }
 
+    /// A downloaded file has no server to convert it for the TV.
+    var canCast: Bool { !request.isLocal }
+
+    func castSource() -> (any IOSCastSource)? {
+        guard canCast else { return nil }
+        let playing = isTranscoding
+            ? TrackPicks(audio: selectedAudioID, subtitle: SubtitlePick(selectedSubtitleID))
+            : player.audioTracks.isEmpty ? nil : enginePicksAsPlexIDs()
+        let time = player.pendingSeekTarget ?? player.currentTime
+        return IOSCastLibrarySource(request: request, backend: plex, queue: queue, picks: playing,
+                                    startTime: time > 0 ? time : request.startTime)
+    }
+
     // MARK: - Loading
 
     private var canLoad: Bool { !ended && serverStopReason == nil && !Task.isCancelled }
@@ -1008,9 +1021,11 @@ private struct IOSPlexPlayerScreen: View {
                 toggleMute: { player.setMuted(!player.isMuted) },
                 setFillsScreen: { player.fillsScreen = $0 },
                 retry: session.retry,
+                showPictureOnReceiver: player.showPictureOnReceiver,
                 swipeDown: controller.dismissGesture
             ),
-            isCovered: sheetCount > 0
+            isCovered: sheetCount > 0,
+            screen: player.screen
         ) { osdTop in
             ZStack {
                 IOSPlayerSurface(surface: controller.surface)
@@ -1024,6 +1039,15 @@ private struct IOSPlexPlayerScreen: View {
                 )
             }
         } trailing: {
+            if player.screen.isElsewhere, session.nextEpisode != nil {
+                Button(action: session.playNext) {
+                    Image(systemName: "forward.end.fill")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                }
+                .accessibilityLabel(session.queue == nil ? "Next Episode" : "Next")
+            }
             Button { showsWatchTogether = true } label: {
                 Image(systemName: room.code == nil ? "person.2" : "person.2.fill")
                     .font(.body.weight(.semibold))

@@ -114,6 +114,8 @@ final class AetherPlayer: ObservableObject {
     private var nativeItemObservation: AnyCancellable?
     private var nativeVideoSizeObservation: AnyCancellable?
     private var timeControlObservation: AnyCancellable?
+    private var externalPlaybackObservation: AnyCancellable?
+    private var airPlayPicture = AirPlayPicture()
     private weak var nativeMediaItem: AVPlayerItem?
     private var nativeAudioGroup: AVMediaSelectionGroup?
     private var nativeAudioOptions: [AVMediaSelectionOption] = []
@@ -150,6 +152,8 @@ final class AetherPlayer: ObservableObject {
     @Published private(set) var isMuted = false
     /// One of several streams on screen: it keeps a shorter rewind window, to spare memory.
     var isTile = false
+    /// Whether an AirPlay receiver has the picture, or only the sound.
+    @Published private(set) var screen: PlaybackScreen = .thisDevice
     @Published private(set) var canRetry = true
     @Published var fillsScreen = false {
         didSet { engine.videoGravity = fillsScreen ? .resizeAspectFill : .resizeAspect }
@@ -229,6 +233,7 @@ final class AetherPlayer: ObservableObject {
         engine.deactivatesAudioSessionOnStop = true
         softwarePiPBridge.player = self
         wirePublishers()
+        observeAirPlay()
         observeAppLifecycle()
     }
 
@@ -382,6 +387,7 @@ final class AetherPlayer: ObservableObject {
                 guard let self else { return }
                 self.nativeItemObservation = nil
                 self.observeTimeControlStatus(of: avPlayer)
+                self.observeExternalPlayback(of: avPlayer)
                 self.refreshPictureInPictureSource()
                 guard let avPlayer else {
                     self.observeVideoSize(of: nil)
@@ -496,6 +502,8 @@ final class AetherPlayer: ObservableObject {
         let joinsWirelessAudio = Self.isWirelessAudioRoute()
 
         func makeOptions(nativeRemoteHLS: Bool) -> LoadOptions {
+            // A picture deinterlaced here is drawn here, so a TV gets the stream as it is.
+            let deinterlacesHere = !nativeRemoteHLS && Self.needsDeinterlacing(url) && !airPlayReceiverShowsVideo
             var options = LoadOptions(
                 suppressDisplayCriteria: false,
                 httpHeaders: headers,
@@ -514,7 +522,7 @@ final class AetherPlayer: ObservableObject {
                 teletextPage: Self.regionTeletextPage(),
                 // Software only where the source says it is interlaced; the
                 // engine's own SPS check catches mis-signalled H.264 (#150).
-                preferredDecodePath: (!nativeRemoteHLS && Self.needsDeinterlacing(url)) ? .software : .automatic
+                preferredDecodePath: deinterlacesHere ? .software : .automatic
             )
             // Join at the newest keyframe instead of the ~18 s holdback (#415). Costs rewind
             // depth on short-GOP channels: the playlist caps at 900 segments.
@@ -712,6 +720,10 @@ final class AetherPlayer: ObservableObject {
         }
         options.sourceOpenPolicy = SourceOpenBudget.policy
         options.autoplay = userIntendsToPlay
+        // The app's own captions never leave this device, so a TV needs them in the stream.
+        options.prepareNativeSubtitles = true
+        // VP9, MPEG-2 and the like are drawn here; for a TV they are converted on this device.
+        options.transcodesVideoForAirPlayReceiver = true
         options.audioDelaySeconds = AudioSync.seconds()
         options.audioShaping = Self.audioShaping()
         // Read ahead as far as the engine's disk budget allows.
@@ -1251,6 +1263,68 @@ final class AetherPlayer: ObservableObject {
         }
     }
 
+    // MARK: - AirPlay
+
+    private var airPlayReceiverShowsVideo: Bool { airPlayPicture.showsVideo(AudioRouteCache.current.airPlay) }
+
+    private func observeAirPlay() {
+        Publishers.Merge3(
+            engine.$airPlayPictureStaysLocal.removeDuplicates().map { _ in () },
+            engine.$airPlayPictureFollowsReceiver.removeDuplicates().map { _ in () },
+            NotificationCenter.default.publisher(for: AudioRouteCache.refreshedNotification).map { _ in () }
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] in self?.updateScreen() }
+        .store(in: &cancellables)
+
+        // A source the engine can't reopen by itself follows the receiver at the next load.
+        engine.$airPlayRouteAwaitsLoad
+            .removeDuplicates()
+            .filter { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in Task { await self?.retry() } }
+            .store(in: &cancellables)
+    }
+
+    private func observeExternalPlayback(of player: AVPlayer?) {
+        externalPlaybackObservation = player?
+            .publisher(for: \.isExternalPlaybackActive)
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateScreen() }
+        if player == nil { updateScreen() }
+    }
+
+    private func updateScreen() {
+        let route = AudioRouteCache.current.airPlay
+        let isExternal = engine.currentAVPlayer?.isExternalPlaybackActive ?? false
+        if let route, isExternal { airPlayPicture.noteShowsVideo(route) }
+        engine.setAirPlayReceiverShowsVideo(airPlayPicture.showsVideo(route))
+        let next = airPlayPicture.screen(
+            route: route,
+            pictureStaysHere: engine.airPlayPictureStaysLocal,
+            canMove: engine.airPlayPictureFollowsReceiver || isForcedToDeinterlaceHere,
+            isExternal: isExternal)
+        guard next != screen else { return }
+        screen = next
+        nativeLegibleOutput?.suppressesPlayerRendering = !next.isElsewhere
+    }
+
+    /// An interlaced Plex channel that `performLiveLoad` keeps on this device until a TV is known.
+    private var isForcedToDeinterlaceHere: Bool {
+        guard case .live(let url, _, _) = lastLoad else { return false }
+        return Self.needsDeinterlacing(url)
+    }
+
+    /// The viewer says the receiver is a TV: the picture follows the sound there.
+    func showPictureOnReceiver() {
+        guard let route = AudioRouteCache.current.airPlay else { return }
+        airPlayPicture.noteShowsVideo(route)
+        updateScreen()
+        // The engine moves every other source by itself.
+        if isForcedToDeinterlaceHere { Task { await retry() } }
+    }
+
     // MARK: - Buffering
 
     /// The engine's flag goes stale after a far seek that lands while AVPlayer
@@ -1380,7 +1454,7 @@ final class AetherPlayer: ObservableObject {
     private func prepareNativeMediaSelection(for item: AVPlayerItem?) {
         guard nativeMediaItem !== item else { return }
         clearNativeMediaSelection()
-        guard let item, Self.isRemoteItem(item) else { return }
+        guard let item, isRemoteItem(item) else { return }
         nativeMediaItem = item
         ensureNativeLegibleOutput(on: item)
 
@@ -1416,11 +1490,13 @@ final class AetherPlayer: ObservableObject {
     /// information only and ignores `selectAudioTrack`; AVMediaSelection owns them.
     private var engineAudioTracksAreSelectable: Bool { engine.videoRoute != .remoteBypass }
 
-    private static func isRemoteItem(_ item: AVPlayerItem) -> Bool {
-        guard let asset = item.asset as? AVURLAsset else { return false }
-        switch asset.url.host?.lowercased() {
-        case "127.0.0.1", "localhost", "::1", nil: return false
-        default: return true
+    /// AVPlayer plays the server's own playlist, not the engine's. The engine serves its own on this
+    /// device's network address during AirPlay, so an address other than localhost proves nothing.
+    private func isRemoteItem(_ item: AVPlayerItem) -> Bool {
+        guard let host = (item.asset as? AVURLAsset)?.url.host?.lowercased() else { return false }
+        return switch lastLoad {
+        case .vod(let url, _, _), .live(let url, _, _): url.host?.lowercased() == host
+        case .replay, nil: false
         }
     }
 
@@ -1444,7 +1520,7 @@ final class AetherPlayer: ObservableObject {
             self?.handleNativeLegible(strings)
         }
         let output = AVPlayerItemLegibleOutput()
-        output.suppressesPlayerRendering = true
+        output.suppressesPlayerRendering = !screen.isElsewhere
         output.textStylingResolution = .sourceAndRulesOnly
         output.setDelegate(bridge, queue: .main)
         item.add(output)
