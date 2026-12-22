@@ -141,12 +141,14 @@ nonisolated final class EmbyClient: Sendable {
 
     @concurrent
     private func exchange(
-        _ method: String, _ path: String, query: [URLQueryItem], body: (any Encodable & Sendable)?
+        _ method: String, _ path: String, query: [URLQueryItem], body: (any Encodable & Sendable)?,
+        headers: [String: String] = [:]
     ) async throws -> (status: Int, data: Data) {
         var request = URLRequest(url: url(path, query))
         request.httpMethod = method
         request.setValue(authorization, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try EmbyJSON.encoder().encode(body)
@@ -230,6 +232,16 @@ nonisolated final class EmbyClient: Sendable {
         default:
             throw MediaProviderError.backendSpecific(underlying: Self.failure(status, path: path, data: data))
         }
+    }
+
+    /// Trades an Emby Connect access key for a token of this server. The one call that sends
+    /// `X-Emby-Token`: Emby documents the key there, and the Authorization header has no token to outrank.
+    func exchangeConnectKey(_ accessKey: String, connectUserID: String) async throws -> EmbyConnectExchange {
+        let path = "Connect/Exchange"
+        let query = [URLQueryItem(name: "format", value: "json"), URLQueryItem(name: "ConnectUserId", value: connectUserID)]
+        let (status, data) = try await exchange("GET", path, query: query, body: nil, headers: ["X-Emby-Token": accessKey])
+        try Self.check(status, path: path, data: data)
+        return try decode(EmbyConnectExchange.self, data, path: path)
     }
 
     private static func failure(_ status: Int, path: String, data: Data) -> String {

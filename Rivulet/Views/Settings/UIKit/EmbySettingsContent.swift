@@ -6,7 +6,8 @@
 //  Rivulet
 //
 //  Settings > Servers > Emby Server. Signed out: the Jellyfin page's form
-//  (shared draft and failure popup) without Quick Connect, which Emby lacks.
+//  (shared draft and failure popup) without Quick Connect, which Emby lacks,
+//  and Emby Connect on a page of its own (EmbyConnectSettingsContent.swift).
 //  Signed in: the server, the user, Refresh and Sign Out.
 //
 
@@ -60,7 +61,8 @@ extension SettingsContent {
         }
 
         guard let draft = addSourceDraft else { return [] }
-        return embySteps(draft).map(\.row) + [
+        return [embyConnectRow] + embySteps(draft).map(\.row) + [
+            showPasswordRow(draft),
             SettingsRowItem(id: "embySignIn",
                             title: draft.status == .checking ? "Signing In…" : "Sign In",
                             kind: .action(destructive: false, handler: { vc in
@@ -113,6 +115,7 @@ extension SettingsContent {
     static var embyAddUser: [SettingsRowItem] {
         guard EmbySession.account != nil, let draft = addSourceDraft else { return [] }
         return Array(embySteps(draft).dropFirst()).map(\.row) + [
+            showPasswordRow(draft),
             SettingsRowItem(id: "embySignIn",
                             title: draft.status == .checking ? "Signing In…" : "Sign In",
                             kind: .action(destructive: false, handler: { vc in
@@ -171,7 +174,7 @@ extension SettingsContent {
             // Not required: an Emby user can have no password.
             EntryStep(id: "embyPassword", title: "Password",
                       message: "Enter the password for this \(name) user. Leave it empty if the user has none.",
-                      placeholder: "None", keyboard: .asciiCapable, contentType: .password, isSecure: true,
+                      placeholder: "None", keyboard: .asciiCapable, contentType: .password, isSecure: !draft.showsPassword,
                       value: { draft.password }, set: { draft.password = $0; draft.status = .idle })
         ]
     }

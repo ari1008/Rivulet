@@ -526,6 +526,9 @@ struct IOSFormField: View {
     @Binding var text: String
     let prompt: LocalizedStringKey
     let kind: Kind
+    /// A password shown as typed, with the eye button.
+    @State private var isRevealed = false
+    @FocusState private var isFocused: Bool
 
     init(_ label: LocalizedStringKey, text: Binding<String>, prompt: LocalizedStringKey, kind: Kind = .text) {
         self.label = label
@@ -536,15 +539,40 @@ struct IOSFormField: View {
 
     var body: some View {
         LabeledContent(label) {
-            field
-                .multilineTextAlignment(.trailing)
-                .textInputAutocapitalization(kind == .text ? .words : .never)
-                .autocorrectionDisabled(kind != .text)
+            HStack(spacing: 12) {
+                field
+                    .focused($isFocused)
+                    .multilineTextAlignment(.trailing)
+                    .textInputAutocapitalization(kind == .text ? .words : .never)
+                    .autocorrectionDisabled(kind != .text)
+                if kind == .password, !text.isEmpty { revealButton }
+            }
         }
+    }
+
+    private var revealButton: some View {
+        Button {
+            // Another field takes this one's place, so the keyboard has to be handed over.
+            let wasFocused = isFocused
+            isRevealed.toggle()
+            if wasFocused { Task { isFocused = true } }
+        } label: {
+            Image(systemName: isRevealed ? "eye.slash" : "eye")
+                .foregroundStyle(.secondary)
+                .contentShape(.rect)
+        }
+        // In a form row a plain button takes only its own taps.
+        .buttonStyle(.borderless)
+        .accessibilityLabel(isRevealed ? Text("Hide Password") : Text("Show Password"))
     }
 
     @ViewBuilder private var field: some View {
         switch kind {
+        case .password where isRevealed:
+            TextField(label, text: $text, prompt: Text(prompt))
+                .textContentType(.password)
+                .keyboardType(.asciiCapable)
+                .monospaced()
         case .password:
             SecureField(label, text: $text, prompt: Text(prompt))
                 .textContentType(.password)

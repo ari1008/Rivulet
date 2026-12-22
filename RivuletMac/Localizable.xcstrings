@@ -1875,6 +1875,74 @@
         }
       }
     },
+    "Couldn't reach Emby Connect. Check your internet connection and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby Connect ist nicht erreichbar. Überprüfe deine Internetverbindung und versuche es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby Connect est injoignable. Vérifiez votre connexion Internet et réessayez."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось связаться с Emby Connect. Проверьте подключение к интернету и повторите попытку."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接到 Emby Connect。请检查网络连接后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法連線到 Emby Connect。請檢查網路連線後再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn't reach that server. Check that it's on and allows remote connections." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Server ist nicht erreichbar. Prüfe, ob er eingeschaltet ist und Fernzugriff erlaubt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveur injoignable. Vérifiez qu’il est allumé et qu’il autorise les connexions à distance."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось связаться с этим сервером. Проверьте, что он включён и разрешает удалённые подключения."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接到该服务器。请确认它已开机并允许远程连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法連線到該伺服器。請確認它已開機並允許遠端連線。"
+          }
+        }
+      }
+    },
     "Couldn't reach Watch Together. Check your connection and try again." : {
       "localizations" : {
         "de" : {
@@ -2907,6 +2975,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "片長"
+          }
+        }
+      }
+    },
+    "Emby Connect didn't accept that email and password." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby Connect hat diese E-Mail-Adresse und dieses Passwort nicht akzeptiert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby Connect n’a pas accepté cet e-mail et ce mot de passe."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby Connect не принял эту эл. почту и пароль."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby Connect 不接受该电子邮件和密码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emby Connect 不接受該電子郵件和密碼。"
           }
         }
       }
@@ -4405,6 +4507,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有使用該代碼的房間。所有人離開後，房間就會結束。"
+          }
+        }
+      }
+    },
+    "No server is linked to this Emby Connect account." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit diesem Emby-Connect-Konto ist kein Server verknüpft."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun serveur n’est lié à ce compte Emby Connect."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "К этой учётной записи Emby Connect не привязан ни один сервер."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Emby Connect 账户没有关联任何服务器。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Emby Connect 帳號沒有連結任何伺服器。"
           }
         }
       }
@@ -6363,6 +6499,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "謝謝"
+          }
+        }
+      }
+    },
+    "That server didn't accept your Emby Connect account. Ask its owner to link it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Server hat dein Emby-Connect-Konto nicht akzeptiert. Bitte den Besitzer, es erneut zu verknüpfen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce serveur n’a pas accepté votre compte Emby Connect. Demandez à son propriétaire de le lier à nouveau."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот сервер не принял вашу учётную запись Emby Connect. Попросите владельца привязать её снова."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该服务器不接受你的 Emby Connect 账户。请让服务器所有者重新关联。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該伺服器不接受你的 Emby Connect 帳號。請要求伺服器擁有者重新連結。"
           }
         }
       }

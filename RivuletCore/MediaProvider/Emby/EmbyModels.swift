@@ -48,6 +48,12 @@ nonisolated struct EmbyPublicSystemInfo: Decodable, Sendable {
     let productName: String?
 }
 
+/// `Connect/Exchange`: this server's own credentials for an Emby Connect user.
+nonisolated struct EmbyConnectExchange: Decodable, Sendable {
+    let localUserId: EmbyID?
+    let accessToken: String?
+}
+
 nonisolated struct EmbyAuthenticationResult: Decodable, Sendable {
     let accessToken: String?
     let serverId: String?

@@ -48,7 +48,38 @@ final class EmbySettingsTests: XCTestCase {
 
     func test_signedOut_isTheFormWithoutQuickConnect() {
         SettingsContent.addSourceDraft = AddSourceDraft()
-        XCTAssertEqual(ids(.emby), ["embyURL", "embyUsername", "embyPassword", "embySignIn"])
+        XCTAssertEqual(ids(.emby), ["embyConnect", "embyURL", "embyUsername", "embyPassword", "showPassword", "embySignIn"])
+    }
+
+    func test_embyConnect_isAForm_thenTheServersToChooseFrom() {
+        defer { SettingsContent.embyConnectServers = [] }
+        guard case .navigationAction(let page, _, let prepare) = SettingsContent.embyConnectRow.kind else {
+            return XCTFail("not a navigation row")
+        }
+        XCTAssertEqual(page, .embyConnect)
+        prepare()
+        XCTAssertEqual(ids(.embyConnect), ["embyConnectUsername", "embyConnectPassword", "showPassword", "embyConnectSignIn"])
+        for id in ids(.embyConnect) { XCTAssertNotNil(SettingsDescriptorStore.descriptor(for: id), id) }
+
+        SettingsContent.embyConnectServers = ["a", "b"].map {
+            EmbyConnectServer(systemID: $0, name: $0, accessKey: "k", connectUserID: "1", addresses: [])
+        }
+        XCTAssertEqual(Array(ids(.embyConnect).suffix(2)), ["embyConnectServer_a", "embyConnectServer_b"])
+        XCTAssertNotNil(SettingsDescriptorStore.descriptor(for: "embyConnectServer_a"))
+        prepare()
+        XCTAssertTrue(SettingsContent.embyConnectServers.isEmpty, "entering the page starts over")
+    }
+
+    func test_showPassword_unmasksTheRow_untilANewForm() throws {
+        let draft = AddSourceDraft()
+        draft.password = "s3cret"
+        SettingsContent.addSourceDraft = draft
+        func password() -> String? { SettingsContent.rows(for: .embyConnect).first { $0.id == "embyConnectPassword" }?.valueText }
+        XCTAssertNotEqual(password(), "s3cret")
+        guard case .toggle(_, let set, _) = SettingsContent.showPasswordRow(draft).kind else { return XCTFail("not a toggle") }
+        set(true)
+        XCTAssertEqual(password(), "s3cret")
+        XCTAssertFalse(AddSourceDraft().showsPassword)
     }
 
     func test_signedOut_withoutADraft_hasNoRows() {

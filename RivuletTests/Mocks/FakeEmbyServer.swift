@@ -93,7 +93,10 @@ nonisolated final class FakeEmbyServer: @unchecked Sendable {
         for part in [#"MediaBrowser Client="Rivulet", Device=""#, #"", DeviceId=""#, #"", Version=""#] where !header.contains(part) {
             found.append("\(label): Authorization lacks \(part)")
         }
-        for legacy in ["X-Emby-Token", "X-Emby-Authorization", "X-MediaBrowser-Token"]
+        // Emby documents the Emby Connect access key in X-Emby-Token, on this one call.
+        let legacyHeaders = ["X-Emby-Token", "X-Emby-Authorization", "X-MediaBrowser-Token"]
+            .filter { !(request.url!.path == "/Connect/Exchange" && $0 == "X-Emby-Token") }
+        for legacy in legacyHeaders
         where request.value(forHTTPHeaderField: legacy) != nil {
             found.append("\(label): sent \(legacy)")
         }

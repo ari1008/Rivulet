@@ -34,6 +34,7 @@ enum SettingsDescriptorStore {
         // so they cannot have their own entry. Fall back on the row KIND, which
         // is what the panel wants to explain anyway.
         if id.hasPrefix("homeRow_") { return descriptors["homeRowItem"] }
+        if id.hasPrefix("embyConnectServer_") { return descriptors["embyConnectServer"] }
         if id.hasPrefix("embyUser_") || id.hasPrefix("jellyfinUser_") { return descriptors["serverUserRow"] }
         if id.hasPrefix("embyRemove_") || id.hasPrefix("jellyfinRemove_") { return descriptors["serverUserRemoveRow"] }
         if id.hasPrefix("pinnedCollection_") { return descriptors["pinnedCollection"] }
@@ -478,6 +479,30 @@ enum SettingsDescriptorStore {
             icon: "link",
             description: "Check the server and sign in."
         ),
+        "embyConnect": SettingDescriptor(
+            icon: "person.crop.circle.badge.checkmark",
+            description: "Use your Emby Connect email and password. Your servers are found for you."
+        ),
+        "embyConnectUsername": SettingDescriptor(
+            icon: "person",
+            description: "Your Emby Connect email or username."
+        ),
+        "embyConnectPassword": SettingDescriptor(
+            icon: "key",
+            description: "Used once, to sign in. Rivulet does not keep it."
+        ),
+        "showPassword": SettingDescriptor(
+            icon: "eye",
+            description: "Shows the password as you type it and on its row."
+        ),
+        "embyConnectSignIn": SettingDescriptor(
+            icon: "link",
+            description: "Sign in to Emby Connect and find your servers."
+        ),
+        "embyConnectServer": SettingDescriptor(
+            icon: "server.rack",
+            description: "Sign in to this server."
+        ),
         "embyRefresh": SettingDescriptor(
             icon: "arrow.clockwise",
             description: "Reload this server's libraries and Home rows now."
@@ -761,6 +786,7 @@ enum SettingsDescriptorStore {
         case .emby: return ("server.rack", .systemGreen)
         case .jellyfinAddUser, .jellyfinRemoveUser: return ("person.2.fill", .systemPurple)
         case .embyAddUser, .embyRemoveUser: return ("person.2.fill", .systemGreen)
+        case .embyConnect: return ("link", .systemGreen)
         case .iptv: return ("tv.and.mediabox", .systemBlue)
         case .libraries: return ("sidebar.squares.left", .systemPurple)
         case .homeRows: return ("rectangle.grid.1x2", .systemTeal)
