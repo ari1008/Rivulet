@@ -90,7 +90,6 @@ final class SportViewController: SideListPageViewController {
     }
 
     private func setUpGrid() {
-        grid.delegate = self
         grid.register(SportEventCell.self, forCellWithReuseIdentifier: SportEventCell.reuseID)
         grid.register(HubHeaderView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
                       withReuseIdentifier: HubHeaderView.reuseID)
@@ -204,11 +203,8 @@ final class SportViewController: SideListPageViewController {
             if let self { LivePlayerPresenter.play(channel, from: self) }
         }, animated: false)
     }
-}
 
-extension SportViewController: UICollectionViewDelegate {
-    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        collectionView.deselectItem(at: indexPath, animated: false)
+    override func gridItemSelected(at indexPath: IndexPath) {
         guard let event = event(at: indexPath) else { return }
         if let channel = event.liveChannel(among: hub.broadcasts[event.id] ?? [], at: Date()) {
             LivePlayerPresenter.play(channel, from: self)
