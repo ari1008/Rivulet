@@ -569,7 +569,8 @@ final class LiveBrowseViewController: UIViewController {
                 from: self,
                 sourceFrame: sourceFrame,
                 onWatch: { [weak self] channel in self?.play(channel) },
-                onMultiview: { [weak self] channel in self?.openMultiview(adding: channel) }
+                onMultiview: { [weak self] channel in self?.openMultiview(adding: channel) },
+                onReplay: { [weak self] in self?.play($0) }
             )
         case .recording:
             presentRecordings()
@@ -588,6 +589,12 @@ final class LiveBrowseViewController: UIViewController {
             }
         }
         presentPlayer(LiveTVAetherPlayerViewController(channel: channel, adopting: adopting))
+    }
+
+    private func play(_ replay: ChannelReplay) {
+        stopMini()
+        isCoveredByModal = true
+        ReplayPlayerViewController.present(replay, from: self)
     }
 
     /// `animated: false` when multiview has just grown the tile full screen.

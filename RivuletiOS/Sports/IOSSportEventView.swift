@@ -5,21 +5,19 @@ import SwiftUI
 
 /// One match or race: score, where to watch it live or again, what happened.
 struct IOSSportEventView: View {
-    @State private var loaded: SportEvent
+    @StateObject private var page: SportEventPage
     @ObservedObject private var scores = ScoreGuard.shared
     @ObservedObject private var liveScores = IOSLiveScores.shared
     @ObservedObject private var liveTV = LiveTVDataStore.shared
     @EnvironmentObject private var playback: IOSPlaybackController
-    @State private var recap = EventRecap()
-    /// Nil until the guide has been searched.
-    @State private var broadcasts: [Broadcast]?
-    @State private var replays: [ChannelReplay] = []
     @State private var recordingDraft: IOSRecordingDraft?
 
-    private let directory = SportsDirectory()
+    init(event: SportEvent) { _page = StateObject(wrappedValue: SportEventPage(event: event)) }
 
-    init(event: SportEvent) { _loaded = State(initialValue: event) }
-
+    private var loaded: SportEvent { page.event }
+    private var recap: EventRecap { page.recap }
+    private var broadcasts: [Broadcast]? { page.broadcasts }
+    private var replays: [ChannelReplay] { page.replays }
     /// Without its result while that is hidden.
     private var event: SportEvent { scores.shown(loaded) }
     private var hidesScore: Bool { scores.hides(loaded) }
@@ -40,8 +38,8 @@ struct IOSSportEventView: View {
         .toolbar { lockScreenButton }
         .deviceRecordingSheet($recordingDraft)
         .animation(.default, value: hidesScore)
-        .task(id: liveTV.isLoadingEPG) { await findChannels() }
-        .task { await follow() }
+        .task(id: liveTV.isLoadingEPG) { await page.findChannels() }
+        .task { await page.follow() }
     }
 
     // MARK: Lock Screen
@@ -195,55 +193,6 @@ struct IOSSportEventView: View {
                     }
                 }
             }
-        }
-    }
-
-    // MARK: Loading
-
-    /// Loads the recap, and keeps a live event moving.
-    private func follow() async {
-        guard let competition = event.competition else { return }
-        while !Task.isCancelled {
-            // Asked for the event as loaded: the hidden one has no sides to match a race's recap with.
-            if event.state != .scheduled, let found = try? await directory.recap(of: loaded, in: competition) { recap = found }
-            guard event.state == .live || (event.state == .scheduled && event.start < Date().addingTimeInterval(1800)) else { return }
-            try? await Task.sleep(for: .seconds(30))
-            let day = Calendar.current.dateInterval(of: .day, for: event.start)!
-            if let fresh = try? await directory.events(in: competition, during: day).first(where: { $0.id == event.id }) { loaded = fresh }
-        }
-    }
-
-    private func findChannels() async {
-        let shown = await BroadcastGuide.shared.broadcasts(of: [event])[event.id] ?? []
-        broadcasts = shown.worthWatching(at: Date())
-        let event = event, channels = liveTV.channels
-        let logged = BroadcastLog.shared.entry(for: event.id)
-        replays = await Task.detached { EventReplays.replays(of: event, broadcasts: shown, logged: logged, channels: channels) }.value
-    }
-}
-
-extension EventRecap.Figure.Kind {
-    var title: LocalizedStringKey {
-        switch self {
-        case .possession: "Possession"
-        case .shots: "Shots"
-        case .shotsOnTarget: "Shots on Target"
-        case .corners: "Corners"
-        case .fouls: "Fouls"
-        case .yellowCards: "Yellow Cards"
-        case .redCards: "Red Cards"
-        case .fieldGoals: "Field Goals"
-        case .threePoints: "Three-Pointers"
-        case .freeThrows: "Free Throws"
-        case .rebounds: "Rebounds"
-        case .assists: "Assists"
-        case .steals: "Steals"
-        case .blocks: "Blocks"
-        case .turnovers: "Turnovers"
-        case .totalYards: "Total Yards"
-        case .passingYards: "Passing Yards"
-        case .rushingYards: "Rushing Yards"
-        case .firstDowns: "First Downs"
         }
     }
 }

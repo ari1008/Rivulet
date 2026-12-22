@@ -391,7 +391,7 @@ private final class DividerView: UIView {
 /// glyph leading, then the title. Focused = white capsule with dark
 /// content (red capsule for destructive); unfocused = transparent on the
 /// glass with white (red for destructive) content.
-private final class MenuRowButton: UIView {
+final class MenuRowButton: UIView {
 
     static let titleFont = UIFont.systemFont(ofSize: 25, weight: .medium)
 
@@ -483,8 +483,8 @@ private final class MenuRowButton: UIView {
         onPress(handler)
     }
 
-    /// The pending row becomes the real one in place.
-    private func apply(_ action: TileMenuAction) {
+    /// The row does something else from now on: a pending one becomes the real one in place.
+    func apply(_ action: TileMenuAction) {
         isPending = false
         handler = action.handler
         destructive = action.destructive

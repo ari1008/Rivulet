@@ -1169,6 +1169,25 @@ final class AetherPlayer: PlayerProtocol {
                            externalSubtitles: stackedParts.files[index].externalSubtitles, isLive: false)
     }
 
+    /// Loads a programme a provider kept. It is served front to back only, so its length is told to the engine.
+    func loadArchive(url: URL, headers: [String: String], duration: TimeInterval) async throws {
+        stack = nil
+        partIndex = 0
+        partLoad = nil
+        try await loadFile(url: url, headers: headers, startTime: nil, preferredAudioLanguages: [],
+                           preferredSubtitleLanguages: [], externalSubtitles: [], isLive: false,
+                           archiveDuration: duration)
+    }
+
+    /// Moves within what the engine has read of an archive. False when it refuses, as it does for the rest.
+    func seekInArchive(to time: TimeInterval) async -> Bool {
+        var isRefused = false
+        let refusals = engine.seekEvents.sink { if case .rejected = $0.outcome { isRefused = true } }
+        await engine.seek(to: time)
+        refusals.cancel()
+        return !isRefused
+    }
+
     /// Opens another file of the stacked title at `offset` within it, keeping
     /// the track picks and the paused state. The last frame holds through the gap.
     private func switchPart(to index: Int, at offset: TimeInterval) async {
@@ -1218,7 +1237,8 @@ final class AetherPlayer: PlayerProtocol {
         audioStreamIndex: Int? = nil,
         preferredSubtitleLanguages: [String],
         externalSubtitles: [SidecarSubtitle],
-        isLive: Bool
+        isLive: Bool,
+        archiveDuration: TimeInterval? = nil
     ) async throws {
         // .lossless: FLAC for non-stream-copy audio, ~3x realtime on A15 against EAC3's
         // ~0.5x, so 4K segments keep up. Needs a multichannel LPCM sink; others downmix.
@@ -1254,6 +1274,11 @@ final class AetherPlayer: PlayerProtocol {
             // way whichever surface plays it (VOD recordings/rips included).
             teletextPage: Self.regionTeletextPage()
         )
+        if let archiveDuration {
+            options.nativeRemoteHLS = Self.isHLSURL(url)
+            options.sequentialOrigin = !options.nativeRemoteHLS
+            options.declaredDurationSeconds = options.nativeRemoteHLS ? nil : archiveDuration
+        }
         options.sourceOpenPolicy = SourceOpenBudget.policy
         // Settings → Playback → Height Speakers: TrueHD Atmos and DTS:X keep their heights as a
         // rendered bed (lossless PCM, APAC on AirPlay) instead of 7.1 without them.

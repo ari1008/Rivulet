@@ -106,6 +106,18 @@ final class ChannelListStore: ObservableObject {
         }
     }
 
+    func holds(_ station: Station, in id: String) -> Bool {
+        guard let members = list(id)?.channelIds else { return false }
+        return station.copies.contains { members.contains($0.id) }
+    }
+
+    /// Adds a station by its best copy, and removes it whole, whichever copies the list holds.
+    func toggle(_ station: Station, in id: String) {
+        guard holds(station, in: id) else { return toggle(station.channel.id, in: id) }
+        let copies = Set(station.copies.map(\.id))
+        update(id) { $0.channelIds.removeAll(where: copies.contains) }
+    }
+
     /// Reorders the channels a list shows. Channels missing from the lineup keep their place.
     func moveChannels(in id: String, shown: Set<String>, fromOffsets source: IndexSet, toOffset destination: Int) {
         update(id) {

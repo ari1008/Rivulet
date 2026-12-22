@@ -4861,6 +4861,16 @@
         }
       }
     },
+    "Add Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter des chaînes"
+          }
+        }
+      }
+    },
     "Add Live TV Source" : {
       "localizations" : {
         "de" : {
@@ -6335,6 +6345,16 @@
         }
       }
     },
+    "Assists" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passes décisives"
+          }
+        }
+      }
+    },
     "AUDIO" : {
       "localizations" : {
         "de" : {
@@ -7649,6 +7669,16 @@
         }
       }
     },
+    "Blocks" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contres"
+          }
+        }
+      }
+    },
     "Bridged" : {
       "localizations" : {
         "de" : {
@@ -7849,6 +7879,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Par pays"
+          }
+        }
+      }
+    },
+    "By Period" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par période"
           }
         }
       }
@@ -9407,6 +9447,16 @@
         }
       }
     },
+    "Classification" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classement"
+          }
+        }
+      }
+    },
     "Clear All Cache" : {
       "localizations" : {
         "de" : {
@@ -10874,6 +10924,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以「%@」繼續"
+          }
+        }
+      }
+    },
+    "Corners" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corners"
           }
         }
       }
@@ -13020,6 +13080,16 @@
         }
       }
     },
+    "Delete List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la liste"
+          }
+        }
+      }
+    },
     "Delete Rule" : {
       "localizations" : {
         "de" : {
@@ -14714,6 +14784,16 @@
         }
       }
     },
+    "Earlier Programs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programmes précédents"
+          }
+        }
+      }
+    },
     "Easter Eggs" : {
       "localizations" : {
         "de" : {
@@ -14750,6 +14830,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "彩蛋"
+          }
+        }
+      }
+    },
+    "Edit List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la liste"
           }
         }
       }
@@ -17810,6 +17900,16 @@
         }
       }
     },
+    "Field Goals" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirs réussis"
+          }
+        }
+      }
+    },
     "FILE" : {
       "localizations" : {
         "de" : {
@@ -18090,6 +18190,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terminé"
+          }
+        }
+      }
+    },
+    "First Downs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premières tentatives"
           }
         }
       }
@@ -18618,6 +18728,16 @@
         }
       }
     },
+    "Fouls" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fautes"
+          }
+        }
+      }
+    },
     "Found %lld results for \"%@\"" : {
       "localizations" : {
         "de" : {
@@ -18816,6 +18936,16 @@
         }
       }
     },
+    "Free Throws" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancers francs"
+          }
+        }
+      }
+    },
     "Fresh" : {
       "localizations" : {
         "de" : {
@@ -18926,6 +19056,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從頭開始"
+          }
+        }
+      }
+    },
+    "From the Start on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis le début sur %@"
           }
         }
       }
@@ -19468,6 +19608,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "前往影集"
+          }
+        }
+      }
+    },
+    "Goal" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "But"
           }
         }
       }
@@ -22418,6 +22568,16 @@
         }
       }
     },
+    "Key Moments" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moments clés"
+          }
+        }
+      }
+    },
     "Kids" : {
       "localizations" : {
         "de" : {
@@ -22883,6 +23043,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上限"
+          }
+        }
+      }
+    },
+    "List Name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de la liste"
           }
         }
       }
@@ -23933,6 +24103,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "對應 Apple TV 使用者"
+          }
+        }
+      }
+    },
+    "Match Details" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fiche du match"
           }
         }
       }
@@ -25279,6 +25459,26 @@
         }
       }
     },
+    "New List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle liste"
+          }
+        }
+      }
+    },
+    "New List…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle liste…"
+          }
+        }
+      }
+    },
     "New Playlist" : {
       "localizations" : {
         "de" : {
@@ -25695,6 +25895,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune chaîne de votre guide n’annonce encore cet événement."
+          }
+        }
+      }
+    },
+    "No Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune chaîne"
           }
         }
       }
@@ -27019,6 +27229,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有已排程的錄影。在節目表中長按節目即可錄影。"
+          }
+        }
+      }
+    },
+    "Nothing more is known about this event." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On n’en sait pas plus sur cet événement."
           }
         }
       }
@@ -28489,6 +28709,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponible en partie"
+          }
+        }
+      }
+    },
+    "Passing Yards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yards à la passe"
           }
         }
       }
@@ -31248,6 +31478,16 @@
         }
       }
     },
+    "Possession" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Possession"
+          }
+        }
+      }
+    },
     "Posters" : {
       "localizations" : {
         "de" : {
@@ -32667,6 +32907,16 @@
         }
       }
     },
+    "Rebounds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rebonds"
+          }
+        }
+      }
+    },
     "Recap" : {
       "localizations" : {
         "de" : {
@@ -33559,6 +33809,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "錄影…"
+          }
+        }
+      }
+    },
+    "Red card" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carton rouge"
+          }
+        }
+      }
+    },
+    "Red Cards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartons rouges"
           }
         }
       }
@@ -35119,6 +35389,16 @@
         }
       }
     },
+    "Rename List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer la liste"
+          }
+        }
+      }
+    },
     "Rename Playlist" : {
       "localizations" : {
         "de" : {
@@ -36325,6 +36605,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "片長"
+          }
+        }
+      }
+    },
+    "Rushing Yards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yards à la course"
           }
         }
       }
@@ -37997,6 +38287,36 @@
         }
       }
     },
+    "Select the channels of “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez les chaînes de « %@ »"
+          }
+        }
+      }
+    },
+    "Select to look for a channel by its name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez pour chercher une chaîne par son nom."
+          }
+        }
+      }
+    },
+    "Select to name a list, then choose its channels." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez pour nommer une liste, puis choisissez ses chaînes."
+          }
+        }
+      }
+    },
     "Select to show or hide this library in the sidebar and on Home. Hold Select to move it up or down." : {
       "localizations" : {
         "de" : {
@@ -39167,6 +39487,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "短片"
+          }
+        }
+      }
+    },
+    "Shots" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirs"
+          }
+        }
+      }
+    },
+    "Shots on Target" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirs cadrés"
           }
         }
       }
@@ -42366,6 +42706,16 @@
         }
       }
     },
+    "Statistics" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statistiques"
+          }
+        }
+      }
+    },
     "Status" : {
       "localizations" : {
         "de" : {
@@ -42436,6 +42786,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "留下"
+          }
+        }
+      }
+    },
+    "Steals" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interceptions"
           }
         }
       }
@@ -44433,6 +44793,16 @@
         }
       }
     },
+    "The channel didn't send this program. Press Play to try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La chaîne n’a pas envoyé ce programme. Appuyez sur Lecture pour réessayer."
+          }
+        }
+      }
+    },
     "The download is too large." : {
       "localizations" : {
         "de" : {
@@ -45045,6 +45415,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "報告已儲存，將在你下次嘗試時傳送。"
+          }
+        }
+      }
+    },
+    "The score is hidden, and what happened with it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le score est masqué, et le déroulé du match avec lui."
           }
         }
       }
@@ -46833,6 +47213,16 @@
         }
       }
     },
+    "This list has no channel yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette liste n’a pas encore de chaîne."
+          }
+        }
+      }
+    },
     "This may take a moment" : {
       "localizations" : {
         "de" : {
@@ -47807,6 +48197,16 @@
         }
       }
     },
+    "Three-Pointers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirs à 3 points"
+          }
+        }
+      }
+    },
     "Throughput" : {
       "localizations" : {
         "de" : {
@@ -48574,6 +48974,16 @@
         }
       }
     },
+    "Total Yards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yards au total"
+          }
+        }
+      }
+    },
     "Track %@" : {
       "localizations" : {
         "de" : {
@@ -49164,6 +49574,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先開啟另一台伺服器，或登出 Plex。"
+          }
+        }
+      }
+    },
+    "Turnovers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pertes de balle"
           }
         }
       }
@@ -51158,6 +51578,26 @@
         }
       }
     },
+    "Watch Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoir"
+          }
+        }
+      }
+    },
+    "Watch Again on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoir sur %@"
+          }
+        }
+      }
+    },
     "Watch from Beginning" : {
       "localizations" : {
         "de" : {
@@ -51194,6 +51634,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從頭觀看"
+          }
+        }
+      }
+    },
+    "Watch from the Start" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder depuis le début"
           }
         }
       }
@@ -52203,6 +52653,16 @@
         }
       }
     },
+    "Where to Watch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où regarder"
+          }
+        }
+      }
+    },
     "While paused, dims the picture and shows the title's details, then its artwork." : {
       "localizations" : {
         "de" : {
@@ -52499,6 +52959,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年度回顧"
+          }
+        }
+      }
+    },
+    "Yellow Cards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartons jaunes"
           }
         }
       }
@@ -54727,6 +55197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Z-A"
+          }
+        }
+      }
+    },
+    "“%@” will be deleted. Its channels stay in your sources." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » sera supprimée. Ses chaînes restent dans vos sources."
           }
         }
       }

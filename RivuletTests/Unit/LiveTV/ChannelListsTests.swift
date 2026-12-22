@@ -59,6 +59,18 @@ final class ChannelListsTests: XCTestCase {
         XCTAssertTrue(store.lists.isEmpty)
     }
 
+    func test_aStationIsTakenOutWithAllItsCopies() throws {
+        let store = ChannelListStore(defaults: defaults)
+        let station = Station(id: "tf1", name: "TF1", copies: [channel("tf1-4k"), channel("tf1-hd")], logos: [])
+        let id = try XCTUnwrap(store.create(named: "Matin", with: ["m6"])).id
+        store.toggle(station, in: id)
+        XCTAssertEqual(store.list(id)?.channelIds, ["m6", "tf1-4k"], "the best copy is added")
+        store.toggle("tf1-hd", in: id)
+        store.toggle(station, in: id)
+        XCTAssertEqual(store.list(id)?.channelIds, ["m6"])
+        XCTAssertFalse(store.holds(station, in: id))
+    }
+
     func test_deletingAListUnpinsIt() throws {
         let store = ChannelListStore(defaults: defaults)
         let list = try XCTUnwrap(store.create(named: "Sport"))

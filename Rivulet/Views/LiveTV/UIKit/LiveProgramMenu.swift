@@ -20,19 +20,22 @@ enum LiveProgramMenu {
     /// Present the menu for `program` on `channel` over `presenter`.
     /// `program` is nil for a row with no guide data; the menu then offers
     /// only what the channel itself supports. `onMultiview` adds "Watch in
-    /// Multiview" where the host has a multiview to open.
+    /// Multiview" where the host has a multiview to open. `onReplay` plays a programme the
+    /// channel kept; without it the replay opens over `presenter`.
     static func present(
         program: UnifiedProgram?,
         channel: UnifiedChannel,
         from presenter: UIViewController,
         sourceFrame: CGRect? = nil,
         onWatch: @escaping (UnifiedChannel) -> Void,
-        onMultiview: ((UnifiedChannel) -> Void)? = nil
+        onMultiview: ((UnifiedChannel) -> Void)? = nil,
+        onReplay: ((ChannelReplay) -> Void)? = nil
     ) {
+        let playReplay = onReplay ?? { ReplayPlayerViewController.present($0, from: topmost(from: presenter)) }
         Task { @MainActor in
             let sections = await makeSections(program: program, channel: channel,
                                               presenter: presenter, onWatch: onWatch,
-                                              onMultiview: onMultiview)
+                                              onMultiview: onMultiview, onReplay: playReplay)
             let popup = TileMenuPopupViewController(
                 sections: sections,
                 sourceFrame: sourceFrame,
@@ -73,7 +76,8 @@ enum LiveProgramMenu {
         channel: UnifiedChannel,
         presenter: UIViewController,
         onWatch: @escaping (UnifiedChannel) -> Void,
-        onMultiview: ((UnifiedChannel) -> Void)?
+        onMultiview: ((UnifiedChannel) -> Void)?,
+        onReplay: @escaping (ChannelReplay) -> Void
     ) async -> [[TileMenuAction]] {
         let store = LiveTVDataStore.shared
         var watch: [TileMenuAction] = []
@@ -89,6 +93,7 @@ enum LiveProgramMenu {
                 onMultiview(channel)
             })
         }
+        watch += replays(program: program, channel: channel, airingNow: airingNow, presenter: presenter, onReplay: onReplay)
         let isFavorite = store.isFavorite(channel)
         watch.append(TileMenuAction(
             title: isFavorite ? "Remove from Favorites" : "Add to Favorites",
@@ -102,6 +107,9 @@ enum LiveProgramMenu {
                 systemImage: holdsChannel ? "minus.circle" : "plus.circle"
             ) { lists.toggle(channel.id, in: list.id) })
         }
+        watch.append(TileMenuAction(title: "New List…", systemImage: "text.badge.plus") {
+            ChannelListMenu.makeList(with: channel, from: topmost(from: presenter))
+        })
 
         if let program, !program.id.contains(":placeholder:"),
            program.endTime > Date(), store.canRecord(channel) {
@@ -134,6 +142,37 @@ enum LiveProgramMenu {
             }
         }
         return [watch, record]
+    }
+
+    /// What the channel's archive still holds: this programme, and a list of the ones before.
+    private static func replays(program: UnifiedProgram?, channel: UnifiedChannel, airingNow: Bool,
+                                presenter: UIViewController, onReplay: @escaping (ChannelReplay) -> Void) -> [TileMenuAction] {
+        var actions: [TileMenuAction] = []
+        if let replay = program.flatMap({ ChannelReplay(program: $0, on: channel) }) {
+            actions.append(TileMenuAction(title: airingNow ? "Watch from the Start" : "Watch Again",
+                                          systemImage: "backward.end.fill") { onReplay(replay) })
+        }
+        let earlier = LiveTVDataStore.shared.endedPrograms(on: channel)
+        if !earlier.isEmpty {
+            actions.append(TileMenuAction(title: "Earlier Programs", systemImage: "clock.arrow.circlepath") {
+                presentEarlier(earlier, on: channel, from: presenter, onReplay: onReplay)
+            })
+        }
+        return actions
+    }
+
+    private static func presentEarlier(_ programs: [UnifiedProgram], on channel: UnifiedChannel,
+                                       from presenter: UIViewController, onReplay: @escaping (ChannelReplay) -> Void) {
+        let rows = programs.compactMap { program in
+            ChannelReplay(program: program, on: channel).map { replay in
+                TileMenuAction(verbatim: "\(program.startTime.formatted(.dateTime.hour().minute())) · \(replay.title)",
+                               systemImage: "play.fill") { onReplay(replay) }
+            }
+        }
+        let popup = TileMenuPopupViewController(
+            sections: [rows],
+            header: TileMenuHeader(title: String(localized: "Earlier Programs"), detail: ChannelName.title(of: channel.name)))
+        topmost(from: presenter).present(popup, animated: false)
     }
 
     /// Runs a DVR change after the menu has closed, and says so if it failed.

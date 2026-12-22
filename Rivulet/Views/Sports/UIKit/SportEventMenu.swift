@@ -9,12 +9,35 @@ enum SportEventMenu {
     /// Channels past these are copies of little use, and the menu must fit the screen.
     private static let channelLimit = 6
 
-    static func make(for event: SportEvent, broadcasts: [Broadcast], sourceFrame: CGRect?,
-                     play: @escaping (UnifiedChannel) -> Void) -> UIViewController {
-        TileMenuPopupViewController(
-            sections: [watch(event, broadcasts, play), score(event), follow(event)].filter { !$0.isEmpty },
+    /// Where a choice leads.
+    struct Handlers {
+        var play: (UnifiedChannel) -> Void
+        var playReplay: (ChannelReplay) -> Void
+
+        init(playing event: SportEvent, from host: UIViewController) {
+            play = { [weak host] channel in
+                if let host { LivePlayerPresenter.play(channel, from: host) }
+            }
+            playReplay = { [weak host] replay in
+                // Once seen, the result is no secret any more.
+                if let host { ReplayPlayerViewController.present(replay, from: host) { ScoreGuard.shared.reveal(event.id) } }
+            }
+        }
+    }
+
+    static func make(for event: SportEvent, broadcasts: [Broadcast], replays: [ChannelReplay], sourceFrame: CGRect?,
+                     handlers: Handlers, openPage: @escaping () -> Void) -> UIViewController {
+        let details = TileMenuAction(title: "Match Details", systemImage: "list.bullet.rectangle", handler: openPage)
+        return TileMenuPopupViewController(
+            sections: [[details]] + actions(for: event, broadcasts: broadcasts, replays: replays, handlers: handlers),
             sourceFrame: sourceFrame,
             header: header(event, broadcasts))
+    }
+
+    static func actions(for event: SportEvent, broadcasts: [Broadcast], replays: [ChannelReplay],
+                        handlers: Handlers) -> [[TileMenuAction]] {
+        [watch(event, broadcasts, handlers.play), watchAgain(event, replays, handlers.playReplay), score(event), follow(event)]
+            .filter { !$0.isEmpty }
     }
 
     private static func header(_ event: SportEvent, _ broadcasts: [Broadcast]) -> TileMenuHeader {
@@ -38,6 +61,15 @@ enum SportEventMenu {
             TileMenuAction(title: "Watch \(ChannelName.title(of: broadcast.channel.name))", systemImage: "play.fill") {
                 play(broadcast.channel)
             }
+        }
+    }
+
+    private static func watchAgain(_ event: SportEvent, _ replays: [ChannelReplay],
+                                   _ play: @escaping (ChannelReplay) -> Void) -> [TileMenuAction] {
+        replays.prefix(channelLimit).map { replay in
+            let channel = ChannelName.title(of: replay.channel.name)
+            return TileMenuAction(title: event.state == .live ? "From the Start on \(channel)" : "Watch Again on \(channel)",
+                                  systemImage: "backward.end.fill") { play(replay) }
         }
     }
 

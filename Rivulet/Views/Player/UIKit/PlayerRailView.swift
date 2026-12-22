@@ -56,6 +56,10 @@ final class PlayerRailView: UIView {
     let goLiveButton = TransportControlButton(
         icon: UIImage(systemName: "forward.end.fill"), accessibilityLabel: String(localized: "Go to Live"),
         diameter: Metrics.toolDiameter)
+    /// Live TV only: shown when the channel keeps an archive of the programme on screen.
+    let startOverButton = TransportControlButton(
+        icon: UIImage(systemName: "backward.end.fill"), accessibilityLabel: String(localized: "Watch from the Start"),
+        diameter: Metrics.toolDiameter)
     /// Live TV only: shown when the channel's source can record.
     let recordButton = TransportControlButton(
         icon: UIImage(systemName: "record.circle"), accessibilityLabel: String(localized: "Record"),
@@ -103,6 +107,7 @@ final class PlayerRailView: UIView {
     var onQuality: (() -> Void)?
     var onWatchTogether: (() -> Void)?
     var onGoLive: (() -> Void)?
+    var onStartOver: (() -> Void)?
     var onRecord: (() -> Void)?
     var onMultiview: (() -> Void)?
 
@@ -128,7 +133,7 @@ final class PlayerRailView: UIView {
         toolRow.alignment = .center
         skipPillSlot.isHidden = true
         skipPillSlot.isUserInteractionEnabled = false
-        [skipPillSlot, multiviewButton, recordButton, goLiveButton, subtitlesButton, audioButton, filterButton, qualityButton,
+        [skipPillSlot, multiviewButton, startOverButton, recordButton, goLiveButton, subtitlesButton, audioButton, filterButton, qualityButton,
          watchTogetherButton].forEach {
             toolRow.addArrangedSubview($0)
         }
@@ -188,6 +193,7 @@ final class PlayerRailView: UIView {
         qualityButton.onPress = { [weak self] in self?.onQuality?() }
         watchTogetherButton.onPress = { [weak self] in self?.onWatchTogether?() }
         goLiveButton.onPress = { [weak self] in self?.onGoLive?() }
+        startOverButton.onPress = { [weak self] in self?.onStartOver?() }
         recordButton.onPress = { [weak self] in self?.onRecord?() }
         multiviewButton.onPress = { [weak self] in self?.onMultiview?() }
         insightsButton.isHidden = true
@@ -203,6 +209,7 @@ final class PlayerRailView: UIView {
         watchTogetherButton.isHidden = true
         // Live TV only, and only in the states that give them meaning.
         goLiveButton.isHidden = true
+        startOverButton.isHidden = true
         recordButton.isHidden = true
         multiviewButton.isHidden = true
     }
@@ -358,6 +365,12 @@ final class PlayerRailView: UIView {
         guard goLiveButton.isHidden == available else { return }
         goLiveButton.isHidden = !available
         if !available, lastFocusedButton === goLiveButton { lastFocusedButton = nil }
+    }
+
+    func setStartOverAvailable(_ available: Bool) {
+        guard startOverButton.isHidden == available else { return }
+        startOverButton.isHidden = !available
+        if !available, lastFocusedButton === startOverButton { lastFocusedButton = nil }
     }
 
     /// Live TV: the Scores pill, while the programme on screen matches a game.

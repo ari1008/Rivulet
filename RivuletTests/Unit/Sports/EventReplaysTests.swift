@@ -48,6 +48,18 @@ final class EventReplaysTests: XCTestCase {
         XCTAssertEqual(replay.opened(at: 99_999, now: now).offset, 7140)
     }
 
+    func test_aJumpAheadNeverGoesBack() throws {
+        let replay = try XCTUnwrap(ChannelReplay(title: "", on: channel("FR| BEIN SPORTS 1 HD", archived: true),
+                                                 from: now.addingTimeInterval(-7200), to: now, now: now))
+        func start(jumpTo target: TimeInterval, from position: TimeInterval) -> TimeInterval? {
+            replay.reopening(forJumpTo: target, from: position, now: now).map { replay.opened(at: $0, now: now).offset }
+        }
+        XCTAssertEqual(start(jumpTo: 1835, from: 100), 1800)
+        XCTAssertEqual(start(jumpTo: 42, from: 12), 60, "its own minute began before the picture")
+        XCTAssertEqual(start(jumpTo: 1000, from: 1100), 960)
+        XCTAssertNil(start(jumpTo: 7190, from: 7170), "no minute is left")
+    }
+
     private func replays(on channel: UnifiedChannel, in channels: [UnifiedChannel]) -> [ChannelReplay] {
         let program = UnifiedProgram(id: "p", channelId: channel.id, title: "Football", startTime: now.addingTimeInterval(-7800),
                                      endTime: now.addingTimeInterval(-600))

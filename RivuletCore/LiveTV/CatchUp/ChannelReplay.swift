@@ -36,6 +36,13 @@ nonisolated struct ChannelReplay: Identifiable, Hashable, Sendable {
         return (url, minute.timeIntervalSince(start))
     }
 
+    /// Where to open the archive again for a jump. Its minute may be the one already playing, and a jump ahead
+    /// must not go back: it takes the next one. Nil when there is no later minute.
+    func reopening(forJumpTo target: TimeInterval, from position: TimeInterval, now: Date = Date()) -> TimeInterval? {
+        guard target > position else { return target }
+        return [target, target + 60].first { opened(at: $0, now: now).offset > position }
+    }
+
     init?(program: UnifiedProgram, on channel: UnifiedChannel, now: Date = Date()) {
         self.init(title: program.displayTitle, on: channel, from: program.startTime, to: program.endTime, now: now)
     }

@@ -15,6 +15,8 @@ final class StationCell: UICollectionViewCell {
     private let nameLabel = UILabel()
     private let programLabel = UILabel()
     private let progress = UIProgressView(progressViewStyle: .default)
+    /// In the list being filled.
+    private let check = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
     private var logoTask: Task<Void, Never>?
     private var logos: [URL]?
 
@@ -34,7 +36,10 @@ final class StationCell: UICollectionViewCell {
         progress.trackTintColor = UIColor.white.withAlphaComponent(0.2)
         progress.progressTintColor = .white
 
-        [plate, logoView, initialsLabel, nameLabel, programLabel, progress].forEach {
+        check.preferredSymbolConfiguration = .init(pointSize: 30, weight: .bold)
+            .applying(UIImage.SymbolConfiguration(paletteColors: [.black, .white]))
+
+        [plate, logoView, initialsLabel, nameLabel, programLabel, progress, check].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             ($0 === plate || $0 === nameLabel || $0 === programLabel ? contentView : plate).addSubview($0)
         }
@@ -55,6 +60,8 @@ final class StationCell: UICollectionViewCell {
             progress.trailingAnchor.constraint(equalTo: plate.trailingAnchor, constant: -20),
             progress.bottomAnchor.constraint(equalTo: plate.bottomAnchor, constant: -12),
             progress.heightAnchor.constraint(equalToConstant: 4),
+            check.topAnchor.constraint(equalTo: plate.topAnchor, constant: 12),
+            check.trailingAnchor.constraint(equalTo: plate.trailingAnchor, constant: -12),
 
             nameLabel.topAnchor.constraint(equalTo: plate.bottomAnchor, constant: 14),
             nameLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 4),
@@ -76,8 +83,25 @@ final class StationCell: UICollectionViewCell {
         logos = nil
     }
 
-    func configure(_ station: Station, program: UnifiedProgram?, now: Date = Date()) {
+    /// A tile that does something, at the end of the stations.
+    func configure(title: String, symbol: String) {
+        logoTask?.cancel()
+        logos = nil
+        nameLabel.text = title
+        accessibilityLabel = title
+        accessibilityTraits = .button
+        programLabel.text = nil
+        initialsLabel.isHidden = true
+        progress.isHidden = true
+        check.isHidden = true
+        logoView.image = UIImage(systemName: symbol)
+        logoView.tintColor = .white
+    }
+
+    func configure(_ station: Station, program: UnifiedProgram?, isChecked: Bool = false, now: Date = Date()) {
         nameLabel.text = station.name
+        check.isHidden = !isChecked
+        accessibilityTraits = isChecked ? [.button, .selected] : .button
         programLabel.text = program?.displayTitle
         accessibilityLabel = [station.name, program?.displayTitle].compactMap(\.self).joined(separator: ", ")
         progress.isHidden = program == nil
