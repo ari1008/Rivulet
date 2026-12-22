@@ -9,6 +9,7 @@ struct IOSAlertSettingsView: View {
     @ObservedObject private var releases = ReleaseWatch.shared
     @AppStorage(IOSAlertCenter.sportKey) private var wantsSport = true
     @AppStorage(IOSAlertCenter.releasesKey) private var wantsReleases = true
+    @AppStorage(IOSLiveScores.teamsKey) private var wantsLiveScores = true
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -23,6 +24,11 @@ struct IOSAlertSettingsView: View {
                 Toggle("Matches", isOn: $wantsSport)
             } footer: {
                 Text("Ten minutes before a team or competition you follow is on a channel in French or English.")
+            }
+            Section {
+                Toggle("My Teams’ Scores on Lock Screen", isOn: $wantsLiveScores)
+            } footer: {
+                Text("Appears when you open Rivulet during a match of a team you follow. Not while scores are hidden.")
             }
             Section {
                 Toggle("New Seasons and Sequels", isOn: $wantsReleases)

@@ -158,7 +158,25 @@
 		F70000F0000000000000000F /* Exceptions for "RivuletCore" folder in "RivuletWidgets" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Sports/Competition.swift,
+				Sports/Feeds/ESPNFeed.swift,
+				Sports/Feeds/ESPNModels.swift,
+				Sports/Feeds/EuroLeagueFeed.swift,
+				Sports/Feeds/SportsDBFeed.swift,
+				Sports/Feeds/SportsDirectory.swift,
+				Sports/Feeds/SportsFeed.swift,
+				"Sports/SportEvent+Hidden.swift",
+				Sports/SportEvent.swift,
+				Sports/Spotlight/MatchSpotlight.swift,
+				Sports/Spotlight/TeamWidgetStore.swift,
 				Widgets/WidgetSnapshot.swift,
+			);
+			target = F70000400000000000000004 /* RivuletWidgets */;
+		};
+		F70001000000000000000010 /* Exceptions for "RivuletiOS" folder in "RivuletWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				LiveScores/MatchActivityAttributes.swift,
 			);
 			target = F70000400000000000000004 /* RivuletWidgets */;
 		};
@@ -190,6 +208,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				B30000160000000000000016 /* Exceptions for "RivuletiOS" folder in "Rivulet iOS" target */,
+				F70001000000000000000010 /* Exceptions for "RivuletiOS" folder in "RivuletWidgets" target */,
 			);
 			path = RivuletiOS;
 			sourceTree = "<group>";

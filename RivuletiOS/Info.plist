@@ -7,7 +7,10 @@
 		<string>com.gstudios.rivulet.alerts.refresh</string>
 		<string>com.gstudios.rivulet.downloads.activity.*</string>
 		<string>com.gstudios.rivulet.recordings.activity.*</string>
+		<string>com.gstudios.rivulet.scores.activity.*</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

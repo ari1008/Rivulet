@@ -184,7 +184,13 @@ struct IOSRootView: View {
         .iosPlaybackHost(playback)
         .modifier(IOSRatingPrompt(playback: playback))
         .modifier(IOSWidgetFeed())
-        .onOpenURL { if let link = RivuletLink(url: $0) { pendingLink = link } }
+        .onOpenURL { url in
+            if url.scheme == RivuletLink.scheme, url.host() == "sport" {
+                openSport()
+            } else if let link = RivuletLink(url: url) {
+                pendingLink = link
+            }
+        }
         .task(id: linkDeliveryKey) { await deliverLink() }
         .task { showWhatsNewIfUpdated() }
         #if DEBUG
@@ -405,6 +411,16 @@ struct IOSRootView: View {
 
     /// iPhone's tab bar holds five tabs and is full: there, the Live TV menu opens Sport.
     private var showsSport: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// The Sport tab, or where an iPhone keeps it: inside Live TV.
+    private func openSport() {
+        if showsSport {
+            selectedTab = "sport"
+        } else if showsLiveTV {
+            liveTVPath = NavigationPath([IOSSportRoute.home])
+            selectedTab = "live-tv"
+        }
+    }
 
     /// The library picked for the tab after Home, once loaded and not hidden.
     private var secondLibrary: MediaLibrary? {

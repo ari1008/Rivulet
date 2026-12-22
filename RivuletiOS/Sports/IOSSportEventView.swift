@@ -7,6 +7,7 @@ import SwiftUI
 struct IOSSportEventView: View {
     @State private var loaded: SportEvent
     @ObservedObject private var scores = ScoreGuard.shared
+    @ObservedObject private var liveScores = IOSLiveScores.shared
     @ObservedObject private var liveTV = LiveTVDataStore.shared
     @EnvironmentObject private var playback: IOSPlaybackController
     @State private var recap = EventRecap()
@@ -36,10 +37,23 @@ struct IOSSportEventView: View {
         }
         .navigationTitle(event.competition?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { lockScreenButton }
         .deviceRecordingSheet($recordingDraft)
         .animation(.default, value: hidesScore)
         .task(id: liveTV.isLoadingEPG) { await findChannels() }
         .task { await follow() }
+    }
+
+    // MARK: Lock Screen
+
+    /// Asking for it shows the score there, hidden here or not.
+    @ToolbarContentBuilder
+    private var lockScreenButton: some ToolbarContent {
+        if liveScores.followed.contains(loaded.id) {
+            ToolbarItem { Button("Remove from Lock Screen", systemImage: "lock.iphone") { Task { await liveScores.unfollow(loaded.id) } }.tint(.accentColor) }
+        } else if liveScores.canFollow(loaded) {
+            ToolbarItem { Button("Score on Lock Screen", systemImage: "lock.iphone") { Task { await liveScores.follow(loaded) } } }
+        }
     }
 
     // MARK: Score
