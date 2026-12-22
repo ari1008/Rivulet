@@ -92,8 +92,7 @@ final class SportEventCell: UICollectionViewCell {
 
     func configure(_ content: Content) {
         let event = content.event
-        let plain = UIColor(white: 0.22, alpha: 1)
-        card.colors = [event.home?.team.tint ?? plain, UIColor(white: 0.1, alpha: 1), event.away?.team.tint ?? plain]
+        card.colors = event.gradient
         statusLabel.text = event.statusText
         statusPill.backgroundColor = event.state == .live ? .systemRed : .clear
 
@@ -131,7 +130,7 @@ final class SportEventCell: UICollectionViewCell {
 }
 
 /// Colors blended from the top left corner to the bottom right one.
-private final class SportGradientView: UIView {
+final class SportGradientView: UIView {
     override class var layerClass: AnyClass { CAGradientLayer.self }
 
     var colors: [UIColor] = [] {
@@ -193,11 +192,17 @@ private final class SportSideView: UIStackView {
     }
 }
 
-private extension SportTeam {
+extension SportTeam {
     var tint: UIColor? { tintComponents.map { UIColor(red: $0.red, green: $0.green, blue: $0.blue, alpha: 1) } }
 }
 
-private extension SportEvent {
+extension SportEvent {
+    /// Colors from one side to the other, dark in between.
+    var gradient: [UIColor] {
+        let plain = UIColor(white: 0.22, alpha: 1)
+        return [home?.team.tint ?? plain, UIColor(white: 0.1, alpha: 1), away?.team.tint ?? plain]
+    }
+
     var statusText: String {
         switch state {
         case .live: clock ?? String(localized: "LIVE")

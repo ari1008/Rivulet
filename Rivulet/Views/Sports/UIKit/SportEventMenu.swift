@@ -9,13 +9,35 @@ enum SportEventMenu {
     /// Channels past these are copies of little use, and the menu must fit the screen.
     private static let channelLimit = 6
 
+    /// Where a choice leads.
+    struct Handlers {
+        var play: (UnifiedChannel) -> Void
+        var playReplay: (ChannelReplay) -> Void
+
+        init(playing event: SportEvent, from host: UIViewController) {
+            play = { [weak host] channel in
+                if let host { LivePlayerPresenter.play(channel, from: host) }
+            }
+            playReplay = { [weak host] replay in
+                // Once seen, the result is no secret any more.
+                if let host { ReplayPlayerViewController.present(replay, from: host) { ScoreGuard.shared.reveal(event.id) } }
+            }
+        }
+    }
+
     static func make(for event: SportEvent, broadcasts: [Broadcast], replays: [ChannelReplay], sourceFrame: CGRect?,
-                     play: @escaping (UnifiedChannel) -> Void,
-                     playReplay: @escaping (ChannelReplay) -> Void) -> UIViewController {
-        TileMenuPopupViewController(
-            sections: [watch(event, broadcasts, play), watchAgain(event, replays, playReplay), score(event), follow(event)].filter { !$0.isEmpty },
+                     handlers: Handlers, openPage: @escaping () -> Void) -> UIViewController {
+        let details = TileMenuAction(title: "Match Details", systemImage: "list.bullet.rectangle", handler: openPage)
+        return TileMenuPopupViewController(
+            sections: [[details]] + actions(for: event, broadcasts: broadcasts, replays: replays, handlers: handlers),
             sourceFrame: sourceFrame,
             header: header(event, broadcasts))
+    }
+
+    static func actions(for event: SportEvent, broadcasts: [Broadcast], replays: [ChannelReplay],
+                        handlers: Handlers) -> [[TileMenuAction]] {
+        [watch(event, broadcasts, handlers.play), watchAgain(event, replays, handlers.playReplay), score(event), follow(event)]
+            .filter { !$0.isEmpty }
     }
 
     private static func header(_ event: SportEvent, _ broadcasts: [Broadcast]) -> TileMenuHeader {

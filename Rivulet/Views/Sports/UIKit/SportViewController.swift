@@ -5,7 +5,7 @@ import Combine
 import UIKit
 
 /// The Sport page: a day of matches, the followed teams on top, then one block per competition.
-/// Select on a live match plays its channel; on any other, and when held, it opens the match's menu.
+/// Select on a live match plays its channel, and on any other opens its page. Held, a match opens its menu.
 final class SportViewController: SideListPageViewController {
 
     /// What a row of the list shows.
@@ -206,13 +206,14 @@ final class SportViewController: SideListPageViewController {
         let broadcasts = hub.broadcasts[event.id] ?? []
         let replays = await EventReplays.find(for: event, broadcasts: broadcasts)
         guard presentedViewController == nil else { return }
-        let menu = SportEventMenu.make(for: event, broadcasts: broadcasts, replays: replays, sourceFrame: frame, play: { [weak self] channel in
-            if let self { LivePlayerPresenter.play(channel, from: self) }
-        }, playReplay: { [weak self] replay in
-            // Once seen, the result is no secret any more.
-            if let self { ReplayPlayerViewController.present(replay, from: self) { ScoreGuard.shared.reveal(event.id) } }
-        })
+        let menu = SportEventMenu.make(for: event, broadcasts: broadcasts, replays: replays, sourceFrame: frame,
+                                       handlers: .init(playing: event, from: self),
+                                       openPage: { [weak self] in self?.openPage(of: event) })
         present(menu, animated: false)
+    }
+
+    private func openPage(of event: SportEvent) {
+        present(SportEventViewController(event: event), animated: true)
     }
 
     override func gridItemSelected(at indexPath: IndexPath) {
@@ -220,7 +221,7 @@ final class SportViewController: SideListPageViewController {
         if let channel = event.liveChannel(among: hub.broadcasts[event.id] ?? [], at: Date()) {
             LivePlayerPresenter.play(channel, from: self)
         } else {
-            gridItemHeld(at: indexPath, frame: frameInWindow(of: indexPath))
+            openPage(of: event)
         }
     }
 }

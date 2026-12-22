@@ -4555,6 +4555,16 @@
         }
       }
     },
+    "Assists" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passes décisives"
+          }
+        }
+      }
+    },
     "AUDIO" : {
       "localizations" : {
         "de" : {
@@ -6983,6 +6993,16 @@
         }
       }
     },
+    "Blocks" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contres"
+          }
+        }
+      }
+    },
     "BUFFER / NETWORK" : {
       "localizations" : {
         "de" : {
@@ -7417,6 +7437,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Par pays"
+          }
+        }
+      }
+    },
+    "By Period" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par période"
           }
         }
       }
@@ -8821,6 +8851,16 @@
         }
       }
     },
+    "Classification" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classement"
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "fr" : {
@@ -8887,6 +8927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在支援 Dolby Vision 的電視上合成 Dolby Vision Profile 7 FEL 的兩層。無法搭配 AirPlay 或子母畫面播放，E-AC3 Atmos 會失去物件資訊。"
+          }
+        }
+      }
+    },
+    "Corners" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corners"
           }
         }
       }
@@ -9257,12 +9307,32 @@
         }
       }
     },
+    "Field Goals" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirs réussis"
+          }
+        }
+      }
+    },
     "Finished" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terminé"
+          }
+        }
+      }
+    },
+    "First Downs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premières tentatives"
           }
         }
       }
@@ -9357,12 +9427,42 @@
         }
       }
     },
+    "Fouls" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fautes"
+          }
+        }
+      }
+    },
+    "Free Throws" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancers francs"
+          }
+        }
+      }
+    },
     "From the Start on %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Depuis le début sur %@"
+          }
+        }
+      }
+    },
+    "Goal" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "But"
           }
         }
       }
@@ -9599,6 +9699,16 @@
         }
       }
     },
+    "Key Moments" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moments clés"
+          }
+        }
+      }
+    },
     "Loudness Leveling" : {
       "localizations" : {
         "de" : {
@@ -9663,6 +9773,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小額贊助"
+          }
+        }
+      }
+    },
+    "Match Details" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fiche du match"
           }
         }
       }
@@ -9807,6 +9927,16 @@
         }
       }
     },
+    "Nothing more is known about this event." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On n’en sait pas plus sur cet événement."
+          }
+        }
+      }
+    },
     "Nothing on this day." : {
       "localizations" : {
         "fr" : {
@@ -9853,6 +9983,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponible en partie"
+          }
+        }
+      }
+    },
+    "Passing Yards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yards à la passe"
           }
         }
       }
@@ -9993,6 +10133,16 @@
         }
       }
     },
+    "Possession" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Possession"
+          }
+        }
+      }
+    },
     "Postponed" : {
       "localizations" : {
         "fr" : {
@@ -10121,6 +10271,16 @@
         }
       }
     },
+    "Rebounds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rebonds"
+          }
+        }
+      }
+    },
     "Recording in Progress" : {
       "localizations" : {
         "de" : {
@@ -10145,6 +10305,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在錄影"
+          }
+        }
+      }
+    },
+    "Red card" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carton rouge"
+          }
+        }
+      }
+    },
+    "Red Cards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartons rouges"
           }
         }
       }
@@ -10315,6 +10495,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rugby"
+          }
+        }
+      }
+    },
+    "Rushing Yards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yards à la course"
           }
         }
       }
@@ -10613,6 +10803,26 @@
         }
       }
     },
+    "Shots" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirs"
+          }
+        }
+      }
+    },
+    "Shots on Target" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirs cadrés"
+          }
+        }
+      }
+    },
     "Show All Scores" : {
       "localizations" : {
         "fr" : {
@@ -10727,6 +10937,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "標準"
+          }
+        }
+      }
+    },
+    "Statistics" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statistiques"
+          }
+        }
+      }
+    },
+    "Steals" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interceptions"
           }
         }
       }
@@ -30525,6 +30755,16 @@
         }
       }
     },
+    "The score is hidden, and what happened with it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le score est masqué, et le déroulé du match avec lui."
+          }
+        }
+      }
+    },
     "The Seerr server you are signed in to." : {
       "localizations" : {
         "fr" : {
@@ -31155,6 +31395,16 @@
         }
       }
     },
+    "Three-Pointers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirs à 3 points"
+          }
+        }
+      }
+    },
     "Tips Unavailable" : {
       "localizations" : {
         "de" : {
@@ -31271,6 +31521,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "總儲存空間"
+          }
+        }
+      }
+    },
+    "Total Yards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yards au total"
+          }
+        }
+      }
+    },
+    "Turnovers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pertes de balle"
           }
         }
       }
@@ -31486,6 +31756,16 @@
         }
       }
     },
+    "Where to Watch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où regarder"
+          }
+        }
+      }
+    },
     "Whose favorite channels and lists to show. Add people in Rivulet on your iPhone or iPad." : {
       "localizations" : {
         "fr" : {
@@ -31542,6 +31822,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scénaristes"
+          }
+        }
+      }
+    },
+    "Yellow Cards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartons jaunes"
           }
         }
       }
