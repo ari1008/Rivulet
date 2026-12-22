@@ -33,7 +33,7 @@ struct IOSLiveTVSettingsView: View {
             Section {
                 Toggle("Switch When a Channel Stops", isOn: $switchesCopies)
             } footer: {
-                Text("Plays the same channel from another folder or source when the one you are watching stops.")
+                Text("Plays the same channel from another folder or source when the one you are watching stops or is too slow, in a lower quality if there is one.")
             }
 
             Section {

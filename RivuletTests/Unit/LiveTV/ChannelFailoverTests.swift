@@ -35,6 +35,18 @@ final class ChannelFailoverTests: XCTestCase {
         XCTAssertEqual(order(from: hd, [lighter, fullHD]).first, fullHD.id)
     }
 
+    func test_aSlowStreamGoesDownThenSidewaysThenUp() {
+        let fullHD = channel("FR: TF1 FHD", folder: "FHD"), plain = channel("FR: TF1", folder: "TNT")
+        var failover = ChannelFailover(), current = fullHD, ids: [String] = []
+        let fullHDElsewhere = channel("FR: TF1 FHD", folder: "SPORT")
+        while let next = failover.next(after: current, cut: .tooSlow, copies: [heavier, fullHD, fullHDElsewhere, plain, lighter]) {
+            ids.append(next.id)
+            current = next
+        }
+        XCTAssertEqual(ids, [plain, lighter, fullHDElsewhere, heavier].map(\.id))
+        XCTAssertEqual(failover.copiesLeft, 5)
+    }
+
     func test_aStationThatIsDownEverywhereEnds() {
         XCTAssertEqual(order(from: hd, [hd, otherFolder, lighter]).count, 2)
         XCTAssertEqual(order(from: hd, [hd]), [])
@@ -68,13 +80,35 @@ final class StreamWatchTests: XCTestCase {
     }
 
     func test_aSlowStartGetsMoreTimeThanAStall() {
-        XCTAssertEqual(verdicts(Array(repeating: .waiting, count: 40)), [25: .stopped])
-        XCTAssertEqual(verdicts([.playing] + Array(repeating: .waiting, count: 30)), [15: .stopped])
+        XCTAssertEqual(verdicts(Array(repeating: .waiting, count: 40)), [8: .tooSlow])
+        XCTAssertEqual(verdicts([.playing] + Array(repeating: .waiting, count: 8)), [6: .tooSlow])
+    }
+
+    func test_eachCopyLeftGivesTheNextOneMoreTime() {
+        XCTAssertEqual((0...5).map(StreamWatch.startLimit(copiesLeft:)), [8, 13, 18, 23, 25, 25])
+    }
+
+    func test_oneBreakAfterAnotherIsTooSlow() {
+        let limping = Array(repeating: [StreamWatch.Health.waiting, .waiting, .waiting, .playing, .playing, .playing, .playing], count: 8).flatMap { $0 }
+        let found = verdicts([.playing] + limping)
+        XCTAssertEqual(found.values.first, .tooSlow)
+        XCTAssertEqual(found.keys.min(), 15)
+    }
+
+    func test_aPictureThatStandsStillIsAStall() {
+        var watch = StreamWatch(), found: [Int: StreamWatch.Verdict] = [:]
+        for second in 0..<20 { found[second] = watch.sample(.playing, position: Double(min(second, 5)), at: Double(second)) }
+        XCTAssertEqual(found, [13: .tooSlow])
+    }
+
+    func test_aCoarseClockIsNotAStall() {
+        var watch = StreamWatch()
+        for second in 0..<59 { XCTAssertNil(watch.sample(.playing, position: Double(second / 2), at: Double(second))) }
     }
 
     func test_aShortStallIsForgotten() {
-        let stall = Array(repeating: StreamWatch.Health.waiting, count: 10)
-        XCTAssertEqual(verdicts([.playing] + stall + [.playing] + stall), [:])
+        let stall = Array(repeating: StreamWatch.Health.waiting, count: 4)
+        XCTAssertEqual(verdicts([.playing] + stall + Array(repeating: .playing, count: 30) + stall), [:])
     }
 
     func test_pausingIsNotAStall() {

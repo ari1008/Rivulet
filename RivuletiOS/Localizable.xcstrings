@@ -322,6 +322,26 @@
         }
       }
     },
+    "%@ is too slow. Now on %@, from %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est trop lente. Vous regardez maintenant %2$@, du dossier %3$@."
+          }
+        }
+      }
+    },
+    "%@ is too slow. Now on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est trop lente. Vous regardez maintenant %2$@."
+          }
+        }
+      }
+    },
     "%@ isn’t reachable right now." : {
       "localizations" : {
         "de" : {
@@ -24945,6 +24965,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從這裡開始播放此播放列表"
+          }
+        }
+      }
+    },
+    "Plays the same channel from another folder or source when the one you are watching stops or is too slow, in a lower quality if there is one." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit la même chaîne depuis un autre dossier ou une autre source si celle que vous regardez coupe ou rame, dans une qualité plus basse s’il y en a une."
           }
         }
       }

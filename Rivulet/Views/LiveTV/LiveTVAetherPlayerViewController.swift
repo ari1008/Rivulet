@@ -2472,13 +2472,14 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private func watchForOutage() {
         outageTask?.cancel()
         outageTask = Task { @MainActor [weak self] in
-            var watch = StreamWatch()
+            guard var watch = self.map({ StreamWatch(copiesLeft: $0.failover.copiesLeft) }) else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !Task.isCancelled else { return }
-                switch watch.sample(self.streamHealth, at: ProcessInfo.processInfo.systemUptime) {
+                switch watch.sample(self.streamHealth, position: self.aetherPlayer?.currentTime, at: ProcessInfo.processInfo.systemUptime) {
                 case .steady: self.failover.reset()
                 case .stopped: if await self.moveToCopy(after: .stopped) { return }
+                case .tooSlow: if await self.moveToCopy(after: .tooSlow) { return }
                 case nil: break
                 }
             }
@@ -2502,7 +2503,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         guard !Task.isCancelled, !isBeingDismissed, channel.id == stopped.id,
               let copy = failover.next(after: stopped, cut: cut, copies: copies) else { return false }
         join(copy)
-        noticeView.show(ChannelFailover.notice(from: stopped, to: copy), for: 6)
+        noticeView.show(ChannelFailover.notice(from: stopped, to: copy, cut: cut), for: 6)
         return true
     }
 
