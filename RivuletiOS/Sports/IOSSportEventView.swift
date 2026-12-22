@@ -189,7 +189,7 @@ struct IOSSportEventView: View {
 
     private func findChannels() async {
         let shown = await BroadcastGuide.shared.broadcasts(of: [event])[event.id] ?? []
-        broadcasts = shown
+        broadcasts = shown.worthWatching(at: Date())
         let event = event, channels = liveTV.channels
         let logged = BroadcastLog.shared.entry(for: event.id)
         replays = await Task.detached { EventReplays.replays(of: event, broadcasts: shown, logged: logged, channels: channels) }.value
