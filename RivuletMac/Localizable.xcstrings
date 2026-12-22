@@ -3717,6 +3717,40 @@
         }
       }
     },
+    "Include Sign-Ins" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldungen einschließen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclure les connexions"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включая входы"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包括登录信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包括登入資訊"
+          }
+        }
+      }
+    },
     "Join" : {
       "localizations" : {
         "de" : {
@@ -3797,6 +3831,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入房間"
+          }
+        }
+      }
+    },
+    "Keeps your settings, favorites, channel lists and teams the same on all your devices. Sign in to your servers and Live TV sources on each one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hält Einstellungen, Favoriten, Senderlisten und Teams auf allen deinen Geräten gleich. Bei Servern und Live-TV-Quellen meldest du dich auf jedem Gerät an."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronise vos réglages, favoris, listes de chaînes et équipes sur tous vos appareils. Connectez-vous à vos serveurs et sources TV en direct sur chacun d’eux."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синхронизирует настройки, избранное, списки каналов и команды на всех ваших устройствах. Входить на серверы и в источники ТВ нужно на каждом из них."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的所有设备上同步设置、收藏、频道列表和球队。服务器和电视直播源需要在每台设备上分别登录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的所有裝置上同步設定、喜好項目、頻道列表和球隊。伺服器和電視直播來源需要在每部裝置上分別登入。"
           }
         }
       }

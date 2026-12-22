@@ -94,11 +94,16 @@ struct IOSAccountView: View {
                 if !profiles.isRestrictedProfile && SyncCatalog.cloudAvailable {
                     Section {
                         Toggle("iCloud Sync", isOn: Binding(get: { sync.isEnabled }, set: { sync.setEnabled($0) }))
+                        if sync.isEnabled {
+                            Toggle("Include Sign-Ins", isOn: Binding(get: { sync.sharesAccounts }, set: { sync.setSharesAccounts($0) }))
+                        }
                     } footer: {
                         Text(sync.status == .noAccount
                              ? "Sign in to iCloud in the Settings app to sync."
                              : sync.status == .on && sync.blockedAccountIDs.contains(PlexAuthManager.syncID)
                              ? "iCloud has a different Plex account."
+                             : sync.isEnabled && !sync.sharesAccounts
+                             ? "Keeps your settings, favorites, channel lists and teams the same on all your devices. Sign in to your servers and Live TV sources on each one."
                              : "Keeps your settings, servers and Live TV sources the same on your Apple TV, iPhone and iPad. Sign-ins are stored encrypted in iCloud. Watch progress comes from your servers and is not part of this.")
                     }
                 }

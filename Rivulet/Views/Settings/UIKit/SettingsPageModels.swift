@@ -872,11 +872,13 @@ enum SettingsContent {
     /// A build signed without iCloud (a free Apple ID) cannot sync, so it shows no iCloud rows.
     private static var iCloudRows: [SettingsRowItem] {
         guard SyncCatalog.cloudAvailable else { return [] }
+        let sync = CloudSync.shared
         return [
             .header("iCloud"),
             SettingsRowItem(id: "iCloudSync", title: "iCloud Sync",
-                            kind: .cycle(value: { iCloudSyncValue },
-                                         next: { CloudSync.shared.setEnabled(!CloudSync.shared.isEnabled) })),
+                            kind: .cycle(value: { iCloudSyncValue }, next: { sync.setEnabled(!sync.isEnabled) })),
+            SettingsRowItem(id: SyncCatalog.accountsKey, title: "Include Sign-Ins",
+                            kind: .toggle(get: { sync.sharesAccounts }, set: { sync.setSharesAccounts($0) })),
         ]
     }
 

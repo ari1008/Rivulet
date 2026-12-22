@@ -27,7 +27,8 @@ final class UbiquitousKeyValueStore: KeyValueStore {
 
 /// Keeps the allowlisted `UserDefaults` keys equal to their KVS twins. `UserDefaults` stays the
 /// source of truth for every reader. Per key it remembers the value both sides last agreed on,
-/// which says who changed since: one side wins alone, both changed means the cloud wins.
+/// which says who changed since: one side wins alone, both changed means the cloud wins, except for the
+/// collections `SyncMerge` can join.
 /// A key nobody has agreed on yet (the first pass on a device) never lets an empty value beat a filled one.
 @MainActor
 final class PreferenceMirror {
@@ -76,6 +77,17 @@ final class PreferenceMirror {
                 continue
             }
             let base = agreed[key]
+            if !isHeld, base != localPrint, base != cloudPrint, let local, let cloud,
+               let merged = SyncMerge.merged(key, local: local, cloud: cloud) {
+                let print = Self.fingerprint(merged)
+                if print != cloudPrint, !push(merged, forKey: key) { continue }
+                if print != localPrint {
+                    defaults.set(SyncCatalog.incoming(key, cloud: merged, local: localRaw), forKey: key)
+                    applied.insert(key)
+                }
+                agreed[key] = print
+                continue
+            }
             var pull: Bool
             switch (localPrint, cloudPrint) {
             case (nil, _): pull = base == nil || base != cloudPrint

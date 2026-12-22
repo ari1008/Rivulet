@@ -22,7 +22,7 @@ nonisolated enum HouseholdDefaults {
 
     /// Always per Apple TV user: iCloud sync follows that user's Apple account.
     static let thisUserKeys: Set<String> = [
-        SyncCatalog.enabledKey, SyncCatalog.stateKey, SyncCatalog.accountStateKey,
+        SyncCatalog.enabledKey, SyncCatalog.accountsKey, SyncCatalog.stateKey, SyncCatalog.accountStateKey,
         SyncCatalog.accountPrintKey, SyncCatalog.heldKey, joinedKey
     ]
     private static let systemPrefixes = ["Apple", "NS", "com.apple.", "SK"]
