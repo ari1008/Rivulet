@@ -8,7 +8,8 @@
 //  The signed-in Emby server: sign in, sign out, and the stored account the
 //  provider registry rebuilds from at launch. One server at a time, as for
 //  Jellyfin. The token lives in the Keychain under CredentialScope.server;
-//  everything else in UserDefaults. No Quick Connect, no Emby Connect.
+//  everything else in UserDefaults. No Quick Connect.
+//  Emby Connect is in EmbyConnect.swift.
 //
 
 import Foundation
@@ -112,7 +113,8 @@ enum EmbySession {
         return account
     }
 
-    private static func persist(_ account: Account, token: String) async throws {
+    /// Not private: Emby Connect (`EmbyConnect.swift`) stores its account the same way.
+    static func persist(_ account: Account, token: String) async throws {
         try await CredentialRegistry.shared.setToken(token, for: .server(providerID: account.providerID))
         UserDefaults.standard.set(try JSONEncoder().encode(account), forKey: accountKey)
         UserDefaults.standard.removeObject(forKey: vaultUserKey)
@@ -143,7 +145,7 @@ enum EmbySession {
     /// The address answers as an Emby server new enough for Rivulet. Runs before any
     /// credential is sent: a Jellyfin-style AuthenticateByName succeeds against Emby,
     /// so a wrong-server sign-in would hand the password to the wrong backend.
-    private static func checkedServer(_ anonymous: EmbyClient) async throws -> EmbyPublicSystemInfo {
+    static func checkedServer(_ anonymous: EmbyClient) async throws -> EmbyPublicSystemInfo {
         let info: EmbyPublicSystemInfo
         do {
             info = try await anonymous.get("System/Info/Public")

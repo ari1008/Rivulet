@@ -156,6 +156,7 @@ app supports**: Plex, Jellyfin and Emby on both apps (IPTV where it applies). A 
 message, and a standing exception is listed below. A gap nobody wrote down is a bug.
 
 Standing exceptions:
+- Emby Connect sign-in is on iOS and iPadOS only for now; tvOS and the Mac app sign in by address.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
 - The pause screen is tvOS only: iOS and the Mac app keep their controls up while paused, as the system player does.
@@ -986,13 +987,14 @@ which never names a backend.
 - **Emby is a separate `Emby*` stack beside Jellyfin**, copied and diverged, never
   parameterized: the two share no client, mapper or session. Floor 4.8.11
   (`EmbySession.minimumVersion`), measured on 4.10.2. Sign-in is username and
-  password only (no Quick Connect), after an unauthenticated `System/Info/Public`
+  password (no Quick Connect) or Emby Connect (`EmbyConnect.swift`, iOS only so far), after an unauthenticated `System/Info/Public`
   probe that must not be Jellyfin. Rules that look wrong until you know them:
   - **Paths are bare and never `/emby`.** Append `Users/{id}/Views` to the typed
     base; never add or strip an `/emby` the user typed. Server-relative URLs it
     returns (`DirectStreamUrl`, `TranscodingUrl`) are joined by concatenation.
   - **The `MediaBrowser` Authorization header only**, with `Token=` on API calls.
-    Never `X-Emby-Token`, `Bearer`, or `X-Emby-Authorization`.
+    Never `X-Emby-Token`, `Bearer`, or `X-Emby-Authorization`. The one exception is
+    `Connect/Exchange`, which takes the Emby Connect access key in `X-Emby-Token`.
   - **Direct-play streams carry `api_key=` in the URL (not `ApiKey`), and images
     carry no token at all**: a bad key turns an image 200 into a 401.
   - **Continue Watching is `Items/Resume?MediaTypes=Video` alone.** No NextUp

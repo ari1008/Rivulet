@@ -29,6 +29,8 @@ struct OtherServerKind {
     let signIn: (URL, String, String) async throws -> Void
     /// Sign-in by a code approved on another device; nil where the server has none. Hands the code to the closure.
     let quickConnect: ((URL, (String) -> Void) async throws -> Void)?
+    /// Sign-in by an online account that lists its servers (Emby Connect); nil where there is none.
+    let onlineAccount: OnlineAccount?
     /// Nil scope is a sign-out nobody was asked about: this device only.
     let signOut: (SignOutScope?) async -> Void
     /// What a failed sign-in tells the user.
@@ -43,6 +45,20 @@ struct OtherServerKind {
     /// Makes a kept user the active one, after trying that user's token.
     let switchUser: (String) async -> ServerUserSwitchResult
     let removeUser: (String) async -> Void
+
+    struct OnlineAccount {
+        let name: String
+        /// Email or username, password: the servers linked to the account.
+        let servers: (String, String) async throws -> [LinkedServer]
+        let failureMessage: (Error) -> String
+    }
+
+    struct LinkedServer: Identifiable {
+        let id: String
+        let name: String
+        /// Signs in to it. Registers the provider on success.
+        let signIn: () async throws -> Void
+    }
 
     struct ServerUser: Identifiable, Equatable {
         let id: String
@@ -66,6 +82,7 @@ struct OtherServerKind {
         userName: { JellyfinSession.account?.userName },
         signIn: { _ = try await JellyfinSession.signIn(serverURL: $0, username: $1, password: $2) },
         quickConnect: { url, showCode in _ = try await JellyfinSession.signInWithQuickConnect(serverURL: url, showCode: showCode) },
+        onlineAccount: nil,
         signOut: { await JellyfinSession.signOut(scope: $0) },
         failureMessage: JellyfinSession.failureMessage,
         quickConnectFailureMessage: JellyfinSession.quickConnectFailureMessage,
@@ -86,6 +103,15 @@ struct OtherServerKind {
         userName: { EmbySession.account?.userName },
         signIn: { _ = try await EmbySession.signIn(serverURL: $0, username: $1, password: $2) },
         quickConnect: nil,
+        onlineAccount: OnlineAccount(
+            name: "Emby Connect",
+            servers: { user, password in
+                try await EmbyConnect.servers(nameOrEmail: user, password: password).map { server in
+                    LinkedServer(id: server.systemID, name: server.name) { _ = try await EmbySession.signIn(connect: server) }
+                }
+            },
+            failureMessage: EmbyConnect.failureMessage
+        ),
         signOut: { await EmbySession.signOut(scope: $0) },
         failureMessage: EmbySession.failureMessage,
         quickConnectFailureMessage: EmbySession.failureMessage,

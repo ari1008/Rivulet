@@ -117,6 +117,15 @@ struct IOSServerSignInView: View {
     }
 
     @ViewBuilder private var signInSections: some View {
+        if let onlineAccount = server.onlineAccount {
+            Section {
+                NavigationLink("Sign in with \(onlineAccount.name)") {
+                    IOSOnlineAccountSignInView(account: onlineAccount) { revision += 1 }
+                }
+            } footer: {
+                Text("Use your \(onlineAccount.name) email and password. Your servers are found for you.")
+            }
+        }
         Section {
             IOSFormField("Address", text: $address, prompt: "Required", kind: .url)
         } header: {
@@ -198,6 +207,95 @@ struct IOSServerSignInView: View {
                 // One alert at a time: the code alert goes before the failure shows.
                 quickConnectCode = nil
                 failure = server.quickConnectFailureMessage(error)
+            }
+        }
+    }
+}
+
+/// Account > Emby > Sign in with Emby Connect: email and password, then a server when the account has several.
+private struct IOSOnlineAccountSignInView: View {
+    let account: OtherServerKind.OnlineAccount
+    let onSignedIn: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var username = ""
+    @State private var password = ""
+    @State private var servers: [OtherServerKind.LinkedServer] = []
+    @State private var task: Task<Void, Never>?
+    @State private var failure: String?
+
+    var body: some View {
+        Form {
+            if servers.isEmpty {
+                Section {
+                    IOSFormField("Email or Username", text: $username, prompt: "Required", kind: .username)
+                    IOSFormField("Password", text: $password, prompt: "Required", kind: .password)
+                }
+                Section {
+                    Button(action: findServers) {
+                        progressLabel("Sign In").frame(maxWidth: .infinity)
+                    }
+                    .disabled(username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
+                }
+            } else {
+                Section {
+                    ForEach(servers) { server in
+                        Button { run { try await connect(server) } } label: { Text(verbatim: server.name) }
+                    }
+                } header: {
+                    Text("Choose a Server")
+                } footer: {
+                    if task != nil { progressLabel("Sign In") }
+                }
+            }
+        }
+        .navigationTitle(Text(verbatim: account.name))
+        .disabled(task != nil)
+        .alert("Couldn't Sign In", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: failure ?? "")
+        }
+        .onDisappear { task?.cancel() }
+    }
+
+    @ViewBuilder private func progressLabel(_ idle: LocalizedStringKey) -> some View {
+        if task != nil {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Signing In…")
+            }
+        } else {
+            Text(idle)
+        }
+    }
+
+    private func findServers() {
+        run {
+            let found = try await account.servers(username.trimmingCharacters(in: .whitespacesAndNewlines), password)
+            if found.count == 1 {
+                try await connect(found[0])
+            } else {
+                password = ""
+                servers = found
+            }
+        }
+    }
+
+    private func connect(_ server: OtherServerKind.LinkedServer) async throws {
+        try await server.signIn()
+        password = ""
+        onSignedIn()
+        dismiss()
+    }
+
+    private func run(_ work: @escaping () async throws -> Void) {
+        task = Task {
+            defer { task = nil }
+            do {
+                try await work()
+            } catch where isCancellationError(error) {
+            } catch {
+                failure = account.failureMessage(error)
             }
         }
     }
