@@ -50,7 +50,7 @@ def project(text):
 
 
 def shared_ids(text):
-    return text.replace(CONTAINER, f"iCloud.{args.bundle_id}.sync").replace(GROUP, f"group.{args.bundle_id}")
+    return text.replace(CONTAINER, f"iCloud.{args.bundle_id}").replace(GROUP, f"group.{args.bundle_id}")
 
 
 def without_carplay(text):
