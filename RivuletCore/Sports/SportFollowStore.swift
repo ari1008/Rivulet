@@ -22,7 +22,8 @@ final class SportFollowStore: ObservableObject {
 
     @Published private var saved: Saved {
         didSet {
-            guard let data = SyncMerge.encode(saved) else { return }
+            // Reading someone's settings must not send them to iCloud as a change.
+            guard let data = SyncMerge.encode(saved), data != SyncMerge.encode(Self.load(defaults)) else { return }
             defaults.set(data, forKey: ViewerKeys.current(Self.storageKey, in: defaults))
         }
     }

@@ -34,6 +34,7 @@ final class ViewerStoreTests: XCTestCase {
         store.use(guest.id)
         follows.reload()
         XCTAssertTrue(follows.teams.isEmpty)
+        XCTAssertNil(defaults.data(forKey: ViewerKeys.key(SportFollowStore.storageKey, viewer: guest.id)), "Looking is not a change")
         follows.toggle(team("heat"))
 
         store.use(Viewer.firstID)
