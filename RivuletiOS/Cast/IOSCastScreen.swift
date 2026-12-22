@@ -18,7 +18,7 @@ struct IOSCastScreen: View {
             }
             .sheet(isPresented: $showsChannels) {
                 if let channel = (cast.source as? IOSCastLiveSource)?.channel {
-                    IOSLiveChannelPicker(current: channel) { cast.play(IOSCastLiveSource(channel: $0)) }
+                    IOSLiveChannelPicker(playing: [channel.id]) { cast.play(IOSCastLiveSource(channel: $0)) }
                         .coversPlayer($sheetCount)
                 }
             }
