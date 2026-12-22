@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Bain Gurley
 
-/// A streaming service whose own titles make a collection. Servers do not say where a title
-/// streams, only who made it, so this is the service's productions, not its current catalogue.
-nonisolated enum StreamingPlatform: String, CaseIterable, Sendable {
+/// A streaming service whose titles make a collection: those it streams (`StreamingGuide`), or, for
+/// a title the guide does not know, those it made. Servers only name the studio.
+nonisolated enum StreamingPlatform: String, CaseIterable, Codable, Sendable {
     case netflix, disney, primeVideo, appleTV, hboMax, hulu, paramountPlus, peacock, canalPlus, crunchyroll
 
     /// Brand names, the same in every language.
@@ -38,14 +38,36 @@ nonisolated enum StreamingPlatform: String, CaseIterable, Sendable {
         }
     }
 
+    /// JustWatch's names, lowercased, which add the plan or the reseller ("Netflix Standard with Ads",
+    /// "HBO Max Amazon Channel").
+    private var providers: [String] {
+        switch self {
+        case .netflix: ["netflix"]
+        case .disney: ["disney plus", "disney+"]
+        case .primeVideo: ["amazon prime video"]
+        case .appleTV: ["apple tv", "apple tv+"]
+        case .hboMax: ["hbo max", "max"]
+        case .hulu: ["hulu"]
+        case .paramountPlus: ["paramount plus", "paramount+"]
+        case .peacock: ["peacock"]
+        case .canalPlus: ["canal+"]
+        case .crunchyroll: ["crunchyroll"]
+        }
+    }
+
+    func isProvider(_ name: String) -> Bool { Self.name(name, startsWithOneOf: providers) }
+
     /// Canal+ funds most French films, so only its shows are its own.
     private var countsMovies: Bool { self != .canalPlus }
 
     func made(_ entry: CatalogEntry) -> Bool {
         guard countsMovies || entry.item.kind == .show else { return false }
-        return entry.studios.contains { studio in
-            let name = studio.lowercased()
-            return studios.contains { name == $0 || name.hasPrefix($0 + " ") }
-        }
+        return entry.studios.contains { Self.name($0, startsWithOneOf: studios) }
+    }
+
+    /// Whole words only.
+    private static func name(_ name: String, startsWithOneOf starts: [String]) -> Bool {
+        let name = name.lowercased()
+        return starts.contains { name == $0 || name.hasPrefix($0 + " ") }
     }
 }

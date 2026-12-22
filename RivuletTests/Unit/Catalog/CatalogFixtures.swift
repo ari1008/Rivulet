@@ -7,7 +7,7 @@ import Foundation
 enum CatalogFixtures {
     static func entry(_ title: String, kind: MediaKind = .movie, year: Int? = nil, genres: [String]? = nil, played: Bool = false,
                       providerID: String = "emby:srv", libraryID: String? = nil, credits: [CatalogCredit] = [],
-                      studios: [String] = []) -> CatalogEntry {
+                      studios: [String] = [], tmdb: String? = nil) -> CatalogEntry {
         CatalogEntry(
             item: MediaItem(
                 ref: MediaItemRef(providerID: providerID, itemID: title), kind: kind, title: title, sortTitle: nil, overview: nil,
@@ -15,7 +15,8 @@ enum CatalogFixtures {
                 childProgress: nil,
                 userState: MediaUserState(isPlayed: played, viewOffset: 0, isFavorite: false, lastViewedAt: nil),
                 artwork: MediaArtwork(poster: nil, backdrop: nil, thumbnail: nil, logo: nil),
-                parentArtwork: nil, grandparentArtwork: nil, genres: genres, libraryID: libraryID),
+                parentArtwork: nil, grandparentArtwork: nil, genres: genres,
+                externalIDs: tmdb.map { ["tmdb": $0] }, libraryID: libraryID),
             credits: credits, studios: studios)
     }
 

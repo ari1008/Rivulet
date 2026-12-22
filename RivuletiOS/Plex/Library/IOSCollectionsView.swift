@@ -20,7 +20,16 @@ struct IOSCollectionsView: View {
             if let collections, !collections.isEmpty || !sagas.isEmpty {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 30) {
-                        shelf(String(localized: "Streaming Services"), collections.platforms)
+                        if !collections.platforms.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                shelf(String(localized: "Streaming Services"), collections.platforms)
+                                // TMDB asks for JustWatch to be named wherever its data shows.
+                                if browse.catalog.guide != nil {
+                                    Text("Availability by JustWatch").font(.caption).foregroundStyle(.secondary)
+                                        .padding(.horizontal, IOSShelfGeometry.leading)
+                                }
+                            }
+                        }
                         people(String(localized: "Directors"), collections.directors)
                         people(String(localized: "Writers"), collections.writers)
                         people(String(localized: "Actors"), collections.actors)
@@ -45,7 +54,10 @@ struct IOSCollectionsView: View {
         }
         .onReceive(browse.catalog.$revision) { revision = $0 }
         .onReceive(browse.catalog.$isSyncing) { isSyncing = $0 }
-        .task(id: Inputs(revision: revision, hidden: browse.hiddenSidebarLibraries)) { collections = await browse.smartCollections() }
+        .task(id: Inputs(revision: revision, hidden: browse.hiddenSidebarLibraries)) {
+            collections = await browse.smartCollections()
+            browse.catalog.updateStreaming()
+        }
         .task(id: browse.shownLibraries) { sagas = await browse.serverCollections() }
     }
 

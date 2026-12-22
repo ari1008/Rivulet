@@ -98,11 +98,12 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
     /// One page of a section's raw items; `sort` is a Plex sort key. iOS's library grid reads these too.
     /// `followCollections` applies the library's Collections setting, which only a title sort honors.
     func libraryMetadataPage(
-        sectionID: String, kind: MediaLibrary.LibraryKind, sort: String?, filter: LibraryFilter, start: Int, size: Int, followCollections: Bool
+        sectionID: String, kind: MediaLibrary.LibraryKind, sort: String?, filter: LibraryFilter, start: Int, size: Int, followCollections: Bool,
+        includeGuids: Bool = false
     ) async throws -> (items: [PlexMetadata], totalSize: Int?) {
         try await networkManager.getLibraryItemsWithTotal(
             serverURL: serverURL, authToken: authToken, sectionId: sectionID, start: start, size: size, sort: sort,
-            followCollectionMode: followCollections, filters: Self.filterQuery(filter, showLibrary: kind == .shows)
+            includeGuids: includeGuids, followCollectionMode: followCollections, filters: Self.filterQuery(filter, showLibrary: kind == .shows)
         )
     }
 
@@ -122,7 +123,7 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
         try await plexCall {
             let result = try await libraryMetadataPage(
                 sectionID: library.id, kind: library.kind, sort: plexSortString(for: .titleAsc), filter: .none,
-                start: page.offset, size: page.limit, followCollections: false
+                start: page.offset, size: page.limit, followCollections: false, includeGuids: true
             )
             let total = result.totalSize ?? result.items.count
             let next = page.offset + page.limit

@@ -23,6 +23,8 @@ final class LibraryCatalog: ObservableObject {
     @Published private(set) var isSyncing = false
 
     private let files: CatalogFiles
+    /// Nil when the app cannot ask where titles stream.
+    let guide: StreamingGuide?
     private var catalogs: [String: Loaded] = [:]
     private var syncing: Task<Void, Never>?
     /// What `syncing` was started for.
@@ -34,8 +36,9 @@ final class LibraryCatalog: ObservableObject {
     private static let checkInterval: TimeInterval = 15 * 60
     private nonisolated static let pageSize = 300
 
-    init(files: CatalogFiles = CatalogFiles()) {
+    init(files: CatalogFiles = CatalogFiles(), guide: StreamingGuide? = nil) {
         self.files = files
+        self.guide = guide
     }
 
     // MARK: - Search
@@ -56,11 +59,19 @@ final class LibraryCatalog: ObservableObject {
     /// The collections the titles make, less those of `hiddenLibraries` (`SidebarLibraryVisibility` keys).
     func smartCollections(providerOrder: [String], hiddenLibraries: Set<String>) async -> SmartCollections {
         let entries = providerOrder.compactMap { catalogs[$0]?.entries }
+        let streaming = await guide?.platforms() ?? [:]
         return await Self.offMain {
             SmartCollections(entries.joined().filter { entry in
                 guard let libraryID = entry.item.libraryID else { return true }
                 return !hiddenLibraries.contains(SidebarLibraryVisibility.key(providerID: entry.item.ref.providerID, libraryID: libraryID))
-            })
+            }, streaming: streaming)
+        }
+    }
+
+    /// Brings up to date where the titles stream. Only the Collections page needs it, so it asks.
+    func updateStreaming() {
+        guide?.update(catalogs.values.flatMap { $0.entries.compactMap { StreamingGuide.Title($0.item) } }) { [weak self] in
+            self?.revision += 1
         }
     }
 

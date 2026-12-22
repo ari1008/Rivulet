@@ -61,12 +61,16 @@ nonisolated struct SmartCollections: Sendable {
         (platforms + genres + decades).first { $0.kind == kind }
     }
 
-    init(_ entries: [CatalogEntry]) {
+    /// `streaming` is the guide's answer, by `StreamingGuide.Title.key`.
+    init(_ entries: [CatalogEntry], streaming: [String: Set<StreamingPlatform>] = [:]) {
         // A title on two servers is listed once, from the first.
         let listed = Set(HomeHero.deduplicated(entries.map(\.item)).map(\.ref))
         let newestFirst = entries.filter { listed.contains($0.item.ref) }.sorted { ($1.item.year ?? 0, $0.item.title) < ($0.item.year ?? 0, $1.item.title) }
         platforms = StreamingPlatform.allCases.compactMap { platform in
-            let items = newestFirst.filter(platform.made).map(\.item)
+            let items = newestFirst.filter { entry in
+                guard let title = StreamingGuide.Title(entry.item), let known = streaming[title.key] else { return platform.made(entry) }
+                return known.contains(platform)
+            }.map(\.item)
             return items.isEmpty ? nil : SmartCollection(kind: .platform(platform), items: items)
         }
         genres = Self.grouped(newestFirst) { $0.genres ?? [] }
