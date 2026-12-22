@@ -24,6 +24,9 @@ final class ScoreGuard: ObservableObject {
         revealed = defaults.dictionary(forKey: Self.revealedKey) as? [String: Date] ?? [:]
     }
 
+    /// The events whose result may show.
+    var revealedIds: Set<String> { Set(revealed.keys) }
+
     /// Whether `event` has a result the viewer has not seen.
     func hides(_ event: SportEvent) -> Bool {
         isOn && (event.state == .live || event.state == .finished) && revealed[event.id] == nil
@@ -41,14 +44,5 @@ final class ScoreGuard: ObservableObject {
     func hideAgain(_ eventId: String) {
         revealed[eventId] = nil
         defaults.set(revealed, forKey: Self.revealedKey)
-    }
-}
-
-extension SportEvent {
-    /// Who plays, when and where, and nothing of how it went. The clock goes too: extra time tells of a draw.
-    nonisolated var withoutResult: SportEvent {
-        let sides = isRace ? [] : sides.map { Side(team: $0.team) }
-        return SportEvent(id: id, competitionId: competitionId, title: title, stage: stage, start: start, hasTime: hasTime,
-                          state: state, clock: nil, sides: sides, isRace: isRace)
     }
 }

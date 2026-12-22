@@ -67,6 +67,14 @@ nonisolated struct Competition: Hashable, Identifiable, Sendable {
     /// Accent-free words a guide names the competition with. A race is found by these alone.
     let guideWords: [String]
 
+    /// Whether the source tells the score while a match is on.
+    var hasLiveScores: Bool {
+        switch source {
+        case .espn, .euroLeague: true
+        case .sportsDB, .guideOnly: false
+        }
+    }
+
     static let all: [Competition] = [
         Competition(id: "ligue-1", name: "Ligue 1", sport: .football, source: .espn("soccer/fra.1"), guideWords: ["ligue 1"]),
         Competition(id: "premier-league", name: "Premier League", sport: .football, source: .espn("soccer/eng.1"), guideWords: ["premier league"]),
