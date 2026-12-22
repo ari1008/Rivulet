@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (C) 2025-2026 Bain Gurley
+
+import Foundation
+
+/// Picture quality a playlist writes in a channel's name.
+nonisolated enum ChannelQuality: Int, Comparable, CaseIterable, Sendable {
+    case sd, hd, fullHD, ultraHD
+
+    var label: String {
+        switch self {
+        case .sd: "SD"
+        case .hd: "HD"
+        case .fullHD: "FHD"
+        case .ultraHD: "4K"
+        }
+    }
+
+    static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
+/// A playlist channel name taken apart: "FR: TF1 FHD" is the station `tf1`, from France, in Full HD.
+/// Panels repeat one station under many names, in several folders; `station` is what they share.
+nonisolated struct ChannelName: Hashable, Sendable {
+    /// Lowercased letters and digits, without country, quality or accents. "+" is kept as "plus",
+    /// so "TF1 +1" is not TF1 and "Ligue 1+" is not "Ligue 1".
+    let station: String
+    /// ISO country code, lowercased, when the name carries one.
+    let country: String?
+    let quality: ChannelQuality?
+
+    init(_ raw: String) {
+        // Compatibility mapping turns the superscript "ᴴᴰ" panels like into "HD".
+        let text = raw.precomposedStringWithCompatibilityMapping
+        let (prefix, rest) = Self.splitCountryPrefix(text)
+        var country = prefix
+        var quality: ChannelQuality?
+        var station: [String] = []
+        for (index, word) in Self.words(in: String(rest)).enumerated() {
+            // The first word always belongs to the station, so "HD1" or a channel named "4K" keeps a name.
+            if index > 0, let found = Self.qualities[word] {
+                quality = max(quality ?? found, found)
+            } else if index > 0, Self.encodings.contains(word) {
+                continue
+            } else {
+                station.append(Self.spellings[word] ?? word)
+            }
+        }
+        if country == nil, station.count > 1, let code = station.last.flatMap({ Self.suffixCountries[$0] }) {
+            country = code
+            station.removeLast()
+        }
+        let joined = station.joined()
+        self.station = Self.aliases[joined] ?? joined
+        self.country = country
+        self.quality = quality
+    }
+
+    // MARK: Words
+
+    /// Lowercased, accent-free words; "+" is the word "plus".
+    private static func words(in text: String) -> [String] {
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .replacingOccurrences(of: "+", with: " plus ")
+            .replacingOccurrences(of: "&", with: " et ")
+            .replacingOccurrences(of: "h.26", with: "h26")
+            .replacingOccurrences(of: " fps", with: "fps")
+            .replacingOccurrences(of: "full hd", with: "fhd")
+            .replacingOccurrences(of: "ultra hd", with: "uhd")
+        return folded.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    /// "FR: TF1", "|FR| TF1", "[FR] TF1", "FR - TF1". A code counts only when a mark follows it.
+    private static func splitCountryPrefix(_ text: String) -> (country: String?, rest: Substring) {
+        let body = text.drop { !$0.isLetter && !$0.isNumber }
+        let code = body.prefix { $0.isLetter }
+        let after = body[code.endIndex...].drop { $0 == " " }
+        guard let mark = after.first, ":|]-)▎┃".contains(mark),
+              let country = prefixCountries[code.lowercased()] else { return (nil, text[...]) }
+        return (country, after.dropFirst())
+    }
+
+    // MARK: Tables
+
+    private static let qualities: [String: ChannelQuality] = [
+        "sd": .sd, "480p": .sd, "576p": .sd,
+        "hd": .hd, "720p": .hd,
+        "fhd": .fullHD, "1080p": .fullHD, "1080i": .fullHD, "1080": .fullHD,
+        "uhd": .ultraHD, "4k": .ultraHD, "2160p": .ultraHD,
+    ]
+
+    private static let encodings: Set<String> = [
+        "hevc", "h264", "h265", "x265", "raw", "hdr", "hdr10", "50fps", "60fps", "50hz", "60hz", "backup", "multi",
+    ]
+
+    /// Words two feeds spell differently for the same station.
+    private static let spellings = ["sports": "sport"]
+
+    /// Stations French guides and playlists call by different names.
+    private static let aliases = [
+        "lequipe": "lachainelequipe", "lequipetv": "lachainelequipe", "lequipe21": "lachainelequipe",
+        "histoiretv": "histoire", "automoto": "automotolachaine",
+    ]
+
+    private static let prefixCountries: [String: String] = [
+        "fr": "fr", "fra": "fr", "france": "fr", "be": "be", "bel": "be", "ch": "ch", "ca": "ca", "qc": "ca",
+        "uk": "gb", "gb": "gb", "us": "us", "usa": "us", "ie": "ie", "au": "au",
+        "de": "de", "ger": "de", "at": "at", "es": "es", "esp": "es", "it": "it", "ita": "it",
+        "pt": "pt", "por": "pt", "br": "br", "nl": "nl", "pl": "pl", "tr": "tr", "ro": "ro",
+        "gr": "gr", "se": "se", "no": "no", "dk": "dk", "fi": "fi",
+    ]
+
+    private static let suffixCountries: [String: String] = [
+        "fr": "fr", "france": "fr", "uk": "gb", "usa": "us", "us": "us", "de": "de", "es": "es", "it": "it",
+        "be": "be", "ch": "ch", "pt": "pt", "nl": "nl",
+    ]
+
+    /// The country an XMLTV id ends with: "TF1.fr" is French, "ESPN.us" American.
+    static func country(ofGuideId id: String) -> String? {
+        guard let dot = id.lastIndex(of: ".") else { return nil }
+        return prefixCountries[id[id.index(after: dot)...].lowercased()]
+    }
+}

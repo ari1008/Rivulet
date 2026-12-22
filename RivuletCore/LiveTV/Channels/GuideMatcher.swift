@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (C) 2025-2026 Bain Gurley
+
+import Foundation
+
+/// Finds a playlist channel's listings in an XMLTV guide.
+///
+/// Each channel brings its names (tvg-id, tvg-name, name). They are tried, best first, as an
+/// exact id, an id ignoring case, a display name ignoring accents and punctuation, and last as a
+/// station: "FR: TF1 FHD" finds the guide's "TF1". A station from another country never matches.
+nonisolated struct GuideMatcher: Sendable {
+    private let ids: Set<String>
+    private let idsIgnoringCase: [String: String]
+    private let idsByName: [String: String]
+    private let idsByStation: [String: [String]]
+
+    init(channels: [String: XMLTVParser.ParsedXMLTVChannel], programmeIds: Set<String> = []) {
+        let ids = Set(channels.keys).union(programmeIds)
+        self.ids = ids
+        idsIgnoringCase = Dictionary(ids.map { ($0.lowercased(), $0) }, uniquingKeysWith: min)
+
+        // The first display name wins a clash with a later one, then the lower id.
+        let named = channels.values.flatMap { channel in
+            channel.allNames.enumerated().map { (name: $0.element, rank: $0.offset, id: channel.id) }
+        }
+        func best(_ entries: [(name: String, rank: Int, id: String)]) -> [String] {
+            var seen = Set<String>()
+            return entries.sorted { ($0.rank, $0.id) < ($1.rank, $1.id) }.map(\.id).filter { seen.insert($0).inserted }
+        }
+        idsByName = Dictionary(grouping: named) { Self.normalize($0.name) }
+            .filter { !$0.key.isEmpty }
+            .compactMapValues { best($0).first }
+
+        // Ids carry a station too ("LEquipe21.fr"), read after every display name.
+        let stems = ids.map { id in (name: Self.stem(of: id), rank: Int.max, id: id) }
+        idsByStation = Dictionary(grouping: named + stems) { ChannelName($0.name).station }
+            .filter { !$0.key.isEmpty }
+            .mapValues(best)
+    }
+
+    /// Every guide id that could be this channel's, best first, without repeats.
+    func guideIds(for names: [String]) -> [String] {
+        let names = names.filter { !$0.isEmpty }
+        let matches = names.filter(ids.contains)
+            + names.compactMap { idsIgnoringCase[$0.lowercased()] }
+            + names.compactMap { idsByName[Self.normalize($0)] }
+            + stationMatches(names)
+        var seen = Set<String>()
+        return matches.filter { seen.insert($0).inserted }
+    }
+
+    private func stationMatches(_ names: [String]) -> [String] {
+        let parsed = names.map(ChannelName.init)
+        let country = parsed.lazy.compactMap(\.country).first ?? names.lazy.compactMap(ChannelName.country(ofGuideId:)).first
+        return parsed.flatMap { name -> [String] in
+            let found = idsByStation[name.station] ?? []
+            guard let country else {
+                // Without a country, one station name in several countries' guides is a guess.
+                return Set(found.map(ChannelName.country(ofGuideId:))).count > 1 ? [] : found
+            }
+            let sameCountry = found.filter { ChannelName.country(ofGuideId: $0) == country }
+            return sameCountry + found.filter { ChannelName.country(ofGuideId: $0) == nil }
+        }
+    }
+
+    /// "TF1.fr" → "TF1".
+    private static func stem(of id: String) -> String {
+        guard ChannelName.country(ofGuideId: id) != nil, let dot = id.lastIndex(of: ".") else { return id }
+        return String(id[..<dot])
+    }
+
+    static func normalize(_ value: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        scalars.append(contentsOf: value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .unicodeScalars.filter(CharacterSet.alphanumerics.contains))
+        return String(scalars)
+    }
+}
+
+extension XMLTVParser.ParsedXMLTVChannel {
+    nonisolated var allNames: [String] { displayNames.isEmpty ? [displayName] : displayNames }
+}
+
+extension XMLTVParser.ParseResult {
+    /// The XMLTV channel each playlist channel's guide comes from, keyed by unified channel id.
+    /// Guides declare channels they have no listings for, so the best match that has some wins.
+    nonisolated func guideIds(for candidates: [String: [String]]) -> [String: String] {
+        let matcher = GuideMatcher(channels: channels, programmeIds: Set(programs.keys))
+        return candidates.compactMapValues { names in
+            let ids = matcher.guideIds(for: names)
+            return ids.first { programs[$0]?.isEmpty == false } ?? ids.first
+        }
+    }
+}

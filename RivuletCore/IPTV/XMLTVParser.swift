@@ -63,7 +63,8 @@ actor XMLTVParser {
 
         /// Built once the `<channel>` list is read; XMLTV puts every channel before any programme.
         func keeps(channels: [String: ParsedXMLTVChannel]) -> @Sendable (String) -> Bool {
-            let matched = Set(ParseResult(channels: channels, programs: [:]).guideIds(for: candidates).values)
+            let matcher = GuideMatcher(channels: channels)
+            let matched = Set(candidates.values.lazy.flatMap(matcher.guideIds(for:)))
             let names = Set(candidates.values.joined().map { $0.lowercased() })
             return { matched.contains($0) || names.contains($0.lowercased()) }
         }

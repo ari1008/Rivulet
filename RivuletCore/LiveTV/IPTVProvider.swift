@@ -503,35 +503,3 @@ actor IPTVProvider: LiveTVProvider {
         return true
     }
 }
-
-extension XMLTVParser.ParseResult {
-    /// The XMLTV channel id each playlist channel's guide comes from, keyed by unified
-    /// channel id. Each channel's candidates (tvg-id, tvg-name, name) are tried as an
-    /// exact id, then an id ignoring case, then a display name ignoring case,
-    /// accents and punctuation.
-    nonisolated func guideIds(for candidates: [String: [String]]) -> [String: String] {
-        let ids = Set(channels.keys).union(programs.keys)
-        let idsIgnoringCase = Dictionary(ids.map { ($0.lowercased(), $0) }, uniquingKeysWith: min)
-        // The first display name wins a clash with a later one, then the lower id.
-        let named = channels.values.flatMap { channel in
-            (channel.displayNames.isEmpty ? [channel.displayName] : channel.displayNames).enumerated()
-                .map { (name: Self.normalize($0.element), rank: $0.offset, id: channel.id) }
-        }.filter { !$0.name.isEmpty }
-        let idsByName = Dictionary(grouping: named, by: \.name).mapValues { entries in
-            entries.min { ($0.rank, $0.id) < ($1.rank, $1.id) }!.id
-        }
-        return candidates.compactMapValues { names in
-            let names = names.filter { !$0.isEmpty }
-            return names.first(where: ids.contains)
-                ?? names.lazy.compactMap { idsIgnoringCase[$0.lowercased()] }.first
-                ?? names.lazy.compactMap { idsByName[Self.normalize($0)] }.first
-        }
-    }
-
-    nonisolated static func normalize(_ value: String) -> String {
-        var scalars = String.UnicodeScalarView()
-        scalars.append(contentsOf: value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            .unicodeScalars.filter(CharacterSet.alphanumerics.contains))
-        return String(scalars)
-    }
-}
