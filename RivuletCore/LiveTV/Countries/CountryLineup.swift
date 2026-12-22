@@ -36,8 +36,12 @@ nonisolated struct CountryLineup: Sendable {
 
     let countries: [Country]
 
-    /// `home` are the viewer's own countries, shown first. The others follow by name, the unknown last.
+    /// The countries most viewers look for besides their own.
+    private static let popular = ["gb", "us"]
+
+    /// `home` are the viewer's own countries, shown first, then the popular ones. The others follow by name, the unknown last.
     init(channels: [UnifiedChannel], home: [String] = Self.homeCountries(), locale: Locale = .current) {
+        let first = home + Self.popular
         var folders: [String: String?] = [:]
         var drafts: [String?: Draft] = [:]
         for channel in channels where Self.isStation(channel) {
@@ -50,7 +54,7 @@ nonisolated struct CountryLineup: Sendable {
         }
         let byName = drafts.values.map { draft in
             (country: Country(code: draft.country, stations: draft.stations),
-             rank: draft.country.map { home.firstIndex(of: $0) ?? home.count } ?? .max,
+             rank: draft.country.map { first.firstIndex(of: $0) ?? first.count } ?? .max,
              name: draft.country.map { Self.name(of: $0, in: locale) } ?? "")
         }
         countries = byName.sorted {

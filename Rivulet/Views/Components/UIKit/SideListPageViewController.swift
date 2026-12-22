@@ -51,6 +51,8 @@ class SideListPageViewController: UIViewController {
     private(set) var selectedId: String?
     /// The row focus rests on, until the page follows it.
     private var pendingSelection: DispatchWorkItem?
+    /// Where the grid goes back to; a grid filled anew starts at its first cell.
+    private var lastGridFocus: IndexPath?
     /// Read once by `preferredFocusEnvironments`.
     private var aimsAtGrid = false
 
@@ -124,7 +126,7 @@ class SideListPageViewController: UIViewController {
         setUpList()
 
         grid.backgroundColor = .clear
-        grid.remembersLastFocusedIndexPath = true
+        grid.delegate = self
         grid.contentInsetAdjustmentBehavior = .never
         grid.contentInset.bottom = 60
         grid.addGestureRecognizer(TileLongPress.makeRecognizer(target: self, action: #selector(gridHeld)))
@@ -205,6 +207,7 @@ class SideListPageViewController: UIViewController {
             cell.isOpen = list.indexPath(for: cell).flatMap(rows.itemIdentifier) == id
         }
         grid.setContentOffset(.zero, animated: false)
+        lastGridFocus = nil
         showItem(id)
     }
 
@@ -245,6 +248,7 @@ class SideListPageViewController: UIViewController {
         super.didUpdateFocus(in: context, with: coordinator)
         let isInList = context.nextFocusedView?.isDescendant(of: list) == true
         bridge.preferredFocusEnvironments = isInList ? [grid] : [list]
+        if let indexPath = TileLongPress.focusedCell(in: grid) { lastGridFocus = indexPath }
     }
 
     /// Shows the focused row's content and goes there.
@@ -260,9 +264,11 @@ class SideListPageViewController: UIViewController {
 
     /// Play/Pause on a cell does what Select does, as on a tvOS poster.
     @objc private func playPausePressed() {
-        guard let indexPath = TileLongPress.focusedCell(in: grid) else { return }
-        grid.delegate?.collectionView?(grid, didSelectItemAt: indexPath)
+        TileLongPress.focusedCell(in: grid).map(gridItemSelected)
     }
+
+    /// Select or Play/Pause on the cell at `indexPath`.
+    func gridItemSelected(at indexPath: IndexPath) {}
 
     /// A held Select on the cell at `indexPath`.
     func gridItemHeld(at indexPath: IndexPath, frame: CGRect?) {}
@@ -274,6 +280,19 @@ class SideListPageViewController: UIViewController {
 
     final func frameInWindow(of indexPath: IndexPath) -> CGRect? {
         grid.cellForItem(at: indexPath).map { $0.convert($0.bounds, to: nil) }
+    }
+}
+
+extension SideListPageViewController: UICollectionViewDelegate {
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: false)
+        gridItemSelected(at: indexPath)
+    }
+
+    func indexPathForPreferredFocusedView(in collectionView: UICollectionView) -> IndexPath? {
+        guard let last = lastGridFocus, last.section < collectionView.numberOfSections,
+              last.item < collectionView.numberOfItems(inSection: last.section) else { return nil }
+        return last
     }
 }
 

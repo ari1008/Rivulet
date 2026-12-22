@@ -47,7 +47,6 @@ final class LiveChannelsViewController: SideListPageViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        grid.delegate = self
         grid.register(StationCell.self, forCellWithReuseIdentifier: StationCell.reuseID)
         cells = UICollectionViewDiffableDataSource(collectionView: grid) { [weak self] grid, indexPath, id in
             let cell = grid.dequeueReusableCell(withReuseIdentifier: StationCell.reuseID, for: indexPath) as! StationCell
@@ -191,11 +190,8 @@ final class LiveChannelsViewController: SideListPageViewController {
     }
 
     private func play(_ channel: UnifiedChannel) { LivePlayerPresenter.play(channel, from: self) }
-}
 
-extension LiveChannelsViewController: UICollectionViewDelegate {
-    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        collectionView.deselectItem(at: indexPath, animated: false)
+    override func gridItemSelected(at indexPath: IndexPath) {
         if let station = station(at: indexPath) { play(station.channel) }
     }
 }
