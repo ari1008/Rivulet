@@ -51,6 +51,8 @@ actor IPTVProvider: LiveTVProvider {
     private(set) var cachedChannels: [UnifiedChannel] = []
     /// Each channel's tvg-id, tvg-name and name, for guide matching.
     private var guideCandidates: [String: [String]] = [:]
+    private var cachedGuide: StationGuide?
+    /// Tvheadend's guide, which comes by channel.
     private var cachedEPG: [String: [UnifiedProgram]] = [:]
     /// The channels the cached guide was parsed for; it only holds theirs.
     private var cachedEPGChannelIds: Set<String> = []
@@ -289,9 +291,9 @@ actor IPTVProvider: LiveTVProvider {
         // Return cached if still valid
         if let lastFetch = lastEPGFetch,
            Date().timeIntervalSince(lastFetch) < epgCacheDuration,
-           !cachedEPG.isEmpty,
+           let cachedGuide, !cachedGuide.isEmpty,
            channels.allSatisfy({ cachedEPGChannelIds.contains($0.id) }) {
-            return filterEPG(cachedEPG, channels: channels, startDate: startDate, endDate: endDate)
+            return cachedGuide.listings(for: channels.map(\.id), from: startDate, to: endDate)
         }
 
         let candidates = Dictionary(channels.map { channel in
@@ -324,36 +326,31 @@ actor IPTVProvider: LiveTVProvider {
             throw error
         }
 
-        var unifiedEPG: [String: [UnifiedProgram]] = [:]
         // XMLTV `<channel><icon>` logos, for channels whose playlist had no `tvg-logo`.
         var channelLogos: [String: URL] = [:]
         for (unifiedChannelId, xmltvChannelId) in parseResult.guideIds(for: candidates) {
-            if let programs = parseResult.programs[xmltvChannelId] {
-                unifiedEPG[unifiedChannelId] = programs.map { $0.toUnifiedProgram(unifiedChannelId: unifiedChannelId) }
-            }
             if let icon = parseResult.channels[xmltvChannelId]?.iconURL.flatMap({ URL(string: $0) }) {
                 channelLogos[unifiedChannelId] = icon
             }
         }
 
         // Update cache
-        cachedEPG = unifiedEPG
+        let guide = StationGuide(parseResult, candidates: candidates)
+        cachedGuide = guide
         cachedEPGChannelIds = Set(channels.map(\.id))
         cachedChannelLogos = channelLogos
         lastEPGFetch = Date()
 
-        return filterEPG(unifiedEPG, channels: channels, startDate: startDate, endDate: endDate)
+        return guide.listings(for: channels.map(\.id), from: startDate, to: endDate)
     }
 
     /// Channel logos discovered in the XMLTV data (keyed by unified channel id).
     func channelLogosFromEPG() async -> [String: URL] { cachedChannelLogos }
 
     func getCurrentProgram(for channel: UnifiedChannel) async -> UnifiedProgram? {
-        guard let programs = cachedEPG[channel.id] else {
-            return nil
-        }
-
         let now = Date()
+        let programs = cachedEPG[channel.id]
+            ?? cachedGuide?.listings(for: [channel.id], from: now, to: now.addingTimeInterval(1))[channel.id] ?? []
         return programs.first { program in
             program.startTime <= now && program.endTime > now
         }
@@ -452,6 +449,7 @@ actor IPTVProvider: LiveTVProvider {
     func clearCache() {
         cachedChannels = []
         cachedEPG = [:]
+        cachedGuide = nil
         lastChannelFetch = nil
         lastEPGFetch = nil
     }

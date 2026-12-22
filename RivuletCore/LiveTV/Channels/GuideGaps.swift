@@ -36,15 +36,3 @@ nonisolated enum GuideGaps {
         return filled
     }
 }
-
-extension UnifiedProgram {
-    /// This airing on another channel. The source's own id stays behind: it schedules recordings there.
-    nonisolated func moved(to channelId: String) -> UnifiedProgram {
-        UnifiedProgram(
-            id: "\(channelId):\(Int(startTime.timeIntervalSince1970))", channelId: channelId,
-            title: title, subtitle: subtitle, description: description, startTime: startTime, endTime: endTime,
-            category: category, iconURL: iconURL, posterURL: posterURL, landscapeURL: landscapeURL,
-            episodeNumber: episodeNumber, isNew: isNew, sourceGuid: nil, year: year,
-            contentRating: contentRating, isMovie: isMovie, isLive: isLive)
-    }
-}

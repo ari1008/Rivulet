@@ -58,6 +58,16 @@ final class LiveTVDiskCacheTests: XCTestCase {
         XCTAssertNil(nextWeek)
     }
 
+    func test_channelsShowingOneStationShareItOnceRestored() async {
+        let listing = [program("on", from: -1, to: 1), program("next", from: 1, to: 2)]
+        let guide = [channel.id: listing, "4k": listing.map { $0.moved(to: "4k") }]
+        await cache().save(guide: guide, through: now.addingTimeInterval(6 * 3600), for: [channel.id, "4k"], now: now)
+        let restored = await cache().guide(now: now)?.programs
+        XCTAssertEqual(restored?["4k"]?.map(\.title), ["on", "next"])
+        XCTAssertEqual(restored?["4k"]?.map(\.channelId), ["4k", "4k"])
+        XCTAssertEqual(restored?["4k"]?.map(\.detailsID), restored?[channel.id]?.map(\.detailsID))
+    }
+
     func test_nothingIsSavedWithoutAKey() async {
         let keyless = LiveTVDiskCache(directory: directory, key: { nil })
         await keyless.save([channel])
