@@ -336,7 +336,7 @@ enum SettingsDescriptorStore {
         ),
         "switchCopies": SettingDescriptor(
             icon: "arrow.triangle.swap",
-            description: "Plays the same channel from another folder or source when the one you are watching stops."
+            description: "Plays the same channel from another folder or source when the one you are watching stops or is too slow, in a lower quality if there is one."
         ),
         "defaultLayout": SettingDescriptor(
             icon: "tv",

@@ -104,7 +104,7 @@ nonisolated struct ChannelName: Hashable, Sendable {
         "lq": .sd, "sd": .sd, "480p": .sd, "576p": .sd,
         "hd": .hd, "720p": .hd,
         "fhd": .fullHD, "1080p": .fullHD, "1080i": .fullHD, "1080": .fullHD,
-        "uhd": .ultraHD, "4k": .ultraHD, "2160p": .ultraHD,
+        "uhd": .ultraHD, "4k": .ultraHD, "2160p": .ultraHD, "3840p": .ultraHD, "8k": .ultraHD,
     ]
 
     private static let encodings: Set<String> = [

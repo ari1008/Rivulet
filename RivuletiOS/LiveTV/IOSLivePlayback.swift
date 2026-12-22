@@ -40,6 +40,9 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
     private var noticeTask: Task<Void, Never>?
     /// While a load runs it reports its own failure, after asking whether the source is busy.
     private var isJoining = false
+    /// A provider can refuse a stream while it still counts the one just left, so a quick refusal is asked again once.
+    private var mayAskAgain = true
+    private static let quickRefusal: TimeInterval = 4
 
     /// Skips stack here and land as one seek once the taps settle: AVPlayer
     /// cancelling its segment loads for every superseded seek is what takes a
@@ -216,6 +219,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
 
     private func join() {
         loadTask?.cancel()
+        mayAskAgain = true
         loadTask = Task { await load() }
         watchForOutage()
     }
@@ -232,13 +236,14 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
     private func watchForOutage() {
         outageTask?.cancel()
         outageTask = Task { [weak self] in
-            var watch = StreamWatch()
+            guard var watch = self.map({ StreamWatch(copiesLeft: $0.failover.copiesLeft) }) else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !Task.isCancelled else { return }
-                switch watch.sample(self.streamHealth, at: ProcessInfo.processInfo.systemUptime) {
+                switch watch.sample(self.streamHealth, position: self.player.currentTime, at: ProcessInfo.processInfo.systemUptime) {
                 case .steady: self.failover.reset()
                 case .stopped: if await self.moveToCopy(after: .stopped) { return }
+                case .tooSlow: if await self.moveToCopy(after: .tooSlow) { return }
                 case nil: break
                 }
             }
@@ -263,13 +268,13 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         guard !Task.isCancelled, channel.id == stopped.id,
               let copy = failover.next(after: stopped, cut: cut, copies: copies, excluding: takenChannels()) else { return false }
         show(copy)
-        announceSwitch(from: stopped, to: copy)
+        announceSwitch(from: stopped, to: copy, cut: cut)
         join()
         return true
     }
 
-    private func announceSwitch(from stopped: UnifiedChannel, to copy: UnifiedChannel) {
-        switchNotice = ChannelFailover.notice(from: stopped, to: copy)
+    private func announceSwitch(from stopped: UnifiedChannel, to copy: UnifiedChannel, cut: ChannelFailover.Cut) {
+        switchNotice = ChannelFailover.notice(from: stopped, to: copy, cut: cut)
         noticeTask?.cancel()
         noticeTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
@@ -325,6 +330,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         self.recordingStart = fromStart
         liveLag = fromStart?.lag(at: Date()) ?? 0
         let headers = LiveTVClientIdentity.streamHeaders(for: channel)
+        let asked = ProcessInfo.processInfo.systemUptime
         do {
             try await player.loadLive(url: fromStart?.url ?? url, headers: headers,
                                       forceEngineDemux: url.path.hasPrefix("/livetv/sessions/"),
@@ -334,6 +340,13 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
             keepalive.stop()
             let isBusy = channel.sourceType != .plex ? await LiveTunerBusy.sourceIsBusy(url, headers: headers) : false
             guard !Task.isCancelled else { return }
+            if channel.sourceType != .plex, fromStart == nil, mayAskAgain,
+               ProcessInfo.processInfo.systemUptime - asked < Self.quickRefusal {
+                mayAskAgain = false
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { await load() }
+                return
+            }
             if await moveToCopy(after: isBusy ? .sourceBusy : .stopped) { return }
             if isBusy {
                 notice = String(localized: "All tuners are busy. Stop another stream and try again.")
