@@ -101,7 +101,7 @@ struct IOSCollectionsView: View {
             IOSShelfRow(kind: .poster, items: sagas) {
                 IOSPlexShelfHeader(title: String(localized: "Sagas"))
             } tile: { saga, width in
-                NavigationLink(value: IOSCollectionRoute.server(saga)) { IOSPlexPosterCard(item: saga, width: width) }
+                NavigationLink(value: IOSCollectionRoute.server(saga)) { IOSSagaCard(saga: saga, width: width) }
                     .buttonStyle(.plain)
             }
         }
@@ -160,7 +160,7 @@ struct IOSCollectionPage: View {
     }
 }
 
-/// A collection's name over the art of its newest title that has some.
+/// A collection's name over its cover.
 private struct IOSCollectionCard: View {
     let collection: SmartCollection
     let width: CGFloat
@@ -193,8 +193,34 @@ private struct IOSCollectionCard: View {
     }
 
     private func artwork(width: Int, height: Int) -> URL? {
-        collection.items.first { $0.artwork.backdrop != nil }
-            .flatMap { browse.artworkURL(for: $0, kind: .backdrop, width: width, height: height) }
+        guard let cover = collection.cover else { return nil }
+        // A poster is asked at its own shape, which the card crops: fitted to the card's it would come back tiny.
+        return cover.artwork.backdrop == nil
+            ? browse.artworkURL(for: cover, kind: .poster, width: width, height: width * 3 / 2)
+            : browse.artworkURL(for: cover, kind: .backdrop, width: width, height: height)
+    }
+}
+
+/// A server collection's poster, or its first title's when the server made none.
+private struct IOSSagaCard: View {
+    let saga: MediaItem
+    let width: CGFloat
+    @EnvironmentObject private var browse: BrowseStore
+    @State private var borrowed: MediaArtwork?
+
+    var body: some View {
+        IOSPlexPosterCard(item: pictured, width: width)
+            .task(id: saga.ref) {
+                guard saga.artwork.poster == nil, let provider = browse.provider(for: saga.ref.providerID) else { return }
+                borrowed = try? await provider.collectionItems(saga.ref).first { $0.artwork.poster != nil }?.artwork
+            }
+    }
+
+    private var pictured: MediaItem {
+        guard let borrowed else { return saga }
+        var item = saga
+        item.artwork = borrowed
+        return item
     }
 }
 

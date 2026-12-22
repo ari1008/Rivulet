@@ -45,7 +45,7 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
     var userState: MediaUserState
 
     // Artwork — own + hierarchy
-    let artwork: MediaArtwork
+    var artwork: MediaArtwork
     let parentArtwork: MediaArtwork?     // episode → season art; season → show art
     let grandparentArtwork: MediaArtwork? // episode → show art
 

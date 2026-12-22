@@ -78,4 +78,24 @@ final class MoreCollectionsTests: XCTestCase {
         ])
         XCTAssertEqual(collections.moods.map(\.kind), [.mood(.laugh)])
     }
+
+    func test_covers_differWhileTheTitlesLast() {
+        let collections = SmartCollections([
+            Fixtures.entry("New", year: 2024, genres: ["Comedy"], studios: ["A24"], backdrop: true),
+            Fixtures.entry("Old", year: 2022, genres: ["Comedy"], studios: ["A24"], backdrop: true)
+        ])
+        // The page's order: mood, studio, genre, decade.
+        let covers = [collections.moods, collections.studios, collections.genres, collections.decades].map { $0.first?.cover?.title }
+        XCTAssertEqual(covers, ["New", "Old", "New", "Old"])
+    }
+
+    func test_cover_prefersWideArt_thenAPoster_thenNone() {
+        func cover(_ entries: CatalogEntry...) -> String? { SmartCollections(entries).genres.first?.cover?.title }
+        let bare = Fixtures.entry("Bare", year: 2024, genres: ["Drama"])
+        let poster = Fixtures.entry("Poster", year: 2023, genres: ["Drama"], poster: true)
+        let wide = Fixtures.entry("Wide", year: 2022, genres: ["Drama"], poster: true, backdrop: true)
+        XCTAssertEqual(cover(bare, poster, wide), "Wide")
+        XCTAssertEqual(cover(bare, poster), "Poster")
+        XCTAssertNil(cover(bare, Fixtures.entry("Bare too", genres: ["Drama"])))
+    }
 }
