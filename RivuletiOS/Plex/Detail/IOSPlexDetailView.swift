@@ -394,9 +394,9 @@ private struct IOSPlexDetailHeader: View {
         }
     }
 
-    /// Play fills the row; watched state lives in More. Accessibility sizes stack the circles below.
-    private var actionRow: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
+    /// Play and the circles, in one row or with the circles below.
+    private func actionButtons(stacked: Bool) -> some View {
+        let layout = stacked
             ? AnyLayout(VStackLayout(spacing: 12))
             : AnyLayout(HStackLayout(spacing: 12))
         return layout {
@@ -406,7 +406,8 @@ private struct IOSPlexDetailHeader: View {
             } else if isCatalogTitle {
                 watchlistButton.layoutPriority(1)
             }
-            HStack(spacing: 12) {
+            // A circle's tap area is 5 points wider than its glass on each side, so 2 looks like 12.
+            HStack(spacing: 2) {
                 if canPlay, item.kind == .show {
                     Button { actions.shuffleShow(item) } label: {
                         if actions.preparingID == IOSPlexActions.shuffleID(providerID: item.ref.providerID,
@@ -451,6 +452,21 @@ private struct IOSPlexDetailHeader: View {
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
                     .accessibilityLabel("More")
+                }
+            }
+        }
+    }
+
+    /// Play fills the row; watched state lives in More. The circles go below at accessibility
+    /// sizes, and where they leave no room for Play's word (a long translation on an iPhone).
+    private var actionRow: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                actionButtons(stacked: true)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    actionButtons(stacked: false)
+                    actionButtons(stacked: true)
                 }
             }
         }
@@ -501,14 +517,19 @@ private struct IOSPlexDetailHeader: View {
         Button {
             if let playTarget { actions.play(playTarget) }
         } label: {
-            // Drops the bar, then the time left, before it would truncate.
-            ViewThatFits(in: .horizontal) {
-                playLabel(bar: true, timeLeft: true)
-                playLabel(bar: false, timeLeft: true)
-                playLabel(bar: false, timeLeft: false)
-            }
-            .lineLimit(1)
-            .frame(maxWidth: .infinity)
+            // The shortest label sizes the button, so the row knows when it no longer fits.
+            playLabel(bar: false, timeLeft: false)
+                .hidden()
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    // Drops the bar, then the time left, before it would truncate.
+                    ViewThatFits(in: .horizontal) {
+                        playLabel(bar: true, timeLeft: true)
+                        playLabel(bar: false, timeLeft: true)
+                        playLabel(bar: false, timeLeft: false)
+                    }
+                }
+                .lineLimit(1)
         }
         .buttonStyle(.glassProminent)
         .disabled(playTarget == nil)

@@ -9,6 +9,8 @@ import SwiftUI
 @available(iOS 26, macOS 26, tvOS 26, *)
 struct LoadingPill: View {
     @ObservedObject private var activity = LoadingActivity.shared
+    /// Distance from the safe area's top: more where the bar's buttons leave no middle.
+    var topInset: CGFloat = 8
 
     var body: some View {
         ZStack {
@@ -28,7 +30,7 @@ struct LoadingPill: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .padding(.top, 8)
+        .padding(.top, topInset)
         .animation(.easeInOut(duration: 0.3), value: activity.text == nil)
         .allowsHitTesting(false)
     }
