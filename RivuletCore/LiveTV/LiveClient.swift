@@ -130,7 +130,8 @@ enum LiveMenu {
         watch: @escaping (UnifiedChannel) -> Void,
         details: ((LiveProgrammeSelection) -> Void)? = nil,
         addToList: ((UnifiedChannel) -> Void)? = nil,
-        recordHere: ((UnifiedChannel, UnifiedProgram?) -> Void)? = nil
+        recordHere: ((UnifiedChannel, UnifiedProgram?) -> Void)? = nil,
+        addToMultiview: ((UnifiedChannel) -> Void)? = nil
     ) -> [[LiveMenuAction]] {
         let store = LiveTVDataStore.shared
         let airingNow = program?.isCurrentlyAiring ?? true
@@ -139,6 +140,10 @@ enum LiveMenu {
             title: airingNow ? String(localized: "Watch") : String(localized: "Watch \(channel.name)"),
             systemImage: "play.fill"
         ) { watch(channel) }]
+        if let addToMultiview, airingNow {
+            watchGroup.append(LiveMenuAction(id: "multiview", title: String(localized: "Watch in Multiview"),
+                                             systemImage: "rectangle.split.2x2") { addToMultiview(channel) })
+        }
         if let details, program != nil {
             watchGroup.append(LiveMenuAction(id: "details", title: String(localized: "Details"), systemImage: "info.circle") {
                 details(LiveProgrammeSelection(channel: channel, program: program))

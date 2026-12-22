@@ -386,11 +386,17 @@ protocol LiveTVProvider: Sendable {
 
     /// Forgets how recently the guide was fetched, so the next `fetchEPG` asks the server.
     func discardGuideCache() async
+
+    /// How many streams the subscription allows at a time; nil when the source does not say.
+    func streamLimit() async -> Int?
 }
 
 extension LiveTVProvider {
     /// Default: nothing cached.
     func discardGuideCache() async {}
+
+    /// Default: unknown.
+    func streamLimit() async -> Int? { nil }
 
     /// Default: no XMLTV channel logos available.
     func channelLogosFromEPG() async -> [String: URL] { [:] }

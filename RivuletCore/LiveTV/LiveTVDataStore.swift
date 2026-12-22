@@ -447,6 +447,9 @@ class LiveTVDataStore: ObservableObject {
     /// Whether a source with this id is in use.
     func hasSource(id: String) -> Bool { providers[id] != nil }
 
+    /// How many streams a source's subscription allows at a time; nil when it does not say.
+    func streamLimit(ofSource id: String) async -> Int? { await providers[id]?.streamLimit() }
+
     /// Installs the source that follows a signed-in server (Plex DVR, another
     /// kind's Live TV) in place of any of `type`, or just removes them. Never saved.
     func setServerSource(_ provider: (any LiveTVProvider)?, of type: LiveTVSourceType) {
