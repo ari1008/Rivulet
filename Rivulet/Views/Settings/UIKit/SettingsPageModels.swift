@@ -549,11 +549,21 @@ enum SettingsContent {
         return rows
     }
 
+    /// Whose favorite channels and lists to show, once several people share the app. They are added on iPhone or iPad.
+    private static var viewerRows: [SettingsRowItem] {
+        let store = ViewerStore.shared
+        guard store.isShared else { return [] }
+        return [SettingsRowItem(id: "viewer", title: "Person", kind: .cycle(value: { store.active?.name ?? "" }, next: {
+            let next = (store.viewers.firstIndex { $0.id == store.activeID } ?? -1) + 1
+            store.use(store.viewers[next % store.viewers.count].id)
+        }))]
+    }
+
     /// How Live TV looks and where it sits, on both Appearance and the Live TV
     /// page: someone after the guide or What's On looks under Live TV. Same
     /// keys in both places, and each page reads them when it opens.
     private static var liveTVLookRows: [SettingsRowItem] {
-        [
+        viewerRows + [
             SettingsRowItem(id: "defaultLayout", title: "Default Layout",
                             kind: .cycle(value: { (LiveTVLayout(rawValue: SettingsStore.string("liveTVLayout", default: LiveTVLayout.fallback.rawValue)) ?? .fallback).description },
                                          next: { cycleLiveTVLayout() }))
@@ -800,7 +810,8 @@ enum SettingsContent {
             SettingsRowItem(id: "liveTVSources", title: "Live TV Sources", kind: .navigation(.iptv)),
             SettingsRowItem(id: "liveTVFavorites", title: "Favorites", kind: .navigation(.liveTVFavorites)),
         ] + liveTVLookRows + [
-            toggle("combineSources", "Combine Sources", key: "combineLiveTVSources", default: true)
+            toggle("combineSources", "Combine Sources", key: "combineLiveTVSources", default: true),
+            toggle("switchCopies", "Switch When a Channel Stops", key: ChannelFailover.enabledKey, default: true),
         ]
     }
 

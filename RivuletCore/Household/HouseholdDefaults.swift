@@ -16,7 +16,8 @@ nonisolated enum HouseholdDefaults {
     /// or it is shared.
     static let profileKeys: Set<String> = [
         "selectedPlexUserId", "selectedPlexUserUUID", "selectedPlexUserName", "selectedPlexUserRestricted",
-        "selectedPlexUserContentLimited", "plexContentUserID", "profilePickerLeftAppAt"
+        "selectedPlexUserContentLimited", "plexContentUserID", "profilePickerLeftAppAt",
+        ViewerKeys.activeKey
     ]
     static let profileKeychainPrefixes = ["plexProfileSession", "plexPin_", "plexProfilePlexToken_"]
 

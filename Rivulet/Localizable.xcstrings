@@ -115,6 +115,16 @@
         }
       }
     },
+    "%@ allows %lld streams at a time, and all are in use. Starting %@ may stop another one." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ autorise %2$lld flux en même temps, et tous sont utilisés. Lancer %3$@ peut en couper un autre."
+          }
+        }
+      }
+    },
     "%@ at %@" : {
       "localizations" : {
         "de" : {
@@ -503,6 +513,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 已跳轉"
+          }
+        }
+      }
+    },
+    "%@ stopped. Now on %@, from %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a coupé. Vous regardez maintenant %2$@, du dossier %3$@."
+          }
+        }
+      }
+    },
+    "%@ stopped. Now on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a coupé. Vous regardez maintenant %2$@."
           }
         }
       }
@@ -4717,6 +4747,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部新增"
+          }
+        }
+      }
+    },
+    "Add Anyway" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter quand même"
           }
         }
       }
@@ -23165,6 +23205,16 @@
         }
       }
     },
+    "Me" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moi"
+          }
+        }
+      }
+    },
     "Measuring for Picture Position" : {
       "localizations" : {
         "de" : {
@@ -25673,6 +25723,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到伺服器"
+          }
+        }
+      }
+    },
+    "No Stream Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun flux disponible"
           }
         }
       }
@@ -29582,6 +29642,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將環繞聲音軌以立體聲播放，並把重低音聲道混入左右聲道，適用於立體聲連線的 2.1 揚聲器。"
+          }
+        }
+      }
+    },
+    "Plays the same channel from another folder or source when the one you are watching stops." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance la même chaîne depuis un autre dossier ou une autre source quand celle que vous regardez coupe."
           }
         }
       }
@@ -42081,6 +42151,16 @@
         }
       }
     },
+    "Switch When a Channel Stops" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer si une chaîne coupe"
+          }
+        }
+      }
+    },
     "Switched to %@." : {
       "localizations" : {
         "de" : {
@@ -50529,6 +50609,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "誰在觀看？"
+          }
+        }
+      }
+    },
+    "Whose favorite channels and lists to show. Add people in Rivulet on your iPhone or iPad." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À qui sont les chaînes favorites et les listes affichées. Ajoutez des personnes dans Rivulet sur iPhone ou iPad."
           }
         }
       }

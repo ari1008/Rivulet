@@ -132,7 +132,8 @@ struct IOSLiveWhatsOnView<Header: View>: View {
                     .contextMenu {
                         IOSLiveMenuContent(sections: LiveMenu.sections(
                             channel: channel, program: item.program, recorder: recorder,
-                            watch: onWatch, details: onDetails, addToList: onAddToList, recordHere: onRecordHere
+                            watch: onWatch, details: onDetails, addToList: onAddToList, recordHere: onRecordHere,
+                            addToMultiview: IOSPlaybackController.shared.openMultiview
                         ))
                     } preview: {
                         IOSLiveCardPreview(item: item, now: now)
@@ -393,7 +394,8 @@ struct IOSFavoriteChannelsRow: View {
             .contextMenu {
                 IOSLiveMenuContent(sections: LiveMenu.sections(
                     channel: channel, program: item.program, recorder: recorder,
-                    watch: { playback.playLive($0) }, details: { selection = $0 }
+                    watch: { playback.playLive($0) }, details: { selection = $0 },
+                    addToMultiview: playback.openMultiview
                 ))
             } preview: {
                 IOSLiveCardPreview(item: item, now: now)

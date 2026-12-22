@@ -43,9 +43,13 @@ actor SportsHTTP {
     private var cache: [URL: Entry] = [:]
     private var running: [URL: Task<Data, Error>] = [:]
     private var nextTurn: [String: Date] = [:]
+    private let reusesOldAnswers: Bool
     private let load: @Sendable (URL) async throws -> (Data, URLResponse)
 
-    init(load: @escaping @Sendable (URL) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(from: $0) }) {
+    /// `reusesOldAnswers`: when a source stops answering, its last answer beats an error page. Not where a score's age is told.
+    init(reusesOldAnswers: Bool = true,
+         load: @escaping @Sendable (URL) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(from: $0) }) {
+        self.reusesOldAnswers = reusesOldAnswers
         self.load = load
     }
 
@@ -74,8 +78,7 @@ actor SportsHTTP {
             cache[url] = Entry(data: data, expires: Date(timeIntervalSinceNow: maxAge))
             return data
         } catch {
-            // An old answer beats none.
-            if let entry = cache[url] { return entry.data }
+            if reusesOldAnswers, let entry = cache[url] { return entry.data }
             throw error
         }
     }

@@ -8,6 +8,7 @@ struct IOSSportView: View {
     @StateObject private var hub = SportsHub()
     @ObservedObject private var follows = SportFollowStore.shared
     @ObservedObject private var liveTV = LiveTVDataStore.shared
+    @ObservedObject private var scores = ScoreGuard.shared
     @State private var sport: Sport?
     @State private var day = Calendar.current.startOfDay(for: Date())
     @Environment(\.scenePhase) private var scenePhase
@@ -35,6 +36,10 @@ struct IOSSportView: View {
         .navigationTitle("Sport")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Toggle(isOn: $scores.isOn) { Label("Hide Scores", systemImage: scores.isOn ? "eye.slash" : "eye") }
+                    .sensoryFeedback(.selection, trigger: scores.isOn)
+            }
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink(value: IOSSportRoute.browse) { Label("Teams and Competitions", systemImage: "star.circle") }
             }
@@ -166,11 +171,16 @@ private struct IOSDayStrip: View {
 
 /// A match in its two clubs' colors.
 struct IOSSportEventCard: View {
-    let event: SportEvent
-    let broadcast: Broadcast?
+    private let loaded: SportEvent
+    private let broadcast: Broadcast?
+    @ObservedObject private var scores = ScoreGuard.shared
+
+    init(event: SportEvent, broadcast: Broadcast?) { (loaded, self.broadcast) = (event, broadcast) }
+
+    private var event: SportEvent { scores.shown(loaded) }
 
     var body: some View {
-        NavigationLink(value: IOSSportRoute.event(event)) {
+        NavigationLink(value: IOSSportRoute.event(loaded)) {
             VStack(spacing: 12) {
                 Text(event.competition?.name ?? "").font(.caption.weight(.semibold)).opacity(0.85)
                 if let home = event.home, let away = event.away {
@@ -178,7 +188,9 @@ struct IOSSportEventCard: View {
                         side(home)
                         VStack(spacing: 4) {
                             if let homeScore = home.score, let awayScore = away.score {
-                                Text("\(homeScore) – \(awayScore)").font(.title2.bold()).monospacedDigit()
+                                Text("\(homeScore) – \(awayScore)").font(.title2.bold()).monospacedDigit().fixedSize()
+                            } else if scores.hides(loaded) {
+                                IOSHiddenScore().font(.title3)
                             }
                             IOSEventStatus(event: event).font(.footnote.weight(.semibold))
                         }
@@ -201,6 +213,7 @@ struct IOSSportEventCard: View {
         .buttonStyle(.plain)
         .navigationLinkIndicatorVisibility(.hidden)
         .accessibilityElement(children: .combine)
+        .scoreMenu(loaded)
     }
 
     private func side(_ side: SportEvent.Side) -> some View {

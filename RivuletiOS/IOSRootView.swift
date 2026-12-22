@@ -52,6 +52,7 @@ struct IOSRootView: View {
     @State private var librarySelection: IOSLibrarySelection?
     @State private var libraryColumn = NavigationSplitViewColumn.sidebar
     @State private var libraryPath = NavigationPath()
+    @ObservedObject private var viewers = ViewerStore.shared
     @State private var liveTVPath = NavigationPath()
     /// Each sidebar library tab's pushed pages, by tab value, so they can follow the
     /// library into the Library tab when the window narrows and the tab goes away.
@@ -91,6 +92,7 @@ struct IOSRootView: View {
             Tab("Home", systemImage: "house", value: "home") {
                 tabStack(homeZoom, path: $homePath) {
                     IOSPlexHomeView().environment(\.launchHeroReady) { splashGate.heroIsReady() }
+                        .sportDestinations()
                 }
             }
             .customizationID("home")
@@ -184,7 +186,13 @@ struct IOSRootView: View {
         .iosPlaybackHost(playback)
         .modifier(IOSRatingPrompt(playback: playback))
         .modifier(IOSWidgetFeed())
-        .onOpenURL { if let link = RivuletLink(url: $0) { pendingLink = link } }
+        .onOpenURL { url in
+            if url.scheme == RivuletLink.scheme, url.host() == "sport" {
+                openSport()
+            } else if let link = RivuletLink(url: url) {
+                pendingLink = link
+            }
+        }
         .task(id: linkDeliveryKey) { await deliverLink() }
         .task { showWhatsNewIfUpdated() }
         #if DEBUG
@@ -412,6 +420,16 @@ struct IOSRootView: View {
 
     /// iPhone's tab bar holds five tabs and is full: there, the Live TV menu opens Sport.
     private var showsSport: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// The Sport tab, or where an iPhone keeps it: inside Live TV.
+    private func openSport() {
+        if showsSport {
+            selectedTab = "sport"
+        } else if showsLiveTV {
+            liveTVPath = NavigationPath([IOSSportRoute.home])
+            selectedTab = "live-tv"
+        }
+    }
 
     /// The library picked for the tab after Home, once loaded and not hidden.
     private var secondLibrary: MediaLibrary? {
@@ -679,6 +697,9 @@ struct IOSRootView: View {
         homePath = NavigationPath([IOSPlexDetailRoute(item: item, scope: "")])
     }
 
+    /// Changes with the server, the profile or the person using the app: open pages hold the earlier one's items.
+    private var pagesID: String { "\(browse.sessionGeneration)|\(viewers.activeID)" }
+
     private func tabStack<Content: View>(
         _ namespace: Namespace.ID,
         path: Binding<NavigationPath>? = nil,
@@ -692,7 +713,7 @@ struct IOSRootView: View {
             }
         }
         // A server or profile switch pops every stack: open pages hold the old one's items.
-        .id(browse.sessionGeneration)
+        .id(pagesID)
         .environment(\.plexZoomNamespace, namespace)
         .reportsTabBarPlacement($tabBarPlacement)
     }
@@ -705,7 +726,7 @@ struct IOSRootView: View {
         )) {
             content().iosPlexDestinations()
         }
-        .id(browse.sessionGeneration)
+        .id(pagesID)
         .environment(\.plexZoomNamespace, sidebarZoom)
         .reportsTabBarPlacement($tabBarPlacement)
     }

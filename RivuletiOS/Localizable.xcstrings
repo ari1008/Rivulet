@@ -86,6 +86,16 @@
         }
       }
     },
+    "%@ allows %lld streams at a time, and all are in use. Starting %@ may stop another one." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ autorise %2$lld flux en même temps, et tous sont utilisés. Lancer %3$@ peut en couper un autre."
+          }
+        }
+      }
+    },
     "%@ at %@" : {
       "localizations" : {
         "de" : {
@@ -618,6 +628,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ commence bientôt sur %2$@."
+          }
+        }
+      }
+    },
+    "%@ stopped. Now on %@, from %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a coupé. Vous regardez maintenant %2$@, du dossier %3$@."
+          }
+        }
+      }
+    },
+    "%@ stopped. Now on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a coupé. Vous regardez maintenant %2$@."
           }
         }
       }
@@ -3138,6 +3168,26 @@
         }
       }
     },
+    "A Movie" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un film"
+          }
+        }
+      }
+    },
+    "A score shows once you have watched the replay to its end, or when you ask for it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un score s'affiche quand vous avez regardé le replay jusqu'à la fin, ou quand vous le demandez."
+          }
+        }
+      }
+    },
     "A server, username and password from your provider" : {
       "localizations" : {
         "de" : {
@@ -3466,6 +3516,16 @@
         }
       }
     },
+    "Add a Channel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une chaîne"
+          }
+        }
+      }
+    },
     "Add a Live TV Source" : {
       "localizations" : {
         "de" : {
@@ -3506,6 +3566,16 @@
         }
       }
     },
+    "Add a Person" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une personne"
+          }
+        }
+      }
+    },
     "Add Another Guide…" : {
       "localizations" : {
         "fr" : {
@@ -3540,6 +3610,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增此伺服器的另一位使用者，例如孩子的帳號，即可在這裡切換使用者。每位使用者都有各自的繼續觀看、觀看狀態和我的最愛。"
+          }
+        }
+      }
+    },
+    "Add Anyway" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter quand même"
           }
         }
       }
@@ -4474,6 +4554,16 @@
         }
       }
     },
+    "Another One" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre"
+          }
+        }
+      }
+    },
     "API Key" : {
       "localizations" : {
         "fr" : {
@@ -4520,6 +4610,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App 圖像"
+          }
+        }
+      }
+    },
+    "Appears when you open Rivulet during a match of a team you follow. Not while scores are hidden." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparaît quand vous ouvrez Rivulet pendant un match d’une équipe que vous suivez. Jamais quand les scores sont masqués."
           }
         }
       }
@@ -6416,6 +6516,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ligue des champions"
+          }
+        }
+      }
+    },
+    "Change Channel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de chaîne"
           }
         }
       }
@@ -10718,6 +10828,16 @@
         }
       }
     },
+    "Delete this person?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cette personne ?"
+          }
+        }
+      }
+    },
     "Delete “%@ · %@”?" : {
       "localizations" : {
         "de" : {
@@ -12392,6 +12512,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %lld 集"
+          }
+        }
+      }
+    },
+    "Each person has their own teams, favorite channels, channel lists, hidden scores and tracking accounts. What you have watched depends on the user or profile of your Plex, Jellyfin or Emby server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque personne a ses équipes, ses chaînes favorites, ses listes, ses scores masqués et ses comptes de suivi. Ce que vous avez vu dépend de l’utilisateur ou du profil de votre serveur Plex, Jellyfin ou Emby."
           }
         }
       }
@@ -15086,6 +15216,16 @@
         }
       }
     },
+    "Follow a team or a competition to see its matches here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivez une équipe ou une compétition pour voir ses matchs ici."
+          }
+        }
+      }
+    },
     "Following" : {
       "localizations" : {
         "fr" : {
@@ -15844,6 +15984,16 @@
         }
       }
     },
+    "Full Screen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plein écran"
+          }
+        }
+      }
+    },
     "Genre" : {
       "localizations" : {
         "de" : {
@@ -16512,6 +16662,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隱藏密碼"
+          }
+        }
+      }
+    },
+    "Hide Score" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer le score"
+          }
+        }
+      }
+    },
+    "Hide Scores" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les scores"
           }
         }
       }
@@ -17604,6 +17774,16 @@
         }
       }
     },
+    "It would give away the latest results." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il révélerait les derniers résultats."
+          }
+        }
+      }
+    },
     "Item not found" : {
       "localizations" : {
         "de" : {
@@ -18583,6 +18763,16 @@
         }
       }
     },
+    "Live Matches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matchs en direct"
+          }
+        }
+      }
+    },
     "Live TV" : {
       "localizations" : {
         "de" : {
@@ -18837,6 +19027,16 @@
         }
       }
     },
+    "Make Bigger" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrandir"
+          }
+        }
+      }
+    },
     "Manual" : {
       "localizations" : {
         "de" : {
@@ -19041,6 +19241,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MDBList ne connaît pas cette clé API."
+          }
+        }
+      }
+    },
+    "Me" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moi"
           }
         }
       }
@@ -19607,6 +19817,16 @@
         }
       }
     },
+    "Multiview" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multi-écran"
+          }
+        }
+      }
+    },
     "Music" : {
       "localizations" : {
         "de" : {
@@ -19687,6 +19907,16 @@
         }
       }
     },
+    "Muted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son coupé"
+          }
+        }
+      }
+    },
     "Muxed" : {
       "localizations" : {
         "de" : {
@@ -19753,6 +19983,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mes équipes"
+          }
+        }
+      }
+    },
+    "My Teams’ Scores on Lock Screen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Score de mes équipes sur l’écran verrouillé"
           }
         }
       }
@@ -20833,6 +21073,16 @@
         }
       }
     },
+    "No live match on your channels." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun match en direct sur vos chaînes."
+          }
+        }
+      }
+    },
     "No Lyrics" : {
       "localizations" : {
         "de" : {
@@ -21141,6 +21391,16 @@
         }
       }
     },
+    "No Stream Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun flux disponible"
+          }
+        }
+      }
+    },
     "No Subtitles Found" : {
       "localizations" : {
         "de" : {
@@ -21249,6 +21509,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器都沒有 %@。"
+          }
+        }
+      }
+    },
+    "None of your teams plays tonight." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune de vos équipes ne joue ce soir."
           }
         }
       }
@@ -24613,6 +24883,16 @@
         }
       }
     },
+    "Plays the same channel from another folder or source when the one you are watching stops." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance la même chaîne depuis un autre dossier ou une autre source quand celle que vous regardez coupe."
+          }
+        }
+      }
+    },
     "Plex Account" : {
       "localizations" : {
         "de" : {
@@ -27081,6 +27361,16 @@
         }
       }
     },
+    "Remove from Lock Screen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer de l’écran verrouillé"
+          }
+        }
+      }
+    },
     "Remove from My Channels" : {
       "localizations" : {
         "fr" : {
@@ -28615,6 +28905,16 @@
         }
       }
     },
+    "Same Size" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Même taille"
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "fr" : {
@@ -28731,6 +29031,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Planifiés sur cet appareil"
+          }
+        }
+      }
+    },
+    "Score Hidden" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Score masqué"
+          }
+        }
+      }
+    },
+    "Score on Lock Screen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Score sur l’écran verrouillé"
           }
         }
       }
@@ -29995,6 +30315,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示密碼"
+          }
+        }
+      }
+    },
+    "Show Score" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le score"
+          }
+        }
+      }
+    },
+    "Show Table" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le classement"
           }
         }
       }
@@ -31893,6 +32233,26 @@
         }
       }
     },
+    "Started now, it ends at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancé maintenant, il finit à %@"
+          }
+        }
+      }
+    },
+    "Started now, it ends at %@, before %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancé maintenant, il finit à %1$@, avant %2$@"
+          }
+        }
+      }
+    },
     "Starting Soon" : {
       "localizations" : {
         "de" : {
@@ -32980,12 +33340,32 @@
         }
       }
     },
+    "Switch When a Channel Stops" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer si une chaîne coupe"
+          }
+        }
+      }
+    },
     "Table" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Classement"
+          }
+        }
+      }
+    },
+    "Table Hidden" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classement masqué"
           }
         }
       }
@@ -35282,6 +35662,16 @@
         }
       }
     },
+    "The teams, favorites, lists and tracking accounts of %@ will be removed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les équipes, favoris, listes et comptes de suivi de %@ seront supprimés."
+          }
+        }
+      }
+    },
     "There are no seasons left to request." : {
       "localizations" : {
         "fr" : {
@@ -36623,6 +37013,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "爛番茄新鮮度，影評人"
+          }
+        }
+      }
+    },
+    "Tonight for You" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce soir pour vous"
           }
         }
       }
@@ -38925,6 +39325,16 @@
         }
       }
     },
+    "Watch in Multiview" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder en multi-écran"
+          }
+        }
+      }
+    },
     "Watch Live" : {
       "localizations" : {
         "de" : {
@@ -39005,6 +39415,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「一起看」已結束"
+          }
+        }
+      }
+    },
+    "Watch up to four channels at once." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regardez jusqu'à quatre chaînes à la fois."
           }
         }
       }
@@ -39498,6 +39918,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寬螢幕"
+          }
+        }
+      }
+    },
+    "With Sound" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec le son"
           }
         }
       }
@@ -40324,6 +40754,16 @@
         }
       }
     },
+    "Your Matches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos matchs"
+          }
+        }
+      }
+    },
     "Your Plex server stopped this stream." : {
       "localizations" : {
         "de" : {
@@ -40434,6 +40874,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的供應商已封鎖此帳號。"
+          }
+        }
+      }
+    },
+    "Your provider may not allow more streams at once." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre fournisseur n'autorise peut-être pas plus de flux à la fois."
           }
         }
       }
@@ -40554,6 +41004,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器"
+          }
+        }
+      }
+    },
+    "Your Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos séries"
           }
         }
       }

@@ -5,9 +5,15 @@ import Foundation
 
 /// Every competition through one door: each question goes to the source that covers it.
 nonisolated struct SportsDirectory: SportsFeed {
-    private let espn = ESPNFeed()
-    private let euroLeague = EuroLeagueFeed()
-    private let sportsDB = SportsDBFeed()
+    private let espn: ESPNFeed
+    private let euroLeague: EuroLeagueFeed
+    private let sportsDB: SportsDBFeed
+
+    init(http: SportsHTTP = .shared) {
+        espn = ESPNFeed(http: http)
+        euroLeague = EuroLeagueFeed(http: http)
+        sportsDB = SportsDBFeed(http: http)
+    }
 
     private func feed(for competition: Competition) -> (any SportsFeed)? {
         switch competition.source {

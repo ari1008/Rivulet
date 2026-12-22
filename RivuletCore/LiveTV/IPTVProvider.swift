@@ -60,6 +60,8 @@ actor IPTVProvider: LiveTVProvider {
     /// fill in artwork the M3U playlist didn't provide.
     private var cachedChannelLogos: [String: URL] = [:]
     private var lastChannelFetch: Date?
+    /// The Xtream account as last checked, for the streams it allows.
+    private var xtreamInfo: XtreamAccountInfo?
     private var lastEPGFetch: Date?
 
     // Cache duration
@@ -202,6 +204,11 @@ actor IPTVProvider: LiveTVProvider {
         return try await refreshChannels()
     }
 
+    func streamLimit() async -> Int? {
+        if xtreamInfo == nil { xtreamInfo = try? await xtreamService?.verify() }
+        return xtreamInfo?.maxConnections
+    }
+
     func refreshChannels() async throws -> [UnifiedChannel] {
         guard let url = m3uURL ?? xtreamService?.account.server ?? tvheadendService?.account.server else {
             throw LiveTVProviderError.sourceNotConfigured
@@ -215,6 +222,7 @@ actor IPTVProvider: LiveTVProvider {
                 parsedChannels = try await dispatcharr.fetchChannels()
             } else if let xtreamService {
                 let info = try await xtreamService.verify()
+                xtreamInfo = info
                 parsedChannels = try await xtreamService.fetchChannels(
                     format: XtreamService.streamFormat(allowed: info.allowedFormats), timeZone: info.timeZone)
             } else if let tvheadendService {

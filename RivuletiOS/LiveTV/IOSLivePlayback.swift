@@ -16,7 +16,14 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
     /// How far the session's edge trails live: nonzero only after a join at a
     /// recording's start, which then plays at 1x.
     @Published private(set) var liveLag: TimeInterval = 0
+    /// The same station in every quality and folder, the current channel included.
+    @Published private(set) var copies: [UnifiedChannel] = []
+    /// Says that the app changed channel by itself, for a few seconds.
+    @Published private(set) var switchNotice: String?
     var onItemChange: (() -> Void)?
+    /// In multiview the channel joins live without asking, and leaves alone the ones already shown.
+    var isTile = false { didSet { player.isTile = isTile } }
+    var takenChannels: () -> Set<String> = { [] }
     /// The next join is Go Live from such a session: no question, the edge.
     private var joinsLiveWithoutAsking = false
     /// The recording this session plays from (Start from Beginning), and where it was loaded.
@@ -28,6 +35,11 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
     private var watchTask: Task<Void, Never>?
     private var rolloverTask: Task<Void, Never>?
     private var shownProgramId: String?
+    private var failover = ChannelFailover()
+    private var outageTask: Task<Void, Never>?
+    private var noticeTask: Task<Void, Never>?
+    /// While a load runs it reports its own failure, after asking whether the source is busy.
+    private var isJoining = false
 
     /// Skips stack here and land as one seek once the taps settle: AVPlayer
     /// cancelling its segment loads for every superseded seek is what takes a
@@ -174,6 +186,8 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         loadTask?.cancel()
         watchTask?.cancel()
         rolloverTask?.cancel()
+        outageTask?.cancel()
+        noticeTask?.cancel()
         keepalive.stop()
     }
 
@@ -183,18 +197,89 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
 
     func switchChannel(to newChannel: UnifiedChannel) {
         guard newChannel.id != channel.id else { return }
-        channel = newChannel
-        shownProgramId = programme?.id
-        onItemChange?()
+        switchNotice = nil
+        show(newChannel)
         retry()
     }
 
+    private func show(_ newChannel: UnifiedChannel) {
+        channel = newChannel
+        shownProgramId = programme?.id
+        onItemChange?()
+    }
+
+    /// The viewer's own choice of channel, so every copy may be tried again.
     func retry() {
+        failover.reset()
+        join()
+    }
+
+    private func join() {
         loadTask?.cancel()
         loadTask = Task { await load() }
+        watchForOutage()
+    }
+
+    // MARK: - Switching copies
+
+    func findCopies() async {
+        let channel = channel
+        let found = await ChannelVariants.search(for: channel, in: store.channels)
+        if channel.id == self.channel.id { copies = found }
+    }
+
+    /// Follows the stream while it plays. A new join starts a new watch.
+    private func watchForOutage() {
+        outageTask?.cancel()
+        outageTask = Task { [weak self] in
+            var watch = StreamWatch()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                switch watch.sample(self.streamHealth, at: ProcessInfo.processInfo.systemUptime) {
+                case .steady: self.failover.reset()
+                case .stopped: if await self.moveToCopy(after: .stopped) { return }
+                case nil: break
+                }
+            }
+        }
+    }
+
+    private var streamHealth: StreamWatch.Health {
+        if startQuestion != nil { return .paused }
+        switch player.state {
+        case .failed, .ended: return isJoining ? .waiting : .failed
+        case .paused: return .paused
+        case .playing: return player.isBuffering || player.isStalled ? .waiting : .playing
+        case .idle, .loading: return notice == nil ? .waiting : .paused
+        }
+    }
+
+    /// Plays another copy of the station. False when there is none, or the device is offline.
+    private func moveToCopy(after cut: ChannelFailover.Cut) async -> Bool {
+        guard ChannelFailover.isEnabled(), !NetworkPathMonitor.shared.isOffline else { return false }
+        let stopped = channel
+        if !copies.contains(where: { $0.id == stopped.id }) { await findCopies() }
+        guard !Task.isCancelled, channel.id == stopped.id,
+              let copy = failover.next(after: stopped, cut: cut, copies: copies, excluding: takenChannels()) else { return false }
+        show(copy)
+        announceSwitch(from: stopped, to: copy)
+        join()
+        return true
+    }
+
+    private func announceSwitch(from stopped: UnifiedChannel, to copy: UnifiedChannel) {
+        switchNotice = ChannelFailover.notice(from: stopped, to: copy)
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { self?.switchNotice = nil }
+        }
     }
 
     private func load() async {
+        isJoining = true
+        defer { if !Task.isCancelled { isJoining = false } }
         notice = nil
         liveLag = 0
         recordingStart = nil
@@ -209,13 +294,15 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         do {
             let resolved = try await store.resolveStreamURLAndRecordingStart(for: channel)
             guard let resolvedURL = resolved.url else {
+                if await moveToCopy(after: .stopped) { return }
                 notice = String(localized: "This channel has no stream.")
                 return
             }
             url = resolvedURL
             recordingStart = resolved.recordingStart
         } catch {
-            guard !isCancellationError(error) else { return }
+            guard !Task.isCancelled, !isCancellationError(error) else { return }
+            if await moveToCopy(after: .stopped) { return }
             notice = error is PlexLiveTuneError
                 ? String(localized: "Couldn't tune this channel. All tuners may be busy.")
                 : (error as? TvheadendError)?.errorDescription ?? String(localized: "Couldn't tune this channel.")
@@ -226,7 +313,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
 
         // A no-op unless the URL is a Plex tuned session.
         keepalive.start(url: url)
-        let asksForStart = !joinsLiveWithoutAsking
+        let asksForStart = !joinsLiveWithoutAsking && !isTile
         joinsLiveWithoutAsking = false
         var fromStart: LiveRecordingStart?
         if asksForStart, let recordingStart {
@@ -245,7 +332,10 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         } catch {
             guard !Task.isCancelled, !isCancellationError(error) else { return }
             keepalive.stop()
-            if channel.sourceType != .plex, await LiveTunerBusy.sourceIsBusy(url, headers: headers) {
+            let isBusy = channel.sourceType != .plex ? await LiveTunerBusy.sourceIsBusy(url, headers: headers) : false
+            guard !Task.isCancelled else { return }
+            if await moveToCopy(after: isBusy ? .sourceBusy : .stopped) { return }
+            if isBusy {
                 notice = String(localized: "All tuners are busy. Stop another stream and try again.")
             }
         }
@@ -279,8 +369,6 @@ private struct IOSLivePlayerScreen: View {
     @State private var showsVariants = false
     @State private var recordingDraft: IOSRecordingDraft?
     @State private var info: LiveProgrammeSelection?
-    /// The same station in every quality and folder, the current channel included.
-    @State private var variants: [UnifiedChannel] = []
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
@@ -337,16 +425,17 @@ private struct IOSLivePlayerScreen: View {
             }
         }
         .sheet(isPresented: $showsChannels) {
-            IOSLiveChannelPicker(current: session.channel) { session.switchChannel(to: $0) }
+            IOSLiveChannelPicker(playing: [session.channel.id]) { session.switchChannel(to: $0) }
         }
         .sheet(isPresented: $showsVariants) {
-            IOSLiveQualityPicker(variants: variants, current: session.channel) { session.switchChannel(to: $0) }
+            IOSLiveQualityPicker(variants: session.copies, current: session.channel) { session.switchChannel(to: $0) }
         }
         .sheet(item: $info) { selection in
             IOSLiveProgrammeSheet(selection: selection, onWatch: nil)
         }
         .deviceRecordingSheet($recordingDraft)
-        .task(id: session.channel.id) { await findVariants() }
+        .overlay(alignment: .top) { switchNotice }
+        .task(id: session.channel.id) { await session.findCopies() }
         .liveRecorder(recorder)
         .alert("Recording in Progress", isPresented: Binding(
             get: { session.startQuestion != nil },
@@ -401,10 +490,23 @@ private struct IOSLivePlayerScreen: View {
         return IOSPlayerFailure(message: message, canRetry: player.canRetry)
     }
 
-    /// Off the main actor: every channel's name is read.
-    private func findVariants() async {
-        let channel = session.channel, all = store.channels
-        variants = await Task.detached(priority: .userInitiated) { ChannelVariants.variants(of: channel, in: all) }.value
+    @ViewBuilder private var switchNotice: some View {
+        ZStack {
+            if let text = session.switchNotice {
+                Text(text)
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.top, 72)
+                    .padding(.horizontal, 24)
+                    .transition(.opacity)
+                    .onAppear { AccessibilityNotification.Announcement(text).post() }
+            }
+        }
+        .animation(.default, value: session.switchNotice)
+        .allowsHitTesting(false)
     }
 
     private var qualityButton: some View {
@@ -426,7 +528,9 @@ private struct IOSLivePlayerScreen: View {
         let channel = session.channel
         glassButton("Channels", systemImage: "list.bullet") { showsChannels = true }
 
-        if variants.count > 1 { qualityButton }
+        glassButton("Multiview", systemImage: "rectangle.split.2x2") { controller.openMultiview() }
+
+        if session.copies.count > 1 { qualityButton }
 
         let isFavorite = store.isFavorite(channel)
         glassButton(isFavorite ? "Remove from Favorites" : "Add to Favorites",
@@ -485,7 +589,10 @@ private struct IOSLivePlayerScreen: View {
 
 /// Every channel, favourites first, with what is on now. Picking one switches in place.
 struct IOSLiveChannelPicker: View {
-    let current: UnifiedChannel
+    /// The channels on screen now, by id.
+    let playing: Set<String>
+    /// Lists the matches on now first.
+    var sports: SportsHub?
     let onPick: (UnifiedChannel) -> Void
     @ObservedObject private var store = LiveTVDataStore.shared
     @Environment(\.dismiss) private var dismiss
@@ -494,11 +601,14 @@ struct IOSLiveChannelPicker: View {
     var body: some View {
         NavigationStack {
             List {
+                if let sports {
+                    IOSLiveMatchesSection(hub: sports, query: query) { onPick($0); dismiss() }
+                }
                 let favorites = filtered(store.favorites(in: store.channels))
                 if !favorites.isEmpty {
                     Section("Favorites") { ForEach(favorites) { row($0) } }
                 }
-                Section(favorites.isEmpty ? "" : "All Channels") {
+                Section(favorites.isEmpty && sports == nil ? "" : "All Channels") {
                     ForEach(filtered(store.channels)) { row($0) }
                 }
             }
@@ -538,20 +648,20 @@ struct IOSLiveChannelPicker: View {
                 IOSLiveLogo(url: channel.logoURL)
                     .frame(width: 52, height: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(channel.numberAndName).foregroundStyle(.primary)
+                    Text(channel.numberAndName).foregroundStyle(Color.primary)
                     if let programme = store.getCurrentProgram(for: channel) {
                         Text(programme.displayTitle)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
-                if channel.id == current.id {
+                if playing.contains(channel.id) {
                     Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
                 }
             }
         }
-        .accessibilityAddTraits(channel.id == current.id ? .isSelected : [])
+        .accessibilityAddTraits(playing.contains(channel.id) ? .isSelected : [])
     }
 }

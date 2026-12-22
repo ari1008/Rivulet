@@ -9,6 +9,7 @@ struct IOSAccountView: View {
     @EnvironmentObject private var plex: PlexSession
     @ObservedObject private var profiles = PlexUserProfileManager.shared
     @ObservedObject private var sync = CloudSync.shared
+    @ObservedObject private var viewers = ViewerStore.shared
     @Environment(\.dismiss) private var dismiss
     @State private var showingSignIn = false
     @State private var confirmingSignOut = false
@@ -25,6 +26,18 @@ struct IOSAccountView: View {
                     accountSections
                 } else {
                     signedOutSection
+                }
+
+                Section {
+                    NavigationLink {
+                        IOSViewersView()
+                    } label: {
+                        LabeledContent {
+                            Text(verbatim: viewers.active?.name ?? "")
+                        } label: {
+                            Label("People", systemImage: "person.2.circle")
+                        }
+                    }
                 }
 
                 // Server accounts are the owner's, not a restricted profile's.

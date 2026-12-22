@@ -13,6 +13,9 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
     var onItemChange: (() -> Void)?
     private let source: Source
     private var loadTask: Task<Void, Never>?
+    private var seen: AnyCancellable?
+    /// How much of a video makes it seen: a match's programme goes on a while after the match.
+    private static let seenShare = 0.85
 
     private enum Source {
         case file(URL)
@@ -25,10 +28,14 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
         source = .file(file)
     }
 
-    init(_ replay: ChannelReplay) {
+    init(_ replay: ChannelReplay, onSeen: (() -> Void)? = nil) {
         title = replay.title
         subtitle = replay.channel.name
         source = .replay(replay)
+        guard let onSeen else { return }
+        seen = player.$currentTime
+            .first { [player] in player.duration > 0 && $0 >= player.duration * Self.seenShare }
+            .sink { _ in onSeen() }
     }
 
     var nowPlayingItem: IOSNowPlaying.Item {

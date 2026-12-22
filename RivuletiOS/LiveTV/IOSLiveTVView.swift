@@ -187,7 +187,8 @@ struct IOSLiveTVView: View {
                 menu: { channel, program in
                     LiveMenu.uiMenu(LiveMenu.sections(
                         channel: channel, program: program, recorder: recorder,
-                        watch: play, details: { selection = $0 }, addToList: { channelToList = $0 }, recordHere: recordHere
+                        watch: play, details: { selection = $0 }, addToList: { channelToList = $0 }, recordHere: recordHere,
+                        addToMultiview: playback.openMultiview
                     ))
                 }
             ),

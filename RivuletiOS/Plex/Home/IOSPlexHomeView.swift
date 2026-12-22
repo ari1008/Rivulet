@@ -37,6 +37,9 @@ struct IOSPlexHomeView: View {
         }
         .iosPlexHeroChrome(hero: hero, title: String(localized: "Home"))
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: IOSSportRoute.tonight) { Label("Tonight for You", systemImage: "moon.stars") }
+            }
             IOSAccountToolbarItem()
         }
         // Home shown again: the row should already be the server's.

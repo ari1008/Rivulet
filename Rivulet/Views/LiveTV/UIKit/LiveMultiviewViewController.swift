@@ -1095,12 +1095,25 @@ final class LiveMultiviewViewController: UIViewController {
     private func addFromAddMore(_ channel: UnifiedChannel) {
         focusOnAddedChannelId = channel.id
         if viewModel.canAddStream {
-            Task { await viewModel.addChannel(channel) }
+            Task {
+                let shortage = await LiveTVDataStore.shared.shortage(adding: channel, watching: viewModel.streams.map(\.channel))
+                if let shortage { warn(about: shortage) } else { await viewModel.addChannel(channel) }
+            }
         } else {
             // Full: the channel takes the place of the one being listened to.
             let index = viewModel.focusedSlotIndex
             Task { await viewModel.replaceStream(at: index, with: channel) }
         }
+    }
+
+    /// The subscription has no stream left: adding one more is the viewer's choice.
+    private func warn(about shortage: StreamShortage) {
+        let alert = UIAlertController(title: StreamShortage.title, message: shortage.message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Add Anyway"), style: .default) { [weak self] _ in
+            Task { await self?.viewModel.addChannel(shortage.channel) }
+        })
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        present(alert, animated: true)
     }
 
     /// Paging between rows: the label takes the new row's title.

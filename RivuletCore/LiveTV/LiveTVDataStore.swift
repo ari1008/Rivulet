@@ -168,8 +168,9 @@ class LiveTVDataStore: ObservableObject {
     private var staleRefreshTask: Task<Void, Never>?
 
     let userDefaults = UserDefaults.standard
-    private let favoritesKey = "liveTVFavoriteChannelIds"
-    private let unfavoritedKey = "liveTVUnfavoritedChannelIds"
+    /// The person's own, see `ViewerKeys`.
+    private var favoritesKey: String { ViewerKeys.current("liveTVFavoriteChannelIds", in: userDefaults) }
+    private var unfavoritedKey: String { ViewerKeys.current("liveTVUnfavoritedChannelIds", in: userDefaults) }
     private let recentsKey = "liveTVRecentChannelIds"
     private let eventSlotsKey = "liveTVEventSlotChannelIds"
     private let viewingsKey = "liveTVViewings"
@@ -499,6 +500,9 @@ class LiveTVDataStore: ObservableObject {
 
     /// Whether a source with this id is in use.
     func hasSource(id: String) -> Bool { providers[id] != nil }
+
+    /// How many streams a source's subscription allows at a time; nil when it does not say.
+    func streamLimit(ofSource id: String) async -> Int? { await providers[id]?.streamLimit() }
 
     /// Installs the source that follows a signed-in server (Plex DVR, another
     /// kind's Live TV) in place of any of `type`, or just removes them. Never saved.
@@ -856,7 +860,8 @@ class LiveTVDataStore: ObservableObject {
         guard let data = userDefaults.data(forKey: sourcesKey),
               var configs = try? JSONDecoder().decode([SourceConfiguration].self, from: data),
               Self.secureM3USources(&configs, defaults: userDefaults,
-                                    channelListKeys: [favoritesKey, unfavoritedKey, recentsKey, eventSlotsKey],
+                                    channelListKeys: ["liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds"]
+                                        .flatMap { ViewerKeys.all($0, in: userDefaults) } + [recentsKey, eventSlotsKey],
                                     viewingsKey: viewingsKey),
               let encoded = try? JSONEncoder().encode(configs) else { return }
         userDefaults.set(encoded, forKey: sourcesKey)

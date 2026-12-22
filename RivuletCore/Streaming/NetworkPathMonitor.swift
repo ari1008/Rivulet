@@ -15,6 +15,9 @@ nonisolated final class NetworkPathMonitor: Sendable {
 
     var isAwayPath: Bool { Self.isAway(monitor.currentPath) }
 
+    /// False before the monitor's first update, when nothing is known.
+    var isOffline: Bool { interfaceKind == "offline" }
+
     /// The interface in use, for diagnostics: ethernet, wifi, cellular, other, offline, or unknown
     /// before the monitor's first update.
     var interfaceKind: String {

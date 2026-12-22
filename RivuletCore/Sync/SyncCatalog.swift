@@ -47,11 +47,13 @@ nonisolated enum SyncCatalog {
         // Content filter (not its list source URL, which can embed access)
         "contentFilter.enabled", "contentFilter.profanityStrength", "contentFilter.customWords",
         // Live TV (not recents, viewings or event slots: device habit)
-        "liveTVLayout", "combineLiveTVSources", "liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds",
+        "liveTVLayout", "combineLiveTVSources", ChannelFailover.enabledKey, "liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds",
         "liveTVHiddenPlexServers", "liveTVHideJellyfin", "liveTVHideEmby",
         ChannelListStore.storageKey,
-        // Followed teams and competitions
-        SportFollowStore.storageKey,
+        // Followed teams and competitions, hidden scores
+        SportFollowStore.storageKey, ScoreGuard.enabledKey, ScoreGuard.revealedKey,
+        // Who shares the app. What each has of their own is in `ViewerKeys.personal`.
+        ViewerStore.storageKey,
         // Servers the user turned off, by machine id
         "plexDisabledServers",
         // Photos
@@ -80,7 +82,7 @@ nonisolated enum SyncCatalog {
     ]
 
     static func isSynced(_ key: String) -> Bool {
-        if exactKeys.contains(key) { return true }
+        if exactKeys.contains(ViewerKeys.base(of: key)) { return true }
         if profileFamilies.contains(where: { key.hasPrefix($0 + "_user_") || key.hasPrefix($0 + "_provider_") })
             || profileFamilies.contains(key) { return true }
         for prefix in ["mediaLibrarySort.", "photoLibraryQuery."] where key.hasPrefix(prefix) { return key.count > prefix.count }
@@ -106,6 +108,7 @@ nonisolated enum SyncCatalog {
 
     /// The local value as the cloud may see it.
     static func outgoing(_ key: String, _ value: Any) -> Any {
+        let key = ViewerKeys.base(of: key)
         if key == ChannelListStore.storageKey {
             return SyncMerge.decode(ChannelListStore.Saved.self, value)
                 .flatMap { SyncMerge.encode($0.keeping(isSyncableChannelId)) } ?? value
@@ -116,6 +119,7 @@ nonisolated enum SyncCatalog {
 
     /// What this device keeps after taking the cloud's value: the cloud's ids, then the local ones that stay home.
     static func incoming(_ key: String, cloud: Any?, local: Any?) -> Any? {
+        let key = ViewerKeys.base(of: key)
         if key == ChannelListStore.storageKey {
             guard let shared = SyncMerge.decode(ChannelListStore.Saved.self, cloud)?.keeping(isSyncableChannelId) else { return cloud }
             let local = SyncMerge.decode(ChannelListStore.Saved.self, local) ?? .init()

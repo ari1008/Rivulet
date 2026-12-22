@@ -9,6 +9,8 @@ struct RivuletWidgets: WidgetBundle {
     var body: some Widget {
         ToWatchWidget()
         ArrivalsWidget()
+        TeamsWidget()
+        MatchActivityWidget()
     }
 }
 

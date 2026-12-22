@@ -148,6 +148,8 @@ final class AetherPlayer: ObservableObject {
     @Published private(set) var isStarting = false
     @Published private(set) var rate: Float = 1
     @Published private(set) var isMuted = false
+    /// One of several streams on screen: it keeps a shorter rewind window, to spare memory.
+    var isTile = false
     @Published private(set) var canRetry = true
     @Published var fillsScreen = false {
         didSet { engine.videoGravity = fillsScreen ? .resizeAspectFill : .resizeAspect }
@@ -501,7 +503,7 @@ final class AetherPlayer: ObservableObject {
                 panelIsInHDRMode: false,
                 audioBridgeMode: .lossless,
                 isLive: true,
-                dvrWindowSeconds: 1800,
+                dvrWindowSeconds: isTile ? 120 : 1800,
                 nativeRemoteHLS: nativeRemoteHLS,
                 // No libass on iOS: ASS arrives as clean text instead of raw event lines.
                 preserveASSMarkup: false,

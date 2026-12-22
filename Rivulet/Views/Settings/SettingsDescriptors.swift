@@ -335,6 +335,10 @@ enum SettingsDescriptorStore {
             icon: "square.stack.3d.down.right",
             description: "Shows all Live TV sources together under one sidebar entry."
         ),
+        "switchCopies": SettingDescriptor(
+            icon: "arrow.triangle.swap",
+            description: "Plays the same channel from another folder or source when the one you are watching stops."
+        ),
         "defaultLayout": SettingDescriptor(
             icon: "tv",
             description: "The Guide lists every channel against the time. What's On shows rows of what is on now, with multiview, like the Apple TV app."
@@ -546,6 +550,10 @@ enum SettingsDescriptorStore {
         HouseholdDefaults.matchKey: SettingDescriptor(
             icon: "person.2.badge.gearshape",
             description: "Opens the Plex profile each Apple TV user used last."
+        ),
+        "viewer": SettingDescriptor(
+            icon: "person.2.circle",
+            description: "Whose favorite channels and lists to show. Add people in Rivulet on your iPhone or iPad."
         ),
         "liveTVSources": SettingDescriptor(
             icon: "tv.and.mediabox",

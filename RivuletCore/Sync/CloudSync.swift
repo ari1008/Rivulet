@@ -195,8 +195,11 @@ final class CloudSync: ObservableObject {
                 guard !Task.isCancelled else { return }
                 LiveTVDataStore.shared.syncedPreferencesChanged(applied)
                 PlexExtraServers.shared.syncedPreferencesChanged(applied)
-                if applied.contains(ChannelListStore.storageKey) { ChannelListStore.shared.reload() }
-                if applied.contains(SportFollowStore.storageKey) { SportFollowStore.shared.reload() }
+                let changed = Set(applied.map(ViewerKeys.base))
+                if changed.contains(ChannelListStore.storageKey) { ChannelListStore.shared.reload() }
+                if changed.contains(SportFollowStore.storageKey) { SportFollowStore.shared.reload() }
+                if changed.contains(ScoreGuard.enabledKey) || changed.contains(ScoreGuard.revealedKey) { ScoreGuard.shared.reload() }
+                if changed.contains(ViewerStore.storageKey) { ViewerStore.shared.reload() }
                 if applied.contains(JellyfinLiveTVProvider.hiddenKey) {
                     _ = JellyfinLiveTVProvider.setHidden(defaults.bool(forKey: JellyfinLiveTVProvider.hiddenKey))
                 }

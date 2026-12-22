@@ -30,6 +30,8 @@ final class IOSPlaybackController: NSObject, ObservableObject {
 
     @Published var isPresented = false
     @Published private(set) var session: (any IOSPlaybackSession)?
+    /// Several live channels at once, in place of `session`.
+    @Published private(set) var multiview: IOSMultiview?
     @Published private(set) var isPictureInPicturePossible = false
     @Published private(set) var isPictureInPictureActive = false
     /// True while a play is preparing; a second press in that window is ignored.
@@ -64,25 +66,57 @@ final class IOSPlaybackController: NSObject, ObservableObject {
         end()
         // Music yields to a film and does not start over one (`MusicQueue.videoOwnsNowPlaying`).
         NotificationCenter.default.post(name: .plexPlaybackStarted, object: nil)
-        session = newSession
-        history.begin(kind: Self.historyKind(newSession))
-        let player = newSession.player
         let surface = AetherPlayer.makeRenderSurface()
-        player.bind(surface: surface)
+        newSession.player.bind(surface: surface)
+        attach(newSession, surface: surface)
+        Task { await newSession.begin() }
+    }
+
+    /// Puts a session on the full-screen player and the system controls. It may be playing already.
+    private func attach(_ newSession: any IOSPlaybackSession, surface: UIView) {
+        session = newSession
         self.surface = surface
+        history.begin(kind: Self.historyKind(newSession))
         // A Live session's item changes with each programme; only Plex's next item is a new play.
         let itemIsPlay = newSession is IOSPlexPlayback
         newSession.onItemChange = { [weak self] in
             if itemIsPlay { self?.history.begin(kind: "vod") }
             self?.startNowPlaying()
         }
-        observe(player)
+        observe(newSession.player)
         (newSession as? IOSPlexPlayback)?.$nextEpisode
             .sink { [weak self] in self?.nowPlaying.hasNext = $0 != nil }
             .store(in: &cancellables)
         startNowPlaying()
         isPresented = true
-        Task { await newSession.begin() }
+    }
+
+    // MARK: - Multiview
+
+    /// Shows several live channels at once, from the one now playing when there is one.
+    func openMultiview() { openMultiview(adding: nil) }
+
+    func openMultiview(adding channel: UnifiedChannel?) {
+        var running: IOSMultiview.Tile?
+        if let live = session as? IOSLivePlayback, let surface {
+            detach()
+            running = IOSMultiview.Tile(session: live, surface: surface)
+        } else {
+            end()
+            NotificationCenter.default.post(name: .plexPlaybackStarted, object: nil)
+        }
+        multiview = IOSMultiview(adopting: running, adding: channel)
+        UIApplication.shared.isIdleTimerDisabled = true
+        isPresented = true
+    }
+
+    /// Gives one tile the whole screen, its stream still running, and closes the others.
+    func watchFullScreen(_ tileId: UUID) {
+        guard let multiview, let tile = multiview.take(tileId) else { return }
+        multiview.end()
+        tile.session.player.setMuted(false)
+        attach(tile.session, surface: tile.surface)
+        self.multiview = nil
     }
 
     /// Close button: ends playback and leaves the screen.
@@ -106,12 +140,21 @@ final class IOSPlaybackController: NSObject, ObservableObject {
 
     /// Ends the session: final reports, player stop, PiP and Now Playing torn down.
     func end() {
-        guard let session else { return }
+        guard session != nil || multiview != nil else { return }
         NotificationCenter.default.post(name: .plexPlaybackStopped, object: nil)
-        history.end(.userExit, position: session.player.currentTime)
-        session.end()
-        if let surface { session.player.unbind(surface: surface) }
-        session.player.stop()
+        multiview?.end()
+        multiview = nil
+        let ended = session, surface = surface
+        detach()
+        ended?.end()
+        if let surface { ended?.player.unbind(surface: surface) }
+        ended?.player.stop()
+    }
+
+    /// Lets the session go without stopping it: the system controls and PiP leave it.
+    private func detach() {
+        if let session { history.end(.userExit, position: session.player.currentTime) }
+        session?.onItemChange = nil
         surface = nil
         pip?.stopPictureInPicture()
         pip?.delegate = nil
@@ -301,7 +344,9 @@ private struct IOSPlaybackHost: ViewModifier {
                 message: { Text(controller.playbackError ?? "") }
             )
             .fullScreenCover(isPresented: $controller.isPresented, onDismiss: controller.presentationDismissed) {
-                if let session = controller.session {
+                if let multiview = controller.multiview {
+                    IOSMultiviewScreen(multiview: multiview, controller: controller)
+                } else if let session = controller.session {
                     session.screen(controller)
                 }
             }
