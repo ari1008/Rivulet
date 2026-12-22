@@ -10,15 +10,22 @@ import Observation
 final class SeerrSession {
     static let shared = SeerrSession()
 
-    struct Account: Codable, Equatable {
+    nonisolated struct Account: Codable, Equatable {
         let serverURL: URL
         let serverName: String
         let userID: Int
         let userName: String
     }
 
+    /// What iCloud carries, in its encrypted record.
+    nonisolated struct SyncBody: Codable, Equatable {
+        let account: Account
+        let credential: String
+    }
+
     enum SignInMethod: Hashable { case mediaServer, seerr, apiKey }
 
+    nonisolated static let syncID = "seerr"
     static let accountKey = "seerrAccount"
     static let credentialKey = "seerrCredential"
 
@@ -71,16 +78,48 @@ final class SeerrSession {
         }
         let account = Account(serverURL: server.baseURL, serverName: server.info.applicationTitle ?? "Seerr",
                               userID: signedIn.user.id, userName: signedIn.user.displayName ?? user)
-        guard KeychainHelper.set(signedIn.credential.stored, forKey: Self.credentialKey) else { throw SeerrError.server(nil) }
-        defaults.set(try JSONEncoder().encode(account), forKey: Self.accountKey)
-        credential = signedIn.credential
-        self.account = account
-        revision += 1
+        guard keep(account, signedIn.credential) else { throw SeerrError.server(nil) }
+        CloudSync.shared.accountsChanged()
     }
 
-    /// Ends the session on the server too. An API key is the server's own, so it stays valid.
-    func signOut() {
-        if case .session = credential, let client { Task { await client.signOut() } }
+    /// False when the Keychain won't hold the credential.
+    private func keep(_ account: Account, _ credential: SeerrCredential) -> Bool {
+        guard let data = try? JSONEncoder().encode(account),
+              KeychainHelper.set(credential.stored, forKey: Self.credentialKey) else { return false }
+        defaults.set(data, forKey: Self.accountKey)
+        self.credential = credential
+        self.account = account
+        revision += 1
+        return true
+    }
+
+    // MARK: - iCloud
+
+    var syncBody: SyncBody? {
+        guard let account, let credential else { return nil }
+        return SyncBody(account: account, credential: credential.stored)
+    }
+
+    /// Signs in with another device's account, once the server has accepted it from here.
+    func adopt(_ body: SyncBody) async -> AdoptOutcome {
+        guard let credential = SeerrCredential(stored: body.credential) else { return .refused }
+        do {
+            _ = try await makeClient(body.account.serverURL, credential).currentUser()
+        } catch SeerrError.signedOut {
+            return .refused
+        } catch {
+            return .unavailable
+        }
+        return keep(body.account, credential) ? .adopted : .unavailable
+    }
+
+    /// Ends the session on the server too, unless other devices use it. An API key is the server's own, so it stays valid.
+    func signOut(scope: SignOutScope = .thisDevice) {
+        if case .session = credential, let client,
+           scope.revokesToken(everShared: CloudSync.shared.wasShared(accountID: Self.syncID)) {
+            Task { await client.signOut() }
+        }
+        if scope != .syncedRemoval { CloudSync.shared.signedOut(accountID: Self.syncID, identity: nil, scope: scope) }
         KeychainHelper.delete(Self.credentialKey)
         defaults.removeObject(forKey: Self.accountKey)
         credential = nil

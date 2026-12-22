@@ -87,6 +87,7 @@ nonisolated extension MediaRating {
 @Observable @MainActor
 final class MDBListAccount {
     static let shared = MDBListAccount()
+    nonisolated static let syncID = "mdblist"
     static let keychainKey = "mdblist.apiKey"
 
     private(set) var apiKey: String?
@@ -105,9 +106,25 @@ final class MDBListAccount {
         _ = try await client(key).userName()
         guard KeychainHelper.set(key, forKey: Self.keychainKey) else { throw MDBListError.wrongKey }
         apiKey = key
+        CloudSync.shared.accountsChanged()
     }
 
-    func disconnect() {
+    /// Takes the key another device connected with, once MDBList has accepted it.
+    func adopt(_ key: String) async -> AdoptOutcome {
+        do {
+            _ = try await client(key).userName()
+        } catch MDBListError.wrongKey {
+            return .refused
+        } catch {
+            return .unavailable
+        }
+        guard KeychainHelper.set(key, forKey: Self.keychainKey) else { return .unavailable }
+        apiKey = key
+        return .adopted
+    }
+
+    func disconnect(scope: SignOutScope = .thisDevice) {
+        if scope != .syncedRemoval { CloudSync.shared.signedOut(accountID: Self.syncID, identity: nil, scope: scope) }
         KeychainHelper.delete(Self.keychainKey)
         apiKey = nil
     }

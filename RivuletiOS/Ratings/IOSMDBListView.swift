@@ -9,13 +9,20 @@ struct IOSMDBListView: View {
     @State private var key = ""
     @State private var isConnecting = false
     @State private var failure: String?
+    @State private var confirmingDisconnect = false
 
     var body: some View {
         Form {
             if account.isConnected {
                 Section {
                     LabeledContent("Status", value: String(localized: "Connected"))
-                    Button("Disconnect", role: .destructive) { account.disconnect() }
+                    Button("Disconnect", role: .destructive) {
+                        if CloudSync.shared.isSynced(accountID: MDBListAccount.syncID) { confirmingDisconnect = true } else { account.disconnect() }
+                    }
+                    .confirmationDialog("Disconnect", isPresented: $confirmingDisconnect) {
+                        Button("This Device Only") { account.disconnect() }
+                        Button("All Devices", role: .destructive) { account.disconnect(scope: .everywhere) }
+                    }
                 }
             } else {
                 Section {

@@ -23,12 +23,22 @@ struct IOSSeerrAccountView: View {
                 } footer: {
                     Text("Requests is in the sidebar on iPad, and in Library on iPhone.")
                 }
+                let synced = CloudSync.shared.isSynced(accountID: SeerrSession.syncID)
                 Section {
                     Button("Sign Out", role: .destructive) { confirmingSignOut = true }
                         .confirmationDialog("Sign out of Seerr?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
-                            Button("Sign Out", role: .destructive) { session.signOut() }
+                            if synced {
+                                Button("This Device Only") { session.signOut() }
+                                Button("All Devices", role: .destructive) { session.signOut(scope: .everywhere) }
+                            } else {
+                                Button("Sign Out", role: .destructive) { session.signOut() }
+                            }
                         } message: {
-                            Text("You can sign back in at any time.")
+                            if synced {
+                                Text("Your \("Seerr") sign-in is shared through iCloud. Sign out of this device only, or of every device?")
+                            } else {
+                                Text("You can sign back in at any time.")
+                            }
                         }
                 }
             } else {
