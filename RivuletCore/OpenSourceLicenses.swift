@@ -53,7 +53,8 @@ enum OpenSourceLicenses {
     video, audio, or channel content of its own.
 
     This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata and \
-    artwork in Discover and recommendations are provided by The Movie Database (themoviedb.org).
+    artwork in Discover and recommendations are provided by The Movie Database (themoviedb.org). \
+    Streaming availability is provided by JustWatch (justwatch.com).
     """
 
     static var entries: [Entry] {

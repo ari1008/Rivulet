@@ -222,6 +222,7 @@ struct MacDetailView: View {
             let provider = try browse.provider(for: item.ref)
             let loaded = try await provider.fullDetail(for: item.ref)
             detail = loaded
+            browse.catalog.replace(loaded.item)
             error = nil
             switch loaded.item.kind {
             case .show:

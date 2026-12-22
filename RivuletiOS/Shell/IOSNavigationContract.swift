@@ -94,6 +94,7 @@ private struct IOSPlexDestinations: ViewModifier {
             .navigationDestination(for: MediaLibrary.self) { IOSLibraryPage(library: $0).iosPlexActionHost() }
             .navigationDestination(for: IOSPlexHubRoute.self) { IOSPlexHubGridView(route: $0).iosPlexActionHost() }
             .navigationDestination(for: IOSPlexPlaylistRoute.self) { IOSPlexPlaylistView(route: $0).iosPlexActionHost() }
+            .navigationDestination(for: IOSCollectionRoute.self) { IOSCollectionPage(route: $0).iosPlexActionHost() }
             .iosMusicDestinations()
     }
 

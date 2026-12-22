@@ -46,9 +46,8 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     /// What every list call asks for beyond the defaults: the counts behind
     /// "12/24 watched", and the parent image ids that list responses omit
     /// otherwise. Detail calls (GET /Items/{id}) return every field.
-    static let listFields = URLQueryItem(
-        name: "fields", value: "Overview,RecursiveItemCount,SortName,ParentId,MediaSourceCount,Genres,ProviderIds"
-    )
+    static let listFields = URLQueryItem(name: "fields", value: listFieldNames)
+    private static let listFieldNames = "Overview,RecursiveItemCount,SortName,ParentId,MediaSourceCount,Genres,ProviderIds"
 
     func map(_ dtos: [JFItem]?) -> [MediaItem] {
         (dtos ?? []).map { JellyfinMediaMapper.item($0, providerID: id, baseURL: baseURL) }
@@ -148,14 +147,28 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
         }
     }
 
+    func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry> {
+        let fields = URLQueryItem(name: "fields", value: Self.listFieldNames + ",People,Studios")
+        return try await listing(libraryQuery(library, sort: .titleAsc), page: page, path: "Items", fields: fields) {
+            JellyfinMediaMapper.catalogEntry($0, providerID: self.id, baseURL: self.baseURL)
+        }
+    }
+
     private func listing(_ query: [URLQueryItem], page: Page, path: String = "Items") async throws -> PagedResult<MediaItem> {
+        try await listing(query, page: page, path: path, fields: Self.listFields) {
+            JellyfinMediaMapper.item($0, providerID: self.id, baseURL: self.baseURL)
+        }
+    }
+
+    private func listing<T>(_ query: [URLQueryItem], page: Page, path: String, fields: URLQueryItem,
+                            as transform: (JFItem) -> T) async throws -> PagedResult<T> {
         let result: JFQueryResult = try await client.get(path, query + [
             URLQueryItem(name: "startIndex", value: "\(page.offset)"),
             URLQueryItem(name: "limit", value: "\(page.limit)"),
             URLQueryItem(name: "enableTotalRecordCount", value: "true"),
-            Self.listFields
+            fields
         ])
-        let items = map(result.items)
+        let items = (result.items ?? []).map(transform)
         let total = result.totalRecordCount ?? items.count
         let next: Page? = (page.offset + page.limit < total)
             ? Page(offset: page.offset + page.limit, limit: page.limit) : nil
