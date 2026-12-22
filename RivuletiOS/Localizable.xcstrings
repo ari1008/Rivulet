@@ -38909,6 +38909,136 @@
           }
         }
       }
+    },
+    "Alerts" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertes"
+          }
+        }
+      }
+    },
+    "%@ at %@ on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ à %2$@ sur %3$@"
+          }
+        }
+      }
+    },
+    "%@, season %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, saison %2$lld"
+          }
+        }
+      }
+    },
+    "Out today." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort aujourd’hui."
+          }
+        }
+      }
+    },
+    "Coming on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrive le %@."
+          }
+        }
+      }
+    },
+    "Announced. No date yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annoncé, sans date pour l’instant."
+          }
+        }
+      }
+    },
+    "Notifications are off for Rivulet, so no alert can arrive." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notifications sont désactivées pour Rivulet : aucune alerte ne peut arriver."
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Réglages"
+          }
+        }
+      }
+    },
+    "Ten minutes before a team or competition you follow is on a channel in French or English." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dix minutes avant qu’une équipe ou une compétition suivie passe sur une chaîne en français ou en anglais."
+          }
+        }
+      }
+    },
+    "New Seasons and Sequels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelles saisons et suites"
+          }
+        }
+      }
+    },
+    "When a movie or show in your favorites gets a sequel or a new season, and on the day it comes out." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand un film ou une série de vos favoris a une suite ou une nouvelle saison, puis le jour de sa sortie."
+          }
+        }
+      }
+    },
+    "Next Matches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prochains matchs"
+          }
+        }
+      }
+    },
+    "Coming Soon" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bientôt"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

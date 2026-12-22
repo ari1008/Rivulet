@@ -127,6 +127,9 @@ struct IOSSportBrowseView: View {
             } else {
                 Section("My Teams") { ForEach(follows.teams) { IOSSportTeamRow(team: $0) } }
             }
+            Section {
+                NavigationLink { IOSAlertSettingsView() } label: { Label("Alerts", systemImage: "bell") }
+            }
             ForEach(Sport.allCases) { sport in
                 Section(sport.title) {
                     ForEach(Competition.all.filter { $0.sport == sport }) { competition in

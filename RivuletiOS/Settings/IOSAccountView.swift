@@ -63,6 +63,11 @@ struct IOSAccountView: View {
                         Label("Photos", systemImage: "photo.on.rectangle")
                     }
                     NavigationLink {
+                        IOSAlertSettingsView()
+                    } label: {
+                        Label("Alerts", systemImage: "bell")
+                    }
+                    NavigationLink {
                         IOSDownloadSettingsView()
                     } label: {
                         Label("Downloads", systemImage: "arrow.down.circle")

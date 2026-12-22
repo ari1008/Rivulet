@@ -4,6 +4,7 @@
 <dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
+		<string>com.gstudios.rivulet.alerts.refresh</string>
 		<string>com.gstudios.rivulet.downloads.activity.*</string>
 		<string>com.gstudios.rivulet.recordings.activity.*</string>
 	</array>
@@ -58,6 +59,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>fetch</string>
 	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
