@@ -30,11 +30,9 @@ jobs:
           - ipa: Tribune-iPhone-iPad
             scheme: Rivulet iOS
             platform: iOS
-            products: Release-iphoneos
           - ipa: Tribune-AppleTV
             scheme: Rivulet
             platform: tvOS
-            products: Release-appletvos
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,7 +58,8 @@ jobs:
           key: spm-${{ runner.os }}-${{ hashFiles('Rivulet.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: spm-${{ runner.os }}-
 
-      - name: Build (Release, unsigned)
+      # archive, not build: build adds test coverage, which slows the app, and keeps debug symbols.
+      - name: Archive (Release, unsigned)
         run: |
           xcodebuild \
             -project Rivulet.xcodeproj \
@@ -68,21 +67,23 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=${{ matrix.platform }}' \
             -derivedDataPath build \
+            -archivePath Tribune.xcarchive \
             -clonedSourcePackagesDirPath SourcePackages \
             -onlyUsePackageVersionsFromResolvedFile \
             -skipMacroValidation \
             -skipPackagePluginValidation \
             -quiet \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            archive
 
       # RivuletSideloaded turns iCloud off (SyncCatalog). The license goes with every copy.
       - name: Package the IPA
         env:
+          APP_DIR: Applications/${{ matrix.scheme }}.app
           APP: Payload/${{ matrix.scheme }}.app
         run: |
           mkdir Payload
-          cp -R "build/Build/Products/${{ matrix.products }}/${{ matrix.scheme }}.app" Payload/
+          cp -R "Tribune.xcarchive/Products/$APP_DIR" Payload/
           plutil -insert RivuletSideloaded -bool true "$APP/Info.plist"
           cp LICENSE "$APP/LICENSE.txt"
           if [ -e "$APP/TMDBKey.txt" ]; then
