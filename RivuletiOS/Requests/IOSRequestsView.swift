@@ -9,6 +9,7 @@ struct IOSRequestsView: View {
     /// Only a tab root shows the avatar; the page beside the Library list does not.
     var showsAccount = false
     private let session = SeerrSession.shared
+    private let ideas = RequestIdeas.shared
     @State private var feed = SeerrFeed()
     @State private var query = ""
     @State private var results: [SeerrTitle] = []
@@ -31,6 +32,7 @@ struct IOSRequestsView: View {
         .navigationDestination(for: SeerrTitle.self) { IOSRequestTitleView(title: $0) }
         .task(id: session.account) { await feed.load(session) }
         .task(id: session.revision) { await feed.reloadRequests(session) }
+        .task(id: MDBListAccount.shared.apiKey) { await ideas.load(MDBListAccount.shared.client) }
         .task(id: trimmedQuery) { await search() }
         .alert("Couldn't Cancel Request", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -63,6 +65,19 @@ struct IOSRequestsView: View {
                                 }
                             }
                         }
+                    }
+                    ForEach(ideas.rows) { row in
+                        IOSShelfRow(kind: .poster, items: row.titles) {
+                            IOSPlexShelfHeader(title: row.list.title)
+                        } tile: { title, width in
+                            IOSIdeaTile(title: title, revision: session.revision, width: width)
+                        }
+                    }
+                    if let failure = ideas.failure {
+                        Label { Text(verbatim: "MDBList: \(failure.localizedDescription)") } icon: { Image(systemName: "exclamationmark.triangle") }
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, IOSShelfGeometry.leading)
                     }
                     ForEach(feed.rows) { row in
                         IOSShelfRow(kind: .poster, items: row.titles) {
@@ -126,6 +141,27 @@ struct IOSRequestsView: View {
         Task {
             do { try await session.cancel(request) } catch { failure = error.localizedDescription }
         }
+    }
+}
+
+/// An idea from MDBList, which knows only its name: Seerr gives its poster and where it stands once the tile shows.
+private struct IOSIdeaTile: View {
+    @State private var title: SeerrTitle
+    let revision: Int
+    let width: CGFloat
+
+    init(title: SeerrTitle, revision: Int, width: CGFloat) {
+        _title = State(initialValue: title)
+        self.revision = revision
+        self.width = width
+    }
+
+    var body: some View {
+        NavigationLink(value: title) { IOSRequestPoster(title: title, status: title.availability, width: width) }
+            .buttonStyle(.plain)
+            .task(id: revision) {
+                if let found = try? await SeerrSession.shared.client?.title(title.id) { title = found }
+            }
     }
 }
 

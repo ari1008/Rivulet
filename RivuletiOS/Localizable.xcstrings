@@ -591,12 +591,12 @@
         }
       }
     },
-    "A free key is at the bottom of mdblist.com's preferences. It brings Rotten Tomatoes and other scores." : {
+    "A free key is at the bottom of mdblist.com's preferences. It brings Rotten Tomatoes and other scores, and your lists as ideas in Requests." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une clé gratuite se trouve en bas des préférences de mdblist.com. Elle apporte les notes Rotten Tomatoes et d’autres."
+            "value" : "Une clé gratuite se trouve en bas des préférences de mdblist.com. Elle apporte les notes Rotten Tomatoes et d’autres, et vos listes comme idées dans Demandes."
           }
         }
       }
@@ -2959,6 +2959,26 @@
         }
       }
     },
+    "Most Anticipated" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus attendus"
+          }
+        }
+      }
+    },
+    "Most Watched This Week" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus vus cette semaine"
+          }
+        }
+      }
+    },
     "Movies and TV Shows to Request" : {
       "localizations" : {
         "fr" : {
@@ -3103,6 +3123,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En cours"
+          }
+        }
+      }
+    },
+    "On the Rise" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pleine ascension"
           }
         }
       }
@@ -3359,6 +3389,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將環繞聲音軌以立體聲播放，並把重低音聲道混入左右聲道，適用於立體聲連線的 2.1 揚聲器。"
+          }
+        }
+      }
+    },
+    "Popular on Streaming" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires en streaming"
           }
         }
       }

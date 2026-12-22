@@ -145,6 +145,15 @@ nonisolated struct SeerrTitle: Decodable, Identifiable, Hashable, Sendable {
 
     private struct Genre: Decodable { let name: String }
 
+    /// A title known from elsewhere, until Seerr answers with the rest.
+    init(id: ID, title: String, year: Int?) {
+        self.id = id
+        self.title = title
+        releaseDate = year.map(String.init)
+        (overview, posterPath, backdropPath, voteAverage, runtime, mediaInfo) = (nil, nil, nil, nil, nil, nil)
+        (genres, seasons) = ([], [])
+    }
+
     /// Lists say what each entry is; a title page does not, so its reader passes `type`.
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Keys.self)

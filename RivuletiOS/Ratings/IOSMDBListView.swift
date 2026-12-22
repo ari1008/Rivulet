@@ -23,7 +23,7 @@ struct IOSMDBListView: View {
                     Button("Connect", action: connect)
                         .disabled(key.isEmpty || isConnecting)
                 } footer: {
-                    Text("A free key is at the bottom of mdblist.com's preferences. It brings Rotten Tomatoes and other scores.")
+                    Text("A free key is at the bottom of mdblist.com's preferences. It brings Rotten Tomatoes and other scores, and your lists as ideas in Requests.")
                 }
                 Section {
                     Link("Open MDBList Preferences", destination: URL(string: "https://mdblist.com/preferences/")!)
