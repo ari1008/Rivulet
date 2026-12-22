@@ -107,6 +107,9 @@ enum LiveProgramMenu {
                 systemImage: holdsChannel ? "minus.circle" : "plus.circle"
             ) { lists.toggle(channel.id, in: list.id) })
         }
+        watch.append(TileMenuAction(title: "New List…", systemImage: "text.badge.plus") {
+            ChannelListMenu.makeList(with: channel, from: topmost(from: presenter))
+        })
 
         if let program, !program.id.contains(":placeholder:"),
            program.endTime > Date(), store.canRecord(channel) {

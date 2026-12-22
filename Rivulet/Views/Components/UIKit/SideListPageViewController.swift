@@ -92,6 +92,13 @@ class SideListPageViewController: UIViewController {
         }
     }
 
+    /// Goes to the row `id`, focus included.
+    final func openRow(_ id: String) {
+        guard items[id] != nil else { return }
+        select(id)
+        moveFocus(toGrid: false)
+    }
+
     /// Stands in for an empty grid; nil shows the grid alone.
     final func setMessage(_ text: String?, isLoading: Bool = false) {
         messageLabel.text = text

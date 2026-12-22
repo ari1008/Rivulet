@@ -6,18 +6,23 @@ import UIKit
 
 /// The Channels page: favorites, the viewer's lists, then every station by country,
 /// then each source's folders. Select plays; a held Select opens the channel's menu.
+/// Opened to fill a list, it shows every channel and Select puts one in the list or takes it out.
 final class LiveChannelsViewController: SideListPageViewController {
 
     /// What a row of the list holds.
     private enum Page: Hashable {
+        case search
         case favorites
         case list(id: String)
+        case newList
         case country(id: String)
         case folder(ChannelFolder)
 
         var id: String {
             switch self {
+            case .search: "search"
             case .favorites: "favorites"
+            case .newList: "newList"
             case .list(let id): "list|\(id)"
             case .country(let id): "country|\(id)"
             case .folder(let folder): "folder|\(folder.sourceId)|\(folder.title)"
@@ -25,10 +30,21 @@ final class LiveChannelsViewController: SideListPageViewController {
         }
     }
 
+    /// The tile after a list's channels.
+    private static let editId = "edit"
+    private static let resultLimit = 200
+
     private let store = LiveTVDataStore.shared
     private let lists = ChannelListStore.shared
     private let catalogModel = ChannelCatalogModel()
     private let countryModel = CountryLineupModel()
+    /// The list being filled; nil on the page of the sidebar.
+    private let filledListId: String?
+    /// Made a moment ago, and to be opened once it has its row.
+    private var newListId: String?
+    /// The list being filled over this page, to come back to.
+    private var leftForListId: String?
+    private var query = ""
     private var pages: [String: Page] = [:]
     private var stations: [String: Station] = [:]
     private var cells: UICollectionViewDiffableDataSource<Int, String>!
@@ -39,7 +55,10 @@ final class LiveChannelsViewController: SideListPageViewController {
     private var countries: [CountryLineup.Country] { countryModel.lineup?.countries ?? [] }
     private var favorites: [UnifiedChannel] { store.favorites(in: catalog.channels) }
 
-    init() { super.init(gridLayout: Self.gridLayout(columns: 4, height: StationCell.height)) }
+    init(filling listId: String? = nil) {
+        filledListId = listId
+        super.init(gridLayout: Self.gridLayout(columns: 4, height: StationCell.height))
+    }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -50,10 +69,15 @@ final class LiveChannelsViewController: SideListPageViewController {
         grid.register(StationCell.self, forCellWithReuseIdentifier: StationCell.reuseID)
         cells = UICollectionViewDiffableDataSource(collectionView: grid) { [weak self] grid, indexPath, id in
             let cell = grid.dequeueReusableCell(withReuseIdentifier: StationCell.reuseID, for: indexPath) as! StationCell
-            if let self, let station = stations[id] { cell.configure(station, program: program(on: station)) }
+            if let self, let station = stations[id] {
+                configure(cell, with: station)
+            } else {
+                cell.configure(title: String(localized: "Edit List"), symbol: "slider.horizontal.3")
+            }
             return cell
         }
         setMessage(nil, isLoading: true)
+        if filledListId != nil { setUpFillingTitle() }
 
         countryModel.start()
         let lineup = Publishers.CombineLatest(catalogModel.$catalog, countryModel.$lineup).map { _ in () }
@@ -86,6 +110,13 @@ final class LiveChannelsViewController: SideListPageViewController {
         }
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Rows were added meanwhile, so the cell that had focus is another row now.
+        if let id = leftForListId { openRow(Page.list(id: id).id) }
+        leftForListId = nil
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         minuteTimer?.invalidate()
@@ -95,6 +126,7 @@ final class LiveChannelsViewController: SideListPageViewController {
 
     /// The viewer's own channels when there are any, else their country.
     override var initialItemId: String? {
+        if filledListId != nil { return countries.first.map { Page.country(id: $0.id).id } ?? super.initialItemId }
         if !favorites.isEmpty { return Page.favorites.id }
         return countries.first.map { Page.country(id: $0.id).id } ?? super.initialItemId
     }
@@ -102,10 +134,7 @@ final class LiveChannelsViewController: SideListPageViewController {
     private func rebuild() {
         guard countryModel.lineup != nil, !catalog.channels.isEmpty else { return showState() }
         pages = [:]
-        let mine = [item(.favorites, String(localized: "Favorites"), .symbol("star.fill"), count: favorites.count)]
-            + lists.lists.map { list in
-                item(.list(id: list.id), list.name, .symbol("list.star"), count: catalog.channels(withIds: list.channelIds).count)
-            }
+        let mine = filledListId.map(rowsToFill) ?? ownRows()
         let byCountry = countries.map { country in
             item(.country(id: country.id), country.title, country.flag.map { .emoji($0) } ?? .symbol("globe"), count: country.stations.count)
         }
@@ -117,18 +146,71 @@ final class LiveChannelsViewController: SideListPageViewController {
         setSections([SideListSection(id: "mine", items: mine),
                      SideListSection(id: "countries", title: String(localized: "By Country"), items: byCountry)] + folders)
         if let selectedId { showItem(selectedId) }
+        openNewList()
     }
 
-    private func item(_ page: Page, _ title: String, _ mark: SideListItem.Mark, count: Int) -> SideListItem {
+    private func ownRows() -> [SideListItem] {
+        [item(.favorites, String(localized: "Favorites"), .symbol("star.fill"), count: favorites.count)]
+            + lists.lists.map(item)
+            + [item(.newList, String(localized: "New List…"), .symbol("plus"))]
+    }
+
+    private func rowsToFill(_ listId: String) -> [SideListItem] {
+        [item(.search, String(localized: "Search"), .symbol("magnifyingglass"))] + [lists.list(listId)].compactMap(\.self).map(item)
+    }
+
+    private func item(_ list: ChannelList) -> SideListItem {
+        item(.list(id: list.id), list.name, .symbol("list.star"), count: catalog.channels(withIds: list.channelIds).count)
+    }
+
+    private func item(_ page: Page, _ title: String, _ mark: SideListItem.Mark, count: Int? = nil) -> SideListItem {
         pages[page.id] = page
-        return SideListItem(id: page.id, title: title, mark: mark, detail: count.formatted())
+        return SideListItem(id: page.id, title: title, mark: mark, detail: count?.formatted())
+    }
+
+    override func rowSelected(_ id: String) -> Bool {
+        switch pages[id] {
+        case .newList:
+            ChannelListMenu.makeList(from: self) { [weak self] list in
+                self?.newListId = list.id
+                self?.rebuild()
+            }
+        case .search:
+            present(TextEntryViewController(title: String(localized: "Search"), fieldName: String(localized: "Add Channels"),
+                                            initialText: query, onCommit: { [weak self] in self?.search($0) }), animated: true)
+        default: return false
+        }
+        return true
+    }
+
+    /// A list just made has nothing in it yet: its row opens, and the channels to choose from over it.
+    private func openNewList() {
+        guard let list = newListId.flatMap(lists.list) else { return }
+        newListId = nil
+        openRow(Page.list(id: list.id).id)
+        fill(list)
+    }
+
+    /// Opens every channel, to choose those of `list`.
+    private func fill(_ list: ChannelList) {
+        leftForListId = list.id
+        let picker = LiveChannelsViewController(filling: list.id)
+        picker.modalPresentationStyle = .fullScreen
+        present(picker, animated: true)
+    }
+
+    private func search(_ text: String) {
+        query = text.trimmingCharacters(in: .whitespaces)
+        showItem(Page.search.id)
     }
 
     // MARK: Grid
 
     override func showItem(_ id: String) {
         guard let page = pages[id] else { return }
-        let shown = switch page {
+        let shown: [Station] = switch page {
+        case .newList: []
+        case .search: Self.stations(Array(catalog.channels.lazy.filter { [query] in $0.name.localizedStandardContains(query) }.prefix(Self.resultLimit)))
         case .favorites: Self.stations(favorites)
         case .list(let id): Self.stations(catalog.channels(withIds: lists.list(id)?.channelIds ?? []))
         case .country(let id): countries.first { $0.id == id }?.stations ?? []
@@ -139,6 +221,7 @@ final class LiveChannelsViewController: SideListPageViewController {
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])
         snapshot.appendItems(shown.map(\.id).filter { seen.insert($0).inserted })
+        if case .list = page, filledListId == nil { snapshot.appendItems([Self.editId]) }
         cells.apply(snapshot, animatingDifferences: false)
         refreshPrograms()
         showState()
@@ -157,8 +240,12 @@ final class LiveChannelsViewController: SideListPageViewController {
     private func refreshPrograms() {
         for case let cell as StationCell in grid.visibleCells {
             guard let station = station(at: grid.indexPath(for: cell)) else { continue }
-            cell.configure(station, program: program(on: station))
+            configure(cell, with: station)
         }
+    }
+
+    private func configure(_ cell: StationCell, with station: Station) {
+        cell.configure(station, program: program(on: station), isChecked: filledListId.map { lists.holds(station, in: $0) } ?? false)
     }
 
     private func station(at indexPath: IndexPath?) -> Station? {
@@ -171,16 +258,24 @@ final class LiveChannelsViewController: SideListPageViewController {
             return setMessage(isLoading ? nil : store.channelsError ?? String(localized: "Your Live TV sources returned no channels."),
                               isLoading: isLoading)
         }
-        guard stations.isEmpty, selectedId != nil else { return setMessage(nil) }
-        setMessage(selectedId == Page.favorites.id
-            ? String(localized: "No favorites yet. Hold Select on a channel to add it here.")
-            : String(localized: "None of these channels is in your sources right now."))
+        guard stations.isEmpty, let page = selectedId.flatMap({ pages[$0] }) else { return setMessage(nil) }
+        setMessage(emptyMessage(for: page))
+    }
+
+    private func emptyMessage(for page: Page) -> String {
+        switch page {
+        case .favorites: String(localized: "No favorites yet. Hold Select on a channel to add it here.")
+        case .newList: String(localized: "Select to name a list, then choose its channels.")
+        case .search: query.isEmpty ? String(localized: "Select to look for a channel by its name.") : String(localized: "No Channels")
+        case .list(let id) where lists.list(id)?.channelIds.isEmpty == true: String(localized: "This list has no channel yet.")
+        case .list, .country, .folder: String(localized: "None of these channels is in your sources right now.")
+        }
     }
 
     // MARK: Actions
 
     override func gridItemHeld(at indexPath: IndexPath, frame: CGRect?) {
-        guard let station = station(at: indexPath) else { return }
+        guard filledListId == nil, let station = station(at: indexPath) else { return }
         LiveProgramMenu.present(
             program: program(on: station), channel: station.channel, from: self, sourceFrame: frame,
             onWatch: { [weak self] in self?.play($0) },
@@ -192,6 +287,23 @@ final class LiveChannelsViewController: SideListPageViewController {
     private func play(_ channel: UnifiedChannel) { LivePlayerPresenter.play(channel, from: self) }
 
     override func gridItemSelected(at indexPath: IndexPath) {
-        if let station = station(at: indexPath) { play(station.channel) }
+        if let station = station(at: indexPath) {
+            if let filledListId { lists.toggle(station, in: filledListId) } else { play(station.channel) }
+        } else if case .list(let id) = selectedId.flatMap({ pages[$0] }), let list = lists.list(id) {
+            ChannelListMenu.present(for: list, sourceFrame: frameInWindow(of: indexPath), from: self) { [weak self] in self?.fill(list) }
+        }
+    }
+
+    private func setUpFillingTitle() {
+        let title = UILabel()
+        title.font = .systemFont(ofSize: 38, weight: .bold)
+        title.textColor = .white
+        title.text = String(localized: "Select the channels of “\(filledListId.flatMap(lists.list)?.name ?? "")”")
+        title.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(title)
+        NSLayoutConstraint.activate([
+            title.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: MediaRowMetrics.rowLeading),
+            title.bottomAnchor.constraint(equalTo: view.topAnchor, constant: Metrics.top - 20),
+        ])
     }
 }

@@ -4109,6 +4109,16 @@
         }
       }
     },
+    "Add Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter des chaînes"
+          }
+        }
+      }
+    },
     "Add to “%@”" : {
       "localizations" : {
         "fr" : {
@@ -9041,6 +9051,16 @@
         }
       }
     },
+    "Delete List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la liste"
+          }
+        }
+      }
+    },
     "Directors" : {
       "localizations" : {
         "fr" : {
@@ -9113,6 +9133,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Programmes précédents"
+          }
+        }
+      }
+    },
+    "Edit List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la liste"
           }
         }
       }
@@ -9709,6 +9739,16 @@
         }
       }
     },
+    "List Name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de la liste"
+          }
+        }
+      }
+    },
     "Loudness Leveling" : {
       "localizations" : {
         "de" : {
@@ -9867,6 +9907,26 @@
         }
       }
     },
+    "New List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle liste"
+          }
+        }
+      }
+    },
+    "New List…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle liste…"
+          }
+        }
+      }
+    },
     "No answer for %@." : {
       "localizations" : {
         "fr" : {
@@ -9883,6 +9943,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune chaîne de votre guide n’annonce encore cet événement."
+          }
+        }
+      }
+    },
+    "No Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune chaîne"
           }
         }
       }
@@ -10339,6 +10409,16 @@
         }
       }
     },
+    "Rename List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer la liste"
+          }
+        }
+      }
+    },
     "Request" : {
       "localizations" : {
         "fr" : {
@@ -10657,6 +10737,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez Rechercher pour trouver un film ou une série à demander."
+          }
+        }
+      }
+    },
+    "Select the channels of “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez les chaînes de « %@ »"
+          }
+        }
+      }
+    },
+    "Select to look for a channel by its name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez pour chercher une chaîne par son nom."
+          }
+        }
+      }
+    },
+    "Select to name a list, then choose its channels." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez pour nommer une liste, puis choisissez ses chaînes."
           }
         }
       }
@@ -31371,6 +31481,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此頻道沒有串流。"
+          }
+        }
+      }
+    },
+    "This list has no channel yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette liste n’a pas encore de chaîne."
           }
         }
       }
@@ -52944,6 +53064,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的 Plex 伺服器"
+          }
+        }
+      }
+    },
+    "“%@” will be deleted. Its channels stay in your sources." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » sera supprimée. Ses chaînes restent dans vos sources."
           }
         }
       }
