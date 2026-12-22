@@ -621,6 +621,16 @@
         }
       }
     },
+    "A Movie" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un film"
+          }
+        }
+      }
+    },
     "A score shows once you have watched the replay to its end, or when you ask for it." : {
       "localizations" : {
         "fr" : {
@@ -885,6 +895,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "專輯"
+          }
+        }
+      }
+    },
+    "Another One" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre"
           }
         }
       }
@@ -2401,6 +2421,16 @@
         }
       }
     },
+    "Follow a team or a competition to see its matches here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivez une équipe ou une compétition pour voir ses matchs ici."
+          }
+        }
+      }
+    },
     "Format" : {
       "localizations" : {
         "de" : {
@@ -2997,6 +3027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun flux disponible"
+          }
+        }
+      }
+    },
+    "None of your teams plays tonight." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune de vos équipes ne joue ce soir."
           }
         }
       }
@@ -3993,6 +4033,26 @@
         }
       }
     },
+    "Started now, it ends at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancé maintenant, il finit à %@"
+          }
+        }
+      }
+    },
+    "Started now, it ends at %@, before %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancé maintenant, il finit à %1$@, avant %2$@"
+          }
+        }
+      }
+    },
     "Stereo with Subwoofer" : {
       "localizations" : {
         "de" : {
@@ -4915,6 +4975,16 @@
         }
       }
     },
+    "Tonight for You" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce soir pour vous"
+          }
+        }
+      }
+    },
     "Transcode" : {
       "localizations" : {
         "de" : {
@@ -5572,12 +5642,32 @@
         }
       }
     },
+    "Your Matches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos matchs"
+          }
+        }
+      }
+    },
     "Your provider may not allow more streams at once." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre fournisseur n'autorise peut-être pas plus de flux à la fois."
+          }
+        }
+      }
+    },
+    "Your Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos séries"
           }
         }
       }

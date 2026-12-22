@@ -9,6 +9,7 @@ enum IOSSportRoute: Hashable {
     case team(SportTeam)
     case competition(Competition)
     case browse
+    case tonight
 }
 
 extension View {
@@ -21,6 +22,7 @@ extension View {
             case .team(let team): IOSSportTeamView(team: team)
             case .competition(let competition): IOSSportCompetitionView(competition: competition)
             case .browse: IOSSportBrowseView()
+            case .tonight: IOSTonightView().iosPlexActionHost()
             }
         }
     }

@@ -91,6 +91,7 @@ struct IOSRootView: View {
             Tab("Home", systemImage: "house", value: "home") {
                 tabStack(homeZoom, path: $homePath) {
                     IOSPlexHomeView().environment(\.launchHeroReady) { splashGate.heroIsReady() }
+                        .sportDestinations()
                 }
             }
             .customizationID("home")
