@@ -20,13 +20,15 @@ struct IOSRecordingDraft: Identifiable {
 extension View {
     /// The Schedule Recording sheet for `draft`.
     func deviceRecordingSheet(_ draft: Binding<IOSRecordingDraft?>) -> some View {
-        sheet(item: draft) { IOSScheduleRecordingSheet(plan: $0.plan) }
+        sheet(item: draft) { IOSScheduleRecordingSheet(channel: $0.channel, plan: $0.plan) }
     }
 }
 
 /// Name, time, repeat days and margins of a recording made on this device.
 struct IOSScheduleRecordingSheet: View {
+    let channel: UnifiedChannel
     @State var plan: DeviceRecordingPlan
+    @State private var isCheckingArchive = true
     @Environment(\.dismiss) private var dismiss
 
     private static let durationStep = 5
@@ -37,7 +39,7 @@ struct IOSScheduleRecordingSheet: View {
                 Section {
                     TextField("Name", text: $plan.title)
                     LabeledContent("Channel", value: plan.channelName)
-                }
+                } footer: { howItRecords }
                 Section {
                     DatePicker("Date and Time", selection: $plan.start)
                     Stepper(value: $plan.minutes, in: Self.durationStep...720, step: Self.durationStep) {
@@ -47,20 +49,32 @@ struct IOSScheduleRecordingSheet: View {
                     margin("End Late", $plan.endLateMinutes)
                 }
                 Section("Repeat") { weekdays }
-                Section {} footer: {
-                    Text("Keep Rivulet open while it records. iPadOS can suspend an app in the background, which cuts the recording. Watching another channel at the same time can use a second connection of your subscription.")
-                }
             }
             .navigationTitle("Schedule Recording")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Schedule", action: schedule).disabled(plan.window(openOrNextAt: Date()) == nil)
+                    Button("Schedule", action: schedule)
+                        .disabled(isCheckingArchive || plan.window(openOrNextAt: Date()) == nil)
                 }
             }
         }
         .presentationSizing(.form)
+        .task {
+            plan.archiveChannelId = await ArchiveCheck.source(for: channel, in: LiveTVDataStore.shared.channels)?.id
+            isCheckingArchive = false
+        }
+    }
+
+    @ViewBuilder private var howItRecords: some View {
+        if isCheckingArchive {
+            Label { Text("Checking the channel's archive…") } icon: { ProgressView() }
+        } else if plan.archiveChannelId != nil {
+            Text("Downloaded from the channel's archive once it's over, even if Rivulet is closed. Don't swipe the app away in the app switcher: iPadOS then stops its downloads. Wi-Fi is used unless Download over Cellular is on.")
+        } else {
+            Text("Keep Rivulet open while it records. iPadOS can suspend an app in the background, which cuts the recording. Watching another channel at the same time can use a second connection of your subscription.")
+        }
     }
 
     private func margin(_ title: LocalizedStringKey, _ minutes: Binding<Int>) -> some View {
@@ -97,7 +111,7 @@ struct IOSScheduleRecordingSheet: View {
 
     private func schedule() {
         DeviceRecorder.shared.schedule(plan)
-        IOSRecordingReminders.allow()
+        if plan.archiveChannelId == nil { IOSRecordingReminders.allow() }
         dismiss()
     }
 }

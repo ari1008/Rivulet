@@ -18,6 +18,8 @@ nonisolated struct DeviceRecordingPlan: Codable, Hashable, Identifiable, Sendabl
     var endLateMinutes = 0
     /// The start of a window already recorded, or ended early: it is not recorded again.
     var finishedWindow: Date?
+    /// The channel whose archive it is fetched from once over: `channelId`, or a copy of it. Nil: recorded live.
+    var archiveChannelId: String?
 
     /// The span recorded for an airing, margins included.
     func window(airingAt start: Date) -> DateInterval {
@@ -55,6 +57,8 @@ nonisolated struct DeviceRecordingPlan: Codable, Hashable, Identifiable, Sendabl
 nonisolated struct DeviceRecording: Codable, Hashable, Identifiable, Sendable {
     enum Status: String, Codable, Sendable {
         case recording
+        /// To be fetched from the channel's archive, or being fetched.
+        case archiving
         case completed
         /// The viewer ended it early.
         case stopped
@@ -74,6 +78,16 @@ nonisolated struct DeviceRecording: Codable, Hashable, Identifiable, Sendable {
     var status = Status.recording
     var bytes: Int64 = 0
     var problem: String?
+    /// What to ask the archive for. Nil for a live recording.
+    var archive: ArchiveRequest?
 
-    var fileName: String { "\(id).ts" }
+    struct ArchiveRequest: Codable, Hashable, Sendable {
+        let channelId: String
+        let end: Date
+        var failures = 0
+    }
+
+    var isPlayable: Bool { status != .recording && status != .archiving && bytes > 0 }
+    var fileName: String { Self.fileName(id: id) }
+    static func fileName(id: String) -> String { "\(id).ts" }
 }

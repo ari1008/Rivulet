@@ -19,7 +19,7 @@ struct IOSLiveRecordingsView: View {
 
     var body: some View {
         List {
-            if upcoming.isEmpty, !isLoading, deviceRecorder.plans.isEmpty, deviceRecorder.recordings.isEmpty {
+            if upcoming.isEmpty, !isLoading, deviceRecorder.plans.isEmpty, deviceRecorder.visibleRecordings.isEmpty {
                 Text("Nothing is scheduled. Long-press a programme in the guide to record it.")
                     .foregroundStyle(.secondary)
             }

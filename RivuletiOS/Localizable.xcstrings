@@ -6970,6 +6970,16 @@
         }
       }
     },
+    "Checking the channel's archive…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de l’archive de la chaîne…"
+          }
+        }
+      }
+    },
     "Checking…" : {
       "localizations" : {
         "de" : {
@@ -12220,6 +12230,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已下載"
+          }
+        }
+      }
+    },
+    "Downloaded from the channel's archive once it's over, even if Rivulet is closed. Don't swipe the app away in the app switcher: iPadOS then stops its downloads. Wi-Fi is used unless Download over Cellular is on." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargé depuis l’archive de la chaîne une fois terminé, même si Rivulet est fermé. Ne balayez pas l’app dans le sélecteur d’apps : iPadOS arrête alors ses téléchargements. Le Wi-Fi est utilisé, sauf si le téléchargement en données cellulaires est activé."
+          }
+        }
+      }
+    },
+    "Downloaded once it's over" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargé une fois terminé"
           }
         }
       }
@@ -33990,6 +34020,16 @@
         }
       }
     },
+    "The channel's archive didn't return a video." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’archive de la chaîne n’a pas renvoyé de vidéo."
+          }
+        }
+      }
+    },
     "The code has expired. Try again." : {
       "localizations" : {
         "fr" : {
@@ -39193,6 +39233,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待你登入"
+          }
+        }
+      }
+    },
+    "Waiting to download" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de téléchargement"
           }
         }
       }

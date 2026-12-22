@@ -9,11 +9,13 @@ nonisolated struct LiveStreamCapture: Sendable {
     enum Failure: LocalizedError {
         case refused(Int)
         case encrypted
+        case notVideo
 
         var errorDescription: String? {
             switch self {
             case .refused(let status): String(localized: "The channel refused the connection (error \(status)).")
             case .encrypted: String(localized: "This channel is encrypted and can't be recorded.")
+            case .notVideo: String(localized: "The channel's archive didn't return a video.")
             }
         }
     }
