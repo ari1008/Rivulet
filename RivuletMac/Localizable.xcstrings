@@ -23844,7 +23844,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lit tous les morceaux au même volume, d’après les niveaux mesurés par votre serveur Plex ou Jellyfin. Jellyfin les mesure une fois l’analyse LUFS activée dans sa bibliothèque musicale. Emby n’en mesure aucun."
+            "value" : "Lit tous les morceaux au même volume, d’après les mesures de votre serveur Plex ou Jellyfin. Sur Jellyfin, activez l’analyse LUFS de la bibliothèque musicale. Emby n’en fait aucune."
           }
         },
         "ru" : {
