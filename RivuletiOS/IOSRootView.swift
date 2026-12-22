@@ -139,7 +139,7 @@ struct IOSRootView: View {
         .overlay(alignment: .top) { LoadingPill() }
         .tabViewSearchActivation(.searchTabSelection)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .musicMiniPlayer(isEnabled: musicNow.track != nil, namespace: musicZoom) { showingNowPlaying = true }
+        .miniPlayer(film: playback, hasSong: musicNow.track != nil, namespace: musicZoom) { showingNowPlaying = true }
         .sheet(isPresented: $showingNowPlaying) {
             IOSNowPlayingSheet()
                 .navigationTransition(.zoom(sourceID: "nowPlaying", in: musicZoom))

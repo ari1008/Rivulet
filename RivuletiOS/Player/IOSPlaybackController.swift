@@ -32,6 +32,8 @@ final class IOSPlaybackController: NSObject, ObservableObject {
     @Published private(set) var session: (any IOSPlaybackSession)?
     @Published private(set) var isPictureInPicturePossible = false
     @Published private(set) var isPictureInPictureActive = false
+    /// The player is closed while a TV plays on; `IOSPlaybackMiniBar` stands in for it.
+    @Published private(set) var isMinimized = false
     /// True while a play is preparing; a second press in that window is ignored.
     @Published private(set) var isPreparing = false
     /// Why the last play failed, for the host's alert.
@@ -91,13 +93,28 @@ final class IOSPlaybackController: NSObject, ObservableObject {
         isPresented = false
     }
 
-    /// Swipe down: keep playing in PiP when possible, otherwise close.
+    /// Swipe down: keep playing on the TV or in PiP when possible, otherwise close.
     func dismissGesture() {
-        if session?.player.state == .playing, isPictureInPicturePossible {
+        if session?.player.screen.isElsewhere == true {
+            isMinimized = true
+            isPresented = false
+        } else if session?.player.state == .playing, isPictureInPicturePossible {
             startPictureInPicture()
         } else {
             close()
         }
+    }
+
+    /// Brings the player back over the app after `dismissGesture` left a TV playing.
+    func reopen() {
+        guard session != nil else { return }
+        isMinimized = false
+        isPresented = true
+    }
+
+    /// The picture came back from the TV. Nobody sees it with the player closed, so it waits.
+    private func screenChanged(to screen: PlaybackScreen) {
+        if isMinimized, !screen.isElsewhere { session?.player.pause() }
     }
 
     func startPictureInPicture() {
@@ -119,6 +136,7 @@ final class IOSPlaybackController: NSObject, ObservableObject {
         pipPossibleObservation = nil
         isPictureInPicturePossible = false
         isPictureInPictureActive = false
+        isMinimized = false
         nowPlaying.stop()
         cancellables.removeAll()
         UIApplication.shared.isIdleTimerDisabled = false
@@ -127,7 +145,7 @@ final class IOSPlaybackController: NSObject, ObservableObject {
 
     /// The full-screen cover went away without the close button (PiP start excluded).
     func presentationDismissed() {
-        if !isPictureInPictureActive { end() }
+        if !isPictureInPictureActive, !isMinimized { end() }
     }
 
     // MARK: - Observation
@@ -150,6 +168,11 @@ final class IOSPlaybackController: NSObject, ObservableObject {
                 }
             }
             .store(in: &cancellables)
+        player.$screen
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.screenChanged(to: $0) }
+            .store(in: &cancellables)
         player.$isStalled
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
@@ -161,8 +184,9 @@ final class IOSPlaybackController: NSObject, ObservableObject {
             .store(in: &cancellables)
 
         // Now Playing and the idle timer follow transport changes, not clock ticks.
-        Publishers.Merge4(
+        Publishers.Merge5(
             player.$state.map { _ in () },
+            player.$screen.map { _ in () },
             player.$rate.map { _ in () },
             player.$pendingSeekTarget.map { _ in () },
             player.$duration.map { _ in () }
@@ -175,7 +199,8 @@ final class IOSPlaybackController: NSObject, ObservableObject {
     private func transportChanged() {
         guard let player = session?.player else { return }
         let playing = player.state == .playing
-        UIApplication.shared.isIdleTimerDisabled = playing
+        // With the picture on a TV this screen may lock; the Lock Screen has the controls.
+        UIApplication.shared.isIdleTimerDisabled = playing && !player.screen.isElsewhere
         nowPlaying.update(
             elapsed: player.pendingSeekTarget ?? player.currentTime,
             duration: player.duration,

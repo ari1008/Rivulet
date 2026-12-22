@@ -1004,9 +1004,11 @@ private struct IOSPlexPlayerScreen: View {
                 toggleMute: { player.setMuted(!player.isMuted) },
                 setFillsScreen: { player.fillsScreen = $0 },
                 retry: session.retry,
+                showPictureOnReceiver: player.showPictureOnReceiver,
                 swipeDown: controller.dismissGesture
             ),
-            isCovered: sheetCount > 0
+            isCovered: sheetCount > 0,
+            screen: player.screen
         ) { osdTop in
             ZStack {
                 IOSPlayerSurface(surface: controller.surface)
@@ -1020,6 +1022,15 @@ private struct IOSPlexPlayerScreen: View {
                 )
             }
         } trailing: {
+            if player.screen.isElsewhere, session.nextEpisode != nil {
+                Button(action: session.playNext) {
+                    Image(systemName: "forward.end.fill")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                }
+                .accessibilityLabel(session.queue == nil ? "Next Episode" : "Next")
+            }
             Button { showsWatchTogether = true } label: {
                 Image(systemName: room.code == nil ? "person.2" : "person.2.fill")
                     .font(.body.weight(.semibold))

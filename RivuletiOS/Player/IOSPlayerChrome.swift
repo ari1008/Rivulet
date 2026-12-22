@@ -65,6 +65,8 @@ struct IOSPlayerChromeActions {
     var toggleMute: () -> Void = {}
     var setFillsScreen: (Bool) -> Void = { _ in }
     var retry: () -> Void = {}
+    /// The AirPlay receiver is a TV: send it the picture too.
+    var showPictureOnReceiver: () -> Void = {}
     /// Swipe down: into PiP when that is possible, otherwise close.
     var swipeDown: (() -> Void)?
 }
@@ -100,6 +102,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     private let actions: IOSPlayerChromeActions
     private let liveScrub: IOSLiveScrub?
     private let isCovered: Bool
+    private let screen: PlaybackScreen
     private let video: (CGFloat?) -> Video
     private let trailing: () -> Trailing
 
@@ -131,6 +134,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     ///   - video: the picture and captions; receives the bottom bar's top edge
     ///     while the chrome is up, so captions can lift above it.
     ///   - isCovered: a sheet of the host is up; count them with `coversPlayer`.
+    ///   - screen: while a receiver has the picture the controls stay up, as a remote control.
     ///   - trailing: host buttons for the bottom row (Live TV: Channels).
     init(
         title: String,
@@ -151,6 +155,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         actions: IOSPlayerChromeActions,
         liveScrub: IOSLiveScrub? = nil,
         isCovered: Bool = false,
+        screen: PlaybackScreen = .thisDevice,
         @ViewBuilder video: @escaping (CGFloat?) -> Video,
         @ViewBuilder trailing: @escaping () -> Trailing
     ) {
@@ -172,6 +177,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         self.actions = actions
         self.liveScrub = liveScrub
         self.isCovered = isCovered
+        self.screen = screen
         self.video = video
         self.trailing = trailing
     }
@@ -189,6 +195,9 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 } action: { keepControlInsets($0) }
             video(chromeVisible ? bottomBarTop : nil)
                 .ignoresSafeArea()
+                .overlay {
+                    if screen.isElsewhere { cover }
+                }
 
             IOSPlayerInputSurface(
                 chromeVisible: chromeVisible,
@@ -207,6 +216,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 .ignoresSafeArea()
                 .opacity(chromeVisible ? 1 : 0)
                 .allowsHitTesting(chromeVisible)
+
+            if !screen.isElsewhere { cover }
 
             if isBusy, !chromeVisible, failure == nil {
                 ProgressView().controlSize(.large)
@@ -240,6 +251,10 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
             if !playing { chromeVisible = true }
             scheduleHide()
         }
+        .onChange(of: screen) {
+            chromeVisible = true
+            scheduleHide()
+        }
         .onChange(of: failure) { _, failure in
             if failure != nil { chromeVisible = true }
         }
@@ -251,6 +266,10 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     // MARK: - Layout
 
     private static var space: String { "ios-player-chrome" }
+
+    private var cover: some View {
+        IOSPlaybackScreenCover(screen: screen, showPictureOnReceiver: actions.showPictureOnReceiver)
+    }
 
     private var controls: some View {
         ZStack {
@@ -307,6 +326,9 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     glassButton("Close", systemImage: "xmark", action: actions.close)
+                    if screen.isElsewhere, let browse = actions.swipeDown {
+                        glassButton("Browse While Playing", systemImage: "chevron.down", action: browse)
+                    }
                     if canPictureInPicture {
                         glassButton("Picture in Picture", systemImage: "pip.enter", action: actions.pictureInPicture)
                     }
@@ -716,7 +738,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     /// keep the controls up.
     private func scheduleHide() {
         hideTask?.cancel()
-        guard chromeVisible, isPlaying, failure == nil, !voiceOverEnabled else { return }
+        guard chromeVisible, isPlaying, failure == nil, !voiceOverEnabled, !screen.isElsewhere else { return }
         hideTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled, scrubValue == nil else { return }
