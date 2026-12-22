@@ -346,6 +346,22 @@ enum JellyfinMediaMapper {
         )
     }
 
+    // MARK: - Catalog
+
+    /// A list item asked for with `People` and `Studios`.
+    static func catalogEntry(_ dto: JFItem, providerID: String, baseURL: URL) -> CatalogEntry {
+        CatalogEntry(
+            item: item(dto, providerID: providerID, baseURL: baseURL),
+            credits: (dto.people ?? []).compactMap { person in
+                guard let id = person.id, let name = person.name, !name.isEmpty,
+                      let job = CatalogCredit.job(personType: person.type) else { return nil }
+                return CatalogCredit(id: id, name: name, job: job,
+                                     imageURL: imageURL(baseURL, itemID: id, type: "Primary", tag: person.primaryImageTag))
+            },
+            studios: (dto.studios ?? []).compactMap(\.name)
+        )
+    }
+
     // MARK: - Detail
 
     static func detail(

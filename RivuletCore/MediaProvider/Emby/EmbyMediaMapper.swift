@@ -150,6 +150,20 @@ enum EmbyMediaMapper {
         )
     }
 
+    /// A list item asked for with `People` and `Studios`.
+    static func catalogEntry(_ dto: EmbyItem, providerID: String, baseURL: URL) -> CatalogEntry {
+        CatalogEntry(
+            item: item(dto, providerID: providerID, baseURL: baseURL),
+            credits: (dto.people ?? []).compactMap { person in
+                guard let id = person.id, let name = person.name, !name.isEmpty,
+                      let job = CatalogCredit.job(personType: person.type) else { return nil }
+                return CatalogCredit(id: id.value, name: name, job: job,
+                                     imageURL: imageURL(baseURL, itemID: id, type: "Primary", tag: person.primaryImageTag))
+            },
+            studios: (dto.studios ?? []).compactMap(\.name)
+        )
+    }
+
     /// A season's `RecursiveItemCount` is its episodes, so total minus unplayed is exact.
     /// A show's is not: `UnplayedItemCount` leaves out Season 0 but `RecursiveItemCount` counts it,
     /// so the subtraction reports one watched on an untouched show with a special. Lists carry

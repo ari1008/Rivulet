@@ -118,6 +118,22 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
         return query
     }
 
+    func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry> {
+        try await plexCall {
+            let result = try await libraryMetadataPage(
+                sectionID: library.id, kind: library.kind, sort: plexSortString(for: .titleAsc), filter: .none,
+                start: page.offset, size: page.limit, followCollections: false
+            )
+            let total = result.totalSize ?? result.items.count
+            let next = page.offset + page.limit
+            return PagedResult(
+                items: result.items.map {
+                    PlexMediaMapper.catalogEntry($0, providerID: id, serverURL: serverURL, authToken: authToken)
+                },
+                total: total, nextPage: next < total ? Page(offset: next, limit: page.limit) : nil)
+        }
+    }
+
     func filterOptions(in library: MediaLibrary) async throws -> LibraryFilterOptions {
         try await plexCall {
             try await networkManager.getLibraryFilterOptions(serverURL: serverURL, authToken: authToken, sectionId: library.id)

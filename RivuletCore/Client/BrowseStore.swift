@@ -69,6 +69,8 @@ final class BrowseStore: ObservableObject {
     var afterRefresh: (() async -> Void)?
 
     let registry = MediaProviderRegistry.shared
+    /// The libraries' titles on the device, for Search.
+    let catalog = LibraryCatalog()
     private let loader = HomeFeedLoader()
     private let heroSources = HomeHeroSources()
     private var cwRows: [[MediaItem]] = []
@@ -130,6 +132,11 @@ final class BrowseStore: ObservableObject {
 
     /// Every server a search asks.
     var searchProviders: [any MediaProvider] { allProviders }
+
+    /// What the device already knows for `query`, with no request.
+    func instantSearch(_ query: String) async -> SearchHits {
+        await catalog.search(query, providerOrder: providerOrder)
+    }
 
     // MARK: - Content
 
@@ -272,6 +279,7 @@ final class BrowseStore: ObservableObject {
 
     func clearContent() {
         resetForNewSession()
+        catalog.sync(providers: [], libraries: [])
         signature = ""
         libraries = []
         photoLibraries = []
@@ -319,6 +327,7 @@ final class BrowseStore: ObservableObject {
         let home = ClientHost.transformHome(assembled)
         failures = home.failures
         libraries = home.libraries
+        catalog.sync(providers: allProviders, libraries: libraries)
         photoLibraries = home.photoLibraries
         shelves = home.shelves
         cwRows = home.continueWatching

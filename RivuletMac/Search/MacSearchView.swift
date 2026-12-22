@@ -165,14 +165,19 @@ struct MacSearchView: View {
             return
         }
         isSearching = true
+        // The device's own answer shows as typed; the servers' adds episodes, collections and anything new.
+        let instant = await browse.instantSearch(value)
+        guard !Task.isCancelled else { return }
+        if !instant.isEmpty { results = instant }
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else { return }
         do {
-            results = try await SearchResults.search(value, providers: browse.searchProviders)
+            results = instant.merging(serverAnswer: try await SearchResults.search(value, providers: browse.searchProviders))
         } catch {
             // A newer keystroke cancelled this request; the next task owns the state.
             if Task.isCancelled || isCancellationError(error) { return }
-            self.error = error.localizedDescription
+            // Out of reach of the servers, the device's answer stands.
+            if instant.isEmpty { self.error = error.localizedDescription }
         }
         isSearching = false
     }
