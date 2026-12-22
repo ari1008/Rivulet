@@ -56,6 +56,19 @@ nonisolated struct ChannelName: Hashable, Sendable {
         self.quality = quality
     }
 
+    /// The name of a playlist channel, read with the help of the folder it sits in.
+    init(_ channel: UnifiedChannel) {
+        self.init(Self.resolvingLabel(channel.name, folder: channel.groupTitle))
+    }
+
+    /// Some panels write a theme where the country goes: "ENF| GULLI" in the folder "FR| ENFANTS".
+    /// Gives the name with the folder's country in its place, or as it was when nothing tells the country.
+    static func resolvingLabel(_ name: String, folder: String?) -> String {
+        guard let folder, let (label, rest) = splitPrefix(name), labels.contains(label),
+              let country = splitCountryPrefix(folder).country else { return name }
+        return "\(country)|\(rest)"
+    }
+
     // MARK: Words
 
     /// Lowercased, accent-free words; "+" is the word "plus".
@@ -72,18 +85,23 @@ nonisolated struct ChannelName: Hashable, Sendable {
 
     /// "FR: TF1", "|FR| TF1", "[FR] TF1", "FR - TF1". A code counts only when a mark follows it.
     private static func splitCountryPrefix(_ text: String) -> (country: String?, rest: Substring) {
+        guard let (code, rest) = splitPrefix(text), let country = prefixCountries[code] else { return (nil, text[...]) }
+        return (country, rest)
+    }
+
+    /// The lowercased letters before a separating mark, and what follows it.
+    private static func splitPrefix(_ text: String) -> (code: String, rest: Substring)? {
         let body = text.drop { !$0.isLetter && !$0.isNumber }
         let code = body.prefix { $0.isLetter }
         let after = body[code.endIndex...].drop { $0 == " " }
-        guard let mark = after.first, ":|]-)▎┃".contains(mark),
-              let country = prefixCountries[code.lowercased()] else { return (nil, text[...]) }
-        return (country, after.dropFirst())
+        guard !code.isEmpty, let mark = after.first, ":|]-)▎┃".contains(mark) else { return nil }
+        return (code.lowercased(), after.dropFirst())
     }
 
     // MARK: Tables
 
     private static let qualities: [String: ChannelQuality] = [
-        "sd": .sd, "480p": .sd, "576p": .sd,
+        "lq": .sd, "sd": .sd, "480p": .sd, "576p": .sd,
         "hd": .hd, "720p": .hd,
         "fhd": .fullHD, "1080p": .fullHD, "1080i": .fullHD, "1080": .fullHD,
         "uhd": .ultraHD, "4k": .ultraHD, "2160p": .ultraHD,
@@ -101,6 +119,9 @@ nonisolated struct ChannelName: Hashable, Sendable {
         "lequipe": "lachainelequipe", "lequipetv": "lachainelequipe", "lequipe21": "lachainelequipe",
         "histoiretv": "histoire", "automoto": "automotolachaine",
     ]
+
+    /// Prefixes that name a theme or an offer, not a country.
+    private static let labels: Set<String> = ["enf", "kids", "sp", "sport", "sports", "doc", "cine", "prime", "tv", "vip"]
 
     private static let prefixCountries: [String: String] = [
         "fr": "fr", "fra": "fr", "france": "fr", "be": "be", "bel": "be", "ch": "ch", "ca": "ca", "qc": "ca",

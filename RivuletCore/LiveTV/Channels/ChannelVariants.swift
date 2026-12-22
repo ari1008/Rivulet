@@ -7,10 +7,10 @@ import Foundation
 /// folder or source each sits in. Best picture first; the channel itself is included.
 nonisolated enum ChannelVariants {
     static func variants(of channel: UnifiedChannel, in channels: [UnifiedChannel]) -> [UnifiedChannel] {
-        let name = ChannelName(channel.name)
+        let name = ChannelName(channel)
         guard !name.station.isEmpty else { return [channel] }
         let copies: [(channel: UnifiedChannel, quality: Int)] = channels.compactMap { candidate in
-            let other = ChannelName(candidate.name)
+            let other = ChannelName(candidate)
             guard other.station == name.station, sameCountry(name, channel, other, candidate) else { return nil }
             return (candidate, other.quality?.rawValue ?? -1)
         }
