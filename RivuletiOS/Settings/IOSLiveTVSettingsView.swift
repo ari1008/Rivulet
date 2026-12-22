@@ -28,6 +28,8 @@ struct IOSLiveTVSettingsView: View {
                 Text("Sources")
             }
 
+            IOSBackupGuidesSection()
+
             Section {
                 NavigationLink {
                     IOSLiveFavoritesView()

@@ -1095,6 +1095,7 @@ class LiveTVDataStore: ObservableObject {
     /// Re-reads one source's guide from its server, past the provider's cache.
     func refreshGuide(sourceID: String) async {
         await providers[sourceID]?.discardGuideCache()
+        await BackupGuideReader.shared.discardCache()
         await loadEPG(startDate: Date(), hours: Self.refreshWindowHours, force: true)
     }
 
@@ -1105,7 +1106,8 @@ class LiveTVDataStore: ObservableObject {
 
     /// Load EPG for the specified time range. The provider fetch also reaches
     /// back `epgLookback`; the guide drops whatever ended before its timeline.
-    /// `force` (a user's refresh) skips the wait after a failed load.
+    /// `force` (a user's refresh, or a changed backup guide) skips the wait after a failed load
+    /// and never settles for a load already in flight.
     func loadEPG(startDate: Date = Date(), hours: Int = 24, force: Bool = false) async {
         guard !providers.isEmpty, !channels.isEmpty else {
             return
@@ -1125,7 +1127,7 @@ class LiveTVDataStore: ObservableObject {
                 && Self.epgWindow(loading.window, covers: window)
             await loading.task.value
             if epgLoad?.task == loading.task { epgLoad = nil }
-            if answers { return }
+            if answers, !force { return }
         }
         epgLoad?.task.cancel()
         fillTask?.cancel()
@@ -1151,6 +1153,8 @@ class LiveTVDataStore: ObservableObject {
         // that scales with the lineup.
         let channelsBySource = Dictionary(grouping: channels, by: { $0.sourceId })
         let generation = providersGeneration
+        let lineup = channels
+        let backupGuides = BackupGuideList.shared.guides
 
         // Detached for the same reason as loadChannels: `Task {}` would inherit
         // MainActor and put the EPG merge on the main thread.
@@ -1205,6 +1209,13 @@ class LiveTVDataStore: ObservableObject {
                 }
             }
 
+            let filled = await Self.fillingGaps(in: allEPG, channels: lineup, backupGuides: backupGuides,
+                                                from: startDate.addingTimeInterval(-Self.epgLookback), to: endDate)
+            allEPG = filled.guide
+            // A source with no guide of its own is no problem once another guide covers it.
+            let covered = Set(lineup.lazy.filter { allEPG[$0.id] != nil }.map(\.sourceId))
+            issues = issues.filter { !covered.contains($0.sourceId) } + filled.issues
+
             // Gather channel logos discovered in the XMLTV data so the guide can
             // show channel artwork even when the M3U had no `tvg-logo`.
             var xmltvLogos: [String: URL] = [:]
@@ -1239,6 +1250,41 @@ class LiveTVDataStore: ObservableObject {
         if epgLoad?.task == task { epgLoad = nil }
         fillGuide()
         if !epg.isEmpty { keepGuideFresh() }
+    }
+
+    /// Fills channels their sources left empty: first from the same station elsewhere in the
+    /// lineup, then from the user's backup guides.
+    private nonisolated static func fillingGaps(
+        in guide: [String: [UnifiedProgram]], channels: [UnifiedChannel], backupGuides: [BackupGuide],
+        from start: Date, to end: Date
+    ) async -> (guide: [String: [UnifiedProgram]], issues: [EPGFetchIssue]) {
+        var filled = GuideGaps.sharingBetweenSameStations(guide, channels: channels)
+        guard !backupGuides.isEmpty else { return (filled, []) }
+        let empty = GuideGaps.channelsWithoutGuide(channels, in: filled)
+        let reading = await BackupGuideReader.shared.read(backupGuides, for: empty, from: start, to: end)
+        filled.merge(reading.listings) { own, _ in own }
+        let issues = reading.failures.map { failure in
+            DiagLog.error(.liveTV, "Backup guide failed: \(DiagLog.describe(failure.error))")
+            return EPGFetchIssue(sourceId: failure.guide.id, sourceName: failure.guide.name,
+                                 reason: shortEPGFailureReason(for: failure.error))
+        }
+        return (filled, issues)
+    }
+
+    /// Adds or removes a backup guide, then reloads the guide with it.
+    func addBackupGuide(_ guide: BackupGuide) async {
+        BackupGuideList.shared.add(guide)
+        await reloadBackupGuides()
+    }
+
+    func removeBackupGuide(_ guide: BackupGuide) async {
+        BackupGuideList.shared.remove(guide)
+        await reloadBackupGuides()
+    }
+
+    private func reloadBackupGuides() async {
+        await BackupGuideReader.shared.discardCache()
+        await loadEPG(startDate: Date(), hours: Self.refreshWindowHours, force: true)
     }
 
     /// Whether a guide load for `loading` answers a request for `requested`.
@@ -1290,9 +1336,12 @@ class LiveTVDataStore: ObservableObject {
         guard !isLoadingEPG, !Task.isCancelled else { return false }
         // A big lineup's merge held the main actor for most of a second per chunk: build it
         // off it, and merge again in place only if another write landed meanwhile.
-        let base = epg, incoming = newEPG, generation = epgGeneration
-        let merged = await Task.detached(priority: .utility) {
-            Self.merging(incoming, into: base, from: from, to: to)
+        let base = epg, answers = newEPG, generation = epgGeneration
+        let lineup = channels, backupGuides = BackupGuideList.shared.guides
+        let (incoming, merged) = await Task.detached(priority: .utility) {
+            let incoming = await Self.fillingGaps(in: answers, channels: lineup, backupGuides: backupGuides,
+                                                  from: from, to: to).guide
+            return (incoming, Self.merging(incoming, into: base, from: from, to: to))
         }.value
         guard !isLoadingEPG, !Task.isCancelled else { return false }
         // No banner on failure: the guide already on screen stays usable.

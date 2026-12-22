@@ -37637,6 +37637,76 @@
           }
         }
       }
+    },
+    "Add %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter %@"
+          }
+        }
+      }
+    },
+    "Add Another Guide…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un autre guide…"
+          }
+        }
+      }
+    },
+    "Backup Guides" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guides de secours"
+          }
+        }
+      }
+    },
+    "Used only for channels whose own guide is empty. Guides are tried from top to bottom." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisés seulement pour les chaînes dont le guide est vide. Les guides sont essayés de haut en bas."
+          }
+        }
+      }
+    },
+    "Add Guide" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un guide"
+          }
+        }
+      }
+    },
+    "An XMLTV link, compressed or not." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un lien XMLTV, compressé ou non."
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
