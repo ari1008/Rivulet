@@ -140,7 +140,7 @@ enum LiveMenu {
             title: airingNow ? String(localized: "Watch") : String(localized: "Watch \(channel.name)"),
             systemImage: "play.fill"
         ) { watch(channel) }]
-        if let addToMultiview, airingNow {
+        if let addToMultiview, airingNow, store.allowsMultiview {
             watchGroup.append(LiveMenuAction(id: "multiview", title: String(localized: "Watch in Multiview"),
                                              systemImage: "rectangle.split.2x2") { addToMultiview(channel) })
         }

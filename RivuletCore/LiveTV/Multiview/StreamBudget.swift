@@ -23,6 +23,9 @@ nonisolated struct StreamShortage: Equatable, Identifiable {
         guard let limit, limit > 0, running.count(where: { $0 == channel.sourceId }) >= limit else { return nil }
         return StreamShortage(channel: channel, sourceName: sourceName, limit: limit)
     }
+
+    /// Whether two channels can ever play together. `limits` holds one entry per source, nil or 0 when it does not say.
+    static func allowsMultiview(limits: [Int?]) -> Bool { limits.count != 1 || limits[0] != 1 }
 }
 
 extension LiveTVDataStore {

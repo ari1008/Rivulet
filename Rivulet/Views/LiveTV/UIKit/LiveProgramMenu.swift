@@ -84,7 +84,7 @@ enum LiveProgramMenu {
             title: airingNow ? "Watch Now" : "Watch \(channel.name)",
             systemImage: "play.fill"
         ) { onWatch(channel) })
-        if let onMultiview, airingNow {
+        if let onMultiview, airingNow, store.allowsMultiview {
             watch.append(TileMenuAction(title: "Watch in Multiview", systemImage: "rectangle.split.2x2") {
                 onMultiview(channel)
             })

@@ -114,6 +114,8 @@ class LiveTVDataStore: ObservableObject {
 
     /// Active provider configurations
     @Published private(set) var sources: [LiveTVSourceInfo] = []
+    /// Off when the only source allows one stream at a time: multiview could never show a second channel.
+    @Published private(set) var allowsMultiview = true
 
     /// Plex servers whose DVR the user hid from Live TV (#406); not in `sources`.
     @Published private(set) var hiddenPlexSources: [LiveTVSourceInfo] = []
@@ -1014,6 +1016,17 @@ class LiveTVDataStore: ObservableObject {
 
         // A source removed while the probes above were awaited must not come back.
         sources = infos.filter { providers[$0.id] != nil }.sorted { $0.displayName < $1.displayName }
+        await updateMultiviewSupport()
+    }
+
+    /// Asks each source that has channels how many streams it allows.
+    private func updateMultiviewSupport() async {
+        let run = sourceInfoRun
+        var limits: [Int?] = []
+        for source in sources where source.channelCount > 0 { limits.append(await streamLimit(ofSource: source.id)) }
+        guard run == sourceInfoRun else { return }
+        let allows = StreamShortage.allowsMultiview(limits: limits)
+        if allows != allowsMultiview { allowsMultiview = allows }
     }
 
     // MARK: - Channel Loading

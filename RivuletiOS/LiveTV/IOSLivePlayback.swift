@@ -546,7 +546,9 @@ private struct IOSLivePlayerScreen: View {
         let channel = session.channel
         glassButton("Channels", systemImage: "list.bullet") { showsChannels = true }
 
-        glassButton("Multiview", systemImage: "rectangle.split.2x2") { controller.openMultiview() }
+        if store.allowsMultiview {
+            glassButton("Multiview", systemImage: "rectangle.split.2x2") { controller.openMultiview() }
+        }
 
         if session.copies.count > 1 { qualityButton }
 
