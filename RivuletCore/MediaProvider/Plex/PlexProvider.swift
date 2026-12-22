@@ -98,11 +98,12 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
     /// One page of a section's raw items; `sort` is a Plex sort key. iOS's library grid reads these too.
     /// `followCollections` applies the library's Collections setting, which only a title sort honors.
     func libraryMetadataPage(
-        sectionID: String, kind: MediaLibrary.LibraryKind, sort: String?, filter: LibraryFilter, start: Int, size: Int, followCollections: Bool
+        sectionID: String, kind: MediaLibrary.LibraryKind, sort: String?, filter: LibraryFilter, start: Int, size: Int, followCollections: Bool,
+        includeGuids: Bool = false
     ) async throws -> (items: [PlexMetadata], totalSize: Int?) {
         try await networkManager.getLibraryItemsWithTotal(
             serverURL: serverURL, authToken: authToken, sectionId: sectionID, start: start, size: size, sort: sort,
-            followCollectionMode: followCollections, filters: Self.filterQuery(filter, showLibrary: kind == .shows)
+            includeGuids: includeGuids, followCollectionMode: followCollections, filters: Self.filterQuery(filter, showLibrary: kind == .shows)
         )
     }
 
@@ -116,6 +117,46 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
         if let genre = filter.genre { query.append(URLQueryItem(name: "genre", value: genre.id)) }
         if let decade = filter.decade { query.append(URLQueryItem(name: "decade", value: "\(decade)")) }
         return query
+    }
+
+    func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry> {
+        try await plexCall {
+            let result = try await libraryMetadataPage(
+                sectionID: library.id, kind: library.kind, sort: plexSortString(for: .titleAsc), filter: .none,
+                start: page.offset, size: page.limit, followCollections: false, includeGuids: true
+            )
+            let total = result.totalSize ?? result.items.count
+            let next = page.offset + page.limit
+            return PagedResult(
+                items: result.items.map {
+                    PlexMediaMapper.catalogEntry($0, providerID: id, serverURL: serverURL, authToken: authToken)
+                },
+                total: total, nextPage: next < total ? Page(offset: next, limit: page.limit) : nil)
+        }
+    }
+
+    /// Most collections of a library, and most titles of a collection, asked for.
+    private static let collectionLimit = 1000
+
+    /// Type 18 is a collection. An empty one is a separator or an emptied list.
+    func collections(in library: MediaLibrary) async throws -> [MediaItem] {
+        try await plexCall {
+            try await networkManager.getLibraryItemsWithTotal(
+                serverURL: serverURL, authToken: authToken, sectionId: library.id, size: Self.collectionLimit, type: 18
+            ).items.filter { ($0.childCount ?? 0) > 0 }.map {
+                PlexMediaMapper.item($0, providerID: id, serverURL: serverURL, authToken: authToken)
+            }
+        }
+    }
+
+    /// Not `children(of:)`: `/library/metadata/{id}/children` returns nothing for a smart collection.
+    func collectionItems(_ collection: MediaItemRef) async throws -> [MediaItem] {
+        try await plexCall {
+            try await networkManager.getHubItems(
+                serverURL: serverURL, authToken: authToken, hubKey: "/library/collections/\(collection.itemID)/children",
+                count: Self.collectionLimit
+            ).items.map { PlexMediaMapper.item($0, providerID: id, serverURL: serverURL, authToken: authToken) }
+        }
     }
 
     func filterOptions(in library: MediaLibrary) async throws -> LibraryFilterOptions {

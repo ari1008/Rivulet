@@ -452,7 +452,8 @@ struct IOSPlexHubRoute: Hashable {
 /// "Title ›" heading that pushes the full grid.
 struct IOSPlexShelfHeader: View {
     let title: String
-    var route: IOSPlexHubRoute?
+    /// The page the title opens, one of `iosPlexDestinations`.
+    var route: (any Hashable)?
     /// The row's server, named while more than one is signed in, as on tvOS.
     var badge: String?
 

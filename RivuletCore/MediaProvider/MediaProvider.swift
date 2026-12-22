@@ -35,6 +35,9 @@ protocol MediaProvider: Sendable, Identifiable {
     func items(in library: MediaLibrary, sort: SortOption, filter: LibraryFilter, page: Page) async throws -> PagedResult<MediaItem>
     /// The genres and decades a filtered listing of this library can use. Default: none.
     func filterOptions(in library: MediaLibrary) async throws -> LibraryFilterOptions
+    /// The library's movies and shows with their credits and studios, for the on-device catalog
+    /// (`LibraryCatalog`). Default: the plain listing, with neither.
+    func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry>
     func children(of itemRef: MediaItemRef) async throws -> [MediaItem]
     /// At most `limit` playable titles of a video library (movies, videos, a TV library's episodes) in
     /// an order the server randomizes. Default: a refusal.
@@ -124,6 +127,8 @@ protocol MediaProvider: Sendable, Identifiable {
     /// The library's collections (Plex collections, Jellyfin box sets), in
     /// the server's order. Default: none.
     func collections(in library: MediaLibrary) async throws -> [MediaItem]
+    /// A collection's titles, in its own order. Default: `children(of:)`.
+    func collectionItems(_ collection: MediaItemRef) async throws -> [MediaItem]
     /// Title counts per first letter of the sort title, "#" first then A to Z,
     /// for the library's A to Z bar. Default: none, which hides the bar.
     func letterCounts(in library: MediaLibrary) async throws -> [PlexFirstCharacter]
@@ -290,6 +295,7 @@ extension MediaProvider {
     func filmography(of person: MediaPerson) async throws -> [FilmographyEntry] { [] }
     func biography(of person: MediaPerson) async -> String? { nil }
     func collections(in library: MediaLibrary) async throws -> [MediaItem] { [] }
+    func collectionItems(_ collection: MediaItemRef) async throws -> [MediaItem] { try await children(of: collection) }
     func sortOptions(for kind: MediaLibrary.LibraryKind) -> [LibrarySortOption] {
         LibrarySortOption.expressible(for: kind)
     }
@@ -316,6 +322,10 @@ extension MediaProvider {
         throw MediaProviderError.backendSpecific(underlying: "library filter not supported")
     }
     func filterOptions(in library: MediaLibrary) async throws -> LibraryFilterOptions { LibraryFilterOptions() }
+    func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry> {
+        let listing = try await items(in: library, sort: .titleAsc, page: page)
+        return PagedResult(items: listing.items.map { CatalogEntry(item: $0) }, total: listing.total, nextPage: listing.nextPage)
+    }
     func items(in library: MediaLibrary, sort: SortOption, unwatchedOnly: Bool, page: Page) async throws -> PagedResult<MediaItem> {
         try await items(in: library, sort: sort, filter: LibraryFilter(unwatchedOnly: unwatchedOnly), page: page)
     }

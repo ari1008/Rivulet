@@ -7,7 +7,7 @@
 //
 //  A proxy path as TMDB's own v3 request, for a self-build's own key, and the
 //  details reply reshaped to what the proxy returns, so callers can't tell.
-//  Only the paths the proxy serves are mapped.
+//  Only the paths the proxy serves are mapped, and `watch_providers`.
 //
 
 import Foundation
@@ -51,6 +51,9 @@ nonisolated enum TMDBDirectAPI {
         case "find":
             guard let source = take("source") else { return nil }
             return Route(path: "/find/\(id)", query: [URLQueryItem(name: "external_source", value: source)] + params)
+        case "watch_providers":
+            // The proxy has no such route, so only a build with its own key asks (`StreamingGuide`).
+            return Route(path: "/\(type)/\(id)/watch/providers", query: params)
         case "discover":
             return Route(path: "/discover/\(id)", query: params)
         default:

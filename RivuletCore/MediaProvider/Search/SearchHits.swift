@@ -16,6 +16,22 @@ nonisolated struct SearchHits: Sendable {
 
     var isEmpty: Bool { titles.isEmpty && people.isEmpty && shelves.isEmpty }
 
+    /// These hits, then what only `answer` has. A title in both is the server's copy, whose
+    /// watched marks are fresher, in the place it already had on screen.
+    func merging(serverAnswer answer: SearchHits) -> SearchHits {
+        func key(_ person: MediaPerson) -> String { "\(person.providerID ?? "")|\(SearchRank.normalized(person.name))" }
+        func key(_ shelf: SearchShelf) -> String {
+            "\(shelf.items.first?.ref.providerID ?? "")|\(shelf.kind)|\(SearchRank.normalized(shelf.name))"
+        }
+        let fresh = Dictionary(answer.titles.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
+        let titleRefs = Set(titles.map(\.ref))
+        let names = Set(people.map(key))
+        let shelfKeys = Set(shelves.map(key))
+        return SearchHits(titles: titles.map { fresh[$0.ref] ?? $0 } + answer.titles.filter { !titleRefs.contains($0.ref) },
+                          people: people + answer.people.filter { !names.contains(key($0)) },
+                          shelves: answer.shelves.filter { !shelfKeys.contains(key($0)) } + shelves)
+    }
+
     /// Most of each kind a server returns, and how many shelves it fills.
     static let peopleLimit = 20
     static let collectionLimit = 3

@@ -142,13 +142,27 @@ extension EmbyProvider {
         }
     }
 
+    func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry> {
+        let fields = URLQueryItem(name: "Fields", value: Self.listFieldNames + ",People,Studios,ProductionLocations")
+        return try await listing(libraryQuery(library, sort: .titleAsc), page: page, fields: fields) {
+            EmbyMediaMapper.catalogEntry($0, providerID: self.id, baseURL: self.baseURL)
+        }
+    }
+
     private func listing(_ query: [URLQueryItem], page: Page) async throws -> PagedResult<MediaItem> {
+        try await listing(query, page: page, fields: Self.listFields) {
+            EmbyMediaMapper.item($0, providerID: self.id, baseURL: self.baseURL)
+        }
+    }
+
+    private func listing<T>(_ query: [URLQueryItem], page: Page, fields: URLQueryItem,
+                            as transform: (EmbyItem) -> T) async throws -> PagedResult<T> {
         let result = try await self.query(query + [
             URLQueryItem(name: "StartIndex", value: "\(page.offset)"),
             URLQueryItem(name: "Limit", value: "\(page.limit)"),
-            Self.listFields
+            fields
         ])
-        let items = map(result.items)
+        let items = (result.items ?? []).map(transform)
         let total = result.totalRecordCount ?? items.count
         let next: Page? = (page.offset + page.limit < total)
             ? Page(offset: page.offset + page.limit, limit: page.limit) : nil

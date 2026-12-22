@@ -300,6 +300,24 @@ enum PlexMediaMapper {
         )
     }
 
+    /// A list item's credits: Plex lists the first few names, often with no photo or id, so the
+    /// name stands for the person (`PlexProvider.filmography` finds them by it).
+    static func catalogEntry(_ meta: PlexMetadata, providerID: String, serverURL: String, authToken: String) -> CatalogEntry {
+        func credit(_ name: String?, _ thumb: String?, _ job: CatalogCredit.Job) -> CatalogCredit? {
+            guard let name, !name.isEmpty else { return nil }
+            return CatalogCredit(id: name, name: name, job: job,
+                                 imageURL: artworkURL(thumb, serverURL: serverURL, authToken: authToken))
+        }
+        return CatalogEntry(
+            item: item(meta, providerID: providerID, serverURL: serverURL, authToken: authToken),
+            credits: (meta.Role ?? []).compactMap { credit($0.tag, $0.thumb, .actor) }
+                + (meta.Director ?? []).compactMap { credit($0.tag, $0.thumb, .director) }
+                + (meta.Writer ?? []).compactMap { credit($0.tag, $0.thumb, .writer) },
+            studios: [meta.studio].compactMap(\.self),
+            countries: (meta.Country ?? []).compactMap(\.tag).compactMap(CountryName.code)
+        )
+    }
+
     /// Genre names when the list carried a `Genre` array.
     private static func genres(_ meta: PlexMetadata) -> [String]? {
         let names = (meta.Genre ?? []).compactMap(\.tag)

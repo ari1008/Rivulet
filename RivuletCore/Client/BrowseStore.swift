@@ -69,6 +69,8 @@ final class BrowseStore: ObservableObject {
     var afterRefresh: (() async -> Void)?
 
     let registry = MediaProviderRegistry.shared
+    /// The libraries' titles on the device, for Search and Collections.
+    let catalog = LibraryCatalog(guide: .bundled())
     private let loader = HomeFeedLoader()
     private let heroSources = HomeHeroSources()
     private var cwRows: [[MediaItem]] = []
@@ -130,6 +132,35 @@ final class BrowseStore: ObservableObject {
 
     /// Every server a search asks.
     var searchProviders: [any MediaProvider] { allProviders }
+
+    /// What the device already knows for `query`, with no request.
+    func instantSearch(_ query: String) async -> SearchHits {
+        await catalog.search(query, providerOrder: providerOrder)
+    }
+
+    /// The collections the shown libraries' titles make by themselves.
+    func smartCollections() async -> SmartCollections {
+        await catalog.smartCollections(providerOrder: providerOrder, hiddenLibraries: hiddenSidebarLibraries)
+    }
+
+    /// The collections the servers keep for the shown libraries. A server that fails is left out.
+    func serverCollections() async -> [MediaItem] {
+        let sources = collectionLibraries.compactMap { library in provider(for: library.providerID).map { (library, $0) } }
+        let lists = await withTaskGroup(of: (Int, [MediaItem]).self) { group in
+            for (index, (library, provider)) in sources.enumerated() {
+                group.addTask { (index, (try? await provider.collections(in: library)) ?? []) }
+            }
+            return await group.reduce(into: [Int: [MediaItem]]()) { $0[$1.0] = $1.1 }
+        }
+        // A box set with members in two libraries is listed by both.
+        var seen = Set<MediaItemRef>()
+        return sources.indices.flatMap { lists[$0] ?? [] }.filter { seen.insert($0.ref).inserted }
+    }
+
+    /// The shown libraries whose titles make collections.
+    var collectionLibraries: [MediaLibrary] {
+        sidebarLibraries.filter { [.movies, .shows, .mixed].contains($0.kind) }
+    }
 
     // MARK: - Content
 
@@ -272,6 +303,7 @@ final class BrowseStore: ObservableObject {
 
     func clearContent() {
         resetForNewSession()
+        catalog.sync(providers: [], libraries: [])
         signature = ""
         libraries = []
         photoLibraries = []
@@ -319,6 +351,7 @@ final class BrowseStore: ObservableObject {
         let home = ClientHost.transformHome(assembled)
         failures = home.failures
         libraries = home.libraries
+        catalog.sync(providers: allProviders, libraries: libraries)
         photoLibraries = home.photoLibraries
         shelves = home.shelves
         cwRows = home.continueWatching

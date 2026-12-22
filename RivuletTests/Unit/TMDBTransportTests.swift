@@ -94,6 +94,10 @@ final class TMDBTransportTests: XCTestCase {
         XCTAssertEqual(route("tmdb/discover/movie", [q("type", "movie")] + filters), Route(path: "/discover/movie", query: filters))
     }
 
+    func testWatchProvidersPath() {
+        XCTAssertEqual(route("tmdb/watch_providers/70523", [q("type", "tv")]), Route(path: "/tv/70523/watch/providers", query: []))
+    }
+
     func testUnservedPathsHaveNoRoute() {
         XCTAssertNil(route("tmdb/recommendations/603", [q("type", "movie")]))
         XCTAssertNil(route("tmdb/season/1399/1", []))
