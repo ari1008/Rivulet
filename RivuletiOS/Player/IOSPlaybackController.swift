@@ -18,6 +18,14 @@ protocol IOSPlaybackSession: AnyObject {
     /// Final reporting. The controller stops the player afterwards.
     func end()
     func screen(_ controller: IOSPlaybackController) -> AnyView
+    /// The same thing for a Chromecast, from where it plays now. Nil when only this device can play it.
+    func castSource() -> (any IOSCastSource)?
+    var canCast: Bool { get }
+}
+
+extension IOSPlaybackSession {
+    func castSource() -> (any IOSCastSource)? { nil }
+    var canCast: Bool { false }
 }
 
 /// App-level owner of the active player, Picture in Picture and Now Playing,
@@ -39,6 +47,9 @@ final class IOSPlaybackController: NSObject, ObservableObject {
     /// Why the last play failed, for the host's alert.
     @Published var playbackError: String?
 
+    /// Plays in place of `session` while a Chromecast is connected.
+    let cast = IOSCastController()
+
     /// Needed by Plex sessions; set at launch, because CarPlay can start the app with no window.
     weak var plex: PlexSession?
 
@@ -52,6 +63,14 @@ final class IOSPlaybackController: NSObject, ObservableObject {
     private let nowPlaying = IOSNowPlaying()
     private var cancellables = Set<AnyCancellable>()
 
+    private override init() {
+        super.init()
+        cast.onStopped = { [weak self] in
+            self?.isMinimized = false
+            self?.isPresented = false
+        }
+    }
+
     // MARK: - Caller API
 
     /// Plays a Plex item full screen; a playlist's `queue` replaces Up Next.
@@ -64,6 +83,15 @@ final class IOSPlaybackController: NSObject, ObservableObject {
 
     func start(_ newSession: any IOSPlaybackSession) {
         end()
+        if cast.isActive {
+            if let source = newSession.castSource() {
+                cast.play(source)
+                isMinimized = false
+                isPresented = true
+                return
+            }
+            cast.stop()
+        }
         // Music yields to a film and does not start over one (`MusicQueue.videoOwnsNowPlaying`).
         NotificationCenter.default.post(name: .plexPlaybackStarted, object: nil)
         session = newSession
@@ -90,12 +118,46 @@ final class IOSPlaybackController: NSObject, ObservableObject {
     /// Close button: ends playback and leaves the screen.
     func close() {
         end()
+        cast.stop()
         isPresented = false
     }
 
+    // MARK: - Chromecast
+
+    /// Moves what plays here to `device`.
+    func castCurrent(to device: CastDevice) {
+        guard let source = session?.castSource() else { return }
+        end()
+        // Music yields to a film on the TV as it does to one here.
+        NotificationCenter.default.post(name: .plexPlaybackStarted, object: nil)
+        cast.start(source, on: device)
+    }
+
+    /// Brings what the TV plays back to this device.
+    func continueHere() {
+        guard let source = cast.source else { return }
+        setPreparing(true)
+        Task {
+            defer { setPreparing(false) }
+            do {
+                let session = try await source.localSession(at: cast.position)
+                // The viewer may have closed it or gone to another title meanwhile.
+                guard cast.source === source else { return }
+                // The TV stops only now, so the player goes from one to the other without closing.
+                cast.stop()
+                start(session)
+            } catch {
+                close()
+                playbackError = PlaybackFailure.message(for: error)
+            }
+        }
+    }
+
+    // MARK: - Leaving and coming back
+
     /// Swipe down: keep playing on the TV or in PiP when possible, otherwise close.
     func dismissGesture() {
-        if session?.player.screen.isElsewhere == true {
+        if cast.isActive || session?.player.screen.isElsewhere == true {
             isMinimized = true
             isPresented = false
         } else if session?.player.state == .playing, isPictureInPicturePossible {
@@ -107,7 +169,7 @@ final class IOSPlaybackController: NSObject, ObservableObject {
 
     /// Brings the player back over the app after `dismissGesture` left a TV playing.
     func reopen() {
-        guard session != nil else { return }
+        guard session != nil || cast.isActive else { return }
         isMinimized = false
         isPresented = true
     }
@@ -145,7 +207,11 @@ final class IOSPlaybackController: NSObject, ObservableObject {
 
     /// The full-screen cover went away without the close button (PiP start excluded).
     func presentationDismissed() {
-        if !isPictureInPictureActive, !isMinimized { end() }
+        // Presented again before it was gone: what plays now is the new title.
+        guard !isPictureInPictureActive, !isMinimized, !isPresented else { return }
+        end()
+        // The TV plays on without its remote control, which the mini bar brings back.
+        if cast.isActive { isMinimized = true }
     }
 
     // MARK: - Observation
@@ -326,10 +392,22 @@ private struct IOSPlaybackHost: ViewModifier {
                 message: { Text(controller.playbackError ?? "") }
             )
             .fullScreenCover(isPresented: $controller.isPresented, onDismiss: controller.presentationDismissed) {
-                if let session = controller.session {
-                    session.screen(controller)
-                }
+                IOSPlaybackStage(controller: controller, cast: controller.cast)
             }
+    }
+}
+
+/// The player, or the remote control of a Chromecast.
+private struct IOSPlaybackStage: View {
+    @ObservedObject var controller: IOSPlaybackController
+    @ObservedObject var cast: IOSCastController
+
+    var body: some View {
+        if cast.isActive {
+            IOSCastScreen(cast: cast, controller: controller)
+        } else if let session = controller.session {
+            session.screen(controller)
+        }
     }
 }
 

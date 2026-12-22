@@ -611,6 +611,26 @@
         }
       }
     },
+    "A Chromecast can't read this channel's video format." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Chromecast ne sait pas lire le format vidéo de cette chaîne."
+          }
+        }
+      }
+    },
+    "A downloaded file can't be sent to a Chromecast. Play it from the server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un fichier téléchargé ne peut pas être envoyé à un Chromecast. Lance-le depuis le serveur."
+          }
+        }
+      }
+    },
     "Album" : {
       "localizations" : {
         "de" : {
@@ -1579,6 +1599,16 @@
         }
       }
     },
+    "Continue on This Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer sur cet appareil"
+          }
+        }
+      }
+    },
     "Couldn't Load Discover" : {
       "localizations" : {
         "de" : {
@@ -1603,6 +1633,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入「探索」"
+          }
+        }
+      }
+    },
+    "Couldn't reach the TV. Check that it is on and on the same Wi-Fi." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télé injoignable. Vérifie qu'elle est allumée et sur le même Wi-Fi."
           }
         }
       }
@@ -2955,6 +2995,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "畫面"
+          }
+        }
+      }
+    },
+    "Play On" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire sur"
           }
         }
       }
@@ -4645,6 +4695,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器未能為此影片啟動串流。"
+          }
+        }
+      }
+    },
+    "The TV couldn't play this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La télé n'a pas pu lire cette vidéo."
+          }
+        }
+      }
+    },
+    "The TV didn't open its player." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La télé n'a pas ouvert son lecteur."
+          }
+        }
+      }
+    },
+    "The TV gave an answer Rivulet doesn't understand." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La télé a donné une réponse que Rivulet ne comprend pas."
           }
         }
       }

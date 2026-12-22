@@ -181,6 +181,9 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         AnyView(IOSLivePlayerScreen(session: self, player: player, controller: controller))
     }
 
+    var canCast: Bool { true }
+    func castSource() -> (any IOSCastSource)? { IOSCastLiveSource(channel: channel) }
+
     func switchChannel(to newChannel: UnifiedChannel) {
         guard newChannel.id != channel.id else { return }
         channel = newChannel

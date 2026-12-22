@@ -8,26 +8,51 @@ struct IOSPlaybackMiniBar: View {
     @ObservedObject var controller: IOSPlaybackController
 
     var body: some View {
-        if let session = controller.session {
-            Bar(controller: controller, session: session, player: session.player)
+        if controller.cast.isActive {
+            Cast(controller: controller, cast: controller.cast)
+        } else if let session = controller.session {
+            AirPlay(controller: controller, session: session, player: session.player)
         }
     }
 
-    private struct Bar: View {
+    private struct AirPlay: View {
         let controller: IOSPlaybackController
         let session: any IOSPlaybackSession
         @ObservedObject var player: AetherPlayer
 
         var body: some View {
-            let isPlaying = player.state == .playing
+            let name: String? = if case .receiver(let name) = player.screen { name } else { nil }
+            Bar(controller: controller, title: session.nowPlayingItem.title, receiver: name,
+                isPlaying: player.state == .playing) { IOSWatchTogether.togglePlayPause(session) }
+        }
+    }
+
+    private struct Cast: View {
+        let controller: IOSPlaybackController
+        @ObservedObject var cast: IOSCastController
+
+        var body: some View {
+            Bar(controller: controller, title: cast.source?.nowPlayingItem.title ?? "", receiver: cast.device?.name,
+                isPlaying: cast.isPlaying, playPause: cast.playPause)
+        }
+    }
+
+    private struct Bar: View {
+        let controller: IOSPlaybackController
+        let title: String
+        let receiver: String?
+        let isPlaying: Bool
+        let playPause: () -> Void
+
+        var body: some View {
             HStack(spacing: 2) {
                 Button(action: controller.reopen) {
                     HStack(spacing: 12) {
                         Image(systemName: "tv").font(.title3).frame(width: 36, height: 36)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(session.nowPlayingItem.title).font(.subheadline.weight(.semibold))
-                            if case .receiver(let name) = player.screen {
-                                Text(name).font(.caption).foregroundStyle(.secondary)
+                            Text(title).font(.subheadline.weight(.semibold))
+                            if let receiver {
+                                Text(receiver).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         .lineLimit(1)
@@ -36,9 +61,7 @@ struct IOSPlaybackMiniBar: View {
                     .contentShape(Rectangle())
                 }
                 .accessibilityHint("Opens the remote control")
-                button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") {
-                    IOSWatchTogether.togglePlayPause(session)
-                }
+                button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill", action: playPause)
                 button("Stop", systemImage: "xmark", action: controller.close)
             }
             .buttonStyle(.plain)

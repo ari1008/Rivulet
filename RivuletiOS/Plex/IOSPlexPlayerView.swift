@@ -138,6 +138,19 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
         AnyView(IOSPlexPlayerScreen(session: self, player: player, controller: controller))
     }
 
+    /// A downloaded file has no server to convert it for the TV.
+    var canCast: Bool { !request.isLocal }
+
+    func castSource() -> (any IOSCastSource)? {
+        guard canCast else { return nil }
+        let playing = isTranscoding
+            ? TrackPicks(audio: selectedAudioID, subtitle: SubtitlePick(selectedSubtitleID))
+            : player.audioTracks.isEmpty ? nil : enginePicksAsPlexIDs()
+        let time = player.pendingSeekTarget ?? player.currentTime
+        return IOSCastLibrarySource(request: request, backend: plex, queue: queue, picks: playing,
+                                    startTime: time > 0 ? time : request.startTime)
+    }
+
     // MARK: - Loading
 
     private var canLoad: Bool { !ended && serverStopReason == nil && !Task.isCancelled }
