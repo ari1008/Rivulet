@@ -8,7 +8,23 @@ import Observation
 /// (no connection, service down) is kept and sent again later; scrobble starts and pauses are not, being old news by then.
 @Observable @MainActor
 final class TrackingHub {
-    static let shared = TrackingHub()
+    /// The hub of the person using the app. Replaced on a switch, so what an earlier one still sends goes to its own accounts.
+    private(set) static var shared = TrackingHub(viewer: UserDefaults.standard.string(forKey: ViewerKeys.activeKey))
+
+    static func use(viewer: String?) { shared = TrackingHub(viewer: viewer) }
+
+    /// Signs a deleted person out of every service, and removes what was kept about them.
+    static func forget(viewer: String) {
+        let hub = TrackingHub(viewer: viewer)
+        hub.connected.forEach(hub.disconnect)
+        try? FileManager.default.removeItem(at: hub.file)
+    }
+
+    /// `viewer` is nil for the first person.
+    private convenience init(viewer: String?) {
+        self.init(file: .applicationSupportDirectory.appending(path: viewer.map { "Tracking-\($0).json" } ?? "Tracking.json"),
+                  secrets: .keychain(viewer: viewer))
+    }
 
     /// What the person said about a title, kept here too: neither service is asked before showing it.
     struct Opinion: Codable, Equatable {
@@ -47,7 +63,7 @@ final class TrackingHub {
     /// Events go out one at a time per service: a stop must not overtake its start.
     @ObservationIgnored private var tails: [TrackingService: Task<Void, Never>] = [:]
 
-    init(file: URL = .applicationSupportDirectory.appending(path: "Tracking.json"), secrets: TrackingSecrets = .keychain,
+    init(file: URL = .applicationSupportDirectory.appending(path: "Tracking.json"), secrets: TrackingSecrets = .keychain(viewer: nil),
          transport: TrackingClient.Transport? = nil) {
         self.file = file
         self.secrets = secrets
@@ -227,14 +243,16 @@ nonisolated struct TrackingSecrets: Sendable {
     let save: @Sendable (TrackingTokens, TrackingService) -> Bool
     let delete: @Sendable (TrackingService) -> Void
 
-    static let keychain = TrackingSecrets(
-        load: { KeychainHelper.get(key($0)).flatMap { try? JSONDecoder().decode(TrackingTokens.self, from: Data($0.utf8)) } },
+    static func keychain(viewer: String?) -> TrackingSecrets { TrackingSecrets(
+        load: { KeychainHelper.get(key($0, viewer)).flatMap { try? JSONDecoder().decode(TrackingTokens.self, from: Data($0.utf8)) } },
         save: { tokens, service in
             guard let data = try? JSONEncoder().encode(tokens) else { return false }
-            return KeychainHelper.set(String(decoding: data, as: UTF8.self), forKey: key(service))
+            return KeychainHelper.set(String(decoding: data, as: UTF8.self), forKey: key(service, viewer))
         },
-        delete: { KeychainHelper.delete(key($0)) }
-    )
+        delete: { KeychainHelper.delete(key($0, viewer)) }
+    ) }
 
-    private static func key(_ service: TrackingService) -> String { "tracking.\(service.rawValue)" }
+    private static func key(_ service: TrackingService, _ viewer: String?) -> String {
+        "tracking.\(service.rawValue)" + (viewer.map { ".\($0)" } ?? "")
+    }
 }

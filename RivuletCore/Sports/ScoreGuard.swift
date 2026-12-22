@@ -13,15 +13,27 @@ final class ScoreGuard: ObservableObject {
     /// Results older than this are no longer listed anywhere, so nothing needs to remember them.
     private static let memory: TimeInterval = 60 * 86_400
 
-    @Published var isOn: Bool { didSet { defaults.set(isOn, forKey: Self.enabledKey) } }
+    @Published var isOn: Bool { didSet { defaults.set(isOn, forKey: ViewerKeys.current(Self.enabledKey, in: defaults)) } }
     /// The events whose result may show, with when that was allowed.
     @Published private var revealed: [String: Date]
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        isOn = defaults.bool(forKey: Self.enabledKey)
-        revealed = defaults.dictionary(forKey: Self.revealedKey) as? [String: Date] ?? [:]
+        (isOn, revealed) = Self.load(defaults)
+    }
+
+    private static func load(_ defaults: UserDefaults) -> (Bool, [String: Date]) {
+        (defaults.bool(forKey: ViewerKeys.current(enabledKey, in: defaults)),
+         defaults.dictionary(forKey: ViewerKeys.current(revealedKey, in: defaults)) as? [String: Date] ?? [:])
+    }
+
+    /// Another person uses the app, or iCloud changed the choices under us.
+    func reload() {
+        let (isOn, revealed) = Self.load(defaults)
+        // Only a change is written back.
+        if isOn != self.isOn { self.isOn = isOn }
+        if revealed != self.revealed { self.revealed = revealed }
     }
 
     /// The events whose result may show.
@@ -38,11 +50,11 @@ final class ScoreGuard: ObservableObject {
     func reveal(_ eventId: String, now: Date = Date()) {
         revealed = revealed.filter { now.timeIntervalSince($0.value) < Self.memory }
         revealed[eventId] = now
-        defaults.set(revealed, forKey: Self.revealedKey)
+        defaults.set(revealed, forKey: ViewerKeys.current(Self.revealedKey, in: defaults))
     }
 
     func hideAgain(_ eventId: String) {
         revealed[eventId] = nil
-        defaults.set(revealed, forKey: Self.revealedKey)
+        defaults.set(revealed, forKey: ViewerKeys.current(Self.revealedKey, in: defaults))
     }
 }

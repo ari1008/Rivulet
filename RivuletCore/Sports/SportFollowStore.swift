@@ -23,7 +23,7 @@ final class SportFollowStore: ObservableObject {
     @Published private var saved: Saved {
         didSet {
             guard let data = SyncMerge.encode(saved) else { return }
-            defaults.set(data, forKey: Self.storageKey)
+            defaults.set(data, forKey: ViewerKeys.current(Self.storageKey, in: defaults))
         }
     }
 
@@ -38,10 +38,10 @@ final class SportFollowStore: ObservableObject {
     }
 
     private static func load(_ defaults: UserDefaults) -> Saved {
-        SyncMerge.decode(Saved.self, defaults.data(forKey: storageKey)) ?? Saved()
+        SyncMerge.decode(Saved.self, defaults.data(forKey: ViewerKeys.current(storageKey, in: defaults))) ?? Saved()
     }
 
-    /// iCloud changed the follows under us.
+    /// Another person uses the app, or iCloud changed the follows under us.
     func reload() { saved = Self.load(defaults) }
 
     func follows(_ team: SportTeam) -> Bool { saved.teams.contains(team) }

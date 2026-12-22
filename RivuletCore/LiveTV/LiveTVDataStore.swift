@@ -161,8 +161,9 @@ class LiveTVDataStore: ObservableObject {
     private var staleRefreshTask: Task<Void, Never>?
 
     let userDefaults = UserDefaults.standard
-    private let favoritesKey = "liveTVFavoriteChannelIds"
-    private let unfavoritedKey = "liveTVUnfavoritedChannelIds"
+    /// The person's own, see `ViewerKeys`.
+    private var favoritesKey: String { ViewerKeys.current("liveTVFavoriteChannelIds", in: userDefaults) }
+    private var unfavoritedKey: String { ViewerKeys.current("liveTVUnfavoritedChannelIds", in: userDefaults) }
     private let recentsKey = "liveTVRecentChannelIds"
     private let eventSlotsKey = "liveTVEventSlotChannelIds"
     private let viewingsKey = "liveTVViewings"
@@ -804,7 +805,8 @@ class LiveTVDataStore: ObservableObject {
         guard let data = userDefaults.data(forKey: sourcesKey),
               var configs = try? JSONDecoder().decode([SourceConfiguration].self, from: data),
               Self.secureM3USources(&configs, defaults: userDefaults,
-                                    channelListKeys: [favoritesKey, unfavoritedKey, recentsKey, eventSlotsKey],
+                                    channelListKeys: ["liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds"]
+                                        .flatMap { ViewerKeys.all($0, in: userDefaults) } + [recentsKey, eventSlotsKey],
                                     viewingsKey: viewingsKey),
               let encoded = try? JSONEncoder().encode(configs) else { return }
         userDefaults.set(encoded, forKey: sourcesKey)

@@ -8,12 +8,14 @@ import Foundation
 nonisolated enum SyncMerge {
     /// Nil for a key whose newer value simply wins.
     static func merged(_ key: String, local: Any, cloud: Any) -> Any? {
+        let key = ViewerKeys.base(of: key)
         switch key {
         case _ where SyncCatalog.channelListKeys.contains(key):
             guard let local = local as? [String], let cloud = cloud as? [String] else { return nil }
             return union(cloud, local).filter(SyncCatalog.isSyncableChannelId)
         case ChannelListStore.storageKey: return merged(ChannelListStore.Saved.self, local, cloud)
         case SportFollowStore.storageKey: return merged(SportFollowStore.Saved.self, local, cloud)
+        case ViewerStore.storageKey: return merged(ViewerStore.Saved.self, local, cloud)
         default: return nil
         }
     }
