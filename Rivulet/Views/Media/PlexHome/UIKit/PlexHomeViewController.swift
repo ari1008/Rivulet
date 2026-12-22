@@ -1223,18 +1223,31 @@ final class PlexHomeViewController: UIViewController {
         isSearchLoading = true
         searchError = nil
 
+        // The device's own answer shows at once; the servers' adds episodes, collections, music and anything new.
+        let device = DeviceCatalog.shared
+        let plexID = MediaProviderRegistry.shared.plexProvider?.id
+        let plexInstant = await device.search(query, providerIDs: [plexID].compactMap(\.self))
+        let othersInstant = await device.search(query, providerIDs: ServerDataStore.shared.sources.map(\.providerID))
+        guard token == searchToken else { return }
+        let hasInstant = !plexInstant.isEmpty || !othersInstant.isEmpty
+        if hasInstant {
+            (plexSearchHits, otherServersSearchHits, plexSearchMusic) = (plexInstant, othersInstant, [])
+            applySnapshot(animated: false)
+        }
+
         async let plex = plexSearch(query)
         async let others = otherServersSearch(query)
         let (plexResult, othersResult) = await (plex, others)
         guard token == searchToken else { return }
 
         let answer = try? plexResult.get()
-        plexSearchHits = answer?.hits ?? SearchHits()
+        plexSearchHits = plexInstant.merging(serverAnswer: answer?.hits ?? SearchHits())
         plexSearchMusic = answer?.music ?? []
-        otherServersSearchHits = (try? othersResult.get()) ?? SearchHits()
+        otherServersSearchHits = othersInstant.merging(serverAnswer: (try? othersResult.get()) ?? SearchHits())
         isSearchLoading = false
-        searchError = Self.searchErrorMessage(plex: plexResult.map { !$0.hits.isEmpty || !$0.music.isEmpty },
-                                              otherServers: othersResult.map { !$0.isEmpty })
+        // Out of reach of the servers, the device's answer stands.
+        searchError = hasInstant ? nil : Self.searchErrorMessage(plex: plexResult.map { !$0.hits.isEmpty || !$0.music.isEmpty },
+                                                                 otherServers: othersResult.map { !$0.isEmpty })
         lastSubmittedQuery = query
         applySnapshot(animated: false)
         reconfigureVisibleSearchCells()

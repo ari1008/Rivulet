@@ -64,6 +64,19 @@ final class ShellSidebarModelTests: XCTestCase {
         XCTAssertFalse(sections(order: seeded, show: false).joined().contains(.watchTogether))
     }
 
+    func test_channelsPage_comesWithLiveTV_andCanBeHidden() {
+        func tabs(hidden: Set<String>) -> [SidebarTab] {
+            ShellSidebarModel.sections(
+                libraries: [], liveTVSources: [], combineLiveTV: true, showDiscover: false, showWatchlist: false,
+                hiddenKeys: hidden, profileName: "Bain", pages: [.channels])
+                .flatMap(\.items).map(\.tab)
+        }
+        XCTAssertTrue(SidebarPage.offered(hasLiveTV: true, hasSeerr: false, hasLibraries: false).contains(.channels))
+        XCTAssertFalse(SidebarPage.offered(hasLiveTV: false, hasSeerr: true, hasLibraries: true).contains(.channels))
+        XCTAssertEqual(tabs(hidden: []), [.account, .search, .home, .page(.channels), .watchTogether, .settings])
+        XCTAssertFalse(tabs(hidden: [SidebarPage.channels.key]).contains(.page(.channels)))
+    }
+
     func test_profileName_prefersPlexProfileThenPlexAccount() {
         XCTAssertEqual(ShellSidebarModel.profileName(plexProfile: "Kids", plexUser: "bain", otherServerUsers: ["jf"]), "Kids")
         XCTAssertEqual(ShellSidebarModel.profileName(plexProfile: nil, plexUser: "bain", otherServerUsers: ["jf"]), "bain")

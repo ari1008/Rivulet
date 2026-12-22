@@ -55,14 +55,7 @@ struct IOSTeamLogo: View {
 }
 
 extension SportTeam {
-    /// The club's color, dark enough for white text; nil when unknown.
-    var tint: Color? {
-        guard let color, color.count == 6, let value = UInt32(color, radix: 16) else { return nil }
-        let parts = [16, 8, 0].map { Double((value >> UInt32($0)) & 0xFF) / 255 }
-        let brightest = parts.max() ?? 0
-        let scale = brightest > 0.65 ? 0.65 / brightest : 1
-        return Color(red: parts[0] * scale, green: parts[1] * scale, blue: parts[2] * scale)
-    }
+    var tint: Color? { tintComponents.map { Color(red: $0.red, green: $0.green, blue: $0.blue) } }
 }
 
 /// When an event is, was, or how far along it stands.

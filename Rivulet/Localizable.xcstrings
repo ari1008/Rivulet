@@ -941,6 +941,16 @@
         }
       }
     },
+    "%@: %lld of %lld titles read" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : %2$lld titres lus sur %3$lld"
+          }
+        }
+      }
+    },
     "%lld albums" : {
       "localizations" : {
         "de" : {
@@ -4711,6 +4721,16 @@
         }
       }
     },
+    "Actors" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acteurs"
+          }
+        }
+      }
+    },
     "Adaptation" : {
       "localizations" : {
         "de" : {
@@ -5111,6 +5131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入觀看清單"
+          }
+        }
+      }
+    },
+    "Add to “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à « %@ »"
           }
         }
       }
@@ -5777,6 +5807,16 @@
         }
       }
     },
+    "American Football" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Football américain"
+          }
+        }
+      }
+    },
     "An M3U playlist link from an IPTV provider you subscribe to, with an optional guide link. Rivulet supplies no channels of its own." : {
       "localizations" : {
         "de" : {
@@ -5853,6 +5893,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "並輸入此代碼："
+          }
+        }
+      }
+    },
+    "API Key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé API"
           }
         }
       }
@@ -7125,6 +7175,16 @@
         }
       }
     },
+    "Available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible"
+          }
+        }
+      }
+    },
     "Average rating" : {
       "localizations" : {
         "de" : {
@@ -7201,6 +7261,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平均位元率"
+          }
+        }
+      }
+    },
+    "Awards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récompenses"
           }
         }
       }
@@ -7321,6 +7391,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "後端"
+          }
+        }
+      }
+    },
+    "Basketball" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basket"
           }
         }
       }
@@ -7559,6 +7639,16 @@
         }
       }
     },
+    "Blocked" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqué"
+          }
+        }
+      }
+    },
     "Bridged" : {
       "localizations" : {
         "de" : {
@@ -7749,6 +7839,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在建立個人化推薦"
+          }
+        }
+      }
+    },
+    "By Country" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par pays"
           }
         }
       }
@@ -8033,6 +8133,16 @@
         }
       }
     },
+    "Cancel Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler la demande"
+          }
+        }
+      }
+    },
     "Cancel Series" : {
       "localizations" : {
         "de" : {
@@ -8229,6 +8339,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "投放"
+          }
+        }
+      }
+    },
+    "Champions League" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligue des champions"
           }
         }
       }
@@ -9407,6 +9527,26 @@
         }
       }
     },
+    "Close" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer"
+          }
+        }
+      }
+    },
+    "Club World Cup" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupe du monde des clubs"
+          }
+        }
+      }
+    },
     "Codec" : {
       "localizations" : {
         "de" : {
@@ -9523,6 +9663,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "系列收藏"
+          }
+        }
+      }
+    },
+    "Collections appear here once your libraries hold a few titles." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les collections apparaissent ici dès que vos bibliothèques contiennent quelques titres."
           }
         }
       }
@@ -10928,6 +11078,16 @@
         }
       }
     },
+    "Couldn't Cancel Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’annuler la demande"
+          }
+        }
+      }
+    },
     "Couldn't connect to the server. Please check your network connection." : {
       "localizations" : {
         "de" : {
@@ -11272,6 +11432,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入此資料夾"
+          }
+        }
+      }
+    },
+    "Couldn't Load This Title" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger ce titre"
           }
         }
       }
@@ -11688,6 +11858,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法錄影"
+          }
+        }
+      }
+    },
+    "Couldn't Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande impossible"
           }
         }
       }
@@ -12234,6 +12414,16 @@
         }
       }
     },
+    "Countries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pays"
+          }
+        }
+      }
+    },
     "Credits" : {
       "localizations" : {
         "de" : {
@@ -12566,6 +12756,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年代"
+          }
+        }
+      }
+    },
+    "Decades" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décennies"
+          }
+        }
+      }
+    },
+    "Declined" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refusé"
           }
         }
       }
@@ -13372,6 +13582,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "導演"
+          }
+        }
+      }
+    },
+    "Directors" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réalisateurs"
           }
         }
       }
@@ -14534,6 +14754,26 @@
         }
       }
     },
+    "EHF Champions League" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligue des champions de handball"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mail"
+          }
+        }
+      }
+    },
     "Email or Username" : {
       "localizations" : {
         "de" : {
@@ -14602,6 +14842,16 @@
         }
       }
     },
+    "Emby or Jellyfin Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Emby ou Jellyfin"
+          }
+        }
+      }
+    },
     "Emby Server" : {
       "localizations" : {
         "de" : {
@@ -14632,6 +14882,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Emby 伺服器"
+          }
+        }
+      }
+    },
+    "End of OT" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin prol."
           }
         }
       }
@@ -15024,6 +15284,16 @@
         }
       }
     },
+    "Enter the email of your Seerr account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez l’e-mail de votre compte Seerr."
+          }
+        }
+      }
+    },
     "Enter the M3U playlist link from your provider, for example http://provider.example/playlist.m3u." : {
       "localizations" : {
         "de" : {
@@ -15134,6 +15404,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入此 Jellyfin 使用者的密碼。如果沒有密碼，請留空。"
+          }
+        }
+      }
+    },
+    "Enter the password of your Seerr account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez le mot de passe de votre compte Seerr."
           }
         }
       }
@@ -15474,6 +15754,26 @@
         }
       }
     },
+    "Enter your Emby or Jellyfin password. Leave it empty if you have none." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez votre mot de passe Emby ou Jellyfin. Laissez vide si vous n’en avez pas."
+          }
+        }
+      }
+    },
+    "Enter your Emby or Jellyfin username." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez votre nom d’utilisateur Emby ou Jellyfin."
+          }
+        }
+      }
+    },
     "Enter your Jellyfin server's address, with its port, for example http://192.168.1.100:8096." : {
       "localizations" : {
         "de" : {
@@ -15630,6 +15930,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先輸入服務供應商的伺服器位址。"
+          }
+        }
+      }
+    },
+    "Enter your server's address and your account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez l’adresse de votre serveur et votre compte."
           }
         }
       }
@@ -17774,6 +18084,16 @@
         }
       }
     },
+    "Finished" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé"
+          }
+        }
+      }
+    },
     "Focus Layout" : {
       "localizations" : {
         "de" : {
@@ -17850,6 +18170,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "資料夾"
+          }
+        }
+      }
+    },
+    "Follow %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivre %@"
+          }
+        }
+      }
+    },
+    "Football" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Football"
+          }
+        }
+      }
+    },
+    "For a Good Cry" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour être ému"
+          }
+        }
+      }
+    },
+    "For a Good Scare" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour frissonner"
+          }
+        }
+      }
+    },
+    "For a Laugh" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour rire"
+          }
+        }
+      }
+    },
+    "For an Adrenaline Rush" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plein d’action"
+          }
+        }
+      }
+    },
+    "For Romance" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Romantique"
+          }
+        }
+      }
+    },
+    "For the Whole Family" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En famille"
           }
         }
       }
@@ -18204,6 +18604,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支援的格式"
+          }
+        }
+      }
+    },
+    "Formula 1" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formule 1"
           }
         }
       }
@@ -19380,6 +19790,26 @@
         }
       }
     },
+    "Half-time" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi-temps"
+          }
+        }
+      }
+    },
+    "Handball" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handball"
+          }
+        }
+      }
+    },
     "HDR10 Base Layer" : {
       "localizations" : {
         "de" : {
@@ -19584,6 +20014,16 @@
         }
       }
     },
+    "Hide All Scores" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer tous les scores"
+          }
+        }
+      }
+    },
     "Hide from Sidebar" : {
       "localizations" : {
         "de" : {
@@ -19620,6 +20060,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從側邊欄隱藏"
+          }
+        }
+      }
+    },
+    "Hide Score" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer le score"
           }
         }
       }
@@ -20822,6 +21272,16 @@
         }
       }
     },
+    "In Seerr, open Settings > General. The key acts as the server's owner." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Seerr, ouvrez Paramètres > Général. La clé agit au nom du propriétaire du serveur."
+          }
+        }
+      }
+    },
     "Include Sign-Ins" : {
       "localizations" : {
         "de" : {
@@ -21073,7 +21533,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Insights"
+            "value" : "Anecdotes"
           }
         },
         "ru" : {
@@ -23875,6 +24335,16 @@
         }
       }
     },
+    "Moods" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envies du moment"
+          }
+        }
+      }
+    },
     "More" : {
       "localizations" : {
         "de" : {
@@ -23991,6 +24461,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多資訊"
+          }
+        }
+      }
+    },
+    "Most Anticipated" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus attendus"
+          }
+        }
+      }
+    },
+    "Most Watched This Week" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus vus cette semaine"
+          }
+        }
+      }
+    },
+    "Motorsport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sports mécaniques"
           }
         }
       }
@@ -24231,6 +24731,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "電影和影集"
+          }
+        }
+      }
+    },
+    "Movies and TV Shows to Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et séries à demander"
           }
         }
       }
@@ -24585,6 +25095,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名稱"
+          }
+        }
+      }
+    },
+    "NCAA Basketball" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NCAA basket"
+          }
+        }
+      }
+    },
+    "NCAA Football" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NCAA football américain"
           }
         }
       }
@@ -25069,6 +25599,16 @@
         }
       }
     },
+    "No answer for %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de réponse pour %@."
+          }
+        }
+      }
+    },
     "No audio in source" : {
       "localizations" : {
         "de" : {
@@ -25145,6 +25685,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有簡介。"
+          }
+        }
+      }
+    },
+    "No channel in your guide names this event yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune chaîne de votre guide n’annonce encore cet événement."
           }
         }
       }
@@ -25385,6 +25935,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚無我的最愛"
+          }
+        }
+      }
+    },
+    "No favorites yet. Hold Select on a channel to add it here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de favoris. Maintiens Sélection sur une chaîne pour l'ajouter ici."
           }
         }
       }
@@ -25857,6 +26417,16 @@
         }
       }
     },
+    "No results for “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun résultat pour « %@ »."
+          }
+        }
+      }
+    },
     "No results found for \"%@\"" : {
       "localizations" : {
         "de" : {
@@ -26131,6 +26701,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無"
+          }
+        }
+      }
+    },
+    "None of these channels is in your sources right now." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune de ces chaînes n'est dans tes sources en ce moment."
           }
         }
       }
@@ -26439,6 +27019,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有已排程的錄影。在節目表中長按節目即可錄影。"
+          }
+        }
+      }
+    },
+    "Nothing on this day." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ce jour-là."
           }
         }
       }
@@ -26939,6 +27529,16 @@
         }
       }
     },
+    "On Its Way" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours"
+          }
+        }
+      }
+    },
     "ON NOW" : {
       "localizations" : {
         "de" : {
@@ -27095,6 +27695,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "熱映中"
+          }
+        }
+      }
+    },
+    "On the Rise" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pleine ascension"
           }
         }
       }
@@ -27669,6 +28279,16 @@
         }
       }
     },
+    "OT %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prol. %@"
+          }
+        }
+      }
+    },
     "Other" : {
       "localizations" : {
         "de" : {
@@ -27859,6 +28479,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "解析錯誤：%@"
+          }
+        }
+      }
+    },
+    "Partly Available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible en partie"
           }
         }
       }
@@ -28093,6 +28723,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "人物"
+          }
+        }
+      }
+    },
+    "People and Sagas" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnes et sagas"
           }
         }
       }
@@ -30558,6 +31198,16 @@
         }
       }
     },
+    "Popular on Streaming" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires en streaming"
+          }
+        }
+      }
+    },
     "Popular TV" : {
       "localizations" : {
         "de" : {
@@ -30638,6 +31288,16 @@
         }
       }
     },
+    "Postponed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reporté"
+          }
+        }
+      }
+    },
     "postVideo.playNext" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -30681,6 +31341,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放下一個"
+          }
+        }
+      }
+    },
+    "Practice 1" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essais libres 1"
+          }
+        }
+      }
+    },
+    "Practice 2" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essais libres 2"
+          }
+        }
+      }
+    },
+    "Practice 3" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essais libres 3"
           }
         }
       }
@@ -31541,6 +32231,16 @@
         }
       }
     },
+    "Qualifying" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualifications"
+          }
+        }
+      }
+    },
     "Quality" : {
       "localizations" : {
         "de" : {
@@ -31799,6 +32499,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此伺服器未開啟快速連線。請在 Jellyfin 控制台的「一般」中開啟。"
+          }
+        }
+      }
+    },
+    "Race" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course"
           }
         }
       }
@@ -34097,6 +34807,16 @@
         }
       }
     },
+    "Remove from “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer de « %@ »"
+          }
+        }
+      }
+    },
     "Remove Source" : {
       "localizations" : {
         "de" : {
@@ -34479,6 +35199,46 @@
         }
       }
     },
+    "Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander"
+          }
+        }
+      }
+    },
+    "Request All Seasons" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander toutes les saisons"
+          }
+        }
+      }
+    },
+    "Request movies and TV shows from your Seerr server. Requests joins the sidebar once you are signed in." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez des films et des séries à votre serveur Seerr. Demandes rejoint la barre latérale une fois connecté."
+          }
+        }
+      }
+    },
+    "Request Season %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander la saison %lld"
+          }
+        }
+      }
+    },
     "Requesting PIN…" : {
       "localizations" : {
         "de" : {
@@ -34515,6 +35275,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在要求 PIN 碼…"
+          }
+        }
+      }
+    },
+    "Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandes"
           }
         }
       }
@@ -34743,6 +35513,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "解析度"
+          }
+        }
+      }
+    },
+    "Results" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résultats"
           }
         }
       }
@@ -35335,6 +36115,16 @@
         }
       }
     },
+    "Round %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journée %@"
+          }
+        }
+      }
+    },
     "Route" : {
       "localizations" : {
         "de" : {
@@ -35445,6 +36235,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RT 觀眾評分"
+          }
+        }
+      }
+    },
+    "Rugby" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rugby"
           }
         }
       }
@@ -35875,6 +36675,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld 季第 %2$lld 集： "
+          }
+        }
+      }
+    },
+    "Sagas" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagas"
           }
         }
       }
@@ -37033,6 +37843,36 @@
         }
       }
     },
+    "Seerr Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Seerr"
+          }
+        }
+      }
+    },
+    "Seerr couldn't complete this. Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr n’a pas pu terminer l’opération. Réessayez dans un instant."
+          }
+        }
+      }
+    },
+    "Seerr has nothing in this list right now." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr n’a rien dans cette liste pour le moment."
+          }
+        }
+      }
+    },
     "Segment" : {
       "localizations" : {
         "de" : {
@@ -37143,6 +37983,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇節目"
+          }
+        }
+      }
+    },
+    "Select Search to find a movie or TV show to request." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez Rechercher pour trouver un film ou une série à demander."
           }
         }
       }
@@ -38321,6 +39171,16 @@
         }
       }
     },
+    "Show All Scores" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher tous les scores"
+          }
+        }
+      }
+    },
     "Show in Live TV" : {
       "localizations" : {
         "de" : {
@@ -38391,6 +39251,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示密碼"
+          }
+        }
+      }
+    },
+    "Show Score" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le score"
           }
         }
       }
@@ -39185,6 +40055,16 @@
         }
       }
     },
+    "Sign In With" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter avec"
+          }
+        }
+      }
+    },
     "Sign in with %@" : {
       "localizations" : {
         "de" : {
@@ -39447,6 +40327,16 @@
         }
       }
     },
+    "Sign out of Seerr?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déconnecter de Seerr ?"
+          }
+        }
+      }
+    },
     "Sign out of this %@ server and remove its saved credentials." : {
       "localizations" : {
         "de" : {
@@ -39517,6 +40407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登出此 Jellyfin 伺服器，並移除其已儲存的憑證。"
+          }
+        }
+      }
+    },
+    "Sign out of this Seerr server and remove its saved credentials." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déconnecter de ce serveur Seerr et effacer ses identifiants enregistrés."
           }
         }
       }
@@ -39838,6 +40738,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這次不參加"
+          }
+        }
+      }
+    },
+    "Six Nations" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tournoi des Six Nations"
           }
         }
       }
@@ -41102,6 +42012,16 @@
         }
       }
     },
+    "Sport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sport"
+          }
+        }
+      }
+    },
     "Sports" : {
       "localizations" : {
         "de" : {
@@ -41138,6 +42058,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "體育"
+          }
+        }
+      }
+    },
+    "Sprint" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprint"
+          }
+        }
+      }
+    },
+    "Sprint Qualifying" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualifications sprint"
           }
         }
       }
@@ -41900,6 +42840,16 @@
         }
       }
     },
+    "Streaming Services" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plateformes de streaming"
+          }
+        }
+      }
+    },
     "streaming.home" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -42023,6 +42973,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "製作公司"
+          }
+        }
+      }
+    },
+    "Studios" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studios"
           }
         }
       }
@@ -42775,6 +43735,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圖文電視頁"
+          }
+        }
+      }
+    },
+    "Tennis" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tennis"
           }
         }
       }
@@ -44079,6 +45049,16 @@
         }
       }
     },
+    "The Seerr server you are signed in to." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur Seerr auquel vous êtes connecté."
+          }
+        }
+      }
+    },
     "The server can't find this video's file. It may have been moved or deleted." : {
       "localizations" : {
         "de" : {
@@ -45111,6 +46091,16 @@
         }
       }
     },
+    "The server's certificate isn't trusted." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat du serveur n’est pas fiable."
+          }
+        }
+      }
+    },
     "The stream couldn't be loaded. Check that your server is running and reachable." : {
       "localizations" : {
         "de" : {
@@ -45267,6 +46257,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的供應商提供給你的使用者名稱。"
+          }
+        }
+      }
+    },
+    "There are no seasons left to request." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne reste aucune saison à demander."
+          }
+        }
+      }
+    },
+    "There is no Seerr server ready at this address." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun serveur Seerr prêt à cette adresse."
           }
         }
       }
@@ -46383,6 +47393,16 @@
         }
       }
     },
+    "This title has already been requested." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce titre a déjà été demandé."
+          }
+        }
+      }
+    },
     "This trailer plays in the YouTube app." : {
       "localizations" : {
         "de" : {
@@ -46693,6 +47713,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此裝置不支援此影片格式。"
+          }
+        }
+      }
+    },
+    "This way of signing in is turned off on your Seerr server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette façon de se connecter est désactivée sur votre serveur Seerr."
           }
         }
       }
@@ -47144,6 +48174,26 @@
         }
       }
     },
+    "To Get Away from It All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour s’évader"
+          }
+        }
+      }
+    },
+    "To Learn Something" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour apprendre"
+          }
+        }
+      }
+    },
     "TODAY" : {
       "localizations" : {
         "de" : {
@@ -47180,6 +48230,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天"
+          }
+        }
+      }
+    },
+    "Today" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd’hui"
+          }
+        }
+      }
+    },
+    "Today by Sport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd'hui par sport"
           }
         }
       }
@@ -48612,6 +49682,16 @@
         }
       }
     },
+    "Unfollow %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus suivre %@"
+          }
+        }
+      }
+    },
     "Unknown" : {
       "localizations" : {
         "de" : {
@@ -49148,6 +50228,26 @@
         }
       }
     },
+    "Upcoming Movies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films à venir"
+          }
+        }
+      }
+    },
+    "Upcoming TV" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries à venir"
+          }
+        }
+      }
+    },
     "Updated %lld min ago" : {
       "localizations" : {
         "de" : {
@@ -49526,6 +50626,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "僅使用一次，用於登入。Rivulet 儲存 Jellyfin 回傳的存取權杖，而不是密碼。"
+          }
+        }
+      }
+    },
+    "Used once, to sign in. Rivulet keeps the session Seerr returns, not the password. An API key is kept in the Keychain." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sert une fois, à la connexion. Rivulet garde la session rendue par Seerr, pas le mot de passe. Une clé API est gardée dans le trousseau."
           }
         }
       }
@@ -49920,6 +51030,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "視覺"
+          }
+        }
+      }
+    },
+    "Waiting for Approval" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente d’accord"
           }
         }
       }
@@ -51253,6 +52373,16 @@
         }
       }
     },
+    "Writers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scénaristes"
+          }
+        }
+      }
+    },
     "Xtream Codes" : {
       "localizations" : {
         "de" : {
@@ -51413,6 +52543,26 @@
         }
       }
     },
+    "You can sign back in at any time." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pouvez vous reconnecter à tout moment."
+          }
+        }
+      }
+    },
+    "You haven't requested anything yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous n’avez encore rien demandé."
+          }
+        }
+      }
+    },
     "You watched %@ %lld times" : {
       "localizations" : {
         "de" : {
@@ -51533,6 +52683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你看了 %@ %lld 次"
+          }
+        }
+      }
+    },
+    "You've reached your request limit." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez atteint votre limite de demandes."
           }
         }
       }
@@ -52347,6 +53507,16 @@
         }
       }
     },
+    "Your Live TV sources returned no channels." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes sources de TV en direct n'ont renvoyé aucune chaîne."
+          }
+        }
+      }
+    },
     "Your own words to mute, such as \"shut up\". Muted whenever the filter is on. A word matches only on its own, never inside another." : {
       "localizations" : {
         "de" : {
@@ -52691,6 +53861,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的供應商的伺服器位址及連接埠，例如 http://provider.example:8080。包含你登入資訊的單一連結也可以。"
+          }
+        }
+      }
+    },
+    "Your Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos demandes"
+          }
+        }
+      }
+    },
+    "Your Seerr account isn't allowed to do this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte Seerr n’a pas le droit de faire cela."
+          }
+        }
+      }
+    },
+    "Your Seerr server's address with its port, like http://192.168.1.100:5055." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse de votre serveur Seerr avec son port, comme http://192.168.1.100:5055."
+          }
+        }
+      }
+    },
+    "Your Seerr server's address, with its port. Overseerr and Jellyseerr work too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse de votre serveur Seerr, avec son port. Overseerr et Jellyseerr conviennent aussi."
+          }
+        }
+      }
+    },
+    "Your Seerr sign-in has expired. Sign in again in Account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre connexion à Seerr a expiré. Reconnectez-vous dans Compte."
           }
         }
       }

@@ -56,6 +56,16 @@ final class SidebarArrangementTests: XCTestCase {
                        [A.discover, "1", A.liveTV(source: "a"), A.liveTV(source: "b")])
     }
 
+    func test_appPages_goAfterLiveTV_andBeforeWatchTogether() {
+        let (first, second) = (A.page("one"), A.page("two"))
+        let seeded = A.seed(libraryOrder: ["1"], discoverAbove: true, liveTVAbove: false)
+        XCTAssertEqual(A.arrange(["1", A.liveTV, first, second, A.watchTogether], order: seeded),
+                       ["1", A.liveTV, first, second, A.watchTogether])
+        XCTAssertEqual(A.arrange([first, A.watchTogether], order: [A.librariesAnchor, "1", A.watchTogether]),
+                       [first, A.watchTogether])
+        XCTAssertNil(A.server(ofKey: first))
+    }
+
     func test_move_staysAmongVisibleRows_andKeepsHiddenOnesInPlace() {
         let order = [A.discover, A.watchlist, A.librariesAnchor, "1", "2", A.liveTV]
         let visible = [A.discover, "1", "2", A.liveTV]   // the watchlist is hidden

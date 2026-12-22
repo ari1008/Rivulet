@@ -17,6 +17,15 @@ nonisolated struct SportTeam: Hashable, Codable, Identifiable, Sendable {
 
     var competition: Competition? { Competition.with(id: competitionId) }
 
+    /// The club's color, dark enough for white text; nil when unknown.
+    var tintComponents: (red: Double, green: Double, blue: Double)? {
+        guard let color, color.count == 6, let value = UInt32(color, radix: 16) else { return nil }
+        let parts = [16, 8, 0].map { Double((value >> UInt32($0)) & 0xFF) / 255 }
+        let brightest = parts.max() ?? 0
+        let scale = brightest > 0.65 ? 0.65 / brightest : 1
+        return (parts[0] * scale, parts[1] * scale, parts[2] * scale)
+    }
+
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }

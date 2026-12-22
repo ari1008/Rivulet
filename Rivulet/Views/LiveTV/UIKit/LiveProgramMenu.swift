@@ -94,6 +94,14 @@ enum LiveProgramMenu {
             title: isFavorite ? "Remove from Favorites" : "Add to Favorites",
             systemImage: isFavorite ? "star.slash" : "star"
         ) { store.toggleFavorite(channel) })
+        let lists = ChannelListStore.shared
+        for list in lists.lists {
+            let holdsChannel = list.channelIds.contains(channel.id)
+            watch.append(TileMenuAction(
+                title: holdsChannel ? "Remove from “\(list.name)”" : "Add to “\(list.name)”",
+                systemImage: holdsChannel ? "minus.circle" : "plus.circle"
+            ) { lists.toggle(channel.id, in: list.id) })
+        }
 
         if let program, !program.id.contains(":placeholder:"),
            program.endTime > Date(), store.canRecord(channel) {

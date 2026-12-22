@@ -201,50 +201,12 @@ struct IOSRequestPoster: View {
 }
 
 extension SeerrAvailability {
-    /// Nil for a title nobody asked for: its tile needs no mark.
-    var label: String? {
-        switch self {
-        case .notRequested: nil
-        case .waitingForApproval: String(localized: "Waiting for Approval")
-        case .processing: String(localized: "On Its Way")
-        case .partiallyAvailable: String(localized: "Partly Available")
-        case .available: String(localized: "Available")
-        case .declined: String(localized: "Declined")
-        case .failed: String(localized: "Failed")
-        case .blocked: String(localized: "Blocked")
-        }
-    }
-
-    var symbol: String? {
-        switch self {
-        case .notRequested: nil
-        case .waitingForApproval: "clock"
-        case .processing: "arrow.down"
-        case .partiallyAvailable: "circle.lefthalf.filled"
-        case .available: "checkmark"
-        case .declined, .blocked: "xmark"
-        case .failed: "exclamationmark"
-        }
-    }
-
     var tint: Color {
         switch self {
         case .notRequested, .processing: .indigo
         case .waitingForApproval: .orange
         case .partiallyAvailable, .available: .green
         case .declined, .failed, .blocked: .red
-        }
-    }
-}
-
-extension SeerrClient.Shelf {
-    var title: String {
-        switch self {
-        case .trending: String(localized: "Trending")
-        case .popularMovies: String(localized: "Popular Movies")
-        case .popularShows: String(localized: "Popular TV")
-        case .upcomingMovies: String(localized: "Upcoming Movies")
-        case .upcomingShows: String(localized: "Upcoming TV")
         }
     }
 }
