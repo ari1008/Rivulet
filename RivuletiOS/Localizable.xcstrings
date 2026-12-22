@@ -829,6 +829,16 @@
         }
       }
     },
+    "API Key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé API"
+          }
+        }
+      }
+    },
     "Artist" : {
       "localizations" : {
         "de" : {
@@ -1149,6 +1159,16 @@
         }
       }
     },
+    "Available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible"
+          }
+        }
+      }
+    },
     "Avg Bitrate" : {
       "localizations" : {
         "de" : {
@@ -1265,6 +1285,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "位元率"
+          }
+        }
+      }
+    },
+    "Blocked" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqué"
           }
         }
       }
@@ -1429,6 +1459,16 @@
         }
       }
     },
+    "Cancel Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler la demande"
+          }
+        }
+      }
+    },
     "Codec" : {
       "localizations" : {
         "de" : {
@@ -1549,6 +1589,16 @@
         }
       }
     },
+    "Couldn't Cancel Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’annuler la demande"
+          }
+        }
+      }
+    },
     "Couldn't Load Discover" : {
       "localizations" : {
         "de" : {
@@ -1573,6 +1623,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入「探索」"
+          }
+        }
+      }
+    },
+    "Couldn't Load Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger les demandes"
+          }
+        }
+      }
+    },
+    "Couldn't Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande impossible"
           }
         }
       }
@@ -1613,6 +1683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法傳送診斷資訊"
+          }
+        }
+      }
+    },
+    "Declined" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refusé"
           }
         }
       }
@@ -2101,6 +2181,26 @@
         }
       }
     },
+    "Email" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mail"
+          }
+        }
+      }
+    },
+    "Emby or Jellyfin Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Emby ou Jellyfin"
+          }
+        }
+      }
+    },
     "ENGINE" : {
       "localizations" : {
         "de" : {
@@ -2211,6 +2311,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "增強層"
+          }
+        }
+      }
+    },
+    "Failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec"
           }
         }
       }
@@ -2515,6 +2625,16 @@
         }
       }
     },
+    "In Seerr, open Settings > General. The key acts as the server's owner." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Seerr, ouvrez Paramètres > Général. La clé agit au nom du propriétaire du serveur."
+          }
+        }
+      }
+    },
     "Leave a Tip" : {
       "localizations" : {
         "de" : {
@@ -2703,6 +2823,16 @@
         }
       }
     },
+    "Movies and TV Shows to Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et séries à demander"
+          }
+        }
+      }
+    },
     "Muxed" : {
       "localizations" : {
         "de" : {
@@ -2811,6 +2941,16 @@
         }
       }
     },
+    "On Its Way" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours"
+          }
+        }
+      }
+    },
     "On This Day" : {
       "localizations" : {
         "de" : {
@@ -2841,6 +2981,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "歷史上的今天"
+          }
+        }
+      }
+    },
+    "Partly Available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible en partie"
           }
         }
       }
@@ -3243,6 +3393,46 @@
         }
       }
     },
+    "Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander"
+          }
+        }
+      }
+    },
+    "Request More Seasons" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander d’autres saisons"
+          }
+        }
+      }
+    },
+    "Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandes"
+          }
+        }
+      }
+    },
+    "Requests is in the sidebar on iPad, and in Library on iPhone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandes se trouve dans la barre latérale sur iPad, et dans Bibliothèque sur iPhone."
+          }
+        }
+      }
+    },
     "Resolution" : {
       "localizations" : {
         "de" : {
@@ -3319,6 +3509,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rivulet 免費且開源。打賞有助於它持續發展。"
+          }
+        }
+      }
+    },
+    "Seerr" : {
+      "shouldTranslate" : false
+    },
+    "Seerr Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Seerr"
+          }
+        }
+      }
+    },
+    "Seerr couldn't complete this. Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr n’a pas pu terminer l’opération. Réessayez dans un instant."
           }
         }
       }
@@ -3519,6 +3732,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器已傳送"
+          }
+        }
+      }
+    },
+    "Services" : {
+      "shouldTranslate" : false
+    },
+    "Sign In With" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter avec"
+          }
+        }
+      }
+    },
+    "Sign out of Seerr?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déconnecter de Seerr ?"
           }
         }
       }
@@ -4589,6 +4825,56 @@
         }
       }
     },
+    "The server's certificate isn't trusted." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat du serveur n’est pas fiable."
+          }
+        }
+      }
+    },
+    "There are no seasons left to request." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne reste aucune saison à demander."
+          }
+        }
+      }
+    },
+    "There is no Seerr server ready at this address." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun serveur Seerr prêt à cette adresse."
+          }
+        }
+      }
+    },
+    "This title has already been requested." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce titre a déjà été demandé."
+          }
+        }
+      }
+    },
+    "This way of signing in is turned off on your Seerr server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette façon de se connecter est désactivée sur votre serveur Seerr."
+          }
+        }
+      }
+    },
     "Throughput" : {
       "localizations" : {
         "de" : {
@@ -4779,6 +5065,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未知藝人"
+          }
+        }
+      }
+    },
+    "Upcoming Movies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films à venir"
+          }
+        }
+      }
+    },
+    "Upcoming TV" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries à venir"
           }
         }
       }
@@ -5005,6 +5311,16 @@
         }
       }
     },
+    "Waiting for Approval" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente d’accord"
+          }
+        }
+      }
+    },
     "Watch Live" : {
       "localizations" : {
         "de" : {
@@ -5216,6 +5532,16 @@
         }
       }
     },
+    "You've reached your request limit." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez atteint votre limite de demandes."
+          }
+        }
+      }
+    },
     "Your code is %@. Include it in your GitHub issue or message so the report can be found." : {
       "localizations" : {
         "de" : {
@@ -5252,6 +5578,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的代碼是 %@。請在 GitHub issue 或訊息中附上它，以便找到這份報告。"
+          }
+        }
+      }
+    },
+    "Your Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos demandes"
+          }
+        }
+      }
+    },
+    "Your Seerr account isn't allowed to do this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte Seerr n’a pas le droit de faire cela."
+          }
+        }
+      }
+    },
+    "Your Seerr server's address, with its port. Overseerr and Jellyseerr work too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse de votre serveur Seerr, avec son port. Overseerr et Jellyseerr conviennent aussi."
+          }
+        }
+      }
+    },
+    "Your Seerr sign-in has expired. Sign in again in Account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre connexion à Seerr a expiré. Reconnectez-vous dans Compte."
           }
         }
       }

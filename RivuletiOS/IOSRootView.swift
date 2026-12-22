@@ -42,6 +42,7 @@ struct IOSRootView: View {
     @AppStorage("iosTabCustomization") private var tabCustomization = TabViewCustomization()
     @ObservedObject private var liveTV = LiveTVDataStore.shared
     @AppStorage("showFavoritesTab") private var showFavorites = false
+    private let seerr = SeerrSession.shared
     @State private var backgroundedAt: Date?
     /// The Library tab's selection, column and detail path, so "Go to Downloads" can open it from any tab.
     @State private var librarySelection: IOSLibrarySelection?
@@ -263,9 +264,13 @@ struct IOSRootView: View {
         .onChange(of: playlistServers) { if !browse.isLoadingOtherServers { dropOrphanedLibraryTab() } }
         .onChange(of: showsFavorites) { if !browse.isLoadingOtherServers { dropOrphanedLibraryTab() } }
         .onChange(of: showsWatchlist) { dropOrphanedLibraryTab() }
+        .onChange(of: seerr.isSignedIn) {
+            dropOrphanedLibraryTab()
+            dropMissingLibrarySelection()
+        }
     }
 
-    /// The iPad sidebar's own tabs: Downloads, Favorites, Watchlist, each library, music library and playlist list.
+    /// The iPad sidebar's own tabs: Downloads, Favorites, Watchlist, Requests, each library, music library and playlist list.
     @TabContentBuilder<String>
     private var sidebarLibraryTabs: some TabContent<String> {
         if showsSidebarLibraries {
@@ -288,6 +293,13 @@ struct IOSRootView: View {
             }
             .defaultVisibility(.hidden, for: .tabBar)
             .customizationID("watchlist")
+        }
+        if showsSidebarLibraries, seerr.isSignedIn {
+            Tab("Requests", systemImage: "tray.and.arrow.down", value: "requests") {
+                sidebarStack("requests") { IOSRequestsView(showsAccount: true) }
+            }
+            .defaultVisibility(.hidden, for: .tabBar)
+            .customizationID("requests")
         }
         // Not by `id`: that is the server's own section number, so two servers collide and UIKit's sidebar throws.
         ForEach(showsSidebarLibraries ? videoLibraries : [], id: \.self) { library in
@@ -352,6 +364,9 @@ struct IOSRootView: View {
         switch librarySelection {
         case .library(let library) where !browse.shownLibraries.contains(library),
              .music(let library) where !musicLibraries.contains(library):
+            librarySelection = nil
+            libraryPath = NavigationPath()
+        case .requests where !seerr.isSignedIn:
             librarySelection = nil
             libraryPath = NavigationPath()
         default:
@@ -484,6 +499,7 @@ struct IOSRootView: View {
 
     private static func isSidebarTab(_ tab: String) -> Bool {
         tab.hasPrefix("library:") || tab.hasPrefix("playlists:") || tab == "downloads" || tab == "favorites" || tab == "watchlist"
+            || tab == "requests"
     }
 
     private func tab(for selection: IOSLibrarySelection) -> String {
@@ -491,6 +507,7 @@ struct IOSRootView: View {
         case .downloads: "downloads"
         case .favorites: "favorites"
         case .watchlist: "watchlist"
+        case .requests: "requests"
         case .library(let library), .music(let library): libraryTab(library)
         case .playlists(let providerID): playlistsTab(providerID)
         }
@@ -500,6 +517,7 @@ struct IOSRootView: View {
         if tab == "downloads" { return .downloads }
         if tab == "favorites", showsFavorites { return .favorites }
         if tab == "watchlist", showsWatchlist { return .watchlist }
+        if tab == "requests", seerr.isSignedIn { return .requests }
         if let library = videoLibraries.first(where: { libraryTab($0) == tab }) { return .library(library) }
         if let library = musicLibraries.first(where: { libraryTab($0) == tab }) { return .music(library) }
         if let id = playlistServers.first(where: { playlistsTab($0) == tab }) { return .playlists(providerID: id) }
@@ -511,6 +529,7 @@ struct IOSRootView: View {
         guard showsSidebarLibraries else { return [] }
         return videoLibraries.map(libraryTab) + musicLibraries.map(libraryTab) + playlistServers.map(playlistsTab) + ["downloads"]
             + (showsFavorites ? ["favorites"] : []) + (showsWatchlist ? ["watchlist"] : [])
+            + (seerr.isSignedIn ? ["requests"] : [])
     }
 
     /// The Library list's Favorites row, which Account > Library turns on.

@@ -9,6 +9,7 @@ enum IOSLibrarySelection: Hashable {
     case downloads
     case favorites
     case watchlist
+    case requests
     case library(MediaLibrary)
     case music(MediaLibrary)
     case playlists(providerID: String)
@@ -85,6 +86,7 @@ struct IOSPlexLibrarySplitView: View {
         case .downloads: IOSDownloadsView(showsAccount: topBar)
         case .favorites: IOSFavoritesView(showsAccount: topBar)
         case .watchlist: IOSWatchlistView(showsAccount: topBar)
+        case .requests: IOSRequestsView(showsAccount: topBar)
         case .library(let library): IOSLibraryPage(library: library, showsAccount: topBar)
         case .music(let library): IOSMusicLibraryPage(library: library, showsAccount: topBar)
         case .playlists(let providerID): IOSPlexPlaylistsView(providerID: providerID, showsAccount: topBar)
@@ -126,6 +128,9 @@ struct IOSLibraryMenu: View {
             }
             if plex.isSignedIn {
                 row(Text("Watchlist"), icon: "bookmark", .watchlist)
+            }
+            if SeerrSession.shared.isSignedIn {
+                row(Text("Requests"), icon: "tray.and.arrow.down", .requests)
             }
             ForEach(browse.libraryGroups(music: musicStore.libraries), id: \.id) { group in
                 Divider().padding(.vertical, 6)
@@ -218,6 +223,12 @@ struct IOSPlexLibrariesView: View {
                             if plex.isSignedIn {
                                 NavigationLink(value: IOSLibrarySelection.watchlist) {
                                     Label("Watchlist", systemImage: "bookmark")
+                                }
+                            }
+                            // Titles to ask the Seerr server for, once one is signed in under Account.
+                            if SeerrSession.shared.isSignedIn {
+                                NavigationLink(value: IOSLibrarySelection.requests) {
+                                    Label("Requests", systemImage: "tray.and.arrow.down")
                                 }
                             }
                         }
