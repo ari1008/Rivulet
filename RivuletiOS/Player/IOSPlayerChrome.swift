@@ -179,8 +179,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 .allowsHitTesting(false)
                 .onGeometryChange(for: ScreenInsets.self) { proxy in
                     let i = proxy.safeAreaInsets
-                    return ScreenInsets(size: CGSize(width: proxy.size.width + i.leading + i.trailing,
-                                                     height: proxy.size.height + i.top + i.bottom), insets: i)
+                    return ScreenInsets(width: proxy.size.width + i.leading + i.trailing,
+                                        height: proxy.size.height + i.top + i.bottom, insets: i)
                 } action: { keepControlInsets($0) }
             video(chromeVisible ? bottomBarTop : nil)
                 .ignoresSafeArea()
@@ -345,6 +345,15 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     private nonisolated struct ScreenInsets: Equatable, Sendable {
         let size: CGSize
         let insets: EdgeInsets
+
+        /// Rounded to a tenth of a point: the sums differ in their last decimals from one layout to the next,
+        /// and each difference would start another layout, without end.
+        init(width: CGFloat, height: CGFloat, insets: EdgeInsets) {
+            func rounded(_ value: CGFloat) -> CGFloat { (value * 10).rounded() / 10 }
+            size = CGSize(width: rounded(width), height: rounded(height))
+            self.insets = EdgeInsets(top: rounded(insets.top), leading: rounded(insets.leading),
+                                     bottom: rounded(insets.bottom), trailing: rounded(insets.trailing))
+        }
     }
 
     private func keepControlInsets(_ screen: ScreenInsets) {
