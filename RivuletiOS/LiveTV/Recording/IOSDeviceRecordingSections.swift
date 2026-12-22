@@ -51,7 +51,7 @@ struct IOSDeviceRecordingSections: View {
                 iconButton("Stop Recording", systemImage: "stop.circle") { recorder.stop(recording) }
             } else if isPlayable {
                 iconButton("Play", systemImage: "play.circle") {
-                    playback.start(IOSRecordingPlayback(recording: recording, file: file))
+                    playback.start(IOSVideoPlayback(title: recording.title, subtitle: recording.channelName, url: file))
                 }
             }
         }

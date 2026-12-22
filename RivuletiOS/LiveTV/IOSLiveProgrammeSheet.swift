@@ -11,6 +11,7 @@ struct IOSLiveProgrammeSheet: View {
     let onWatch: ((UnifiedChannel) -> Void)?
     @ObservedObject private var store = LiveTVDataStore.shared
     @StateObject private var recorder = LiveRecorder()
+    @EnvironmentObject private var playback: IOSPlaybackController
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var wideArt: URL?
@@ -106,6 +107,12 @@ struct IOSLiveProgrammeSheet: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
+            }
+            if onWatch != nil, let replay = program.flatMap({ ChannelReplay(program: $0, on: channel) }) {
+                Button { dismiss(); playback.playReplay(replay) } label: {
+                    Label("Watch from the Start", systemImage: "backward.end.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
             }
             HStack(spacing: 10) {
                 recordButton

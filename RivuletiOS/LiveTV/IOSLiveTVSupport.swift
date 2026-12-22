@@ -16,6 +16,11 @@ extension IOSPlaybackController {
     func playLive(_ channel: UnifiedChannel) {
         start(IOSLivePlayback(channel: channel))
     }
+
+    /// Plays something a channel showed earlier.
+    func playReplay(_ replay: ChannelReplay) {
+        start(IOSVideoPlayback(title: replay.title, subtitle: replay.channel.name, url: replay.url, headers: replay.channel.httpHeaders))
+    }
 }
 
 // MARK: - Artwork

@@ -4,22 +4,26 @@
 import Combine
 import SwiftUI
 
-/// A file recorded on this device, on the iOS player.
+/// One plain video on the iOS player: a recording made on this device, or a replay from a channel's archive.
 @MainActor
-final class IOSRecordingPlayback: ObservableObject, IOSPlaybackSession {
+final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
     let player = AetherPlayer()
-    let recording: DeviceRecording
+    let title: String
+    let subtitle: String
     var onItemChange: (() -> Void)?
-    private let file: URL
+    private let url: URL
+    private let headers: [String: String]?
     private var loadTask: Task<Void, Never>?
 
-    init(recording: DeviceRecording, file: URL) {
-        self.recording = recording
-        self.file = file
+    init(title: String, subtitle: String, url: URL, headers: [String: String]? = nil) {
+        self.title = title
+        self.subtitle = subtitle
+        self.url = url
+        self.headers = headers
     }
 
     var nowPlayingItem: IOSNowPlaying.Item {
-        IOSNowPlaying.Item(title: recording.title, subtitle: recording.channelName, artworkURL: nil, isLive: false)
+        IOSNowPlaying.Item(title: title, subtitle: subtitle, artworkURL: nil, isLive: false)
     }
 
     func begin() async {
@@ -32,23 +36,23 @@ final class IOSRecordingPlayback: ObservableObject, IOSPlaybackSession {
     func load() {
         loadTask?.cancel()
         // A failure shows through the player's own state.
-        loadTask = Task { try? await player.load(url: file) }
+        loadTask = Task { try? await player.load(url: url, headers: headers, startTime: nil) }
     }
 
     func screen(_ controller: IOSPlaybackController) -> AnyView {
-        AnyView(IOSRecordingPlayerScreen(session: self, player: player, controller: controller))
+        AnyView(IOSVideoPlayerScreen(session: self, player: player, controller: controller))
     }
 }
 
-private struct IOSRecordingPlayerScreen: View {
-    let session: IOSRecordingPlayback
+private struct IOSVideoPlayerScreen: View {
+    let session: IOSVideoPlayback
     @ObservedObject var player: AetherPlayer
     @ObservedObject var controller: IOSPlaybackController
 
     var body: some View {
         IOSPlayerChrome(
-            title: session.recording.title,
-            subtitle: session.recording.channelName,
+            title: session.title,
+            subtitle: session.subtitle,
             isPlaying: player.state == .playing,
             isBusy: player.state == .idle || player.state == .loading || player.isBuffering,
             timeline: .vod(position: player.pendingSeekTarget ?? player.currentTime, duration: player.duration),
