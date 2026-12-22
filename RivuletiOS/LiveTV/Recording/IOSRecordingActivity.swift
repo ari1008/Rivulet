@@ -95,7 +95,8 @@ enum IOSRecordingReminders {
     }
 
     static func replace(with plans: [DeviceRecordingPlan]) {
-        let requests = plans.compactMap(request)
+        // An archive is fetched without the app.
+        let requests = plans.filter { $0.archiveChannelId == nil }.compactMap(request)
         Task {
             let center = UNUserNotificationCenter.current()
             let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }

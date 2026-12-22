@@ -39069,6 +39069,56 @@
           }
         }
       }
+    },
+    "Waiting to download" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de téléchargement"
+          }
+        }
+      }
+    },
+    "Downloaded once it's over" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargé une fois terminé"
+          }
+        }
+      }
+    },
+    "The channel's archive didn't return a video." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’archive de la chaîne n’a pas renvoyé de vidéo."
+          }
+        }
+      }
+    },
+    "Downloaded from the channel's archive once it's over, even if Rivulet is closed. Don't swipe the app away in the app switcher: iPadOS then stops its downloads. Wi-Fi is used unless Download over Cellular is on." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargé depuis l’archive de la chaîne une fois terminé, même si Rivulet est fermé. Ne balayez pas l’app dans le sélecteur d’apps : iPadOS arrête alors ses téléchargements. Le Wi-Fi est utilisé, sauf si le téléchargement en données cellulaires est activé."
+          }
+        }
+      }
+    },
+    "Checking the channel's archive…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de l’archive de la chaîne…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

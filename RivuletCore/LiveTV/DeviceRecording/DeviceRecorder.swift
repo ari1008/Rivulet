@@ -4,8 +4,9 @@
 import Combine
 import Foundation
 
-/// Records channels on this device, for sources whose server cannot. Runs while the app does:
-/// the system may suspend it in the background, and what was recorded until then is kept.
+/// Records channels on this device, for sources whose server cannot. A channel whose archive answers is
+/// fetched from it once the programme is over, by the system, app open or not. Any other is recorded live
+/// while the app runs: the system may suspend it in the background, and what was recorded until then is kept.
 @MainActor
 final class DeviceRecorder: ObservableObject {
     /// What the recorder needs from the app, replaceable in tests.
@@ -15,23 +16,45 @@ final class DeviceRecorder: ObservableObject {
         var capture: @Sendable (_ url: URL, _ headers: [String: String], _ file: URL, _ end: Date,
                                 _ progress: @escaping @Sendable (Int64) -> Void) async throws -> Void
         var now: () -> Date = Date.init
+        /// The address of a span in a channel's archive. Nil when the channel is gone or keeps none.
+        var archive: (String, DateInterval) async throws -> URLRequest? = { _, _ in nil }
+        var downloads: (any ArchiveDownloading)?
     }
 
+    private static let sharedDirectory = URL.applicationSupportDirectory.appending(path: "Recordings", directoryHint: .isDirectory)
     static let shared = DeviceRecorder(
-        directory: URL.applicationSupportDirectory.appending(path: "Recordings", directoryHint: .isDirectory),
+        directory: sharedDirectory,
         defaults: .standard,
         environment: Environment(
             stream: { channelId in
-                let store = LiveTVDataStore.shared
-                // Due right at launch, before the lineup is in.
-                if !store.channels.contains(where: { $0.id == channelId }) { await store.loadChannels() }
-                guard let channel = store.channels.first(where: { $0.id == channelId }),
-                      let url = try await store.resolveStreamURL(for: channel) else { return nil }
+                guard let channel = await channel(channelId),
+                      let url = try await LiveTVDataStore.shared.resolveStreamURL(for: channel) else { return nil }
                 return (url, LiveTVClientIdentity.streamHeaders(for: channel))
             },
             capture: { url, headers, file, end, progress in
                 try await LiveStreamCapture(url: url, headers: headers).record(to: file, until: end, progress: progress)
-            }))
+            },
+            archive: { channelId, span in
+                guard let channel = await channel(channelId) else {
+                    // An empty lineup is a source that did not answer, not a channel that is gone.
+                    if LiveTVDataStore.shared.channels.isEmpty { throw URLError(.notConnectedToInternet) }
+                    return nil
+                }
+                guard var request = channel.archiveRequest(for: span, now: Date()) else { return nil }
+                // A match is several gigabytes: the Downloads setting decides.
+                let cellular = UserDefaults.standard.bool(forKey: DownloadTransfer.cellularKey)
+                request.allowsCellularAccess = cellular
+                request.allowsExpensiveNetworkAccess = cellular
+                return request
+            },
+            downloads: ArchiveDownloads(directory: sharedDirectory)))
+
+    /// Due right at launch, a recording can come before the lineup.
+    private static func channel(_ id: String) async -> UnifiedChannel? {
+        let store = LiveTVDataStore.shared
+        if !store.channels.contains(where: { $0.id == id }) { await store.loadChannels() }
+        return store.channels.first { $0.id == id }
+    }
 
     @Published private(set) var plans: [DeviceRecordingPlan] { didSet { save(plans, Self.plansKey) } }
     /// Newest first.
@@ -45,6 +68,13 @@ final class DeviceRecorder: ObservableObject {
     private let environment: Environment
     private var captures: [String: Task<Void, Never>] = [:]
     private var clock: Task<Void, Never>?
+    private var isAsking = false
+    private var asksAgain = false
+
+    /// Providers finish writing an archive a little after the programme.
+    private static let archiveDelay: TimeInterval = 120
+    private static let archiveRetryDelay: TimeInterval = 600
+    private static let archiveAttempts = 4
 
     init(directory: URL, defaults: UserDefaults, environment: Environment) {
         self.directory = directory
@@ -58,11 +88,13 @@ final class DeviceRecorder: ObservableObject {
             cut.status = .interrupted
             return cut
         }
+        environment.downloads?.onEvent = { [weak self] in self?.handle($0) }
     }
 
     // MARK: Plans
 
     func schedule(_ plan: DeviceRecordingPlan) {
+        dropUpcoming(plan)
         plans = (plans.filter { $0.id != plan.id } + [plan]).sorted { $0.start < $1.start }
         wake()
     }
@@ -72,6 +104,7 @@ final class DeviceRecorder: ObservableObject {
         let running = recordings.filter { $0.planId == plan.id && $0.status == .recording }
         plans.removeAll { $0.id == plan.id }
         running.forEach(stop)
+        dropUpcoming(plan)
         wake()
     }
 
@@ -91,12 +124,101 @@ final class DeviceRecorder: ObservableObject {
     func stop(_ recording: DeviceRecording) {
         settle(recording.id, as: .stopped)
         captures.removeValue(forKey: recording.id)?.cancel()
+        if recording.status == .archiving { cancelDownloads([recording.id]) }
     }
 
     func delete(_ recording: DeviceRecording) {
         stop(recording)
         recordings.removeAll { $0.id == recording.id }
         try? FileManager.default.removeItem(at: file(of: recording))
+    }
+
+    /// Asks the archive again for a recording that failed.
+    func retry(_ recording: DeviceRecording) {
+        guard recording.status == .failed, recording.archive != nil else { return }
+        update(recording.id) {
+            $0.status = .archiving
+            $0.problem = nil
+            $0.archive?.failures = 0
+        }
+        wake()
+    }
+
+    /// Recordings to show as such: what a plan still waits for is shown by the plan.
+    var visibleRecordings: [DeviceRecording] { recordings.filter { !isUpcoming($0) } }
+
+    // MARK: Archive
+
+    private func isUpcoming(_ recording: DeviceRecording) -> Bool {
+        recording.status == .archiving && (recording.archive?.end ?? .distantPast) > environment.now()
+    }
+
+    private func dropUpcoming(_ plan: DeviceRecordingPlan) {
+        let upcoming = recordings.filter { $0.planId == plan.id && isUpcoming($0) }.map(\.id)
+        guard !upcoming.isEmpty else { return }
+        recordings.removeAll { upcoming.contains($0.id) }
+        cancelDownloads(upcoming)
+    }
+
+    private func cancelDownloads(_ ids: [String]) {
+        guard let downloads = environment.downloads else { return }
+        Task { for id in ids { await downloads.cancel(id: id) } }
+    }
+
+    /// Hands the system every archive recording it does not have yet: new ones, failed ones, and those lost with a crash.
+    func askArchives() async {
+        guard let downloads = environment.downloads, recordings.contains(where: { $0.status == .archiving }) else { return }
+        guard !isAsking else { return asksAgain = true }
+        isAsking = true
+        defer { isAsking = false }
+        repeat {
+            asksAgain = false
+            let active = await downloads.activeIDs()
+            for recording in recordings where recording.status == .archiving && !active.contains(recording.id) {
+                await ask(downloads, for: recording)
+            }
+        } while asksAgain
+    }
+
+    private func ask(_ downloads: any ArchiveDownloading, for recording: DeviceRecording) async {
+        guard let archive = recording.archive else { return }
+        // Finished while the app was closed.
+        if FileManager.default.fileExists(atPath: file(of: recording).path) { return settle(recording.id, as: .completed) }
+        do {
+            try prepareDirectory()
+            let request = try await environment.archive(archive.channelId, DateInterval(start: recording.windowStart, end: archive.end))
+            // Cancelled in the meantime.
+            guard recordings.contains(where: { $0.id == recording.id && $0.status == .archiving }) else { return }
+            guard let request else {
+                return settle(recording.id, as: .failed, problem: String(localized: "The channel is no longer in your sources."))
+            }
+            let ready = archive.end.addingTimeInterval(Self.archiveDelay)
+            let retry = environment.now().addingTimeInterval(archive.failures == 0 ? 0 : Self.archiveRetryDelay)
+            downloads.start(request, id: recording.id, notBefore: max(ready, retry))
+        } catch {
+            // The source did not answer: the next wake asks again.
+        }
+    }
+
+    private func handle(_ event: ArchiveDownloadEvent) {
+        switch event {
+        case .progress(let id, let bytes):
+            update(id) { if $0.status == .archiving { $0.bytes = bytes } }
+        case .finished(let id):
+            guard recordings.contains(where: { $0.id == id }) else {
+                // Deleted while it was arriving.
+                try? FileManager.default.removeItem(at: directory.appending(path: DeviceRecording.fileName(id: id)))
+                return
+            }
+            settle(id, as: .completed)
+            // A repeating plan hands over its next airing.
+            wake()
+        case .failed(let id, let problem):
+            update(id) { $0.archive?.failures += 1; $0.bytes = 0 }
+            guard let archive = recordings.first(where: { $0.id == id })?.archive else { return }
+            if archive.failures >= Self.archiveAttempts { settle(id, as: .failed, problem: problem) }
+            wake()
+        }
     }
 
     // MARK: Clock
@@ -107,7 +229,10 @@ final class DeviceRecorder: ObservableObject {
         clock?.cancel()
         clock = Task { [weak self] in
             while !Task.isCancelled {
-                guard let wait = self?.startDue() else { return }
+                let wait = self?.startDue()
+                // On its own: a new wake cancels this clock, not a question already asked.
+                Task { await self?.askArchives() }
+                guard let wait else { return }
                 try? await Task.sleep(for: .seconds(wait))
             }
         }
@@ -123,7 +248,10 @@ final class DeviceRecorder: ObservableObject {
         var opening: Date?
         for plan in plans {
             guard let window = plan.window(openOrNextAt: now) else { continue }
-            if window.start > now {
+            if let archiveChannelId = plan.archiveChannelId {
+                if plan.finishedWindow != window.start { expect(plan, window, from: archiveChannelId) }
+                opening = min(opening ?? window.end, window.end)
+            } else if window.start > now {
                 opening = min(opening ?? window.start, window.start)
             } else {
                 if plan.finishedWindow != window.start, !isRecording(plan) { begin(plan, window) }
@@ -136,6 +264,13 @@ final class DeviceRecorder: ObservableObject {
 
     private func isRecording(_ plan: DeviceRecordingPlan) -> Bool {
         recordings.contains { $0.planId == plan.id && $0.status == .recording }
+    }
+
+    private func expect(_ plan: DeviceRecordingPlan, _ window: DateInterval, from archiveChannelId: String) {
+        guard !recordings.contains(where: { $0.planId == plan.id && $0.windowStart == window.start && $0.status == .archiving }) else { return }
+        recordings.insert(DeviceRecording(planId: plan.id, channelName: plan.channelName, title: plan.title,
+                                          windowStart: window.start, startedAt: window.start, status: .archiving,
+                                          archive: .init(channelId: archiveChannelId, end: window.end)), at: 0)
     }
 
     private func begin(_ plan: DeviceRecordingPlan, _ window: DateInterval) {
@@ -164,7 +299,8 @@ final class DeviceRecorder: ObservableObject {
 
     /// Ends a running recording, and its plan's window with it. One already settled keeps how it ended.
     private func settle(_ id: String, as status: DeviceRecording.Status, problem: String? = nil) {
-        guard let recording = recordings.first(where: { $0.id == id }), recording.status == .recording else { return }
+        guard let recording = recordings.first(where: { $0.id == id }),
+              recording.status == .recording || recording.status == .archiving else { return }
         update(id) {
             $0.status = status
             $0.endedAt = environment.now()

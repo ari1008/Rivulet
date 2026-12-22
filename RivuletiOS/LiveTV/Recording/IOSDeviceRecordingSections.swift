@@ -12,8 +12,8 @@ struct IOSDeviceRecordingSections: View {
         if !waiting.isEmpty {
             Section("Scheduled on This Device") { ForEach(waiting) { planRow($0) } }
         }
-        if !recorder.recordings.isEmpty {
-            Section("Recorded on This Device") { ForEach(recorder.recordings) { recordingRow($0) } }
+        if !recorder.visibleRecordings.isEmpty {
+            Section("Recorded on This Device") { ForEach(recorder.visibleRecordings) { recordingRow($0) } }
         }
     }
 
@@ -24,7 +24,7 @@ struct IOSDeviceRecordingSections: View {
     }
 
     private func planRow(_ plan: DeviceRecordingPlan) -> some View {
-        row(plan.title, detail: [planTime(plan), plan.channelName])
+        row(plan.title, detail: [planTime(plan), plan.channelName, plan.archiveChannelId != nil ? String(localized: "Downloaded once it's over") : nil])
             .swipeActions { Button("Cancel", role: .destructive) { recorder.cancel(plan) } }
             .contextMenu {
                 Button("Cancel Recording", systemImage: "stop.circle", role: .destructive) { recorder.cancel(plan) }
@@ -39,7 +39,7 @@ struct IOSDeviceRecordingSections: View {
 
     private func recordingRow(_ recording: DeviceRecording) -> some View {
         let file = recorder.file(of: recording)
-        let isPlayable = recording.status != .recording && recording.bytes > 0
+        let isPlayable = recording.isPlayable
         return HStack {
             row(recording.title, detail: [
                 recording.startedAt.formatted(date: .abbreviated, time: .shortened), recording.channelName,
@@ -49,6 +49,8 @@ struct IOSDeviceRecordingSections: View {
             if recording.status == .recording {
                 IOSLivePill(text: String(localized: "REC"), dot: true, style: .red)
                 iconButton("Stop Recording", systemImage: "stop.circle") { recorder.stop(recording) }
+            } else if recording.status == .failed, recording.archive != nil {
+                iconButton("Try Again", systemImage: "arrow.clockwise.circle") { recorder.retry(recording) }
             } else if isPlayable {
                 iconButton("Play", systemImage: "play.circle") {
                     playback.start(IOSVideoPlayback(title: recording.title, subtitle: recording.channelName, file: file))
@@ -80,6 +82,7 @@ struct IOSDeviceRecordingSections: View {
     private func note(_ recording: DeviceRecording) -> String? {
         switch recording.status {
         case .recording, .completed, .stopped: nil
+        case .archiving: recording.bytes > 0 ? String(localized: "Downloading") : String(localized: "Waiting to download")
         case .interrupted: String(localized: "Cut short when Rivulet closed")
         case .failed: recording.problem ?? String(localized: "Failed")
         }

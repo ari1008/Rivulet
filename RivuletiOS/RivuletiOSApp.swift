@@ -19,7 +19,7 @@ struct RivuletiOSApp: App {
         // Before PlexSession.init touches MusicQueue.
         MusicHost.installIOS()
         ClientHost.offline = DownloadOfflineHost()
-        DownloadHost.backgroundEventsFinished = { IOSAppDelegate.backgroundEventsFinished() }
+        IOSAppDelegate.followBackgroundSessions()
         DownloadHost.freeSpace = {
             (try? $0.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
         }
