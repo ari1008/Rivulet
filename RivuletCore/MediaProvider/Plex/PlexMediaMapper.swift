@@ -313,7 +313,8 @@ enum PlexMediaMapper {
             credits: (meta.Role ?? []).compactMap { credit($0.tag, $0.thumb, .actor) }
                 + (meta.Director ?? []).compactMap { credit($0.tag, $0.thumb, .director) }
                 + (meta.Writer ?? []).compactMap { credit($0.tag, $0.thumb, .writer) },
-            studios: [meta.studio].compactMap(\.self)
+            studios: [meta.studio].compactMap(\.self),
+            countries: (meta.Country ?? []).compactMap(\.tag).compactMap(CountryName.code)
         )
     }
 

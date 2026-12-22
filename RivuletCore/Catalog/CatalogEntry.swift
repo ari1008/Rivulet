@@ -9,6 +9,8 @@ nonisolated struct CatalogEntry: Codable, Sendable {
     var credits: [CatalogCredit] = []
     /// Studios and networks as the server names them ("Netflix", "Walt Disney Pictures").
     var studios: [String] = []
+    /// Where it was made, as region codes ("FR").
+    var countries: [String] = []
 }
 
 /// Someone credited on a title.

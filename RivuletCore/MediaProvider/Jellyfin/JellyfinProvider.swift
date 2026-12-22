@@ -148,7 +148,7 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     }
 
     func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry> {
-        let fields = URLQueryItem(name: "fields", value: Self.listFieldNames + ",People,Studios")
+        let fields = URLQueryItem(name: "fields", value: Self.listFieldNames + ",People,Studios,ProductionLocations")
         return try await listing(libraryQuery(library, sort: .titleAsc), page: page, path: "Items", fields: fields) {
             JellyfinMediaMapper.catalogEntry($0, providerID: self.id, baseURL: self.baseURL)
         }

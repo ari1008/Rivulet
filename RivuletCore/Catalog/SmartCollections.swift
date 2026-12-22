@@ -9,6 +9,11 @@ nonisolated struct SmartCollection: Identifiable, Hashable, Sendable {
         case platform(StreamingPlatform)
         case genre(String)
         case decade(Int)
+        case award(FilmAward)
+        case mood(Mood)
+        case studio(String)
+        /// A region code.
+        case country(String)
     }
 
     let kind: Kind
@@ -22,6 +27,10 @@ nonisolated struct SmartCollection: Identifiable, Hashable, Sendable {
         case .platform(let platform): platform.name
         case .genre(let name): name
         case .decade(let year): LibraryFilter.decadeTitle(year)
+        case .award(let award): award.name
+        case .mood(let mood): mood.title
+        case .studio(let name): name
+        case .country(let code): CountryName.title(code)
         }
     }
 }
@@ -43,10 +52,16 @@ nonisolated struct SmartCollections: Sendable {
     var actors: [PersonCollection] = []
     var genres: [SmartCollection] = []
     var decades: [SmartCollection] = []
+    var awards: [SmartCollection] = []
+    var moods: [SmartCollection] = []
+    var studios: [SmartCollection] = []
+    var countries: [SmartCollection] = []
 
     var isEmpty: Bool {
-        platforms.isEmpty && directors.isEmpty && writers.isEmpty && actors.isEmpty && genres.isEmpty && decades.isEmpty
+        all.isEmpty && directors.isEmpty && writers.isEmpty && actors.isEmpty
     }
+
+    private var all: [SmartCollection] { platforms + genres + decades + awards + moods + studios + countries }
 
     /// Fewer titles than this is a coincidence, not a collection.
     private static let minimumTitles = 2
@@ -54,15 +69,17 @@ nonisolated struct SmartCollections: Sendable {
     private static let minimumActorTitles = 3
     /// People listed per job, those with the most titles.
     static let peopleLimit = 60
+    /// Studios listed, those with the most titles: every co-producer counts as one.
+    static let studioLimit = 40
 
     init() {}
 
     func collection(_ kind: SmartCollection.Kind) -> SmartCollection? {
-        (platforms + genres + decades).first { $0.kind == kind }
+        all.first { $0.kind == kind }
     }
 
     /// `streaming` is the guide's answer, by `StreamingGuide.Title.key`.
-    init(_ entries: [CatalogEntry], streaming: [String: Set<StreamingPlatform>] = [:]) {
+    init(_ entries: [CatalogEntry], streaming: [String: Set<StreamingPlatform>] = [:], awards winners: FilmAwards = .bundled) {
         // A title on two servers is listed once, from the first.
         let listed = Set(HomeHero.deduplicated(entries.map(\.item)).map(\.ref))
         let newestFirst = entries.filter { listed.contains($0.item.ref) }.sorted { ($1.item.year ?? 0, $0.item.title) < ($0.item.year ?? 0, $1.item.title) }
@@ -73,10 +90,19 @@ nonisolated struct SmartCollections: Sendable {
             }.map(\.item)
             return items.isEmpty ? nil : SmartCollection(kind: .platform(platform), items: items)
         }
-        genres = Self.grouped(newestFirst) { $0.genres ?? [] }
-            .map { SmartCollection(kind: .genre($0.key), items: $0.value) }
-            .sorted { ($1.items.count, $0.title) < ($0.items.count, $1.title) }
-        decades = Self.grouped(newestFirst) { item in item.year.flatMap { $0 > 0 ? [$0 / 10 * 10] : nil } ?? [] }
+        awards = FilmAward.allCases.compactMap { award in
+            let items = newestFirst.map(\.item).filter { winners.won(award, $0) }
+            return items.isEmpty ? nil : SmartCollection(kind: .award(award), items: items)
+        }
+        let byMood = Self.grouped(newestFirst) { entry in
+            let genres = Mood.Genre.named(entry.item.genres ?? [])
+            return Mood.allCases.filter { $0.suits(genres) }
+        }
+        moods = Mood.allCases.compactMap { mood in byMood[mood].map { SmartCollection(kind: .mood(mood), items: $0) } }
+        genres = Self.largestFirst(Self.grouped(newestFirst) { $0.item.genres ?? [] }) { .genre($0) }
+        studios = Array(Self.largestFirst(Self.grouped(newestFirst, by: \.studios)) { .studio($0) }.prefix(Self.studioLimit))
+        countries = Self.largestFirst(Self.grouped(newestFirst, by: \.countries)) { .country($0) }
+        decades = Self.grouped(newestFirst) { entry in entry.item.year.flatMap { $0 > 0 ? [$0 / 10 * 10] : nil } ?? [] }
             .sorted { $0.key > $1.key }
             .map { SmartCollection(kind: .decade($0.key), items: $0.value) }
         directors = Self.people(entries, job: .director, minimum: Self.minimumTitles)
@@ -84,12 +110,17 @@ nonisolated struct SmartCollections: Sendable {
         actors = Self.people(entries, job: .actor, minimum: Self.minimumActorTitles)
     }
 
-    private static func grouped<Key: Hashable>(_ entries: [CatalogEntry], by keys: (MediaItem) -> [Key]) -> [Key: [MediaItem]] {
+    private static func grouped<Key: Hashable>(_ entries: [CatalogEntry], by keys: (CatalogEntry) -> [Key]) -> [Key: [MediaItem]] {
         var groups: [Key: [MediaItem]] = [:]
         for entry in entries {
-            for key in Set(keys(entry.item)) { groups[key, default: []].append(entry.item) }
+            for key in Set(keys(entry)) { groups[key, default: []].append(entry.item) }
         }
         return groups.filter { $0.value.count >= minimumTitles }
+    }
+
+    private static func largestFirst(_ groups: [String: [MediaItem]], kind: (String) -> SmartCollection.Kind) -> [SmartCollection] {
+        groups.map { SmartCollection(kind: kind($0.key), items: $0.value) }
+            .sorted { ($1.items.count, $0.title) < ($0.items.count, $1.title) }
     }
 
     /// Those with at least `minimum` titles on one server, most titles first. A person opens on
