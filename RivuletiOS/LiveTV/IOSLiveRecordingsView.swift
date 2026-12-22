@@ -3,9 +3,10 @@
 
 import SwiftUI
 
-/// Upcoming recordings and the rules behind them, across every source that records.
+/// Upcoming recordings and the rules behind them, across every source that records, with those this device makes.
 struct IOSLiveRecordingsView: View {
     @ObservedObject private var store = LiveTVDataStore.shared
+    @ObservedObject private var deviceRecorder = DeviceRecorder.shared
     @StateObject private var recorder = LiveRecorder()
     @State private var rules: [LiveTVRecordingRule] = []
     @State private var isLoading = true
@@ -18,11 +19,12 @@ struct IOSLiveRecordingsView: View {
 
     var body: some View {
         List {
-            Section("Upcoming") {
-                if upcoming.isEmpty, !isLoading {
-                    Text("Nothing is scheduled. Long-press a programme in the guide to record it.")
-                        .foregroundStyle(.secondary)
-                }
+            if upcoming.isEmpty, !isLoading, deviceRecorder.plans.isEmpty, deviceRecorder.recordings.isEmpty {
+                Text("Nothing is scheduled. Long-press a programme in the guide to record it.")
+                    .foregroundStyle(.secondary)
+            }
+            IOSDeviceRecordingSections()
+            if !upcoming.isEmpty { Section("Upcoming") {
                 ForEach(upcoming) { recording in
                     row(recording)
                         .swipeActions {
@@ -44,7 +46,7 @@ struct IOSLiveRecordingsView: View {
                             }
                         }
                 }
-            }
+            } }
             if !rules.isEmpty {
                 Section("Series and Rules") {
                     ForEach(rules) { rule in

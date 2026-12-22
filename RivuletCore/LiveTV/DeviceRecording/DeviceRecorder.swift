@@ -23,6 +23,8 @@ final class DeviceRecorder: ObservableObject {
         environment: Environment(
             stream: { channelId in
                 let store = LiveTVDataStore.shared
+                // Due right at launch, before the lineup is in.
+                if !store.channels.contains(where: { $0.id == channelId }) { await store.loadChannels() }
                 guard let channel = store.channels.first(where: { $0.id == channelId }),
                       let url = try await store.resolveStreamURL(for: channel) else { return nil }
                 return (url, LiveTVClientIdentity.streamHeaders(for: channel))

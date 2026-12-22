@@ -129,7 +129,8 @@ enum LiveMenu {
         recorder: LiveRecorder,
         watch: @escaping (UnifiedChannel) -> Void,
         details: ((LiveProgrammeSelection) -> Void)? = nil,
-        addToList: ((UnifiedChannel) -> Void)? = nil
+        addToList: ((UnifiedChannel) -> Void)? = nil,
+        recordHere: ((UnifiedChannel, UnifiedProgram?) -> Void)? = nil
     ) -> [[LiveMenuAction]] {
         let store = LiveTVDataStore.shared
         let airingNow = program?.isCurrentlyAiring ?? true
@@ -165,6 +166,18 @@ enum LiveMenu {
                 recordGroup.append(LiveMenuAction(id: "record", title: String(localized: "Record…"), systemImage: "record.circle") {
                     recorder.offerRecording(program, on: channel)
                 })
+            }
+        }
+
+        if let recordHere, program.map({ $0.endTime > Date() }) ?? true {
+            if let plan = program.flatMap(DeviceRecorder.shared.plan(for:)) {
+                recordGroup.append(LiveMenuAction(
+                    id: "cancelHere", title: String(localized: "Cancel Recording on This Device"),
+                    systemImage: "stop.circle", isDestructive: true
+                ) { DeviceRecorder.shared.cancel(plan) })
+            } else {
+                recordGroup.append(LiveMenuAction(id: "recordHere", title: String(localized: "Record on This Device…"),
+                                                  systemImage: "record.circle") { recordHere(channel, program) })
             }
         }
 

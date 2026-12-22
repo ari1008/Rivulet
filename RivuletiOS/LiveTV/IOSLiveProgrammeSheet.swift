@@ -14,6 +14,7 @@ struct IOSLiveProgrammeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var wideArt: URL?
+    @State private var recordingDraft: IOSRecordingDraft?
 
     private var channel: UnifiedChannel { selection.channel }
     private var program: UnifiedProgram? { selection.program }
@@ -45,6 +46,7 @@ struct IOSLiveProgrammeSheet: View {
         }
         .modifier(IOSLiveWideArt(program: program, url: $wideArt))
         .liveRecorder(recorder)
+        .deviceRecordingSheet($recordingDraft)
         .presentationDetents(sizeClass == .regular ? [.large] : [.medium, .large])
         .presentationSizing(.form)
     }
@@ -140,6 +142,13 @@ struct IOSLiveProgrammeSheet: View {
                 .buttonStyle(.glass)
                 .disabled(recorder.isLoadingOptions)
             }
+        } else if program.map({ $0.endTime > Date() }) ?? true {
+            Button {
+                recordingDraft = IOSRecordingDraft(channel: channel, program: program)
+            } label: {
+                Label("Record", systemImage: "record.circle").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glass)
         }
     }
 

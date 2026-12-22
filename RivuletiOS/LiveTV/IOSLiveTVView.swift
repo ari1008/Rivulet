@@ -9,6 +9,7 @@ import SwiftUI
 struct IOSLiveTVView: View {
     @ObservedObject private var store = LiveTVDataStore.shared
     @ObservedObject private var lists = ChannelListStore.shared
+    @ObservedObject private var deviceRecorder = DeviceRecorder.shared
     @EnvironmentObject private var playback: IOSPlaybackController
     @Environment(\.horizontalSizeClass) private var sizeClass
     @StateObject private var recorder = LiveRecorder()
@@ -19,6 +20,7 @@ struct IOSLiveTVView: View {
     @State private var selection: LiveProgrammeSelection?
     @State private var pendingPlay: UnifiedChannel?
     @State private var channelToList: UnifiedChannel?
+    @State private var recordingDraft: IOSRecordingDraft?
     @State private var showingAddSource = false
     @State private var jumpToken = 0
     @State private var dismissedIssues = ""
@@ -44,6 +46,7 @@ struct IOSLiveTVView: View {
             IOSLiveProgrammeSheet(selection: selection) { pendingPlay = $0 }
         }
         .sheet(item: $channelToList) { IOSAddToListSheet(channel: $0) }
+        .deviceRecordingSheet($recordingDraft)
         .sheet(isPresented: $showingAddSource) { IOSLiveAddSourceSheet() }
         .sheet(isPresented: $showingMenuSheet) { menuSheet }
         .liveRecorder(recorder)
@@ -118,7 +121,7 @@ struct IOSLiveTVView: View {
             }
             .refreshable { await reloadEverything() }
         } else if scope == .whatsOn {
-            IOSLiveWhatsOnView(onWatch: play, onDetails: { selection = $0 }, onAddToList: { channelToList = $0 }) { banner }
+            IOSLiveWhatsOnView(onWatch: play, onDetails: { selection = $0 }, onAddToList: { channelToList = $0 }, onRecordHere: recordHere) { banner }
                 .refreshable { await reloadEverything() }
         } else {
             VStack(spacing: 0) {
@@ -170,7 +173,7 @@ struct IOSLiveTVView: View {
             channels: sections.flatMap(\.channels),
             epg: store.epg,
             loadedThrough: store.epgLoadedThrough,
-            recordingIds: store.recordingProgramIds(in: store.epg),
+            recordingIds: store.recordingProgramIds(in: store.epg).union(deviceRecorder.programIds(in: store.epg)),
             jumpToken: jumpToken,
             actions: IOSLiveGuideView.Actions(
                 play: play,
@@ -178,7 +181,7 @@ struct IOSLiveTVView: View {
                 menu: { channel, program in
                     LiveMenu.uiMenu(LiveMenu.sections(
                         channel: channel, program: program, recorder: recorder,
-                        watch: play, details: { selection = $0 }, addToList: { channelToList = $0 }
+                        watch: play, details: { selection = $0 }, addToList: { channelToList = $0 }, recordHere: recordHere
                     ))
                 }
             ),
@@ -202,7 +205,7 @@ struct IOSLiveTVView: View {
                 }
             }
         }
-        if store.hasRecordingSources {
+        if hasChannels || store.hasRecordingSources {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: IOSLiveRoute.recordings) {
                     Label("Recordings", systemImage: "recordingtape")
@@ -260,6 +263,10 @@ struct IOSLiveTVView: View {
 
     private func play(_ channel: UnifiedChannel) {
         playback.playLive(channel)
+    }
+
+    private func recordHere(_ channel: UnifiedChannel, _ program: UnifiedProgram?) {
+        recordingDraft = IOSRecordingDraft(channel: channel, program: program)
     }
 
     private func playPending() {

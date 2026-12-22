@@ -277,6 +277,7 @@ private struct IOSLivePlayerScreen: View {
     @State private var captionStyle = CaptionAppearance.current()
     @State private var showsChannels = false
     @State private var showsVariants = false
+    @State private var recordingDraft: IOSRecordingDraft?
     @State private var info: LiveProgrammeSelection?
     /// The same station in every quality and folder, the current channel included.
     @State private var variants: [UnifiedChannel] = []
@@ -344,6 +345,7 @@ private struct IOSLivePlayerScreen: View {
         .sheet(item: $info) { selection in
             IOSLiveProgrammeSheet(selection: selection, onWatch: nil)
         }
+        .deviceRecordingSheet($recordingDraft)
         .task(id: session.channel.id) { await findVariants() }
         .liveRecorder(recorder)
         .alert("Recording in Progress", isPresented: Binding(
@@ -452,6 +454,12 @@ private struct IOSLivePlayerScreen: View {
                     recorder.offerRecording(programme, on: channel)
                 }
                 .disabled(recorder.isLoadingOptions)
+            }
+        }
+
+        if !store.canRecord(channel) {
+            glassButton("Record", systemImage: "record.circle") {
+                recordingDraft = IOSRecordingDraft(channel: channel, program: programme)
             }
         }
 

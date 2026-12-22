@@ -37305,6 +37305,12 @@
             "state" : "translated",
             "value" : "重複播放"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répéter"
+          }
         }
       }
     },
@@ -37950,6 +37956,196 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrer"
+          }
+        }
+      }
+    },
+    "Channel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaîne"
+          }
+        }
+      }
+    },
+    "Date and Time" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date et heure"
+          }
+        }
+      }
+    },
+    "Start Early" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer plus tôt"
+          }
+        }
+      }
+    },
+    "End Late" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finir plus tard"
+          }
+        }
+      }
+    },
+    "Schedule" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planifier"
+          }
+        }
+      }
+    },
+    "Schedule Recording" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planifier un enregistrement"
+          }
+        }
+      }
+    },
+    "Keep Rivulet open while it records. iPadOS can suspend an app in the background, which cuts the recording. Watching another channel at the same time can use a second connection of your subscription." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardez Rivulet ouvert pendant l’enregistrement. iPadOS peut suspendre une app en arrière-plan, ce qui coupe l’enregistrement. Regarder une autre chaîne en même temps peut utiliser une deuxième connexion de votre abonnement."
+          }
+        }
+      }
+    },
+    "Scheduled on This Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planifiés sur cet appareil"
+          }
+        }
+      }
+    },
+    "Recorded on This Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrés sur cet appareil"
+          }
+        }
+      }
+    },
+    "%@, repeats" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, se répète"
+          }
+        }
+      }
+    },
+    "Cut short when Rivulet closed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupé à la fermeture de Rivulet"
+          }
+        }
+      }
+    },
+    "Failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec"
+          }
+        }
+      }
+    },
+    "Open Rivulet to Record" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Rivulet pour enregistrer"
+          }
+        }
+      }
+    },
+    "%@ starts soon on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ commence bientôt sur %2$@."
+          }
+        }
+      }
+    },
+    "Cancel Recording on This Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler l’enregistrement sur cet appareil"
+          }
+        }
+      }
+    },
+    "Record on This Device…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer sur cet appareil…"
+          }
+        }
+      }
+    },
+    "The channel refused the connection (error %lld)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La chaîne a refusé la connexion (erreur %lld)."
+          }
+        }
+      }
+    },
+    "This channel is encrypted and can't be recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette chaîne est chiffrée et ne peut pas être enregistrée."
+          }
+        }
+      }
+    },
+    "The channel is no longer in your sources." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La chaîne n’est plus dans vos sources."
           }
         }
       }

@@ -64,6 +64,7 @@ struct RivuletiOSApp: App {
         // Recreates the background session and resumes unfinished downloads.
         DownloadCenter.shared.start()
         IOSDownloadActivity.shared.start()
+        IOSRecordingActivity.shared.start()
         // Folds the old single-source settings into the shared store, then
         // warms the guide so the Live TV tab opens with data.
         Task {
