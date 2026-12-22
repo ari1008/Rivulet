@@ -42,7 +42,7 @@ nonisolated struct DownloadRecord: Codable, Sendable, Equatable, Identifiable {
     /// The version downloaded: Plex `Media.id` or the provider's source id. Nil until planned.
     var sourceID: String?
     var partID: Int?
-    /// `StreamingQuality` raw value. Only Plex converts; every other server downloads the original.
+    /// `StreamingQuality` raw value: Original, or the size the server is asked to convert to.
     var quality: String
     var state: DownloadState
     var expectedBytes: Int64?
@@ -50,7 +50,10 @@ nonisolated struct DownloadRecord: Codable, Sendable, Equatable, Identifiable {
     var etag: String?
     /// The cellular flag the transfer's request was made with; resume data keeps it.
     var cellularAllowed: Bool?
+    /// Plex's queue item for a converted download.
     var queueItemID: Int?
+    /// The conversion on a server beside Plex.
+    var conversion: ServerConversion?
     /// File names inside the Downloads directory.
     var fileName: String?
     var posterFileName: String?
@@ -72,4 +75,7 @@ extension DownloadRecord {
     nonisolated var kind: MediaProviderKind? { MediaProviderKind(providerID: providerID) }
     nonisolated var isPlex: Bool { kind == .plex }
     nonisolated var isMusic: Bool { track != nil }
+    nonisolated var wantsConversion: Bool { !isMusic && quality != StreamingQuality.original.rawValue }
+    /// The server is making, or has made, a converted copy for this download.
+    nonisolated var isOnServerQueue: Bool { queueItemID != nil || conversion != nil }
 }

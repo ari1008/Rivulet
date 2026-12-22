@@ -35,6 +35,8 @@ final class DownloadCenter: ObservableObject {
     private nonisolated struct PendingRemoval: Codable, Equatable {
         var serverID: String
         var itemID: Int
+        /// A conversion job on a server beside Plex; `serverID` is then its provider id and `itemID` unused.
+        var jobID: String?
     }
 
     /// Record id to the task carrying it; events from any other task are stale.
@@ -46,6 +48,9 @@ final class DownloadCenter: ObservableObject {
     private var busy = Set<String>()
     private var authRetried = Set<String>()
     private var queueIDs: [String: Int] = [:]
+    /// When each conversion beside Plex was last asked about; a whole show can be waiting at once.
+    private var conversionPolls: [String: Date] = [:]
+    private static let conversionPollInterval: TimeInterval = 15
     private var ticker: Task<Void, Never>?
     private var reconciled = false
     /// False when the manifest was there but unreadable at launch: then its records are unknown.
@@ -260,8 +265,13 @@ final class DownloadCenter: ObservableObject {
 
     // MARK: - Actions
 
-    /// Starts a download, or retries a failed one. `quality` (else the Download Quality setting) applies to
-    /// Plex only: it converts on the server, while Jellyfin and Emby always send the original file.
+    /// The Download Quality setting.
+    private static var chosenQuality: StreamingQuality {
+        UserDefaults.standard.string(forKey: qualityKey).flatMap(StreamingQuality.init(rawValue:)) ?? .original
+    }
+
+    /// Starts a download, or retries a failed one. `quality` (else the Download Quality setting) applies
+    /// where the server converts: Plex, and Emby with Emby Premiere. Jellyfin always sends the original file.
     func download(_ item: MediaItem, quality: StreamingQuality? = nil) {
         guard manifestReadable, IOSDownloadGate.canDownload(item.ref),
               let key = DownloadIdentity.providerID(for: item.ref, selectedPlexMachineID: currentServerID) else { return }
@@ -278,8 +288,7 @@ final class DownloadCenter: ObservableObject {
         }
         // Auto has no meaning offline, so anything but a step is Original.
         var chosen = StreamingQuality.original
-        if key.hasPrefix("plex:"), case .step(let step)? = quality
-            ?? UserDefaults.standard.string(forKey: Self.qualityKey).flatMap(StreamingQuality.init(rawValue:)) {
+        if key.hasPrefix("plex:") || provider is any DownloadConverting, case .step(let step) = quality ?? Self.chosenQuality {
             chosen = .step(step)
         }
         records.append(DownloadRecord(
@@ -307,6 +316,11 @@ final class DownloadCenter: ObservableObject {
             $0.state = .waitingForServer
             $0.fileName = nil
             $0.completedAt = nil
+            // A server that would not convert is asked again with the size chosen now.
+            if $0.wantsConversion, !$0.isPlex, $0.conversion == nil {
+                $0.quality = Self.chosenQuality.rawValue
+                $0.sourceID = nil
+            }
         }
         ensureTicking()
     }
@@ -342,7 +356,7 @@ final class DownloadCenter: ObservableObject {
         Task {
             await transfer.cancel(recordID: id)
             removeFiles(id)
-            await removeServerItem(record.queueItemID, serverID: DownloadIdentity.plexMachineID(of: record.providerID) ?? "")
+            await removeServerCopy(of: record)
         }
     }
 
@@ -389,8 +403,9 @@ final class DownloadCenter: ObservableObject {
                 $0.state = .completed
                 $0.completedAt = Date()
                 $0.queueItemID = nil
+                $0.conversion = nil
             }
-            Task { await removeServerItem(record.queueItemID, serverID: DownloadIdentity.plexMachineID(of: record.providerID) ?? "") }
+            Task { await removeServerCopy(of: record) }
 
         case let .rejected(id, taskID, status):
             guard accepts(id, taskID) else { return }
@@ -401,7 +416,7 @@ final class DownloadCenter: ObservableObject {
                 // Resume data replays the old token; start over with the current one.
                 set(id, .waitingForServer)
             } else {
-                set(id, DownloadRules.state(afterRejectedStatus: status, converted: record(id)?.queueItemID != nil, kind: record(id)?.kind ?? .plex))
+                set(id, DownloadRules.state(afterRejectedStatus: status, converted: record(id)?.isOnServerQueue == true, kind: record(id)?.kind ?? .plex))
             }
             ensureTicking()
 
@@ -653,7 +668,7 @@ final class DownloadCenter: ObservableObject {
 
     // MARK: - Jellyfin and Emby
 
-    /// One step for a record on a server beside Plex: plan it, then fetch its original file.
+    /// One step for a record on a server beside Plex: plan it, then fetch its original file or a converted one.
     private func advanceProvider(_ id: String) async {
         guard let record = record(id), let provider = registry.provider(for: record.providerID) else {
             return set(id, .waitingForServer)
@@ -667,6 +682,10 @@ final class DownloadCenter: ObservableObject {
                 if record.track != nil { try await planProviderMusic(id, provider: provider) } else { try await planProvider(id, provider: provider) }
             }
             guard let planned = self.record(id), !planned.state.isSettled else { return }
+            if planned.wantsConversion {
+                guard let converter = provider as? any DownloadConverting else { return fail(id, DownloadRules.noFileReason) }
+                return try await advanceProviderConversion(id, converter: converter)
+            }
             let source = try await provider.downloadSource(
                 for: MediaItemRef(providerID: provider.id, itemID: planned.itemID), sourceID: planned.sourceID)
             try await startTransfer(id, request: source.request, fallbackSize: planned.expectedBytes, ranged: true)
@@ -698,11 +717,76 @@ final class DownloadCenter: ObservableObject {
         let picked = VersionRanking.choose(.best, from: detail.mediaSources)?.id
         let extras = await provider.playbackExtras(for: ref, sourceID: picked)
         let plan = try ProviderDownloadPlanner.plan(detail: detail, extras: extras, choice: picked.map(VersionChoice.source) ?? .best)
+        let quality = DownloadRules.quality(asked: record.quality, sourceKbps: detail.mediaSources.first { $0.id == plan.sourceID }?.sourceKbps)
         guard self.record(id) != nil else { return }
         update(id) {
+            $0.quality = quality.rawValue
             $0.sourceID = plan.sourceID
             $0.item = plan.item.storedForDownload(providerID: record.providerID)
             $0.metadata = plan.metadata
+        }
+        await saveProviderExtras(id, plan: plan, provider: provider)
+    }
+
+    /// Asks the server for the smaller copy, follows it, and fetches the file once it is ready.
+    private func advanceProviderConversion(_ id: String, converter: any DownloadConverting) async throws {
+        guard let record = record(id), let step = QualityStep.step(kbps: Int(record.quality) ?? 0) else {
+            return fail(id, DownloadRules.noFileReason)
+        }
+        let ref = MediaItemRef(providerID: converter.id, itemID: record.itemID)
+        guard let conversion = record.conversion else {
+            let started: ServerConversion
+            do {
+                started = try await converter.startConversion(of: ref, kbps: step.kbps)
+            } catch MediaProviderError.unreachable {
+                throw MediaProviderError.unreachable
+            } catch is MediaProviderError {
+                return fail(id, DownloadRules.conversionRefusedReason)
+            }
+            // Deleted while the request was out.
+            guard self.record(id) != nil else { return await removeConversion(jobID: started.jobID, providerID: record.providerID) }
+            return update(id) {
+                $0.conversion = started
+                $0.state = .preparing(progress: 0)
+            }
+        }
+        if !conversion.isPrepared {
+            if let last = conversionPolls[id], Date().timeIntervalSince(last) < Self.conversionPollInterval { return }
+            conversionPolls[id] = Date()
+            let status: ConversionStatus
+            do {
+                status = try await converter.conversionStatus(conversion, of: ref)
+            } catch MediaProviderError.notFound {
+                forgetConversion(id)
+                return fail(id, DownloadRules.conversionGoneReason)
+            }
+            switch status {
+            case .converting(let progress):
+                return set(id, .preparing(progress: progress ?? 0))
+            case .failed:
+                forgetConversion(id)
+                fail(id, DownloadRules.conversionFailedReason)
+                return await removeConversion(jobID: conversion.jobID, providerID: record.providerID)
+            case .ready(let source):
+                conversionPolls[id] = nil
+                if let source { try await adopt(source, for: id, ref: ref, provider: converter) }
+                update(id) { $0.conversion?.isPrepared = true }
+            }
+        }
+        guard let ready = self.record(id), !ready.state.isSettled else { return }
+        try await startTransfer(id, request: converter.conversionSource(conversion).request, fallbackSize: nil, ranged: true)
+    }
+
+    /// The converted file has its own tracks and subtitles, so the player must not be told the original's.
+    private func adopt(_ source: MediaSource, for id: String, ref: MediaItemRef, provider: any MediaProvider) async throws {
+        var detail = try await provider.fullDetail(for: ref)
+        let extras = await provider.playbackExtras(for: ref, sourceID: record(id)?.sourceID)
+        detail.mediaSources = [source]
+        let plan = try ProviderDownloadPlanner.plan(detail: detail, extras: extras, choice: .best)
+        update(id) {
+            $0.sourceID = plan.sourceID
+            $0.metadata = plan.metadata
+            $0.outputLabel = source.videoTracks.first?.height.map { "\($0)p" }
         }
         await saveProviderExtras(id, plan: plan, provider: provider)
     }
@@ -817,6 +901,37 @@ final class DownloadCenter: ObservableObject {
         return id
     }
 
+    /// Deletes what a server made for this download: a Plex queue item, or another server's conversion.
+    private func removeServerCopy(of record: DownloadRecord) async {
+        if let conversion = record.conversion {
+            await removeConversion(jobID: conversion.jobID, providerID: record.providerID)
+        }
+        await removeServerItem(record.queueItemID, serverID: DownloadIdentity.plexMachineID(of: record.providerID) ?? "")
+    }
+
+    /// Remembers the job so a delete made offline still reaches its server.
+    private func removeConversion(jobID: String, providerID: String) async {
+        pendingRemovals.append(PendingRemoval(serverID: providerID, itemID: 0, jobID: jobID))
+        saveRemovals()
+        await drainConversions()
+    }
+
+    /// Deletes the pending conversion jobs of every signed-in server; ones that fail wait for the next try.
+    private func drainConversions() async {
+        for removal in pendingRemovals {
+            guard let jobID = removal.jobID,
+                  let converter = registry.provider(for: removal.serverID) as? any DownloadConverting else { continue }
+            do {
+                try await converter.removeConversion(jobID: jobID)
+            } catch MediaProviderError.notFound {
+            } catch {
+                continue
+            }
+            pendingRemovals.removeAll { $0 == removal }
+        }
+        saveRemovals()
+    }
+
     /// Remembers the queue item so a delete made offline or on another server still reaches it.
     private func removeServerItem(_ itemID: Int?, serverID: String) async {
         guard let itemID, !serverID.isEmpty else { return }
@@ -827,6 +942,7 @@ final class DownloadCenter: ObservableObject {
 
     /// Deletes the current server's pending queue items; ones that fail wait for the next try.
     private func drainRemovals() async {
+        await drainConversions()
         guard let serverID = currentServerID, pendingRemovals.contains(where: { $0.serverID == serverID }),
               let (url, token) = config(), let queueID = try? await queueID(serverURL: url, token: token) else { return }
         for removal in pendingRemovals where removal.serverID == serverID {
@@ -939,7 +1055,10 @@ final class DownloadCenter: ObservableObject {
 
     /// The server lost the conversion, so Retry queues a new one.
     private func forgetConversion(_ id: String) {
-        update(id) { $0.queueItemID = nil }
+        update(id) {
+            $0.queueItemID = nil
+            $0.conversion = nil
+        }
     }
 
     func set(_ id: String, _ state: DownloadState) {

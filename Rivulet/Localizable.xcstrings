@@ -29701,6 +29701,16 @@
         }
       }
     },
+    "The server won't convert this item. Check Emby Premiere, or choose Original in Download Quality" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur refuse de convertir ce titre. Vérifiez Emby Premiere, ou choisissez Original dans la qualité de téléchargement"
+          }
+        }
+      }
+    },
     "The server won't play this file directly." : {
       "localizations" : {
         "de" : {

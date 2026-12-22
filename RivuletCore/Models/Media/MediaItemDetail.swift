@@ -22,7 +22,7 @@ struct MediaItemDetail: Sendable {
     let directors: [MediaPerson]
     let writers: [MediaPerson]
     let chapters: [MediaChapter]
-    let mediaSources: [MediaSource]
+    var mediaSources: [MediaSource]
     /// Plex: a server file URL. Jellyfin and Emby: the first YouTube link in `RemoteTrailers`.
     let trailerURL: URL?
     let contentRating: String?
