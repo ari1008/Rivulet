@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (C) 2026 Bain Gurley
+
+import Foundation
+import Observation
+
+/// The signed-in Seerr server. The address and name are preferences; the credential stays in the Keychain,
+/// and the password is never stored.
+@Observable @MainActor
+final class SeerrSession {
+    static let shared = SeerrSession()
+
+    struct Account: Codable, Equatable {
+        let serverURL: URL
+        let serverName: String
+        let userID: Int
+        let userName: String
+    }
+
+    enum SignInMethod: Hashable { case mediaServer, seerr, apiKey }
+
+    static let accountKey = "seerrAccount"
+    static let credentialKey = "seerrCredential"
+
+    private(set) var account: Account?
+    /// Bumped when a request is made or taken back, so pages showing its state ask again.
+    private(set) var revision = 0
+
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let transport: SeerrClient.Transport?
+    @ObservationIgnored private var credential: SeerrCredential?
+
+    init(defaults: UserDefaults = .standard, transport: SeerrClient.Transport? = nil) {
+        self.defaults = defaults
+        self.transport = transport
+        guard let data = defaults.data(forKey: Self.accountKey),
+              let saved = try? JSONDecoder().decode(Account.self, from: data),
+              let credential = KeychainHelper.get(Self.credentialKey).flatMap(SeerrCredential.init(stored:)) else { return }
+        account = saved
+        self.credential = credential
+    }
+
+    var isSignedIn: Bool { account != nil }
+
+    /// The client for the signed-in server, nil when signed out.
+    var client: SeerrClient? {
+        account.map { makeClient($0.serverURL, credential) }
+    }
+
+    /// What the server at this address is, before anyone signs in.
+    func probe(_ address: String) async throws -> (info: SeerrServerInfo, baseURL: URL) {
+        guard let url = URL(string: sanitizeURL(address)), url.host() != nil else { throw SeerrError.notSeerr }
+        return try await makeClient(url, nil).serverInfo()
+    }
+
+    /// `user` is a user name, an email or empty, and `secret` a password or the API key, as `method` says.
+    func signIn(address: String, method: SignInMethod, user: String, secret: String) async throws {
+        let server = try await probe(address)
+        let anonymous = makeClient(server.baseURL, nil)
+        let signedIn: (user: SeerrUser, credential: SeerrCredential)
+        switch method {
+        case .mediaServer: signedIn = try await anonymous.signIn(mediaServerUser: user, password: secret)
+        case .seerr: signedIn = try await anonymous.signIn(email: user, password: secret)
+        case .apiKey:
+            let key = SeerrCredential.apiKey(secret.trimmingCharacters(in: .whitespacesAndNewlines))
+            do {
+                signedIn = (try await makeClient(server.baseURL, key).currentUser(), key)
+            } catch SeerrError.signedOut {
+                throw SeerrError.wrongCredentials
+            }
+        }
+        let account = Account(serverURL: server.baseURL, serverName: server.info.applicationTitle ?? "Seerr",
+                              userID: signedIn.user.id, userName: signedIn.user.displayName ?? user)
+        guard KeychainHelper.set(signedIn.credential.stored, forKey: Self.credentialKey) else { throw SeerrError.server(nil) }
+        defaults.set(try JSONEncoder().encode(account), forKey: Self.accountKey)
+        credential = signedIn.credential
+        self.account = account
+        revision += 1
+    }
+
+    /// Ends the session on the server too. An API key is the server's own, so it stays valid.
+    func signOut() {
+        if case .session = credential, let client { Task { await client.signOut() } }
+        KeychainHelper.delete(Self.credentialKey)
+        defaults.removeObject(forKey: Self.accountKey)
+        credential = nil
+        account = nil
+        revision += 1
+    }
+
+    func request(_ id: SeerrTitle.ID, seasons: [Int] = []) async throws {
+        guard let client else { throw SeerrError.signedOut }
+        try await client.request(id, seasons: seasons)
+        revision += 1
+    }
+
+    func cancel(_ request: SeerrRequest) async throws {
+        guard let client else { throw SeerrError.signedOut }
+        try await client.cancel(requestID: request.id)
+        revision += 1
+    }
+
+    private func makeClient(_ url: URL, _ credential: SeerrCredential?) -> SeerrClient {
+        var client = SeerrClient(baseURL: url, credential: credential)
+        if let transport { client.transport = transport }
+        return client
+    }
+}
+
+nonisolated extension SeerrCredential {
+    /// One Keychain string for both kinds.
+    var stored: String {
+        switch self {
+        case .session(let value): "session:" + value
+        case .apiKey(let value): "key:" + value
+        }
+    }
+
+    init?(stored: String) {
+        if stored.hasPrefix("session:") {
+            self = .session(String(stored.dropFirst("session:".count)))
+        } else if stored.hasPrefix("key:") {
+            self = .apiKey(String(stored.dropFirst("key:".count)))
+        } else {
+            return nil
+        }
+    }
+}

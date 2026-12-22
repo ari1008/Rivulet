@@ -268,6 +268,13 @@ extension MediaItemDetail {
         return copy
     }
 
+    /// The server's own scores win over the same source's in `more`.
+    nonisolated func adding(ratings more: [MediaRating]) -> MediaItemDetail {
+        var copy = self
+        copy.ratings = MediaRating.ordered(ratings + more)
+        return copy
+    }
+
     /// Trailers first, then the other extras by kind, each kind in the server's order.
     nonisolated var orderedExtras: [Extra] {
         extras.enumerated().sorted { ($0.element.subtype, $0.offset) < ($1.element.subtype, $1.offset) }.map(\.element)

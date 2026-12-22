@@ -42,7 +42,12 @@ struct IOSRootView: View {
     @AppStorage("iosTabCustomization") private var tabCustomization = TabViewCustomization()
     @ObservedObject private var liveTV = LiveTVDataStore.shared
     @AppStorage("showFavoritesTab") private var showFavorites = false
+    private let seerr = SeerrSession.shared
     @State private var backgroundedAt: Date?
+    /// Home's pushed pages, so a widget's link can open a title there.
+    @State private var homePath = NavigationPath()
+    /// A `rivulet://` link, held until a profile is entered and a server is there to ask.
+    @State private var pendingLink: RivuletLink?
     /// The Library tab's selection, column and detail path, so "Go to Downloads" can open it from any tab.
     @State private var librarySelection: IOSLibrarySelection?
     @State private var libraryColumn = NavigationSplitViewColumn.sidebar
@@ -84,7 +89,7 @@ struct IOSRootView: View {
     private var launchChrome: some View {
         TabView(selection: tabSelection) {
             Tab("Home", systemImage: "house", value: "home") {
-                tabStack(homeZoom) {
+                tabStack(homeZoom, path: $homePath) {
                     IOSPlexHomeView().environment(\.launchHeroReady) { splashGate.heroIsReady() }
                 }
             }
@@ -177,6 +182,10 @@ struct IOSRootView: View {
         .onChange(of: splashGone) { presentWhatsNewIfReady() }
         .onChange(of: splashGone, initial: true) { _, gone in if gone { IOSExtrasStage.playSeasonal() } }
         .iosPlaybackHost(playback)
+        .modifier(IOSRatingPrompt(playback: playback))
+        .modifier(IOSWidgetFeed())
+        .onOpenURL { if let link = RivuletLink(url: $0) { pendingLink = link } }
+        .task(id: linkDeliveryKey) { await deliverLink() }
         .task { showWhatsNewIfUpdated() }
         #if DEBUG
         .task { await applyScreenshotState() }
@@ -191,6 +200,7 @@ struct IOSRootView: View {
             case .background:
                 backgroundedAt = .now
             case .active:
+                TrackingHub.shared.retryPending()
                 // The one foreground trigger: re-test a connection left for a while, then refetch stale content.
                 let longAway = backgroundedAt.map { Date.now.timeIntervalSince($0) > 5 * 60 } ?? false
                 Task {
@@ -245,6 +255,7 @@ struct IOSRootView: View {
             libraryColumn = .sidebar
             libraryPath = NavigationPath()
             sidebarPaths = [:]
+            homePath = NavigationPath()
         }
         .onChange(of: browse.libraries) { _, libraries in
             if !libraries.isEmpty, !browse.isLoadingOtherServers { dropOrphanedLibraryTab() }
@@ -270,9 +281,13 @@ struct IOSRootView: View {
         .onChange(of: playlistServers) { if !browse.isLoadingOtherServers { dropOrphanedLibraryTab() } }
         .onChange(of: showsFavorites) { if !browse.isLoadingOtherServers { dropOrphanedLibraryTab() } }
         .onChange(of: showsWatchlist) { dropOrphanedLibraryTab() }
+        .onChange(of: seerr.isSignedIn) {
+            dropOrphanedLibraryTab()
+            dropMissingLibrarySelection()
+        }
     }
 
-    /// The iPad sidebar's own tabs: Downloads, Favorites, Watchlist, each library, music library and playlist list.
+    /// The iPad sidebar's own tabs: Downloads, Favorites, Watchlist, Requests, each library, music library and playlist list.
     @TabContentBuilder<String>
     private var sidebarLibraryTabs: some TabContent<String> {
         if showsSidebarLibraries {
@@ -295,6 +310,13 @@ struct IOSRootView: View {
             }
             .defaultVisibility(.hidden, for: .tabBar)
             .customizationID("watchlist")
+        }
+        if showsSidebarLibraries, seerr.isSignedIn {
+            Tab("Requests", systemImage: "tray.and.arrow.down", value: "requests") {
+                sidebarStack("requests") { IOSRequestsView(showsAccount: true) }
+            }
+            .defaultVisibility(.hidden, for: .tabBar)
+            .customizationID("requests")
         }
         // Not by `id`: that is the server's own section number, so two servers collide and UIKit's sidebar throws.
         ForEach(showsSidebarLibraries ? videoLibraries : [], id: \.self) { library in
@@ -359,6 +381,9 @@ struct IOSRootView: View {
         switch librarySelection {
         case .library(let library) where !browse.shownLibraries.contains(library),
              .music(let library) where !musicLibraries.contains(library):
+            librarySelection = nil
+            libraryPath = NavigationPath()
+        case .requests where !seerr.isSignedIn:
             librarySelection = nil
             libraryPath = NavigationPath()
         default:
@@ -494,6 +519,7 @@ struct IOSRootView: View {
 
     private static func isSidebarTab(_ tab: String) -> Bool {
         tab.hasPrefix("library:") || tab.hasPrefix("playlists:") || tab == "downloads" || tab == "favorites" || tab == "watchlist"
+            || tab == "requests"
     }
 
     private func tab(for selection: IOSLibrarySelection) -> String {
@@ -501,6 +527,7 @@ struct IOSRootView: View {
         case .downloads: "downloads"
         case .favorites: "favorites"
         case .watchlist: "watchlist"
+        case .requests: "requests"
         case .library(let library), .music(let library): libraryTab(library)
         case .playlists(let providerID): playlistsTab(providerID)
         }
@@ -510,6 +537,7 @@ struct IOSRootView: View {
         if tab == "downloads" { return .downloads }
         if tab == "favorites", showsFavorites { return .favorites }
         if tab == "watchlist", showsWatchlist { return .watchlist }
+        if tab == "requests", seerr.isSignedIn { return .requests }
         if let library = videoLibraries.first(where: { libraryTab($0) == tab }) { return .library(library) }
         if let library = musicLibraries.first(where: { libraryTab($0) == tab }) { return .music(library) }
         if let id = playlistServers.first(where: { playlistsTab($0) == tab }) { return .playlists(providerID: id) }
@@ -521,6 +549,7 @@ struct IOSRootView: View {
         guard showsSidebarLibraries else { return [] }
         return videoLibraries.map(libraryTab) + musicLibraries.map(libraryTab) + playlistServers.map(playlistsTab) + ["downloads"]
             + (showsFavorites ? ["favorites"] : []) + (showsWatchlist ? ["watchlist"] : [])
+            + (seerr.isSignedIn ? ["requests"] : [])
     }
 
     /// The Library list's Favorites row, which Account > Library turns on.
@@ -604,11 +633,50 @@ struct IOSRootView: View {
         }
     }
 
+    /// Changes when a link arrives or something it waits on (profile, servers) does.
+    private var linkDeliveryKey: String {
+        "\(pendingLink?.url?.absoluteString ?? "")|\(profiles.needsProfileSelection)|\(browse.hasServers)|\(browse.sessionGeneration)"
+    }
+
+    /// Opens a held link's title page, play links included: only the widgets make links here.
+    private func deliverLink() async {
+        guard let link = pendingLink, !profiles.needsProfileSelection else { return }
+        guard !browse.allProviders.isEmpty else {
+            // Signed out there is nothing to wait for: holding it would fire at the next sign-in.
+            if !plex.isConfigured { pendingLink = nil }
+            return
+        }
+        var item = await RivuletLinkResolver.item(for: link, in: browse)
+        if item == nil {
+            // A saved server address that stopped answering (cold launch): reconnect, retry once.
+            await plex.verifyConnection()
+            item = await RivuletLinkResolver.item(for: link, in: browse)
+        }
+        // The key changed while fetching (profile prompt, switch): the new task fetches again.
+        guard !Task.isCancelled else { return }
+        pendingLink = nil
+        guard let item else {
+            DiagLog.error(.deepLink, "Could not resolve \(link.ratingKey)")
+            return
+        }
+        playback.close()
+        (showingAccount, showingNowPlaying) = (false, false)
+        selectedTab = "home"
+        homePath = NavigationPath([IOSPlexDetailRoute(item: item, scope: "")])
+    }
+
     private func tabStack<Content: View>(
         _ namespace: Namespace.ID,
+        path: Binding<NavigationPath>? = nil,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        NavigationStack { content().iosPlexDestinations() }
+        Group {
+            if let path {
+                NavigationStack(path: path) { content().iosPlexDestinations() }
+            } else {
+                NavigationStack { content().iosPlexDestinations() }
+            }
+        }
         // A server or profile switch pops every stack: open pages hold the old one's items.
         .id(browse.sessionGeneration)
         .environment(\.plexZoomNamespace, namespace)

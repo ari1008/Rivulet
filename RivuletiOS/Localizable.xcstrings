@@ -39349,6 +39349,748 @@
           }
         }
       }
+    },
+    "A free key is at the bottom of mdblist.com's preferences. It brings Rotten Tomatoes and other scores, and your lists as ideas in Requests." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une clé gratuite se trouve en bas des préférences de mdblist.com. Elle apporte les notes Rotten Tomatoes et d’autres, et vos listes comme idées dans Demandes."
+          }
+        }
+      }
+    },
+    "After a movie, or a show's last episode." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après un film ou le dernier épisode d’une série."
+          }
+        }
+      }
+    },
+    "API Key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé API"
+          }
+        }
+      }
+    },
+    "Ask for Stars at the End" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander des étoiles à la fin"
+          }
+        }
+      }
+    },
+    "Available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible"
+          }
+        }
+      }
+    },
+    "Blocked" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqué"
+          }
+        }
+      }
+    },
+    "Cancel Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler la demande"
+          }
+        }
+      }
+    },
+    "Client ID" : {
+      "shouldTranslate" : false
+    },
+    "Code" : {
+      "shouldTranslate" : false
+    },
+    "Connect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecter"
+          }
+        }
+      }
+    },
+    "Couldn't Cancel Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’annuler la demande"
+          }
+        }
+      }
+    },
+    "Couldn't Connect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion impossible"
+          }
+        }
+      }
+    },
+    "Couldn't Load Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger les demandes"
+          }
+        }
+      }
+    },
+    "Couldn't Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande impossible"
+          }
+        }
+      }
+    },
+    "Create an App on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une app sur %@"
+          }
+        }
+      }
+    },
+    "Create an app on %@'s site, then paste its client ID here. It isn't a password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créez une app sur le site de %@, puis collez ici son « client ID ». Ce n’est pas un mot de passe."
+          }
+        }
+      }
+    },
+    "Declined" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refusé"
+          }
+        }
+      }
+    },
+    "Did You Like It?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez aimé ?"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déconnecter"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mail"
+          }
+        }
+      }
+    },
+    "Emby or Jellyfin Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Emby ou Jellyfin"
+          }
+        }
+      }
+    },
+    "Export Movies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter les films"
+          }
+        }
+      }
+    },
+    "In Seerr, open Settings > General. The key acts as the server's owner." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Seerr, ouvrez Paramètres > Général. La clé agit au nom du propriétaire du serveur."
+          }
+        }
+      }
+    },
+    "Letterboxd doesn't let personal apps connect. Export the movies you finished here with your stars, then import the file." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letterboxd ne laisse pas les apps personnelles se connecter. Exportez les films finis ici avec vos étoiles, puis importez le fichier."
+          }
+        }
+      }
+    },
+    "Like" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J’aime"
+          }
+        }
+      }
+    },
+    "MDBList doesn't know this API key." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MDBList ne connaît pas cette clé API."
+          }
+        }
+      }
+    },
+    "Most Anticipated" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus attendus"
+          }
+        }
+      }
+    },
+    "Most Watched This Week" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus vus cette semaine"
+          }
+        }
+      }
+    },
+    "Movies and TV Shows to Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et séries à demander"
+          }
+        }
+      }
+    },
+    "No movies watched yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun film vu pour l’instant"
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        }
+      }
+    },
+    "On Its Way" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours"
+          }
+        }
+      }
+    },
+    "On the Rise" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pleine ascension"
+          }
+        }
+      }
+    },
+    "Open %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir %@"
+          }
+        }
+      }
+    },
+    "Open Letterboxd Import" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir l’import Letterboxd"
+          }
+        }
+      }
+    },
+    "Open MDBList Preferences" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les préférences MDBList"
+          }
+        }
+      }
+    },
+    "Partly Available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible en partie"
+          }
+        }
+      }
+    },
+    "Popular on Streaming" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires en streaming"
+          }
+        }
+      }
+    },
+    "Rate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noter"
+          }
+        }
+      }
+    },
+    "Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander"
+          }
+        }
+      }
+    },
+    "Request More Seasons" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander d’autres saisons"
+          }
+        }
+      }
+    },
+    "Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandes"
+          }
+        }
+      }
+    },
+    "Requests is in the sidebar on iPad, and in Library on iPhone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandes se trouve dans la barre latérale sur iPad, et dans Bibliothèque sur iPhone."
+          }
+        }
+      }
+    },
+    "Rivulet uses Trakt but is not endorsed or certified by Trakt." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rivulet utilise Trakt, mais n’est ni approuvé ni certifié par Trakt."
+          }
+        }
+      }
+    },
+    "Seerr" : {
+      "shouldTranslate" : false
+    },
+    "Seerr Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Seerr"
+          }
+        }
+      }
+    },
+    "Seerr couldn't complete this. Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr n’a pas pu terminer l’opération. Réessayez dans un instant."
+          }
+        }
+      }
+    },
+    "Services" : {
+      "shouldTranslate" : false
+    },
+    "Sign In Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À reconnecter"
+          }
+        }
+      }
+    },
+    "Sign in again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnectez-vous."
+          }
+        }
+      }
+    },
+    "Sign In With" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter avec"
+          }
+        }
+      }
+    },
+    "Sign out of Seerr?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déconnecter de Seerr ?"
+          }
+        }
+      }
+    },
+    "Stars" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étoiles"
+          }
+        }
+      }
+    },
+    "The code has expired. Try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code a expiré. Réessayez."
+          }
+        }
+      }
+    },
+    "The server's certificate isn't trusted." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat du serveur n’est pas fiable."
+          }
+        }
+      }
+    },
+    "The service answered with an error (%lld)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a répondu par une erreur (%lld)."
+          }
+        }
+      }
+    },
+    "The service can't be reached. Check your connection." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service est injoignable. Vérifiez votre connexion."
+          }
+        }
+      }
+    },
+    "The service doesn't know this client ID." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service ne connaît pas ce « client ID »."
+          }
+        }
+      }
+    },
+    "The service doesn't know this title." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service ne connaît pas ce titre."
+          }
+        }
+      }
+    },
+    "The sign-in was refused." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion a été refusée."
+          }
+        }
+      }
+    },
+    "There are no seasons left to request." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne reste aucune saison à demander."
+          }
+        }
+      }
+    },
+    "There is no Seerr server ready at this address." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun serveur Seerr prêt à cette adresse."
+          }
+        }
+      }
+    },
+    "This title has already been requested." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce titre a déjà été demandé."
+          }
+        }
+      }
+    },
+    "This way of signing in is turned off on your Seerr server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette façon de se connecter est désactivée sur votre serveur Seerr."
+          }
+        }
+      }
+    },
+    "Tracking" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi"
+          }
+        }
+      }
+    },
+    "Upcoming Movies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films à venir"
+          }
+        }
+      }
+    },
+    "Upcoming TV" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries à venir"
+          }
+        }
+      }
+    },
+    "Waiting for Approval" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente d’accord"
+          }
+        }
+      }
+    },
+    "Waiting for you to approve on %@…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de votre accord sur %@…"
+          }
+        }
+      }
+    },
+    "What you watch, your stars and your likes go to every connected service." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous regardez, vos étoiles et vos « j’aime » vont vers chaque service connecté."
+          }
+        }
+      }
+    },
+    "You've reached MDBList's limit for today." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez atteint la limite MDBList pour aujourd’hui."
+          }
+        }
+      }
+    },
+    "You've reached your request limit." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez atteint votre limite de demandes."
+          }
+        }
+      }
+    },
+    "Your Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos demandes"
+          }
+        }
+      }
+    },
+    "Your Seerr account isn't allowed to do this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte Seerr n’a pas le droit de faire cela."
+          }
+        }
+      }
+    },
+    "Your Seerr server's address, with its port. Overseerr and Jellyseerr work too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse de votre serveur Seerr, avec son port. Overseerr et Jellyseerr conviennent aussi."
+          }
+        }
+      }
+    },
+    "Your Seerr sign-in has expired. Sign in again in Account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre connexion à Seerr a expiré. Reconnectez-vous dans Compte."
+          }
+        }
+      }
+    },
+    "%@ has stars but no likes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a des étoiles, mais pas de « j’aime »."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

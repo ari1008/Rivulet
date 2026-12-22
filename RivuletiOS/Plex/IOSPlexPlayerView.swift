@@ -39,6 +39,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     private var ended = false
     private let playbackReports = PlaybackReportQueue()
     private var reportPosition = PlaybackReportPosition()
+    private let scrobbler = PlaybackScrobbler()
     private var countdownTask: Task<Void, Never>?
     private var nextLookupTask: Task<Void, Never>?
     private var nextTask: Task<Void, Never>?
@@ -53,6 +54,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
             let request = request, plex = plex
             let position = reportPosition.resolve(time, isLoading: player.state == .loading,
                                                   isStarting: player.isStarting, hasStarted: playbackStart.streamHasPlayed)
+            scrobbler.report(state, request.item, playback: request.providerPlayback, at: position, of: runtime)
             return { await plex.reportProgress(for: request, time: position, state: state.rawValue) }
         }
         timeline.onTerminated = { [weak self] in self?.endForServerTermination($0) }
@@ -733,6 +735,8 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
         }
     }
 
+    private var runtime: TimeInterval { player.duration > 0 ? player.duration : request.item.durationSeconds }
+
     private var heartbeatState: String? {
         playbackStart.heartbeatState(isPaused: player.state == .paused, isLoading: player.state == .loading,
                                      isStarting: player.isStarting, isSeeking: player.pendingSeekTarget != nil,
@@ -779,10 +783,10 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
         let plex = plex
         let time = reportPosition.resolve(time, isLoading: player.state == .loading,
                                           isStarting: player.isStarting, hasStarted: playbackStart.streamHasPlayed)
-        let runtime = player.duration > 0 ? player.duration : request.item.durationSeconds
         let watched = (WatchProgressPolicy.progress(offsetSeconds: time, runtimeSeconds: runtime) ?? 0)
             >= WatchProgressPolicy.completionThreshold
         guard timeline.stop(at: time) != nil else { return playbackReports.tail }
+        if watched { scrobbler.finished(request.item, playback: request.providerPlayback, hasNext: nextEpisode != nil) }
         return playbackReports.enqueue {
             if watched { await plex.markWatched(request) }
         }

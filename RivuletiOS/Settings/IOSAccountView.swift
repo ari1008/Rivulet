@@ -30,6 +30,7 @@ struct IOSAccountView: View {
                 // Server accounts are the owner's, not a restricted profile's.
                 if !profiles.isRestrictedProfile {
                     serversSection
+                    servicesSection
                 }
 
                 if plex.isSignedIn {
@@ -198,6 +199,39 @@ struct IOSAccountView: View {
                     } label: {
                         Label("\(server.kind.displayName) Server", systemImage: "server.rack")
                     }
+                }
+            }
+        }
+    }
+
+    /// Accounts beside the media servers.
+    private var servicesSection: some View {
+        Section("Services") {
+            NavigationLink {
+                IOSSeerrAccountView()
+            } label: {
+                LabeledContent {
+                    Text(verbatim: SeerrSession.shared.account?.serverName ?? "")
+                } label: {
+                    Label("Seerr", systemImage: "tray.and.arrow.down")
+                }
+            }
+            NavigationLink {
+                IOSMDBListView()
+            } label: {
+                LabeledContent {
+                    if MDBListAccount.shared.isConnected { Text("Connected") }
+                } label: {
+                    Label { Text(verbatim: "MDBList") } icon: { Image(systemName: "list.star") }
+                }
+            }
+            NavigationLink {
+                IOSTrackingView()
+            } label: {
+                LabeledContent {
+                    Text(verbatim: TrackingHub.shared.connected.map(\.name).formatted(.list(type: .and)))
+                } label: {
+                    Label("Tracking", systemImage: "star")
                 }
             }
         }
