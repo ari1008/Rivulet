@@ -169,13 +169,27 @@ final class AetherPlayer: ObservableObject {
     /// title's timeline: a seek into another file loads it, and only the last file's end is `.ended`.
     private var stack: StackedParts<StackedPartFile>?
     private var partIndex = 0
-    private var partStart: TimeInterval { stack?.starts[partIndex] ?? 0 }
+    private var partStart: TimeInterval { replayStart ?? stack?.starts[partIndex] ?? 0 }
     /// True while the next file loads: the engine's idle/ended states and zeroed clock belong to the swap.
     private var isSwitchingPart = false
+
+    /// Where in its programme the open replay begins, nil for anything else. A provider serves an archive
+    /// front to back only, so a jump past what was read opens it again from there.
+    private var replayStart: TimeInterval?
+    /// True until a replay that would not start has been opened a second time.
+    private var canReopenReplay = false
+    private var replayStartWatch: Task<Void, Never>?
+    private static let replayStartLimit: Duration = .seconds(20)
 
     private enum LoadRequest {
         case vod(url: URL, headers: [String: String], subtitles: [SidecarSubtitle])
         case live(url: URL, headers: [String: String], forceEngineDemux: Bool)
+        case replay(ChannelReplay)
+    }
+
+    private var replay: ChannelReplay? {
+        guard case .replay(let replay) = lastLoad else { return nil }
+        return replay
     }
 
     /// AVPlayerLayer does not paint remote HLS WebVTT captions when the host
@@ -227,6 +241,7 @@ final class AetherPlayer: ObservableObject {
             .sink { [weak self] state, errorInfo in
                 guard let self else { return }
                 let translated = Self.translate(state, errorInfo: errorInfo)
+                if case .failed = translated, self.reopensUnstartedReplay() { return }
                 if !self.holdsForPartSwitch(translated) { self.state = translated }
                 if case .error = state { self.canRetry = errorInfo?.kind != .dolbyVisionRequiresHardware }
                 self.recomputeBuffering()
@@ -257,7 +272,7 @@ final class AetherPlayer: ObservableObject {
             .sink { [weak self] in
                 guard let self else { return }
                 if let source = self.engine.softwarePiPSource { self.softwarePiPBridge.update(timeRange: source.timeRange()) }
-                self.duration = self.stack?.duration ?? $0
+                self.duration = self.replay?.duration ?? self.stack?.duration ?? $0
             }
             .store(in: &cancellables)
 
@@ -462,6 +477,7 @@ final class AetherPlayer: ObservableObject {
     /// `joinsAtRecordingStart` plays a Plex recording in progress from its first segment; a retry joins live.
     func loadLive(url: URL, headers: [String: String]? = nil, forceEngineDemux: Bool = false,
                   joinsAtRecordingStart: Bool = false) async throws {
+        replayStart = nil
         lastLoad = .live(url: url, headers: headers ?? [:], forceEngineDemux: forceEngineDemux)
         try await performLiveLoad(url: url, headers: headers ?? [:], forceEngineDemux: forceEngineDemux,
                                   joinsAtRecordingStart: joinsAtRecordingStart)
@@ -555,6 +571,7 @@ final class AetherPlayer: ObservableObject {
         stackedParts: StackedParts<StackedPartFile>? = nil
     ) async throws {
         stack = stackedParts
+        replayStart = nil
         isSwitchingPart = false
         guard let stackedParts else {
             partIndex = 0
@@ -575,6 +592,39 @@ final class AetherPlayer: ObservableObject {
             url: file.url, headers: headers ?? [:], startTime: startTime == nil ? nil : offset,
             subtitles: file.sidecars, keepingTransport: keepingTransport, audioStreamIndex: audioStreamIndex
         )
+    }
+
+    /// Something from a channel's archive, on the programme's own timeline.
+    func load(_ replay: ChannelReplay) async throws {
+        stack = nil
+        isSwitchingPart = false
+        lastLoad = .replay(replay)
+        duration = replay.duration
+        try await openReplay(replay, at: 0)
+    }
+
+    private func openReplay(_ replay: ChannelReplay, at offset: TimeInterval, keepingTransport: Bool = false,
+                            isReopening: Bool = false) async throws {
+        let (url, start) = replay.opened(at: offset)
+        replayStart = start
+        canReopenReplay = !isReopening
+        replayStartWatch?.cancel()
+        replayStartWatch = Task { [weak self] in
+            try? await Task.sleep(for: Self.replayStartLimit)
+            guard let self, !Task.isCancelled, self.userIntendsToPlay else { return }
+            _ = self.reopensUnstartedReplay()
+        }
+        try await performVODLoad(url: url, headers: replay.channel.httpHeaders ?? [:], startTime: nil, subtitles: [],
+                                 keepingTransport: keepingTransport, sequentialDuration: replay.duration - start)
+    }
+
+    /// A provider can take over ten seconds to send an archive's first pictures, and the engine's player
+    /// gives up or waits forever. The second request finds the archive ready. True when it is being opened.
+    private func reopensUnstartedReplay() -> Bool {
+        guard canReopenReplay, isStarting, let replay, let replayStart else { return false }
+        canReopenReplay = false
+        Task { try? await openReplay(replay, at: replayStart, keepingTransport: true, isReopening: true) }
+        return true
     }
 
     /// A stacked part's end loads the next part, so the engine's `.ended` is not the title's.
@@ -620,10 +670,11 @@ final class AetherPlayer: ObservableObject {
         startTime: TimeInterval?,
         subtitles: [SidecarSubtitle],
         keepingTransport: Bool = false,
-        audioStreamIndex: Int? = nil
+        audioStreamIndex: Int? = nil,
+        sequentialDuration: TimeInterval? = nil
     ) async throws {
         beginLoad(keepingTransport: keepingTransport)
-        pendingSeekTarget = startTime.map { $0 + partStart }
+        pendingSeekTarget = startTime.map { $0 + partStart } ?? replayStart
         isStarting = true
         var options = LoadOptions(
             suppressDisplayCriteria: false,
@@ -653,6 +704,10 @@ final class AetherPlayer: ObservableObject {
             },
             teletextPage: Self.regionTeletextPage()
         )
+        if let sequentialDuration, !Self.isHLSURL(url) {
+            options.sequentialOrigin = true
+            options.declaredDurationSeconds = sequentialDuration
+        }
         options.sourceOpenPolicy = SourceOpenBudget.policy
         options.autoplay = userIntendsToPlay
         options.audioDelaySeconds = AudioSync.seconds()
@@ -705,6 +760,8 @@ final class AetherPlayer: ObservableObject {
             try? await performVODLoad(url: url, headers: headers, startTime: position > 1 ? position : nil, subtitles: subtitles)
         case .live(let url, let headers, let forceEngineDemux):
             try? await performLiveLoad(url: url, headers: headers, forceEngineDemux: forceEngineDemux)
+        case .replay(let replay):
+            try? await openReplay(replay, at: position)
         }
     }
 
@@ -862,6 +919,7 @@ final class AetherPlayer: ObservableObject {
             try? await Task.sleep(for: .seconds(10))
             if self?.pendingSeekTarget == target { self?.pendingSeekTarget = nil }
         }
+        if let replay { return await seek(to: target, in: replay) }
         guard let stack else { return await engine.seek(to: target, exact: exact) }
         let (index, offset) = stack.locate(target)
         if index == partIndex {
@@ -869,6 +927,17 @@ final class AetherPlayer: ObservableObject {
         } else {
             await switchPart(to: index, at: offset)
         }
+    }
+
+    /// The engine moves within what it has read of the archive and refuses the rest.
+    private func seek(to target: TimeInterval, in replay: ChannelReplay) async {
+        var isRefused = target < partStart
+        if !isRefused {
+            let refusals = engine.seekEvents.sink { if case .rejected = $0.outcome { isRefused = true } }
+            await engine.seek(to: target - partStart)
+            refusals.cancel()
+        }
+        if isRefused { try? await openReplay(replay, at: target, keepingTransport: true) }
     }
 
     func seekToLiveEdge() async {
@@ -937,6 +1006,8 @@ final class AetherPlayer: ObservableObject {
         userIntendsToPlay = false
         lastLoad = nil
         stack = nil
+        replayStart = nil
+        replayStartWatch?.cancel()
         partIndex = 0
         isSwitchingPart = false
         clearNativeMediaSelection()
@@ -1057,6 +1128,7 @@ final class AetherPlayer: ObservableObject {
     /// A still of the loaded file at `seconds`, keyframe-snapped and cached by the engine.
     /// nil when the source cannot open a second reader.
     func still(atSeconds seconds: TimeInterval, maxWidth: Int = 480) async -> CGImage? {
+        guard replay == nil else { return nil }
         // A stacked title's stills come from the open file only.
         let local = stack.map { $0.locate(seconds) }
         if let local, local.index != partIndex { return nil }
@@ -1159,6 +1231,11 @@ final class AetherPlayer: ObservableObject {
             if drain > 0 { try? await Task.sleep(for: .seconds(drain)) }
             guard let self, !Task.isCancelled else { return }
             defer { self.foregroundReloadTask = nil }
+            // The engine would reopen an archive at its beginning.
+            if self.replay != nil {
+                self.tornDownAt = nil
+                return await self.retry()
+            }
             // A failed reload (a forward-only live source refuses) surfaces Retry, which loads afresh.
             do {
                 try await self.engine.reloadAtCurrentPosition()
