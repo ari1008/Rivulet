@@ -20,6 +20,8 @@ struct IOSLiveGuideView: UIViewRepresentable {
     let recordingIds: Set<String>
     let jumpToken: Int
     let actions: Actions
+    /// A heading above a row, by the row's index in `channels`.
+    var headings: [Int: String] = [:]
 
     func makeCoordinator() -> IOSLiveGuideCoordinator { IOSLiveGuideCoordinator() }
 
@@ -41,6 +43,7 @@ private struct GuideMetrics {
     let channelWidth: CGFloat
     let rulerHeight: CGFloat
     let pointsPerMinute: CGFloat
+    let headingHeight: CGFloat
     let gap: CGFloat = 3
     let radius: CGFloat = 8
 
@@ -51,6 +54,7 @@ private struct GuideMetrics {
         rowHeight = ((regular ? 76 : 62) * scale).rounded()
         channelWidth = ((regular ? 112 : 84) * min(scale, 1.3)).rounded()
         rulerHeight = (30 * min(scale, 1.4)).rounded()
+        headingHeight = (44 * min(scale, 1.4)).rounded()
         pointsPerMinute = (regular ? 4.6 : 3.4) * min(scale, 1.4)
     }
 }
@@ -71,6 +75,7 @@ nonisolated struct IOSGuideSnapshot: Sendable {
     let recordingIds: Set<String>
     let start: Date
     let end: Date
+    var headings: [Int: String] = [:]
 
     var totalMinutes: CGFloat { CGFloat(end.timeIntervalSince(start) / 60) }
 }
@@ -135,6 +140,7 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
     private(set) var channels: [UnifiedChannel] = []
     private(set) var rows: [[IOSGuideSpan]] = []
     private var recordingIds: Set<String> = []
+    private var headings: [Int: String] = [:]
     private var signature = 0
     private var signatureWork = 0
     private var jumpToken = 0
@@ -195,6 +201,7 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
         var work = 0
         hasher.combine(guide.loadedThrough)
         hasher.combine(guide.recordingIds)
+        hasher.combine(guide.headings)
         for channel in guide.channels {
             hasher.combine(channel.id)
             hasher.combine(channel.logoURL)
@@ -222,7 +229,7 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
     private func rebuild() {
         guard let guide else { return }
         let snapshot = IOSGuideSnapshot(channels: guide.channels, epg: guide.epg, recordingIds: guide.recordingIds,
-                                        start: desiredStart, end: windowEnd)
+                                        start: desiredStart, end: windowEnd, headings: guide.headings)
         if signatureWork <= Self.inlineBuildLimit, !isBuilding {
             wanted = nil
             install(IOSGuideRows.build(snapshot), for: snapshot)
@@ -255,6 +262,8 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
         Task.detached(priority: .utility) { withExtendedLifetime(old) {} }
         rows = built
         windowStart = snapshot.start
+        headings = snapshot.headings
+        layout.headingRows = snapshot.headings.keys.sorted()
         layout.totalMinutes = snapshot.totalMinutes
         layout.timelineStart = snapshot.start
         layout.now = Date()
@@ -361,6 +370,8 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
                     self?.guide?.actions.play(channel)
                 }
             }
+        case let view as IOSLiveGuideHeadingView:
+            view.configure(title: headings[indexPath.section])
         case let view as IOSLiveGuideRulerView:
             view.configure(time: windowStart.addingTimeInterval(TimeInterval(indexPath.item * 30 * 60)))
         case let view as IOSLiveGuideCornerView:
@@ -511,6 +522,7 @@ private final class IOSLiveGuideAttributes: UICollectionViewLayoutAttributes {
 private final class IOSLiveGuideLayout: UICollectionViewLayout {
     enum Kind: String, CaseIterable {
         case channel = "guide-channel"
+        case heading = "guide-heading"
         case ruler = "guide-ruler"
         case corner = "guide-corner"
         case now = "guide-now"
@@ -518,6 +530,7 @@ private final class IOSLiveGuideLayout: UICollectionViewLayout {
         var viewClass: AnyClass {
             switch self {
             case .channel: return IOSLiveGuideChannelView.self
+            case .heading: return IOSLiveGuideHeadingView.self
             case .ruler: return IOSLiveGuideRulerView.self
             case .corner: return IOSLiveGuideCornerView.self
             case .now: return IOSLiveGuideNowView.self
@@ -528,6 +541,8 @@ private final class IOSLiveGuideLayout: UICollectionViewLayout {
     weak var coordinator: IOSLiveGuideCoordinator?
     var metrics = GuideMetrics(traits: .current)
     var totalMinutes: CGFloat = 0
+    /// The rows with a heading above them, in order.
+    var headingRows: [Int] = []
     var timelineStart = Date()
     var now = Date()
 
@@ -537,7 +552,12 @@ private final class IOSLiveGuideLayout: UICollectionViewLayout {
 
     override var collectionViewContentSize: CGSize {
         CGSize(width: metrics.channelWidth + totalMinutes * metrics.pointsPerMinute,
-               height: metrics.rulerHeight + CGFloat(rowCount) * metrics.rowHeight)
+               height: rowTop(rowCount))
+    }
+
+    private func rowTop(_ row: Int) -> CGFloat {
+        let headingsAbove = headingRows.prefix { $0 <= row }.count
+        return metrics.rulerHeight + CGFloat(row) * metrics.rowHeight + CGFloat(headingsAbove) * metrics.headingHeight
     }
 
     override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool { true }
@@ -552,7 +572,7 @@ private final class IOSLiveGuideLayout: UICollectionViewLayout {
         let attributes = IOSLiveGuideAttributes(forCellWith: indexPath)
         attributes.frame = CGRect(
             x: minuteX(span.startMinute) + gap / 2,
-            y: metrics.rulerHeight + CGFloat(indexPath.section) * metrics.rowHeight + gap / 2,
+            y: rowTop(indexPath.section) + gap / 2,
             width: max(2, span.minutes * metrics.pointsPerMinute - gap),
             height: metrics.rowHeight - gap
         )
@@ -567,9 +587,13 @@ private final class IOSLiveGuideLayout: UICollectionViewLayout {
         let attributes = IOSLiveGuideAttributes(forSupplementaryViewOfKind: elementKind, with: indexPath)
         switch kind {
         case .channel:
-            attributes.frame = CGRect(x: offset.x, y: metrics.rulerHeight + CGFloat(indexPath.section) * metrics.rowHeight,
+            attributes.frame = CGRect(x: offset.x, y: rowTop(indexPath.section),
                                       width: metrics.channelWidth, height: metrics.rowHeight)
             attributes.zIndex = 10
+        case .heading:
+            attributes.frame = CGRect(x: offset.x, y: rowTop(indexPath.section) - metrics.headingHeight,
+                                      width: collectionView.bounds.width, height: metrics.headingHeight)
+            attributes.zIndex = 11
         case .ruler:
             let column = 30 * metrics.pointsPerMinute
             attributes.frame = CGRect(x: metrics.channelWidth + CGFloat(indexPath.item) * column, y: offset.y,
@@ -591,7 +615,9 @@ private final class IOSLiveGuideLayout: UICollectionViewLayout {
     override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
         guard let coordinator, rowCount > 0 else { return [] }
         var result: [UICollectionViewLayoutAttributes] = []
-        let first = max(0, Int(((rect.minY - metrics.rulerHeight) / metrics.rowHeight).rounded(.down)))
+        // As if every heading were above: a few rows early at most, never late.
+        let headingsHeight = CGFloat(headingRows.count) * metrics.headingHeight
+        let first = max(0, Int(((rect.minY - metrics.rulerHeight - headingsHeight) / metrics.rowHeight).rounded(.down)))
         let last = min(rowCount - 1, Int(((rect.maxY - metrics.rulerHeight) / metrics.rowHeight).rounded(.down)))
         if first <= last {
             let start = (rect.minX - metrics.channelWidth) / metrics.pointsPerMinute
@@ -604,6 +630,12 @@ private final class IOSLiveGuideLayout: UICollectionViewLayout {
                                                                       at: IndexPath(item: 0, section: section)) {
                     result.append(channel)
                 }
+            }
+        }
+        for row in headingRows {
+            if let heading = layoutAttributesForSupplementaryView(ofKind: Kind.heading.rawValue, at: IndexPath(item: 0, section: row)),
+               heading.frame.intersects(rect) {
+                result.append(heading)
             }
         }
         // Only the ruler columns in view, never one per half hour of the whole window.
@@ -786,8 +818,9 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
     func configure(channel: UnifiedChannel, nowTitle: String?, onTap: @escaping () -> Void) {
         self.onTap = onTap
         nameLabel.text = channel.name
-        numberLabel.text = channel.channelNumber.map(String.init)
-        numberLabel.isHidden = channel.channelNumber == nil
+        let details = [channel.channelNumber.map(String.init), ChannelName(channel.name).quality?.label].compactMap { $0 }
+        numberLabel.text = details.joined(separator: " · ")
+        numberLabel.isHidden = details.isEmpty
         accessibilityLabel = channel.numberAndName
         accessibilityValue = nowTitle
 
@@ -824,6 +857,34 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
     override func accessibilityActivate() -> Bool {
         onTap?()
         return true
+    }
+}
+
+/// The name of a list or folder, above its first channel.
+private final class IOSLiveGuideHeadingView: UICollectionReusableView {
+    private let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .systemBackground
+        label.font = GuideFonts.font(.headline, size: 17, weight: .bold)
+        label.adjustsFontForContentSizeCategory = true
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -12),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+        ])
+        isAccessibilityElement = true
+        accessibilityTraits = .header
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func configure(title: String?) {
+        label.text = title
+        accessibilityLabel = title
     }
 }
 
