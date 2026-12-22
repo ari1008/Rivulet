@@ -13,8 +13,8 @@ struct IOSLiveMatchesSection: View {
 
     private var matches: [(event: SportEvent, channel: UnifiedChannel)] {
         hub.sections(sport: nil, follows: follows).flatMap(\.events)
-            .filter { $0.state == .live && (query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)) }
-            .compactMap { event in hub.broadcasts[event.id]?.worthWatching(at: Date()).first.map { (event, $0.channel) } }
+            .filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+            .compactMap { event in event.liveChannel(among: hub.broadcasts[event.id] ?? [], at: Date()).map { (event, $0) } }
     }
 
     var body: some View {

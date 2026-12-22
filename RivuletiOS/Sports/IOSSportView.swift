@@ -88,7 +88,7 @@ struct IOSSportView: View {
             Section("For You") {
                 ScrollView(.horizontal) {
                     HStack(spacing: 14) {
-                        ForEach(events) { IOSSportEventCard(event: $0, broadcast: hub.broadcasts[$0.id]?.first) }
+                        ForEach(events) { IOSSportEventCard(event: $0, broadcasts: hub.broadcasts[$0.id] ?? []) }
                     }
                 }
                 .scrollIndicators(.hidden)
@@ -172,48 +172,54 @@ private struct IOSDayStrip: View {
 /// A match in its two clubs' colors.
 struct IOSSportEventCard: View {
     private let loaded: SportEvent
-    private let broadcast: Broadcast?
+    private let broadcasts: [Broadcast]
     @ObservedObject private var scores = ScoreGuard.shared
 
-    init(event: SportEvent, broadcast: Broadcast?) { (loaded, self.broadcast) = (event, broadcast) }
+    init(event: SportEvent, broadcasts: [Broadcast]) { (loaded, self.broadcasts) = (event, broadcasts) }
 
     private var event: SportEvent { scores.shown(loaded) }
 
     var body: some View {
-        NavigationLink(value: IOSSportRoute.event(loaded)) {
-            VStack(spacing: 12) {
-                Text(event.competition?.name ?? "").font(.caption.weight(.semibold)).opacity(0.85)
-                if let home = event.home, let away = event.away {
-                    HStack {
-                        side(home)
-                        VStack(spacing: 4) {
-                            if let homeScore = home.score, let awayScore = away.score {
-                                Text("\(homeScore) – \(awayScore)").font(.title2.bold()).monospacedDigit().fixedSize()
-                            } else if scores.hides(loaded) {
-                                IOSHiddenScore().font(.title3)
-                            }
-                            IOSEventStatus(event: event).font(.footnote.weight(.semibold))
-                        }
-                        side(away)
-                    }
-                } else {
-                    Text(event.name).font(.headline).multilineTextAlignment(.center)
-                    IOSEventStatus(event: event).font(.footnote.weight(.semibold))
-                }
-                Label(broadcast?.channel.name ?? String(localized: "No channel found"), systemImage: broadcast == nil ? "tv.slash" : "play.tv.fill")
-                    .font(.caption)
-                    .lineLimit(1)
-                    .opacity(broadcast == nil ? 0.7 : 1)
+        let channel = loaded.liveChannel(among: broadcasts, at: Date())
+        IOSSportEventLink(event: loaded, channel: channel) { card(showing: channel ?? broadcasts.first?.channel) }
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityElement(children: .combine)
+            .overlay(alignment: .topTrailing) {
+                if channel != nil { IOSSportEventInfoButton(event: loaded).tint(.white) }
             }
-            .foregroundStyle(.white)
-            .padding(16)
-            .frame(width: 300, height: 170)
-            .background(IOSClubGradient(event: event), in: .rect(cornerRadius: 20))
+            .buttonStyle(.plain)
+            .scoreMenu(loaded)
+    }
+
+    private func card(showing channel: UnifiedChannel?) -> some View {
+        VStack(spacing: 12) {
+            Text(event.competition?.name ?? "").font(.caption.weight(.semibold)).opacity(0.85)
+            if let home = event.home, let away = event.away {
+                HStack {
+                    side(home)
+                    VStack(spacing: 4) {
+                        if let homeScore = home.score, let awayScore = away.score {
+                            Text("\(homeScore) – \(awayScore)").font(.title2.bold()).monospacedDigit().fixedSize()
+                        } else if scores.hides(loaded) {
+                            IOSHiddenScore().font(.title3)
+                        }
+                        IOSEventStatus(event: event).font(.footnote.weight(.semibold))
+                    }
+                    side(away)
+                }
+            } else {
+                Text(event.name).font(.headline).multilineTextAlignment(.center)
+                IOSEventStatus(event: event).font(.footnote.weight(.semibold))
+            }
+            Label(channel?.name ?? String(localized: "No channel found"), systemImage: channel == nil ? "tv.slash" : "play.tv.fill")
+                .font(.caption)
+                .lineLimit(1)
+                .opacity(channel == nil ? 0.7 : 1)
         }
-        .buttonStyle(.plain)
-        .navigationLinkIndicatorVisibility(.hidden)
-        .accessibilityElement(children: .combine)
-        .scoreMenu(loaded)
+        .foregroundStyle(.white)
+        .padding(16)
+        .frame(width: 300, height: 170)
+        .background(IOSClubGradient(event: event), in: .rect(cornerRadius: 20))
     }
 
     private func side(_ side: SportEvent.Side) -> some View {

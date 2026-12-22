@@ -61,7 +61,7 @@ struct IOSTonightView: View {
                     note(Text("None of your teams plays tonight."))
                 } else {
                     ScrollView(.horizontal) {
-                        HStack(spacing: 14) { ForEach(events) { IOSSportEventCard(event: $0, broadcast: matches.broadcasts[$0.id]) } }
+                        HStack(spacing: 14) { ForEach(events) { IOSSportEventCard(event: $0, broadcasts: matches.broadcasts[$0.id] ?? []) } }
                     }
                     .contentMargins(.horizontal, IOSShelfGeometry.leading, for: .scrollContent)
                     .scrollIndicators(.hidden)

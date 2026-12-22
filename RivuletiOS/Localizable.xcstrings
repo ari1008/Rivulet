@@ -6200,6 +6200,16 @@
         }
       }
     },
+    "By Country" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par pays"
+          }
+        }
+      }
+    },
     "By Period" : {
       "localizations" : {
         "fr" : {
@@ -19335,6 +19345,16 @@
         }
       }
     },
+    "Match Details and Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fiche du match et chaînes"
+          }
+        }
+      }
+    },
     "Matches" : {
       "localizations" : {
         "fr" : {
@@ -23323,6 +23343,16 @@
         }
       }
     },
+    "Other Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres chaînes"
+          }
+        }
+      }
+    },
     "Out today." : {
       "localizations" : {
         "fr" : {
@@ -24829,6 +24859,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開始播放"
+          }
+        }
+      }
+    },
+    "Plays %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance %@"
           }
         }
       }

@@ -9,7 +9,7 @@ import Foundation
 final class TonightMatches: ObservableObject {
     /// Nil until the sources have answered.
     @Published private(set) var events: [SportEvent]?
-    @Published private(set) var broadcasts: [String: Broadcast] = [:]
+    @Published private(set) var broadcasts: [String: [Broadcast]] = [:]
 
     private let feed: any SportsFeed
     private let guide: BroadcastGuide
@@ -40,7 +40,7 @@ final class TonightMatches: ObservableObject {
         guard let events else { return }
         let found = await guide.broadcasts(of: events)
         guard !Task.isCancelled else { return }
-        broadcasts = found.compactMapValues(\.first)
+        broadcasts = found
         BroadcastLog.shared.remember(found, of: events)
     }
 }
