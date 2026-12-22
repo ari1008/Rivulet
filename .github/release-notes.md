@@ -6,7 +6,7 @@ Version d'essai de Tribune, à installer soi-même (sideload).
 **Installer**
 
 1. Télécharge le fichier de ton appareil, ci-dessous.
-2. Installe-le avec un outil de sideload, par exemple [Sideloadly](https://sideloadly.io) pour l'iPhone et l'iPad, ou [atvloadly](https://github.com/bitxeno/atvloadly) pour l'Apple TV. L'outil le signe avec ton compte Apple.
+2. Installe-le avec un outil de sideload, par exemple [Sideloadly](https://sideloadly.io) pour l'iPhone et l'iPad, ou [atvloadly](https://github.com/bitxeno/atvloadly#desktop-app-macos--windows) pour l'Apple TV (app pour Mac sous macOS 15 ou plus récent, et pour Windows). L'outil le signe avec un compte Apple. Ces outils ne sont pas faits par Apple : prends de préférence un compte à part, pas ton compte principal. S'il refuse l'identifiant de l'app, choisis-en un autre dans ses options.
 3. Sur iPhone et iPad, active le mode développeur dans Réglages > Confidentialité et sécurité, puis redémarre.
 
 L'app s'ouvre 7 jours avec un compte Apple gratuit, un an avec un compte développeur payant. Elle ne contient ni compte, ni clé : ajoute les tiens dans l'app. La synchronisation iCloud, la page Découvrir et certains widgets n'y marchent pas ([détails](https://github.com/ari1008/Tribune#limites-de-ces-fichiers)).
