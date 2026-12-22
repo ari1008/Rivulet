@@ -473,6 +473,26 @@
         }
       }
     },
+    "%@ stopped. Now on %@, from %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a coupé. Vous regardez maintenant %2$@, du dossier %3$@."
+          }
+        }
+      }
+    },
+    "%@ stopped. Now on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a coupé. Vous regardez maintenant %2$@."
+          }
+        }
+      }
+    },
     "%@ to %@" : {
       "localizations" : {
         "de" : {
@@ -9189,6 +9209,16 @@
         }
       }
     },
+    "Plays the same channel from another folder or source when the one you are watching stops." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance la même chaîne depuis un autre dossier ou une autre source quand celle que vous regardez coupe."
+          }
+        }
+      }
+    },
     "Profile 7 Mode" : {
       "localizations" : {
         "de" : {
@@ -9667,6 +9697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仍在等待伺服器"
+          }
+        }
+      }
+    },
+    "Switch When a Channel Stops" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer si une chaîne coupe"
           }
         }
       }

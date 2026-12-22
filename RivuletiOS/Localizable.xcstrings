@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ stopped. Now on %@, from %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a coupé. Vous regardez maintenant %2$@, du dossier %3$@."
+          }
+        }
+      }
+    },
+    "%@ stopped. Now on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a coupé. Vous regardez maintenant %2$@."
+          }
+        }
+      }
+    },
     "%lld albums" : {
       "localizations" : {
         "de" : {
@@ -3027,6 +3047,16 @@
         }
       }
     },
+    "Plays the same channel from another folder or source when the one you are watching stops." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance la même chaîne depuis un autre dossier ou une autre source quand celle que vous regardez coupe."
+          }
+        }
+      }
+    },
     "Producer Restarts" : {
       "localizations" : {
         "de" : {
@@ -3877,6 +3907,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "串流複製"
+          }
+        }
+      }
+    },
+    "Switch When a Channel Stops" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer si une chaîne coupe"
           }
         }
       }

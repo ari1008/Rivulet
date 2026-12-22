@@ -334,6 +334,10 @@ enum SettingsDescriptorStore {
             icon: "square.stack.3d.down.right",
             description: "Shows all Live TV sources together under one sidebar entry."
         ),
+        "switchCopies": SettingDescriptor(
+            icon: "arrow.triangle.swap",
+            description: "Plays the same channel from another folder or source when the one you are watching stops."
+        ),
         "defaultLayout": SettingDescriptor(
             icon: "tv",
             description: "The Guide lists every channel against the time. What's On shows rows of what is on now, with multiview, like the Apple TV app."

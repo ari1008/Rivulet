@@ -7,6 +7,7 @@ import SwiftUI
 struct IOSLiveTVSettingsView: View {
     @ObservedObject private var store = LiveTVDataStore.shared
     @State private var showingAddSource = false
+    @AppStorage(ChannelFailover.enabledKey) private var switchesCopies = true
 
     var body: some View {
         Form {
@@ -28,6 +29,12 @@ struct IOSLiveTVSettingsView: View {
             }
 
             IOSBackupGuidesSection()
+
+            Section {
+                Toggle("Switch When a Channel Stops", isOn: $switchesCopies)
+            } footer: {
+                Text("Plays the same channel from another folder or source when the one you are watching stops.")
+            }
 
             Section {
                 NavigationLink {
