@@ -150,6 +150,16 @@ extension DownloadRules {
         }.sorted()
     }
 
+    /// The next `count` episodes to watch: after the last one watched, else the first ones never watched.
+    /// Specials are left out; they have no place in the order.
+    static func nextToWatch(_ episodes: [MediaItem], count: Int) -> [MediaItem] {
+        func position(_ episode: MediaItem) -> (Int, Int) { (episode.seasonNumber ?? 0, episode.episodeNumber ?? 0) }
+        let ordered = episodes.filter { ($0.seasonNumber ?? 0) > 0 }.sorted { position($0) < position($1) }
+        let afterLast = ordered.lastIndex { $0.userState.isPlayed }.map { ordered[($0 + 1)...] } ?? ordered[...]
+        let unwatched = afterLast.isEmpty ? ordered.filter { !$0.userState.isPlayed }[...] : afterLast
+        return Array(unwatched.prefix(count))
+    }
+
     /// The records that need work now: unsettled, visible, and without a transfer.
     static func pending(_ records: [DownloadRecord], visibleIDs: Set<String>, activeIDs: Set<String>) -> [DownloadRecord] {
         records.filter { !$0.state.isSettled && visibleIDs.contains($0.id) && !activeIDs.contains($0.id) }

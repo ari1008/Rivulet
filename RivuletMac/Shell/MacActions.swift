@@ -27,6 +27,8 @@ struct MacActions {
     var refreshMetadata: (MediaItem) -> Void = { _ in }
     /// Downloads a movie or episode, or every episode of a season.
     var download: (MediaItem) -> Void = { _ in }
+    /// The show's next episodes to watch, that many.
+    var downloadNext: (MediaItem, Int) -> Void = { _, _ in }
     /// Asks, then deletes the item and its files from its server.
     var delete: (MediaItem) -> Void = { _ in }
     /// `MediaItemRef.actionKey` of the item being prepared, for a spinner.
@@ -117,6 +119,7 @@ private struct MacActionHost: ViewModifier {
                     run(String(localized: "Couldn't Refresh Metadata")) { try await browse.refreshMetadata(item) }
                 },
                 download: { download($0) },
+                downloadNext: { download($0, next: $1) },
                 delete: { item in
                     Task { pendingDelete = (item, await browse.deleteConfirmation(for: item)) }
                 },
@@ -157,13 +160,15 @@ private struct MacActionHost: ViewModifier {
         playback.play(item, fromBeginning: fromBeginning)
     }
 
-    private func download(_ item: MediaItem) {
+    private func download(_ item: MediaItem, next count: Int? = nil) {
         guard IOSDownloadGate.canDownload(item.ref) else {
             failure = (String(localized: "Couldn't Download"), MediaProviderError.unreachable.localizedDescription)
             return
         }
         if item.kind == .season {
             run(String(localized: "Couldn't Download Season")) { try await DownloadCenter.shared.downloadSeason(item) }
+        } else if item.kind == .show {
+            run(String(localized: "Couldn't Download Show")) { try await DownloadCenter.shared.downloadShow(item, next: count) }
         } else {
             DownloadCenter.shared.download(item)
         }
@@ -327,6 +332,15 @@ struct MacItemMenu: View {
                     }
                 } else if item.kind == .season {
                     Button("Download Season", systemImage: "arrow.down.circle") { actions.download(item) }
+                } else if item.kind == .show {
+                    Menu("Download Show", systemImage: "arrow.down.circle") {
+                        ForEach(DownloadCenter.nextEpisodeChoices, id: \.self) { count in
+                            Button("Next \(count) to Watch") { actions.downloadNext(item, count) }
+                        }
+                        Section {
+                            Button("All Episodes") { actions.download(item) }
+                        }
+                    }
                 }
             }
         }

@@ -829,6 +829,16 @@
         }
       }
     },
+    "All Episodes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les épisodes"
+          }
+        }
+      }
+    },
     "Artist" : {
       "localizations" : {
         "de" : {
@@ -1549,6 +1559,16 @@
         }
       }
     },
+    "Couldn't Download Show" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de télécharger la série"
+          }
+        }
+      }
+    },
     "Couldn't Load Discover" : {
       "localizations" : {
         "de" : {
@@ -2001,6 +2021,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
+          }
+        }
+      }
+    },
+    "Download Show" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger la série"
           }
         }
       }
@@ -2749,6 +2779,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已多工"
+          }
+        }
+      }
+    },
+    "Next %lld to Watch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les %lld prochains à voir"
           }
         }
       }

@@ -15,6 +15,9 @@ final class DownloadCenter: ObservableObject {
     static let qualityChoices: [StreamingQuality] =
         [.original] + [8000, 4000, 2000, 1500, 720].compactMap(QualityStep.step(kbps:)).map { .step($0) }
 
+    /// How many of a show's next episodes one tap may download.
+    static let nextEpisodeChoices = [3, 5, 10]
+
     /// Every profile's and server's downloads; views use `visibleRecords`.
     @Published var records: [DownloadRecord] = []
     /// Playlists downloaded as a whole (see `DownloadCenter+Music`).
@@ -306,6 +309,15 @@ final class DownloadCenter: ObservableObject {
         let episodes = try await provider.children(of: season.ref).filter { $0.kind == .episode }
         for episode in episodes.sorted(by: { ($0.episodeNumber ?? 0) < ($1.episodeNumber ?? 0) }) {
             download(episode, quality: quality)
+        }
+    }
+
+    /// Every episode of a show, or only the next `count` to watch. Ones already downloaded are left as they are.
+    func downloadShow(_ show: MediaItem, next count: Int? = nil) async throws {
+        guard let provider = registry.provider(for: show.ref.providerID) else { throw MediaProviderError.unreachable }
+        let episodes = try await provider.allEpisodes(of: show.ref)
+        for episode in count.map({ DownloadRules.nextToWatch(episodes, count: $0) }) ?? episodes {
+            download(episode)
         }
     }
 

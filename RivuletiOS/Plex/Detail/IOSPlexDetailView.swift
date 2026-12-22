@@ -162,6 +162,7 @@ struct IOSPlexDetailView: View {
                 if let season = currentSeason, canDownload {
                     Section {
                         Button("Download Season", systemImage: "arrow.down.circle") { actions.download(season) }
+                        if item.kind == .show { IOSShowDownloadMenu(show: item) }
                     }
                 }
             } label: {

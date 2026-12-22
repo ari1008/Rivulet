@@ -26,8 +26,10 @@ struct IOSPlexActions {
     var setWatchlisted: (MediaItem, Bool) -> Void = { _, _ in }
     /// Adds a movie or show to Favorites on its server, or removes it.
     var setFavorite: (MediaItem, Bool) -> Void = { _, _ in }
-    /// A movie or episode, or every episode of a season. Plex items only.
+    /// A movie or episode, or every episode of a season or show.
     var download: (MediaItem) -> Void = { _ in }
+    /// The show's next episodes to watch, that many.
+    var downloadNext: (MediaItem, Int) -> Void = { _, _ in }
     /// A trailer or extra from a title's page.
     var playExtra: (MediaItemDetail.Extra) -> Void = { _ in }
     var refreshMetadata: (MediaItem) -> Void = { _ in }
@@ -105,7 +107,8 @@ private struct IOSPlexActionHost: ViewModifier {
                 setFavorite: { item, on in
                     run(String(localized: "Couldn't Update Favorites")) { try await browse.setFavorite(on, item: item) }
                 },
-                download: download,
+                download: { download($0) },
+                downloadNext: { download($0, next: $1) },
                 playExtra: playExtra,
                 refreshMetadata: { item in
                     run(String(localized: "Couldn't Refresh Metadata")) { try await browse.refreshMetadata(item) }
@@ -247,13 +250,15 @@ private struct IOSPlexActionHost: ViewModifier {
         }
     }
 
-    private func download(_ item: MediaItem) {
+    private func download(_ item: MediaItem, next count: Int? = nil) {
         guard IOSDownloadGate.canDownload(item.ref) else {
             failure = (String(localized: "Couldn't Download"), MediaProviderError.unreachable.localizedDescription)
             return
         }
         if item.kind == .season {
             run(String(localized: "Couldn't Download Season")) { try await downloads.downloadSeason(item) }
+        } else if item.kind == .show {
+            run(String(localized: "Couldn't Download Show")) { try await downloads.downloadShow(item, next: count) }
         } else {
             downloads.download(item)
         }
@@ -435,6 +440,25 @@ extension IOSPlexItemMenu {
                 }
             } else if item.kind == .season {
                 Button("Download Season", systemImage: "arrow.down.circle") { actions.download(item) }
+            } else if item.kind == .show {
+                IOSShowDownloadMenu(show: item)
+            }
+        }
+    }
+}
+
+/// The ways to download a show: its next episodes to watch, or all of them.
+struct IOSShowDownloadMenu: View {
+    let show: MediaItem
+    @Environment(\.plexActions) private var actions
+
+    var body: some View {
+        Menu("Download Show", systemImage: "arrow.down.circle") {
+            ForEach(DownloadCenter.nextEpisodeChoices, id: \.self) { count in
+                Button("Next \(count) to Watch") { actions.downloadNext(show, count) }
+            }
+            Section {
+                Button("All Episodes") { actions.download(show) }
             }
         }
     }
