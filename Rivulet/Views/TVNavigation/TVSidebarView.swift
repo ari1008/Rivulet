@@ -129,7 +129,16 @@ struct TVSidebarView: View {
             canSwitchProfile: profileManager.hasMultipleProfiles || ServerUserProfiles.canSwitch,
             hasMediaServer: isSignedInToAnyServer,
             playlistServers: PlaylistServer.current(visiblePlaylistProviders),
+            pages: offeredPages,
             nowPlaying: nowPlayingFeed.track)
+    }
+
+    private var offeredPages: [SidebarPage] { SidebarPage.offered(hasLiveTV: !liveTVDataStore.sources.isEmpty) }
+
+    /// The open page left the sidebar: hidden in Settings, or its source is gone.
+    private var isOnRemovedPage: Bool {
+        guard case .page(let page) = selectedTab else { return false }
+        return !offeredPages.contains(page) || librarySettings.hiddenLibraryKeys.contains(page.key)
     }
 
     /// Servers that get a Playlists row: those with playlists, less the rows Settings hides.
@@ -141,6 +150,10 @@ struct TVSidebarView: View {
 
     private var opensToLiveTV: Bool {
         ShellSidebarModel.opensToLiveTV(hasMediaServer: isSignedInToAnyServer, liveTVSources: liveTVDataStore.sources)
+    }
+
+    private var firstLiveTVTab: SidebarTab {
+        .liveTV(sourceId: combineLiveTVSources ? nil : liveTVDataStore.sources.first?.id)
     }
 
     private var tabSelection: Binding<SidebarTab> {
@@ -217,8 +230,9 @@ struct TVSidebarView: View {
         }
         // Live TV and no media server: open on Live TV, since Home is hidden.
         .onChange(of: opensToLiveTV, initial: true) { _, liveOnly in
+            if case .page = selectedTab { return }
             guard liveOnly, !isLiveTVSelected, selectedTab != .settings else { return }
-            selectedTab = .liveTV(sourceId: combineLiveTVSources ? nil : liveTVDataStore.sources.first?.id)
+            selectedTab = firstLiveTVTab
         }
         // Reset tab selection when live TV source mode changes
         .onChange(of: combineLiveTVSources) { _, combined in
@@ -238,6 +252,9 @@ struct TVSidebarView: View {
                !libraries.contains(where: { $0.providerID == providerID && $0.id == libraryID }) {
                 selectedTab = .home
             }
+        }
+        .onChange(of: isOnRemovedPage) { _, removed in
+            if removed { selectedTab = opensToLiveTV ? firstLiveTVTab : .home }
         }
         .onChange(of: showWatchlistTab) { _, shown in
             if !shown && selectedTab == .watchlist {
@@ -687,6 +704,10 @@ struct TVSidebarView: View {
                 nestedNavState.isNested = isNested
             }
             return search
+        case .page(let page):
+            switch page {
+            case .channels: return LiveChannelsViewController()
+            }
         case .library(let key):
             // The shell caches per `SidebarTab`, so each library key gets its
             // own controller.
@@ -754,7 +775,7 @@ struct TVSidebarView: View {
                 // Unreachable: mounted directly as a UIKit VC above. Kept so
                 // this switch stays exhaustive over SidebarTab.
                 Color.clear
-            case .watchlist, .favorites, .playlists, .nowPlaying:
+            case .watchlist, .favorites, .playlists, .nowPlaying, .page:
                 // Unreachable: mounted directly as a UIKit VC above. Kept so
                 // this switch stays exhaustive over SidebarTab.
                 Color.clear

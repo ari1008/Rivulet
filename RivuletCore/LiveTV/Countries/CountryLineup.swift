@@ -23,6 +23,15 @@ nonisolated struct CountryLineup: Sendable {
         let code: String?
         let stations: [Station]
         var id: String { code ?? "" }
+
+        var title: String { code.map { CountryLineup.name(of: $0) } ?? String(localized: "Other Channels") }
+
+        /// Two regional indicator letters draw a flag.
+        var flag: String? {
+            guard let code else { return nil }
+            let letters = code.uppercased().unicodeScalars.compactMap { Unicode.Scalar(0x1F1E6 + $0.value - 65) }
+            return String(String.UnicodeScalarView(letters))
+        }
     }
 
     let countries: [Country]

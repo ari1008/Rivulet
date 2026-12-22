@@ -4089,6 +4089,16 @@
         }
       }
     },
+    "Add to “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à « %@ »"
+          }
+        }
+      }
+    },
     "Adds a For You row to What's On, with channels picked from what you watch. It learns on this Apple TV only." : {
       "localizations" : {
         "de" : {
@@ -7321,6 +7331,16 @@
         }
       }
     },
+    "By Country" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par pays"
+          }
+        }
+      }
+    },
     "Calculating…" : {
       "localizations" : {
         "de" : {
@@ -9197,12 +9217,32 @@
         }
       }
     },
+    "No favorites yet. Hold Select on a channel to add it here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de favoris. Maintiens Sélection sur une chaîne pour l'ajouter ici."
+          }
+        }
+      }
+    },
     "No Stream Left" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun flux disponible"
+          }
+        }
+      }
+    },
+    "None of these channels is in your sources right now." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune de ces chaînes n'est dans tes sources en ce moment."
           }
         }
       }
@@ -9415,6 +9455,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在錄影"
+          }
+        }
+      }
+    },
+    "Remove from “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer de « %@ »"
           }
         }
       }
@@ -30346,6 +30396,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寬螢幕"
+          }
+        }
+      }
+    },
+    "Your Live TV sources returned no channels." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes sources de TV en direct n'ont renvoyé aucune chaîne."
           }
         }
       }

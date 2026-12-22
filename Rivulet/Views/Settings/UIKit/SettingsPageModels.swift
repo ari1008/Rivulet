@@ -1382,7 +1382,8 @@ enum SettingsContent {
             showDiscover: PlexAuthManager.shared.hasCredentials, showWatchlist: PlexAuthManager.shared.hasCredentials,
             showFavorites: PersonalHomeRows.offersFavorites,
             showWatchTogether: PlexAuthManager.shared.hasCredentials || ServerDataStore.shared.isSignedIn,
-            playlistServers: PlaylistServer.current(PlaylistAvailability.shared.providerIDs))
+            playlistServers: PlaylistServer.current(PlaylistAvailability.shared.providerIDs),
+            pages: SidebarPage.offered(hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty))
         let byKey = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         return SidebarArrangement.arrange(rows.map(\.key), order: LibrarySettingsManager.shared.libraryOrder)
             .compactMap { byKey[$0] }
@@ -1448,6 +1449,9 @@ enum SettingsContent {
                 // Live TV leaves the sidebar only with its sources: no toggle, nothing
                 // to open, but focusable so it can be held and moved.
                 kind = .action(destructive: false, handler: { _ in })
+            case _ where SidebarArrangement.isPage(key):
+                kind = .toggle(get: { LibrarySettingsManager.shared.isLibraryVisible(key) },
+                               set: { _ in LibrarySettingsManager.shared.toggleVisibility(for: key) })
             case _ where SidebarArrangement.isAppRow(key):
                 kind = .toggle(get: { LibrarySettingsManager.shared.isPlaylistsRowVisible(key) },
                                set: { LibrarySettingsManager.shared.setPlaylistsRow(key, visible: $0, allKeys: playlistKeys) })

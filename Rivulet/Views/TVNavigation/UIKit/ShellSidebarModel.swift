@@ -151,6 +151,7 @@ enum ShellSidebarModel {
         canSwitchProfile: Bool = false,
         hasMediaServer: Bool = true,
         playlistServers: [PlaylistServer] = [],
+        pages: [SidebarPage] = [],
         nowPlaying: SidebarNowPlaying? = nil
     ) -> [ShellSidebarSection] {
         var sections: [ShellSidebarSection] = []
@@ -183,7 +184,7 @@ enum ShellSidebarModel {
                                    showWatchlist: showWatchlist && hasMediaServer,
                                    showFavorites: showFavorites && hasMediaServer,
                                    showWatchTogether: showWatchTogether && hasMediaServer,
-                                   hiddenKeys: hiddenKeys, playlistServers: playlistServers)
+                                   hiddenKeys: hiddenKeys, playlistServers: playlistServers, pages: pages)
         let byKey = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         let (arranged, grouped) = SidebarArrangement.sections(
             SidebarArrangement.arrange(rows.map(\.key), order: order))
@@ -246,7 +247,8 @@ enum ShellSidebarModel {
         showFavorites: Bool = false,
         showWatchTogether: Bool = false,
         hiddenKeys: Set<String> = [],
-        playlistServers: [PlaylistServer] = []
+        playlistServers: [PlaylistServer] = [],
+        pages: [SidebarPage] = []
     ) -> [Row] {
         var rows: [Row] = []
         if showDiscover {
@@ -282,6 +284,9 @@ enum ShellSidebarModel {
                                            icon: icon(forSource: source), badge: String(localized: "Live TV")),
                     serverName: nil)
             }
+        }
+        rows += pages.filter { !hiddenKeys.contains($0.key) }.map { page in
+            Row(key: page.key, item: ShellSidebarItem(tab: .page(page), title: page.title, icon: page.icon), serverName: nil)
         }
         if showWatchTogether {
             rows.append(Row(key: SidebarArrangement.watchTogether,

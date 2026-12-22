@@ -28,6 +28,7 @@ enum SidebarTab: Hashable {
     /// One server's video playlists, by provider id.
     case playlists(providerID: String)
     case liveTV(sourceId: String?)
+    case page(SidebarPage)
     case settings
     /// The profile slot's pill: Select opens Now Playing, never a tab.
     case nowPlaying
@@ -48,6 +49,7 @@ extension SidebarTab {
         case .library, .providerLibrary: "library"
         case .playlists: "playlists"
         case .liveTV: "live_tv"
+        case .page(let page): page.rawValue
         case .settings: "settings"
         case .nowPlaying: "now_playing"
         case .watchTogether: "watch_together"

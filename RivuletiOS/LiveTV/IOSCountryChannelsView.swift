@@ -49,19 +49,12 @@ private struct IOSCountryHeader: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if let flag { Text(flag).accessibilityHidden(true) }
-            Text(country.code.map { CountryLineup.name(of: $0) } ?? String(localized: "Other Channels"))
+            if let flag = country.flag { Text(flag).accessibilityHidden(true) }
+            Text(country.title)
             Text(country.stations.count, format: .number).font(.subheadline).foregroundStyle(.secondary)
         }
         .font(.title3.weight(.semibold))
         .textCase(nil)
-    }
-
-    /// Two regional indicator letters draw a flag.
-    private var flag: String? {
-        guard let code = country.code else { return nil }
-        let letters = code.uppercased().unicodeScalars.compactMap { Unicode.Scalar(0x1F1E6 + $0.value - 65) }
-        return String(String.UnicodeScalarView(letters))
     }
 }
 

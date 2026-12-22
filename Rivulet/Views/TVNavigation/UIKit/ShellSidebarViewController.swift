@@ -1138,7 +1138,8 @@ final class ShellSidebarViewController: UIViewController {
             showWatchTogether: flag("showWatchTogetherTab", default: true),
             order: LibrarySettingsManager.shared.libraryOrder,
             hiddenKeys: LibrarySettingsManager.shared.hiddenLibraryKeys,
-            profileName: profileName)
+            profileName: profileName,
+            pages: SidebarPage.offered(hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty))
     }
 
     private func item(for tab: SidebarTab) -> ShellSidebarItem {

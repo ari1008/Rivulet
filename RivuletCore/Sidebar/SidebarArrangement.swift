@@ -26,15 +26,20 @@ enum SidebarArrangement {
     static let allPlaylistsHidden = "#playlists/*"
 
     static func liveTV(source: String) -> String { "#livetv/" + source }
+    /// One of the app's own pages, such as Channels.
+    static func page(_ name: String) -> String { pagePrefix + name }
     /// `server` is the library keys' server: "" for the selected Plex server, else its provider id.
     static func playlists(server: String) -> String { playlistsPrefix + server }
 
     private static let playlistsPrefix = "#playlists/"
+    private static let pagePrefix = "#page/"
 
     /// Any row that is not a library.
     static func isAppRow(_ key: String) -> Bool { key.hasPrefix("#") }
 
     static func isLiveTV(_ key: String) -> Bool { key == liveTV || key.hasPrefix("#livetv/") }
+
+    static func isPage(_ key: String) -> Bool { key.hasPrefix(pagePrefix) }
 
     /// The server a row belongs to: libraries and Playlists rows; nil for the rest.
     static func server(ofKey key: String) -> String? {
@@ -56,7 +61,7 @@ enum SidebarArrangement {
 
     /// `key` placed in `order` next to its kin: after the last row of its server
     /// (a library after its server's last library),
-    /// after the last Live TV row, else (a server's first row) after the last
+    /// after the last Live TV row (an app page too, after the pages there), else (a server's first row) after the last
     /// server row or the libraries anchor, else last.
     static func insert(_ key: String, into order: [String]) -> [String] {
         guard !order.contains(key) else { return order }
@@ -71,6 +76,8 @@ enum SidebarArrangement {
                 ?? order.firstIndex(of: librariesAnchor)
         } else if isLiveTV(key) {
             kin = order.lastIndex(where: isLiveTV)
+        } else if isPage(key) {
+            kin = order.lastIndex { isLiveTV($0) || isPage($0) } ?? order.firstIndex(of: watchTogether).map { $0 - 1 }
         } else if key == favorites {
             // Beside the watchlist, its account-level sibling, in an order stored before Favorites existed.
             kin = order.firstIndex(of: watchlist) ?? order.firstIndex(of: discover)
