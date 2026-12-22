@@ -42,14 +42,14 @@ Tribune est un projet personnel en cours. Ces parties n'ont été essayées qu'e
 
 ## Installer Tribune
 
-GitHub fabrique deux fichiers à chaque changement de la branche `tribune` :
+Chaque version d'essai a deux fichiers :
 
 | Fichier | Appareils | Version minimale |
 | --- | --- | --- |
 | `Tribune-iPhone-iPad.ipa` | iPhone et iPad | iOS et iPadOS 26 |
 | `Tribune-AppleTV.ipa` | Apple TV | tvOS 26 |
 
-1. Connecte-toi à GitHub, ouvre [Actions > Build IPA](../../actions/workflows/build-ipa.yml), puis le dernier passage réussi. Les fichiers sont en bas, sous **Artifacts**, gardés 90 jours.
+1. Télécharge le fichier de ton appareil dans [Releases](../../releases), sans compte GitHub.
 2. Installe le fichier avec un outil de sideload, par exemple [Sideloadly](https://sideloadly.io) pour l'iPhone et l'iPad, ou [atvloadly](https://github.com/bitxeno/atvloadly) pour l'Apple TV. L'outil le signe avec ton compte Apple.
 3. Sur iPhone et iPad, active le mode développeur dans Réglages > Confidentialité et sécurité, puis redémarre.
 
