@@ -19,7 +19,7 @@ nonisolated enum TrackingService: String, CaseIterable, Codable, Identifiable, S
     /// Where a person makes the app registration whose client ID the app signs in with.
     var registrationURL: URL {
         switch self {
-        case .trakt: URL(string: "https://app.trakt.tv/settings/apps")!
+        case .trakt: URL(string: "https://developer.trakt.tv/apps")!
         case .simkl: URL(string: "https://simkl.com/settings/developer/")!
         }
     }
@@ -31,6 +31,12 @@ nonisolated enum TrackingService: String, CaseIterable, Codable, Identifiable, S
 nonisolated enum TrackingError: Error, Equatable, LocalizedError {
     case unreachable
     case wrongClientID
+    /// Simkl's first kind of app, which can't sign in this way and can't be converted.
+    case oldClientID
+    /// The app was registered as a server, which has to send a secret this app never asks for.
+    case needsSecret
+    /// Any other refusal, with the service's own short code for it.
+    case refused(Int, String)
     case codeExpired
     case denied
     case signedOut
@@ -41,7 +47,10 @@ nonisolated enum TrackingError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unreachable: String(localized: "The service can't be reached. Check your connection.")
-        case .wrongClientID: String(localized: "The service doesn't know this client ID.")
+        case .wrongClientID: String(localized: "The service doesn't know this client ID. Copy the client ID again, not the client secret.")
+        case .oldClientID: String(localized: "This client ID is from an old AUTH V1 app. Create a new app with AUTH V2, then paste its client ID.")
+        case .needsSecret: String(localized: "This app was created for servers and needs a secret. Create another one of the type “TV, devices & command line”.")
+        case .refused(let status, let reason): String(localized: "The service refused: \(reason) (\(status)).")
         case .codeExpired: String(localized: "The code has expired. Try again.")
         case .denied: String(localized: "The sign-in was refused.")
         case .signedOut: String(localized: "Sign in again.")
@@ -95,11 +104,23 @@ nonisolated struct TrackingClient: Sendable {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
     let service: TrackingService
+    /// Without the spaces, line breaks and invisible characters a copy can bring along, even in its middle.
     let clientID: String
     var transport: Transport = { try await URLSession.shared.data(for: $0) }
     var now: @Sendable () -> Date = { Date() }
 
     private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+
+    init(service: TrackingService, clientID: String, transport: Transport? = nil) {
+        self.service = service
+        self.clientID = Self.cleaned(clientID)
+        if let transport { self.transport = transport }
+    }
+
+    static func cleaned(_ clientID: String) -> String {
+        String(clientID.unicodeScalars.filter { $0.properties.generalCategory != .format && !$0.properties.isWhitespace
+            && $0.properties.generalCategory != .control })
+    }
 
     // MARK: - Sign in
 
@@ -108,7 +129,7 @@ nonisolated struct TrackingClient: Sendable {
             "client_id": clientID,
             "scope": service == .simkl ? "media:read media:write" : nil,
         ]))
-        guard status == 200 else { throw Self.isClientError(status) ? TrackingError.wrongClientID : .server(status) }
+        guard status == 200 else { throw Self.refusal(data, status) }
         struct Answer: Decodable {
             let device_code: String
             let user_code: String
@@ -154,9 +175,8 @@ nonisolated struct TrackingClient: Sendable {
             case 429: slowDown(); return nil
             case 418: throw TrackingError.denied
             case 404, 409, 410: throw TrackingError.codeExpired
-            case 401, 403: throw TrackingError.wrongClientID
             case 500...: return nil
-            default: throw TrackingError.server(status)
+            default: throw Self.refusal(data, status)
             }
         case .simkl:
             let (data, status) = try await send(authRequest("/oauth2/token", [
@@ -164,15 +184,15 @@ nonisolated struct TrackingClient: Sendable {
                 "client_id": clientID, "device_code": code.deviceCode,
             ]))
             if status == 200 { return try tokens(from: data) }
-            struct Failure: Decodable { let error: String? }
-            switch (try? JSONDecoder().decode(Failure.self, from: data))?.error {
+            switch Failure(data)?.error {
             case "authorization_pending": return nil
             case "slow_down": slowDown(); return nil
             case "expired_token": throw TrackingError.codeExpired
-            case "invalid_client": throw TrackingError.wrongClientID
+            // The same client ID was good enough for the code, so only the secret is missing.
+            case "invalid_client": throw TrackingError.needsSecret
             default:
                 if status >= 500 { return nil }
-                throw TrackingError.server(status)
+                throw Self.refusal(data, status)
             }
         }
     }
@@ -334,5 +354,21 @@ nonisolated struct TrackingClient: Sendable {
         }
     }
 
-    private static func isClientError(_ status: Int) -> Bool { (400..<500).contains(status) && status != 429 }
+    private struct Failure: Decodable {
+        let error: String
+        let error_description: String?
+
+        init?(_ data: Data) {
+            guard let failure = try? JSONDecoder().decode(Failure.self, from: data) else { return nil }
+            self = failure
+        }
+    }
+
+    /// Why a sign-in failed. Only the service's code is passed on: its longer text could repeat the client ID.
+    private static func refusal(_ data: Data, _ status: Int) -> TrackingError {
+        guard status < 500, let failure = Failure(data) else { return .server(status) }
+        guard failure.error == "invalid_client" else { return .refused(status, String(failure.error.prefix(60))) }
+        // Simkl gives both cases the same code, and tells them apart in the text alone.
+        return failure.error_description?.contains("not enabled for OAuth 2.0") == true ? .oldClientID : .wrongClientID
+    }
 }

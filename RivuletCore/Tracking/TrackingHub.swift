@@ -78,8 +78,7 @@ final class TrackingHub {
     func needsSignIn(_ service: TrackingService) -> Bool { stored.expired.contains(service) }
 
     func client(_ service: TrackingService, id: String) -> TrackingClient {
-        guard let transport else { return TrackingClient(service: service, clientID: id) }
-        return TrackingClient(service: service, clientID: id, transport: transport)
+        TrackingClient(service: service, clientID: id, transport: transport)
     }
 
     /// Throws when the keychain won't keep the tokens: the account would be gone at the next launch.
