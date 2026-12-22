@@ -13,6 +13,7 @@ struct IOSMultiviewScreen: View {
     @State private var showsControls = true
     @State private var activity = 0
     @State private var picking: Picking?
+    @State private var sheetCount = 0
     /// Added once the list is gone: an alert cannot open over a sheet that is closing.
     @State private var picked: UnifiedChannel?
 
@@ -34,7 +35,8 @@ struct IOSMultiviewScreen: View {
             .padding(8)
         }
         .preferredColorScheme(.dark)
-        .statusBarHidden()
+        // Shown under the list, or the two undo each other's layout without end (see `IOSPlayerChrome`).
+        .statusBarHidden(sheetCount == 0)
         .persistentSystemOverlays(showsControls ? .automatic : .hidden)
         .task(id: activity) {
             try? await Task.sleep(for: .seconds(5))
@@ -43,6 +45,7 @@ struct IOSMultiviewScreen: View {
         .onAppear { if multiview.asksForChannel { picking = .add } }
         .sheet(item: $picking, onDismiss: addPicked) { picking in
             IOSLiveChannelPicker(playing: multiview.channelIds, sports: sports) { channel in pick(channel, for: picking) }
+                .coversPlayer($sheetCount)
         }
         .alert(StreamShortage.title, isPresented: Binding(get: { multiview.shortage != nil }, set: { if !$0 { multiview.shortage = nil } }),
                presenting: multiview.shortage) { shortage in

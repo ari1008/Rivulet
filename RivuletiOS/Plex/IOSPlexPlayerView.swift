@@ -819,6 +819,10 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
 
     var chapters: [PlexChapter] { (request.item.Chapter ?? []).filter { $0.startTimeOffset != nil } }
 
+    func chapterIndex(at time: TimeInterval) -> Int? {
+        chapters.lastIndex { TimeInterval($0.startTimeOffset ?? 0) / 1000 <= time }
+    }
+
     /// The server's chapter image, sized for a `width`-point row.
     func chapterImageURL(_ chapter: PlexChapter, width: Int) -> URL? {
         guard !request.isLocal else { return nil }
@@ -954,6 +958,7 @@ private struct IOSPlexPlayerScreen: View {
     @State private var subtitleSearch: SubtitleSearchModel?
     @State private var showsWatchTogether = false
     @State private var showsDetails = false
+    @State private var sheetCount = 0
     /// A passing note: Watch Together's, or the session's own.
     @State private var notice: PlaybackNotice?
     @ObservedObject private var room = WatchTogetherSession.shared
@@ -1004,7 +1009,8 @@ private struct IOSPlexPlayerScreen: View {
                 setFillsScreen: { player.fillsScreen = $0 },
                 retry: session.retry,
                 swipeDown: controller.dismissGesture
-            )
+            ),
+            isCovered: sheetCount > 0
         ) { osdTop in
             ZStack {
                 IOSPlayerSurface(surface: controller.surface)
@@ -1045,17 +1051,21 @@ private struct IOSPlexPlayerScreen: View {
             }
         }
         .sheet(isPresented: $showsChapters) {
-            IOSPlayerChaptersPane(session: session, currentTime: player.currentTime)
+            IOSPlayerChaptersPane(session: session, current: session.chapterIndex(at: player.currentTime))
+                .coversPlayer($sheetCount)
         }
         .sheet(item: $subtitleSearch) { model in
             IOSSubtitleSearchPane(model: model)
+                .coversPlayer($sheetCount)
         }
         .sheet(isPresented: $showsDetails) {
-            IOSPlayerDetailsPane { PlaybackDetails.sections(for: session.request, host: player.detailsHost, stats: player.advancedStats()) }
+            IOSPlayerDetailsPane(session: session)
+                .coversPlayer($sheetCount)
         }
         .task(id: session.request.id) { await session.refreshSubtitleSearch() }
         .sheet(isPresented: $showsWatchTogether) {
             IOSWatchTogetherPane(playback: session)
+                .coversPlayer($sheetCount)
         }
         .overlay(alignment: .top) {
             if let notice {
@@ -1091,6 +1101,7 @@ private struct IOSPlexPlayerScreen: View {
                     showsPlaylist = false
                     session.playEntry(at: index)
                 }
+                .coversPlayer($sheetCount)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: CaptionAppearance.changedNotification)) { _ in
@@ -1148,10 +1159,15 @@ private struct IOSPlexPlayerScreen: View {
 }
 
 /// The playlist around the playing entry: 5 before it and 30 after, as on tvOS.
-private struct IOSPlayerPlaylistPane: View {
+private struct IOSPlayerPlaylistPane: View, Equatable {
     let queue: PlayQueue<PlexMetadata>
     let onPick: (Int) -> Void
     @Environment(\.dismiss) private var dismiss
+
+    /// Without the closure, which is new at every clock tick and would redraw the list each time.
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.queue.index == rhs.queue.index && lhs.queue.entries.count == rhs.queue.entries.count
+    }
 
     var body: some View {
         NavigationStack {
@@ -1207,12 +1223,12 @@ private struct IOSPlayerPlaylistPane: View {
 /// The title's chapters, opened on the one playing: the server's image, else a frame from the file.
 private struct IOSPlayerChaptersPane: View {
     let session: IOSPlexPlayback
-    let currentTime: TimeInterval
+    /// The index and not the time, which would redraw the list at every clock tick.
+    let current: Int?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let chapters = session.chapters
-        let current = chapters.lastIndex { TimeInterval($0.startTimeOffset ?? 0) / 1000 <= currentTime }
         NavigationStack {
             ScrollViewReader { proxy in
                 List {
