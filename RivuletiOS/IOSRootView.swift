@@ -44,6 +44,10 @@ struct IOSRootView: View {
     @AppStorage("showFavoritesTab") private var showFavorites = false
     private let seerr = SeerrSession.shared
     @State private var backgroundedAt: Date?
+    /// Home's pushed pages, so a widget's link can open a title there.
+    @State private var homePath = NavigationPath()
+    /// A `rivulet://` link, held until a profile is entered and a server is there to ask.
+    @State private var pendingLink: RivuletLink?
     /// The Library tab's selection, column and detail path, so "Go to Downloads" can open it from any tab.
     @State private var librarySelection: IOSLibrarySelection?
     @State private var libraryColumn = NavigationSplitViewColumn.sidebar
@@ -84,7 +88,7 @@ struct IOSRootView: View {
     private var launchChrome: some View {
         TabView(selection: tabSelection) {
             Tab("Home", systemImage: "house", value: "home") {
-                tabStack(homeZoom) {
+                tabStack(homeZoom, path: $homePath) {
                     IOSPlexHomeView().environment(\.launchHeroReady) { splashGate.heroIsReady() }
                 }
             }
@@ -172,6 +176,9 @@ struct IOSRootView: View {
         .onChange(of: splashGone, initial: true) { _, gone in if gone { IOSExtrasStage.playSeasonal() } }
         .iosPlaybackHost(playback)
         .modifier(IOSRatingPrompt(playback: playback))
+        .modifier(IOSWidgetFeed())
+        .onOpenURL { if let link = RivuletLink(url: $0) { pendingLink = link } }
+        .task(id: linkDeliveryKey) { await deliverLink() }
         .task { showWhatsNewIfUpdated() }
         #if DEBUG
         .task { await applyScreenshotState() }
@@ -241,6 +248,7 @@ struct IOSRootView: View {
             libraryColumn = .sidebar
             libraryPath = NavigationPath()
             sidebarPaths = [:]
+            homePath = NavigationPath()
         }
         .onChange(of: browse.libraries) { _, libraries in
             if !libraries.isEmpty, !browse.isLoadingOtherServers { dropOrphanedLibraryTab() }
@@ -615,11 +623,50 @@ struct IOSRootView: View {
         }
     }
 
+    /// Changes when a link arrives or something it waits on (profile, servers) does.
+    private var linkDeliveryKey: String {
+        "\(pendingLink?.url?.absoluteString ?? "")|\(profiles.needsProfileSelection)|\(browse.hasServers)|\(browse.sessionGeneration)"
+    }
+
+    /// Opens a held link's title page, play links included: only the widgets make links here.
+    private func deliverLink() async {
+        guard let link = pendingLink, !profiles.needsProfileSelection else { return }
+        guard !browse.allProviders.isEmpty else {
+            // Signed out there is nothing to wait for: holding it would fire at the next sign-in.
+            if !plex.isConfigured { pendingLink = nil }
+            return
+        }
+        var item = await RivuletLinkResolver.item(for: link, in: browse)
+        if item == nil {
+            // A saved server address that stopped answering (cold launch): reconnect, retry once.
+            await plex.verifyConnection()
+            item = await RivuletLinkResolver.item(for: link, in: browse)
+        }
+        // The key changed while fetching (profile prompt, switch): the new task fetches again.
+        guard !Task.isCancelled else { return }
+        pendingLink = nil
+        guard let item else {
+            DiagLog.error(.deepLink, "Could not resolve \(link.ratingKey)")
+            return
+        }
+        playback.close()
+        (showingAccount, showingNowPlaying) = (false, false)
+        selectedTab = "home"
+        homePath = NavigationPath([IOSPlexDetailRoute(item: item, scope: "")])
+    }
+
     private func tabStack<Content: View>(
         _ namespace: Namespace.ID,
+        path: Binding<NavigationPath>? = nil,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        NavigationStack { content().iosPlexDestinations() }
+        Group {
+            if let path {
+                NavigationStack(path: path) { content().iosPlexDestinations() }
+            } else {
+                NavigationStack { content().iosPlexDestinations() }
+            }
+        }
         // A server or profile switch pops every stack: open pages hold the old one's items.
         .id(browse.sessionGeneration)
         .environment(\.plexZoomNamespace, namespace)
