@@ -9,7 +9,8 @@ struct IOSSportEventView: View {
     @ObservedObject private var liveTV = LiveTVDataStore.shared
     @EnvironmentObject private var playback: IOSPlaybackController
     @State private var recap = EventRecap()
-    @State private var broadcasts: [Broadcast] = []
+    /// Nil until the guide has been searched.
+    @State private var broadcasts: [Broadcast]?
     @State private var replays: [ChannelReplay] = []
     @State private var recordingDraft: IOSRecordingDraft?
 
@@ -80,10 +81,12 @@ struct IOSSportEventView: View {
     private var watch: some View {
         if event.state != .finished {
             Section("Where to Watch") {
-                if broadcasts.isEmpty {
+                if broadcasts == nil {
+                    Label { Text("Searching…") } icon: { ProgressView() }.foregroundStyle(.secondary)
+                } else if broadcasts == [] {
                     Text("No channel in your guide names this event yet.").foregroundStyle(.secondary)
                 }
-                ForEach(broadcasts) { broadcast in
+                ForEach(broadcasts ?? []) { broadcast in
                     HStack(spacing: 12) {
                         IOSBroadcastBadge(broadcast: broadcast)
                         VStack(alignment: .leading) {
@@ -185,13 +188,11 @@ struct IOSSportEventView: View {
     }
 
     private func findChannels() async {
-        let event = event, channels = liveTV.channels, guide = liveTV.epg
+        let shown = await BroadcastGuide.shared.broadcasts(of: [event])[event.id] ?? []
+        broadcasts = shown
+        let event = event, channels = liveTV.channels
         let logged = BroadcastLog.shared.entry(for: event.id)
-        (broadcasts, replays) = await Task.detached {
-            let span = DateInterval(start: event.start.addingTimeInterval(-3 * 3600), duration: 9 * 3600)
-            let shown = BroadcastFinder(channels: channels, guide: guide, during: span).broadcasts(of: [event])[event.id] ?? []
-            return (shown, EventReplays.replays(of: event, broadcasts: shown, logged: logged, channels: channels))
-        }.value
+        replays = await Task.detached { EventReplays.replays(of: event, broadcasts: shown, logged: logged, channels: channels) }.value
     }
 }
 

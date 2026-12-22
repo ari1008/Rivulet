@@ -7,7 +7,6 @@ import SwiftUI
 struct IOSSportTeamView: View {
     let team: SportTeam
     @ObservedObject private var follows = SportFollowStore.shared
-    @ObservedObject private var liveTV = LiveTVDataStore.shared
     @State private var events: [SportEvent]?
     @State private var broadcasts: [String: [Broadcast]] = [:]
     @State private var ranking: (table: StandingsTable, row: StandingsTable.Row)?
@@ -65,12 +64,7 @@ struct IOSSportTeamView: View {
         let directory = SportsDirectory()
         let found = (try? await directory.schedule(of: team, in: competition)) ?? events ?? []
         events = found
-        let channels = liveTV.channels, guide = liveTV.epg
-        broadcasts = await Task.detached {
-            let span = DateInterval(start: Date().addingTimeInterval(-4 * 3600), duration: 8 * 86_400)
-            return BroadcastFinder(channels: channels, guide: guide, during: span)
-                .broadcasts(of: found.filter { span.contains($0.start) })
-        }.value
+        broadcasts = await BroadcastGuide.shared.broadcasts(of: found)
         let tables = (try? await directory.standings(in: competition)) ?? []
         ranking = tables.lazy.compactMap { table in table.rows.first { $0.team == team }.map { (table, $0) } }.first
     }

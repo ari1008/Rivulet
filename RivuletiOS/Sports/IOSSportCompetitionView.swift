@@ -9,7 +9,6 @@ struct IOSSportCompetitionView: View {
 
     let competition: Competition
     @ObservedObject private var follows = SportFollowStore.shared
-    @ObservedObject private var liveTV = LiveTVDataStore.shared
     @State private var page = Page.matches
     @State private var events: [SportEvent]?
     @State private var broadcasts: [String: [Broadcast]] = [:]
@@ -85,17 +84,11 @@ struct IOSSportCompetitionView: View {
         async let loadedTables = try? directory.standings(in: competition)
         async let loadedTeams = try? directory.teams(in: competition)
         var found = (try? await directory.events(in: competition, during: span)) ?? events ?? []
-        let channels = liveTV.channels, guide = liveTV.epg, competition = competition
-        let (shown, airings) = await Task.detached { [found] in
-            let near = DateInterval(start: Date().addingTimeInterval(-4 * 3600), duration: 8 * day)
-            let finder = BroadcastFinder(channels: channels, guide: guide, during: near)
-            let airings = competition.source == .guideOnly ? finder.airings(of: competition) : []
-            return (finder.broadcasts(of: airings + found.filter { near.contains($0.start) }), airings)
-        }.value
-        found += airings
-        (events, broadcasts) = (found, shown)
+        if competition.source == .guideOnly { found += await BroadcastGuide.shared.airings(of: competition, from: Date(), days: 8) }
+        events = found
         tables = await loadedTables ?? []
         teams = await loadedTeams ?? []
+        broadcasts = await BroadcastGuide.shared.broadcasts(of: found)
     }
 }
 
