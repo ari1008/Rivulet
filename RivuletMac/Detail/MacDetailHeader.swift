@@ -81,6 +81,9 @@ struct MacDetailHeader: View {
             }
             HStack(spacing: 8) {
                 Text(metadataItems.joined(separator: " · "))
+                if let score = detail.flatMap({ MediaRating.detailRating(in: $0.ratings) }) {
+                    Text(verbatim: "\(score.name) \(score.badgeText)").fontWeight(.semibold)
+                }
                 if let rating = detail?.contentRating ?? item.contentRating, !rating.isEmpty {
                     Text(rating).macPill()
                 }

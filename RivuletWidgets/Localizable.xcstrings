@@ -1,0 +1,66 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Just Added" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveautés"
+          }
+        }
+      }
+    },
+    "Movies and shows you started, then your Watchlist." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les films et séries commencés, puis votre liste à voir."
+          }
+        }
+      }
+    },
+    "Nothing new" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien de nouveau"
+          }
+        }
+      }
+    },
+    "Nothing to continue" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à reprendre"
+          }
+        }
+      }
+    },
+    "The newest movies and shows on your servers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les derniers films et séries arrivés sur vos serveurs."
+          }
+        }
+      }
+    },
+    "To Watch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À voir"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

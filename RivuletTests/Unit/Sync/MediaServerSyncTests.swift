@@ -25,7 +25,7 @@ final class MediaServerSyncTests: XCTestCase {
     }
 
     func test_bothAppsSyncJellyfinAndEmby() {
-        XCTAssertEqual(CloudSync.accountKinds.map(\.kind), ["plex", "livetv", "guide", "jellyfin", "emby"])
+        XCTAssertEqual(CloudSync.accountKinds.map(\.kind), ["plex", "livetv", "guide", "jellyfin", "emby", "seerr", "mdblist"])
     }
 
     func test_jellyfinExportsAccountAndToken() async throws {

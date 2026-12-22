@@ -18,6 +18,8 @@ struct IOSPlexDetailView: View {
     @State private var episodes: [MediaItem] = []
     @State private var episodesSeasonKey: MediaItemRef?
     /// The picked season's own extras, shown with the show's.
+    /// Review scores the server lacks.
+    @State private var scores: [MediaRating] = []
     @State private var seasonExtras: [MediaItemDetail.Extra] = []
     @State private var related: [MediaItem] = []
     @State private var error: String?
@@ -37,7 +39,7 @@ struct IOSPlexDetailView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     IOSPlexDetailHeader(
                         item: shown,
-                        detail: detail,
+                        detail: detail?.adding(ratings: scores),
                         playTarget: playTarget,
                         isLoading: detail == nil && error == nil,
                         size: CGSize(width: proxy.size.width, height: proxy.size.height + proxy.safeAreaInsets.top)
@@ -67,6 +69,10 @@ struct IOSPlexDetailView: View {
         }
         .task(id: seasonKey) { await loadEpisodes() }
         .task(id: seasonKey) { await loadSeasonExtras() }
+        .task(id: detail?.item.ref) {
+            scores = []
+            if let detail { scores = await RatingsClient.shared.ratings(for: detail) }
+        }
     }
 
     @ViewBuilder
@@ -95,7 +101,7 @@ struct IOSPlexDetailView: View {
             }
         }
         IOSPlexCastRow(item: shown, detail: detail)
-        IOSPlexInformationSection(item: shown, detail: detail).padding(.horizontal, leading)
+        IOSPlexInformationSection(item: shown, detail: detail?.adding(ratings: scores)).padding(.horizontal, leading)
     }
 
     private func summaryView(_ summary: String, prefix: String? = nil) -> some View {
@@ -297,6 +303,8 @@ private struct IOSPlexDetailHeader: View {
     /// What Versions plays (a show's Play episode) and the other copies of it.
     @State private var versionSubject: MediaItemDetail?
     @State private var otherCopies: [VersionPicker.Copy] = []
+    @State private var rating: TrackedTitle?
+    private let tracking = TrackingHub.shared
 
     private var isWide: Bool { size.width > size.height }
 
@@ -376,6 +384,9 @@ private struct IOSPlexDetailHeader: View {
             }
             HStack(spacing: 8) {
                 Text(metadataItems.joined(separator: " · "))
+                if let score = detail.flatMap({ MediaRating.detailRating(in: $0.ratings) }) {
+                    Text(verbatim: "\(score.name) \(score.badgeText)").fontWeight(.semibold)
+                }
                 if let rating = detail?.contentRating ?? item.contentRating, !rating.isEmpty {
                     Text(rating).plexPill()
                 }
@@ -434,6 +445,9 @@ private struct IOSPlexDetailHeader: View {
                         actions.setFavorite(item, !isFavorite)
                     }
                 }
+                if let tracked = detail.flatMap(TrackedTitle.init)?.whole, !tracking.connected.isEmpty || isRated(tracked) {
+                    circleButton(isRated(tracked) ? "star.fill" : "star", label: "Rate") { rating = tracked }
+                }
                 if canPlay, let subject = versionSubject {
                     let options = VersionPicker.options(for: subject, copies: otherCopies)
                     if !options.isEmpty { versionMenu(options, subject: subject.item) }
@@ -457,6 +471,7 @@ private struct IOSPlexDetailHeader: View {
         }
         .frame(maxWidth: 480)
         .controlSize(.large)
+        .sheet(item: $rating) { IOSRatingSheet(title: $0) }
         .task(id: item.ref) { await loadWatchlistState() }
         .task(id: [detail?.item.ref, playTarget?.ref]) { await loadVersions() }
         .onReceive(PlexWatchlistService.shared.$watchlistItems.dropFirst()) { _ in
@@ -558,6 +573,8 @@ private struct IOSPlexDetailHeader: View {
         .buttonBorderShape(.circle)
         .accessibilityLabel("Version")
     }
+
+    private func isRated(_ title: TrackedTitle) -> Bool { !tracking.opinion(of: title).isEmpty }
 
     private func circleButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {

@@ -7,6 +7,7 @@
 //
 //  Review scores from the insights-api Worker (MDBList behind it), keyed by
 //  TMDB id only; a title known by its IMDb id alone gets one from TMDB find.
+//  Without an answer there, from the person's own accounts (`OwnRatings`).
 //  Every failure is soft: an empty list.
 //
 
@@ -24,7 +25,13 @@ actor RatingsClient {
     typealias TMDBLookup = @Sendable (_ ids: [String: String], _ kind: MediaKind) async -> String?
     private let lookup: TMDBLookup
 
-    init(baseURL: URL = InsightsConfig.apiBaseURL, session: URLSession? = nil, lookup: TMDBLookup? = nil) {
+    /// Asked when the Worker gives no score.
+    typealias Fallback = @Sendable (_ type: String, _ tmdbID: String) async -> [MediaRating]
+    private let fallback: Fallback
+
+    init(baseURL: URL = InsightsConfig.apiBaseURL, session: URLSession? = nil, lookup: TMDBLookup? = nil,
+         fallback: @escaping Fallback = { await OwnRatings.ratings(type: $0, tmdbID: $1) }) {
+        self.fallback = fallback
         self.baseURL = baseURL
         self.lookup = lookup ?? Self.findTMDBID
         if let session {
@@ -46,14 +53,26 @@ actor RatingsClient {
         default: return []
         }
         guard let id = await Self.tmdbID(detail.externalIDs, kind: detail.item.kind, lookup: lookup) else { return [] }
-        let key = "\(type)/\(id)"
+        return await ratings(type: type, tmdbID: id)
+    }
+
+    /// `type` is "movie" or "show".
+    func ratings(type: String, tmdbID: String) async -> [MediaRating] {
+        let key = "\(type)/\(tmdbID)"
         if let cached = cache[key] { return cached }
         let url = baseURL.appendingPathComponent("v1/ratings/\(key)")
-        guard let (data, response) = try? await session.attestedData(for: URLRequest(url: url)),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
-        let ratings = Self.decode(data)
-        cache[key] = ratings
-        return ratings
+        if let (data, response) = try? await session.attestedData(for: URLRequest(url: url)),
+           (response as? HTTPURLResponse)?.statusCode == 200 {
+            let ratings = Self.decode(data)
+            if !ratings.isEmpty {
+                cache[key] = ratings
+                return ratings
+            }
+        }
+        // An empty answer isn't kept: connecting an account can fill it.
+        let own = await fallback(type, tmdbID)
+        if !own.isEmpty { cache[key] = own }
+        return own
     }
 
     /// The TMDB id the Worker is asked by: the title's own, else what `lookup` finds from its
@@ -102,16 +121,6 @@ actor RatingsClient {
     /// Maps the Worker's native scales onto `MediaRating`'s 0–10.
     nonisolated static func decode(_ data: Data) -> [MediaRating] {
         guard let payload = try? JSONDecoder().decode(Payload.self, from: data) else { return [] }
-        return MediaRating.ordered(payload.ratings.map { entry in
-            switch entry.source {
-            case "tomatoes": MediaRating(entry.value / 10, source: .rottenTomatoes)
-            case "popcorn": MediaRating(entry.value / 10, source: .rottenTomatoesAudience)
-            case "imdb": MediaRating(entry.value, source: .imdb)
-            case "metacritic": MediaRating(entry.value / 10, source: .metacritic)
-            case "letterboxd": MediaRating(entry.value * 2, source: .letterboxd)
-            case "tmdb": MediaRating(entry.value / 10, source: .tmdb)
-            default: nil
-            }
-        })
+        return MediaRating.ordered(payload.ratings.map { MediaRating(mdblist: $0.source, value: $0.value) })
     }
 }

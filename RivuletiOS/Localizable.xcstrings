@@ -216,6 +216,16 @@
         }
       }
     },
+    "%@ has stars but no likes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a des étoiles, mais pas de « j’aime »."
+          }
+        }
+      }
+    },
     "%@ hours" : {
       "localizations" : {
         "de" : {
@@ -3078,6 +3088,16 @@
         }
       }
     },
+    "A free key is at the bottom of mdblist.com's preferences. It brings Rotten Tomatoes and other scores, and your lists as ideas in Requests." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une clé gratuite se trouve en bas des préférences de mdblist.com. Elle apporte les notes Rotten Tomatoes et d’autres, et vos listes comme idées dans Demandes."
+          }
+        }
+      }
+    },
     "A look back at what you watched" : {
       "localizations" : {
         "de" : {
@@ -3942,6 +3962,16 @@
         }
       }
     },
+    "After a movie, or a show's last episode." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après un film ou le dernier épisode d’une série."
+          }
+        }
+      }
+    },
     "Airing Today" : {
       "localizations" : {
         "de" : {
@@ -4444,6 +4474,16 @@
         }
       }
     },
+    "API Key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé API"
+          }
+        }
+      }
+    },
     "App Icon" : {
       "localizations" : {
         "de" : {
@@ -4560,6 +4600,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "藝人"
+          }
+        }
+      }
+    },
+    "Ask for Stars at the End" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander des étoiles à la fin"
           }
         }
       }
@@ -5374,6 +5424,16 @@
         }
       }
     },
+    "Available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible"
+          }
+        }
+      }
+    },
     "Average rating" : {
       "localizations" : {
         "de" : {
@@ -5744,6 +5804,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "位元率"
+          }
+        }
+      }
+    },
+    "Blocked" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqué"
           }
         }
       }
@@ -6166,6 +6236,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annuler l’enregistrement sur cet appareil"
+          }
+        }
+      }
+    },
+    "Cancel Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler la demande"
           }
         }
       }
@@ -7078,6 +7158,9 @@
         }
       }
     },
+    "Client ID" : {
+      "shouldTranslate" : false
+    },
     "Close" : {
       "localizations" : {
         "de" : {
@@ -7127,6 +7210,9 @@
           }
         }
       }
+    },
+    "Code" : {
+      "shouldTranslate" : false
     },
     "Codec" : {
       "localizations" : {
@@ -7514,6 +7600,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "社群標記"
+          }
+        }
+      }
+    },
+    "Connect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecter"
           }
         }
       }
@@ -8128,6 +8224,26 @@
         }
       }
     },
+    "Couldn't Cancel Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’annuler la demande"
+          }
+        }
+      }
+    },
+    "Couldn't Connect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion impossible"
+          }
+        }
+      }
+    },
     "Couldn't Create Playlist" : {
       "localizations" : {
         "de" : {
@@ -8718,6 +8834,16 @@
         }
       }
     },
+    "Couldn't Load Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger les demandes"
+          }
+        }
+      }
+    },
     "Couldn't Play" : {
       "localizations" : {
         "de" : {
@@ -8986,6 +9112,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法重新整理中繼資料"
+          }
+        }
+      }
+    },
+    "Couldn't Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande impossible"
           }
         }
       }
@@ -9850,6 +9986,26 @@
         }
       }
     },
+    "Create an App on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer une app sur %@"
+          }
+        }
+      }
+    },
+    "Create an app on %@'s site, then paste its client ID here. It isn't a password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créez une app sur le site de %@, puis collez ici son « client ID ». Ce n’est pas un mot de passe."
+          }
+        }
+      }
+    },
     "Credits" : {
       "localizations" : {
         "de" : {
@@ -10088,6 +10244,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年代"
+          }
+        }
+      }
+    },
+    "Declined" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refusé"
           }
         }
       }
@@ -10774,6 +10940,16 @@
         }
       }
     },
+    "Did You Like It?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez aimé ?"
+          }
+        }
+      }
+    },
     "Different Version" : {
       "localizations" : {
         "de" : {
@@ -11054,6 +11230,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "光碟 %lld"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déconnecter"
           }
         }
       }
@@ -12298,6 +12484,16 @@
         }
       }
     },
+    "Email" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mail"
+          }
+        }
+      }
+    },
     "Email or Username" : {
       "localizations" : {
         "de" : {
@@ -12362,6 +12558,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Emby Connect 不接受該電子郵件和密碼。"
+          }
+        }
+      }
+    },
+    "Emby or Jellyfin Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Emby ou Jellyfin"
           }
         }
       }
@@ -13764,6 +13970,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "來自你伺服器的所有列恢復為原始順序。收藏和播放列表將被關閉。"
+          }
+        }
+      }
+    },
+    "Export Movies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter les films"
           }
         }
       }
@@ -16624,6 +16840,16 @@
         }
       }
     },
+    "In Seerr, open Settings > General. The key acts as the server's owner." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Seerr, ouvrez Paramètres > Général. La clé agit au nom du propriétaire du serveur."
+          }
+        }
+      }
+    },
     "Include Sign-Ins" : {
       "localizations" : {
         "de" : {
@@ -17686,6 +17912,16 @@
         }
       }
     },
+    "Letterboxd doesn't let personal apps connect. Export the movies you finished here with your stars, then import the file." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letterboxd ne laisse pas les apps personnelles se connecter. Exportez les films finis ici avec vos étoiles, puis importez le fichier."
+          }
+        }
+      }
+    },
     "Letterboxd members" : {
       "localizations" : {
         "de" : {
@@ -17859,6 +18095,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "授權"
+          }
+        }
+      }
+    },
+    "Like" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J’aime"
           }
         }
       }
@@ -18469,6 +18715,16 @@
         }
       }
     },
+    "MDBList doesn't know this API key." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MDBList ne connaît pas cette clé API."
+          }
+        }
+      }
+    },
     "Memory" : {
       "localizations" : {
         "de" : {
@@ -18737,6 +18993,26 @@
         }
       }
     },
+    "Most Anticipated" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus attendus"
+          }
+        }
+      }
+    },
+    "Most Watched This Week" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus vus cette semaine"
+          }
+        }
+      }
+    },
     "Motorsport" : {
       "localizations" : {
         "fr" : {
@@ -18883,6 +19159,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你下載的電影和單集會顯示在這裡，可離線觀看。"
+          }
+        }
+      }
+    },
+    "Movies and TV Shows to Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et séries à demander"
           }
         }
       }
@@ -20235,6 +20521,16 @@
         }
       }
     },
+    "No movies watched yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun film vu pour l’instant"
+          }
+        }
+      }
+    },
     "No other server is reachable right now, so %@ stays on." : {
       "localizations" : {
         "de" : {
@@ -20701,6 +20997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不在你的資料庫中"
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
           }
         }
       }
@@ -21459,6 +21765,16 @@
         }
       }
     },
+    "On Its Way" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours"
+          }
+        }
+      }
+    },
     "On Now" : {
       "localizations" : {
         "de" : {
@@ -21575,6 +21891,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "熱映中"
+          }
+        }
+      }
+    },
+    "On the Rise" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pleine ascension"
           }
         }
       }
@@ -21789,6 +22115,16 @@
         }
       }
     },
+    "Open %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir %@"
+          }
+        }
+      }
+    },
     "Open a competition and tap the star next to a team to follow it." : {
       "localizations" : {
         "fr" : {
@@ -21829,6 +22165,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 YouTube 中開啟"
+          }
+        }
+      }
+    },
+    "Open Letterboxd Import" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir l’import Letterboxd"
+          }
+        }
+      }
+    },
+    "Open MDBList Preferences" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les préférences MDBList"
           }
         }
       }
@@ -22359,6 +22715,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "解析錯誤：%@"
+          }
+        }
+      }
+    },
+    "Partly Available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible en partie"
           }
         }
       }
@@ -24285,6 +24651,16 @@
         }
       }
     },
+    "Popular on Streaming" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires en streaming"
+          }
+        }
+      }
+    },
     "Popular TV" : {
       "localizations" : {
         "de" : {
@@ -24873,6 +25249,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Course"
+          }
+        }
+      }
+    },
+    "Rate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noter"
           }
         }
       }
@@ -26679,6 +27065,46 @@
         }
       }
     },
+    "Request" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander"
+          }
+        }
+      }
+    },
+    "Request More Seasons" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander d’autres saisons"
+          }
+        }
+      }
+    },
+    "Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandes"
+          }
+        }
+      }
+    },
+    "Requests is in the sidebar on iPad, and in Library on iPhone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandes se trouve dans la barre latérale sur iPad, et dans Bibliothèque sur iPhone."
+          }
+        }
+      }
+    },
     "Required" : {
       "localizations" : {
         "de" : {
@@ -27335,6 +27761,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rivulet 需要 %1$@ 伺服器 %2$lld.%3$lld.%4$lld 或更新版本。"
+          }
+        }
+      }
+    },
+    "Rivulet uses Trakt but is not endorsed or certified by Trakt." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rivulet utilise Trakt, mais n’est ni approuvé ni certifié par Trakt."
           }
         }
       }
@@ -28491,6 +28927,29 @@
         }
       }
     },
+    "Seerr" : {
+      "shouldTranslate" : false
+    },
+    "Seerr Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Seerr"
+          }
+        }
+      }
+    },
+    "Seerr couldn't complete this. Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seerr n’a pas pu terminer l’opération. Réessayez dans un instant."
+          }
+        }
+      }
+    },
     "Segment" : {
       "localizations" : {
         "de" : {
@@ -28884,6 +29343,9 @@
           }
         }
       }
+    },
+    "Services" : {
+      "shouldTranslate" : false
     },
     "Settings" : {
       "localizations" : {
@@ -29371,6 +29833,26 @@
         }
       }
     },
+    "Sign In Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À reconnecter"
+          }
+        }
+      }
+    },
+    "Sign in again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnectez-vous."
+          }
+        }
+      }
+    },
     "Sign In on iPhone" : {
       "localizations" : {
         "de" : {
@@ -29639,6 +30121,16 @@
         }
       }
     },
+    "Sign In With" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter avec"
+          }
+        }
+      }
+    },
     "Sign in with %@" : {
       "localizations" : {
         "de" : {
@@ -29783,6 +30275,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要登出 Plex 嗎？"
+          }
+        }
+      }
+    },
+    "Sign out of Seerr?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déconnecter de Seerr ?"
           }
         }
       }
@@ -30917,6 +31419,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Standard"
+          }
+        }
+      }
+    },
+    "Stars" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étoiles"
           }
         }
       }
@@ -32662,6 +33174,16 @@
         }
       }
     },
+    "The code has expired. Try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code a expiré. Réessayez."
+          }
+        }
+      }
+    },
     "The download is too large." : {
       "localizations" : {
         "de" : {
@@ -34260,6 +34782,16 @@
         }
       }
     },
+    "The server's certificate isn't trusted." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat du serveur n’est pas fiable."
+          }
+        }
+      }
+    },
     "The server's security certificate was not accepted." : {
       "localizations" : {
         "de" : {
@@ -34296,6 +34828,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器的安全憑證未被接受。"
+          }
+        }
+      }
+    },
+    "The service answered with an error (%lld)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a répondu par une erreur (%lld)."
+          }
+        }
+      }
+    },
+    "The service can't be reached. Check your connection." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service est injoignable. Vérifiez votre connexion."
+          }
+        }
+      }
+    },
+    "The service doesn't know this client ID." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service ne connaît pas ce « client ID »."
+          }
+        }
+      }
+    },
+    "The service doesn't know this title." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service ne connaît pas ce titre."
+          }
+        }
+      }
+    },
+    "The sign-in was refused." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion a été refusée."
+          }
+        }
+      }
+    },
+    "There are no seasons left to request." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne reste aucune saison à demander."
+          }
+        }
+      }
+    },
+    "There is no Seerr server ready at this address." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun serveur Seerr prêt à cette adresse."
           }
         }
       }
@@ -34926,6 +35528,16 @@
         }
       }
     },
+    "This title has already been requested." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce titre a déjà été demandé."
+          }
+        }
+      }
+    },
     "This trailer plays in the YouTube app." : {
       "localizations" : {
         "de" : {
@@ -35116,6 +35728,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法播放此影片。請檢查連線後再試一次。"
+          }
+        }
+      }
+    },
+    "This way of signing in is turned off on your Seerr server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette façon de se connecter est désactivée sur votre serveur Seerr."
           }
         }
       }
@@ -35825,6 +36447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音軌 %lld"
+          }
+        }
+      }
+    },
+    "Tracking" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi"
           }
         }
       }
@@ -37059,6 +37691,26 @@
         }
       }
     },
+    "Upcoming Movies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films à venir"
+          }
+        }
+      }
+    },
+    "Upcoming TV" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries à venir"
+          }
+        }
+      }
+    },
     "Upscale SD and 720p" : {
       "localizations" : {
         "de" : {
@@ -37479,6 +38131,16 @@
         }
       }
     },
+    "Waiting for Approval" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente d’accord"
+          }
+        }
+      }
+    },
     "Waiting for Server" : {
       "localizations" : {
         "de" : {
@@ -37555,6 +38217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待 Wi-Fi"
+          }
+        }
+      }
+    },
+    "Waiting for you to approve on %@…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de votre accord sur %@…"
           }
         }
       }
@@ -38076,6 +38748,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "週末"
+          }
+        }
+      }
+    },
+    "What you watch, your stars and your likes go to every connected service." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous regardez, vos étoiles et vos « j’aime » vont vers chaque service connecté."
           }
         }
       }
@@ -38674,6 +39356,26 @@
         }
       }
     },
+    "You've reached MDBList's limit for today." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez atteint la limite MDBList pour aujourd’hui."
+          }
+        }
+      }
+    },
+    "You've reached your request limit." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez atteint votre limite de demandes."
+          }
+        }
+      }
+    },
     "Your %@" : {
       "localizations" : {
         "de" : {
@@ -39256,6 +39958,16 @@
         }
       }
     },
+    "Your Requests" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos demandes"
+          }
+        }
+      }
+    },
     "Your saved PIN no longer works. Enter it again." : {
       "localizations" : {
         "de" : {
@@ -39292,6 +40004,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你儲存的 PIN 碼已失效。請重新輸入。"
+          }
+        }
+      }
+    },
+    "Your Seerr account isn't allowed to do this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte Seerr n’a pas le droit de faire cela."
+          }
+        }
+      }
+    },
+    "Your Seerr server's address, with its port. Overseerr and Jellyseerr work too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse de votre serveur Seerr, avec son port. Overseerr et Jellyseerr conviennent aussi."
+          }
+        }
+      }
+    },
+    "Your Seerr sign-in has expired. Sign in again in Account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre connexion à Seerr a expiré. Reconnectez-vous dans Compte."
           }
         }
       }

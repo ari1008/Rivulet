@@ -16,6 +16,8 @@ struct MacDetailView: View {
     @State private var episodes: [MediaItem] = []
     @State private var episodesSeasonKey: MediaItemRef?
     /// The picked season's own extras, shown with the show's.
+    /// Review scores the server lacks.
+    @State private var scores: [MediaRating] = []
     @State private var seasonExtras: [MediaItemDetail.Extra] = []
     @State private var related: [MediaItem] = []
     @State private var members: [MediaItem] = []
@@ -33,7 +35,7 @@ struct MacDetailView: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    MacDetailHeader(item: shown, detail: detail, playTarget: playTarget,
+                    MacDetailHeader(item: shown, detail: detail?.adding(ratings: scores), playTarget: playTarget,
                                     isLoading: detail == nil && error == nil, width: proxy.size.width)
                     if detail == nil, let error {
                         MacErrorView(title: "Couldn't Load", message: error) { await load() }
@@ -63,6 +65,10 @@ struct MacDetailView: View {
         }
         .task(id: seasonKey) { await loadEpisodes() }
         .task(id: seasonKey) { await loadSeasonExtras() }
+        .task(id: detail?.item.ref) {
+            scores = []
+            if let detail { scores = await RatingsClient.shared.ratings(for: detail) }
+        }
     }
 
     @ViewBuilder
@@ -90,7 +96,7 @@ struct MacDetailView: View {
             }
         }
         MacDetailCast(item: shown, detail: detail)
-        MacDetailInformation(item: shown, detail: detail).padding(.horizontal, MacMetrics.pageMargin)
+        MacDetailInformation(item: shown, detail: detail?.adding(ratings: scores)).padding(.horizontal, MacMetrics.pageMargin)
     }
 
     @ViewBuilder
