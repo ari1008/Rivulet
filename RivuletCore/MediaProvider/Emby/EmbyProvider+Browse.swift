@@ -295,7 +295,7 @@ extension EmbyProvider {
                 URLQueryItem(name: "Limit", value: "1"), Self.listFields
             ])
             progress = EmbyMediaMapper.showProgress(seasons: await seasons?.items ?? [])
-            next = await nextUp?.items?.first
+            next = await nextUp?.items?.first { $0.locationType != "Virtual" }
         }
         return EmbyMediaMapper.detail(dto, nextEpisode: next, trailers: await trailers, specialFeatures: await features,
                                       showProgress: progress, providerID: id, baseURL: baseURL)

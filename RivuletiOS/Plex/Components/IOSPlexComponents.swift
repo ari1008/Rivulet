@@ -11,11 +11,14 @@ import UIKit
 /// image until its replacement arrives.
 struct IOSPlexImage: View {
     let url: URL?
+    /// Shown when `url` will not load.
+    let fallback: URL?
     @State private var image: UIImage?
     @Environment(\.onArtworkShown) private var onArtworkShown
 
-    init(url: URL?) {
+    init(url: URL?, fallback: URL? = nil) {
         self.url = url
+        self.fallback = fallback
         _image = State(initialValue: url.flatMap(IOSArtworkCache.shared.cachedImage(for:)))
     }
 
@@ -36,7 +39,11 @@ struct IOSPlexImage: View {
                     onArtworkShown?()
                     return
                 }
-                guard let loaded = await IOSArtworkCache.shared.image(for: url), !Task.isCancelled else { return }
+                var fetched = await IOSArtworkCache.shared.image(for: url)
+                if fetched == nil, !Task.isCancelled, let fallback, fallback != url {
+                    fetched = await IOSArtworkCache.shared.image(for: fallback)
+                }
+                guard let loaded = fetched, !Task.isCancelled else { return }
                 // Shown once its fade-in has finished, not when it starts.
                 withAnimation(.easeOut(duration: 0.2)) { image = loaded } completion: { onArtworkShown?() }
             }
@@ -91,7 +98,9 @@ struct IOSItemArtwork: View {
     var body: some View {
         let url = url
         let swap = url.flatMap { HeroTextlessBackdrop.cached($0) } ?? (textless?.from == url ? textless?.to : nil)
-        IOSPlexImage(url: swap ?? url)
+        // An episode whose still fails to load takes its show's art.
+        IOSPlexImage(url: swap ?? url, fallback: item.kind == .episode && kind == .thumb
+            ? Self.url(browse, item: item, kind: .backdrop, width: width, aspectRatio: aspectRatio, scale: displayScale) : nil)
             .task(id: url) { await swapIfTitled(url) }
     }
 
