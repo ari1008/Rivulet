@@ -69,6 +69,11 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     /// server-side after load): 0 = primary, 1 = fresh URL + engine demux,
     /// 2 = fresh URL + bare AVPlayer.
     private var fallbackStage = 0
+    /// The last step of that recovery: another copy of the same station.
+    private var failover = ChannelFailover()
+    private var outageTask: Task<Void, Never>?
+    /// The start question is up, so nothing is loading and nothing has stalled.
+    private var isAskingForStart = false
     private var isFallbackInFlight = false
 
     /// Automatic retunes after the engine gives up on a source, capped within a
@@ -411,6 +416,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         ))
         windowSeeker.onChange = { [weak self] in self?.stagedSeekChanged() }
         checkStreamChoices()
+        watchForOutage()
         bindAetherSubtitles(aether)
         captionsOnMute = CaptionsOnMuteLogic()
         aether.$subtitleTracks
@@ -540,8 +546,10 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             let asksForStart = !joinsLiveWithoutAsking
             joinsLiveWithoutAsking = false
             var fromStart: LiveRecordingStart?
-            if asksForStart, let recordingStart, await askStartsFromBeginning(recordingStart.recording) {
-                fromStart = recordingStart
+            if asksForStart, let recordingStart {
+                isAskingForStart = true
+                if await askStartsFromBeginning(recordingStart.recording) { fromStart = recordingStart }
+                isAskingForStart = false
             }
             if Task.isCancelled { finishJoinTelemetry { $0.abandoned() }; return }
             self.recordingStart = fromStart
@@ -743,6 +751,8 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         streamLoadTask = nil
         busyCheckTask?.cancel()
         busyCheckTask = nil
+        outageTask?.cancel()
+        outageTask = nil
         watchCreditTask?.cancel()
         watchCreditTask = nil
         streamChoicesTask?.cancel()
@@ -1797,6 +1807,11 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private func switchChannel(to newChannel: UnifiedChannel) {
         closeChannelSidebar()
         guard newChannel.id != channel.id else { return }
+        failover.reset()
+        join(newChannel)
+    }
+
+    private func join(_ newChannel: UnifiedChannel) {
         cancelRetune()
         retuneBudget = LiveRetuneBudget()
         teardownPlaybackSession(keepingPlayer: true)
@@ -2441,12 +2456,54 @@ final class LiveTVAetherPlayerViewController: UIViewController {
 
     /// Ends a join that cannot succeed. With a notice, it stays up long enough
     /// to read before the player closes; without one the player closes at once.
-    private func endJoin(notice: String?) async {
+    /// Another copy of the station, when there is one, plays instead.
+    private func endJoin(notice: String?, cut: ChannelFailover.Cut = .stopped) async {
+        if await moveToCopy(after: cut) { return }
+        guard !Task.isCancelled else { return }
         guard let notice else { dismissPlayer(); return }
         loadingSpinner.stopAnimating()
         noticeView.show(notice, for: 5)
         try? await Task.sleep(for: .seconds(5))
         if !Task.isCancelled { dismissPlayer() }
+    }
+
+    /// Follows the stream for a stall the engine keeps waiting on. Failures it reports go
+    /// through the ladder above, which ends in `endJoin`.
+    private func watchForOutage() {
+        outageTask?.cancel()
+        outageTask = Task { @MainActor [weak self] in
+            var watch = StreamWatch()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                switch watch.sample(self.streamHealth, at: ProcessInfo.processInfo.systemUptime) {
+                case .steady: self.failover.reset()
+                case .stopped: if await self.moveToCopy(after: .stopped) { return }
+                case nil: break
+                }
+            }
+        }
+    }
+
+    private var streamHealth: StreamWatch.Health {
+        guard let aether = aetherPlayer, !isUserPaused, !isAskingForStart else { return .paused }
+        switch aether.playbackState {
+        case .paused: return .paused
+        case .playing: return aether.isBuffering ? .waiting : .playing
+        case .idle, .loading, .ready, .buffering, .ended, .failed: return .waiting
+        }
+    }
+
+    /// Plays another copy of the station. False when there is none, or the device is offline.
+    private func moveToCopy(after cut: ChannelFailover.Cut) async -> Bool {
+        guard ChannelFailover.isEnabled(), !NetworkPathMonitor.shared.isOffline, !isBeingDismissed else { return false }
+        let stopped = channel
+        let copies = await ChannelVariants.search(for: stopped, in: LiveTVDataStore.shared.channels)
+        guard !Task.isCancelled, !isBeingDismissed, channel.id == stopped.id,
+              let copy = failover.next(after: stopped, cut: cut, copies: copies) else { return false }
+        join(copy)
+        noticeView.show(ChannelFailover.notice(from: stopped, to: copy), for: 6)
+        return true
     }
 
     /// Plex answers a tune with no free tuner the same way as other tuner
@@ -2479,7 +2536,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             self.streamLoadTask = nil
             self.aetherPlayer?.stop()
             self.finishJoinTelemetry { $0.failed(reason: "tuner_busy") }
-            await self.endJoin(notice: Self.tunersBusyNotice)
+            await self.endJoin(notice: Self.tunersBusyNotice, cut: .sourceBusy)
         }
     }
 
@@ -2517,7 +2574,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             if channel.sourceType != .plex,
                kind == EngineFailureKind.liveSourceUnavailable || kind == EngineFailureKind.sourceRateLimited,
                await LiveTunerBusy.sourceIsBusy(freshURL, headers: LiveTVClientIdentity.streamHeaders(for: channel)) {
-                if !Task.isCancelled { await endJoin(notice: Self.tunersBusyNotice) }
+                if !Task.isCancelled { await endJoin(notice: Self.tunersBusyNotice, cut: .sourceBusy) }
                 return
             }
             startLiveSessionKeepAlive(for: freshURL)

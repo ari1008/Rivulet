@@ -120,6 +120,8 @@ final class MultiStreamViewModel: ObservableObject {
     private var stalledStateSince: [UUID: Date] = [:]
     private var recoveryAttempts: [UUID: Int] = [:]
     private var recoveringSlots: Set<UUID> = []
+    /// The copies of its station each tile has already tried.
+    private var failovers: [UUID: ChannelFailover] = [:]
     private var intentionallyStoppedSlots: Set<UUID> = []
     private var healthMonitorTask: Task<Void, Never>?
     /// Retries before a tile gives up and says the channel is unavailable.
@@ -530,8 +532,9 @@ final class MultiStreamViewModel: ObservableObject {
         layoutMode = .scores(mainId: slot.id)
     }
 
-    /// Replaces the stream at the given index with a new channel
-    func replaceStream(at index: Int, with channel: UnifiedChannel) async {
+    /// Replaces the stream at the given index with a new channel. `failover` carries on from the
+    /// tile it replaces when the app, not the viewer, picked the channel.
+    func replaceStream(at index: Int, with channel: UnifiedChannel, failover: ChannelFailover = ChannelFailover()) async {
         guard index >= 0, index < streams.count else {
             print("MultiStream: replaceStream failed - invalid index \(index), streams.count = \(streams.count)")
 
@@ -588,6 +591,7 @@ final class MultiStreamViewModel: ObservableObject {
         // Subscribe to state changes
         subscribeToSlot(at: index)
         recoveryAttempts[newSlot.id] = 0
+        failovers[newSlot.id] = failover
 
         // Update focus layout if the replaced stream was the main one
         switch layoutMode {
@@ -813,6 +817,8 @@ final class MultiStreamViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             }
             guard let self, !Task.isCancelled else { return }
+            // Once the channel itself has had a second chance, another copy of it is likelier to play.
+            if attempt > 0, await self.moveToCopy(slotId, of: channel) { return }
             let retry = await self.performAutoRecovery(for: slotId, channel: channel, reason: reason)
             // A cancelled task was already removed (and maybe replaced).
             guard !Task.isCancelled else { return }
@@ -824,6 +830,19 @@ final class MultiStreamViewModel: ObservableObject {
                 self.scheduleAutoRecovery(for: slotId, channel: channel, reason: retry)
             }
         }
+    }
+
+    /// Plays another copy of the tile's station in its place. False when there is none left.
+    private func moveToCopy(_ slotId: UUID, of channel: UnifiedChannel) async -> Bool {
+        guard ChannelFailover.isEnabled(), !NetworkPathMonitor.shared.isOffline else { return false }
+        let copies = await ChannelVariants.search(for: channel, in: LiveTVDataStore.shared.channels)
+        var failover = failovers[slotId] ?? ChannelFailover()
+        guard !Task.isCancelled, let index = streams.firstIndex(where: { $0.id == slotId }),
+              let copy = failover.next(after: channel, cut: .stopped, copies: copies, excluding: activeChannelIds)
+        else { return false }
+        // Its own task: replacing the tile cancels the recovery this runs in.
+        Task { await replaceStream(at: index, with: copy, failover: failover) }
+        return true
     }
 
     /// One recovery attempt. Returns why to try again, or nil when done
@@ -925,6 +944,7 @@ final class MultiStreamViewModel: ObservableObject {
         stalledStateSince.removeValue(forKey: slotId)
         recoveryAttempts.removeValue(forKey: slotId)
         recoveringSlots.remove(slotId)
+        failovers.removeValue(forKey: slotId)
     }
 
     private func markSlotAsIntentionallyStopped(_ slotId: UUID) {
