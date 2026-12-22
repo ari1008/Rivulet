@@ -458,6 +458,30 @@ enum SettingsDescriptorStore {
             icon: "server.rack",
             description: "Sign in to your \(embyName) server."
         ),
+        "seerrServer": SettingDescriptor(
+            icon: "tray.and.arrow.down.fill",
+            description: "Request movies and TV shows from your Seerr server. Requests joins the sidebar once you are signed in."
+        ),
+        "seerrServerInfo": SettingDescriptor(
+            icon: "server.rack",
+            description: "The Seerr server you are signed in to."
+        ),
+        "seerrURL": SettingDescriptor(
+            icon: "globe",
+            description: "Your Seerr server's address with its port, like http://192.168.1.100:5055."
+        ),
+        "seerrPassword": SettingDescriptor(
+            icon: "key",
+            description: "Used once, to sign in. Rivulet keeps the session Seerr returns, not the password. An API key is kept in the Keychain."
+        ),
+        "seerrSignIn": SettingDescriptor(
+            icon: "link",
+            description: "Check the server and sign in."
+        ),
+        "seerrSignOut": SettingDescriptor(
+            icon: "rectangle.portrait.and.arrow.right",
+            description: "Sign out of this Seerr server and remove its saved credentials."
+        ),
         "embyServerInfo": SettingDescriptor(
             icon: "server.rack",
             description: "The \(embyName) server you are signed in to."
@@ -767,6 +791,7 @@ enum SettingsDescriptorStore {
         case .plexServerDetail: return ("server.rack", .systemOrange)
         case .jellyfin: return ("server.rack", .systemPurple)
         case .emby: return ("server.rack", .systemGreen)
+        case .seerr: return ("tray.and.arrow.down.fill", .systemIndigo)
         case .jellyfinAddUser, .jellyfinRemoveUser: return ("person.2.fill", .systemPurple)
         case .embyAddUser, .embyRemoveUser: return ("person.2.fill", .systemGreen)
         case .iptv: return ("tv.and.mediabox", .systemBlue)

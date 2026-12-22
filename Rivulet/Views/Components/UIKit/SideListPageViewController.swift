@@ -68,6 +68,9 @@ class SideListPageViewController: UIViewController {
     /// Fills the grid with what the row `id` holds. Called once for each change of row.
     func showItem(_ id: String) {}
 
+    /// Select on the row `id`. True when the page answered it itself instead of going to the grid.
+    func rowSelected(_ id: String) -> Bool { false }
+
     /// The row to open on, before the viewer has picked one.
     var initialItemId: String? { rows.snapshot().itemIdentifiers.first }
 
@@ -227,6 +230,12 @@ class SideListPageViewController: UIViewController {
         (UIFocusSystem.focusSystem(for: view)?.focusedItem as? UIView)?.isDescendant(of: container) == true
     }
 
+    /// Goes to a grid filled just now.
+    final func focusGrid() {
+        grid.layoutIfNeeded()
+        DispatchQueue.main.async { [weak self] in self?.moveFocus(toGrid: true) }
+    }
+
     private func moveFocus(toGrid: Bool) {
         aimsAtGrid = toGrid
         setNeedsFocusUpdate()
@@ -256,8 +265,7 @@ class SideListPageViewController: UIViewController {
         let cell = UIFocusSystem.focusSystem(for: view)?.focusedItem as? UITableViewCell
         guard let id = cell.flatMap(list.indexPath).flatMap(rows.itemIdentifier) else { return }
         select(id)
-        grid.layoutIfNeeded()
-        DispatchQueue.main.async { [weak self] in self?.moveFocus(toGrid: true) }
+        focusGrid()
     }
 
     // MARK: Play/Pause and hold
@@ -309,7 +317,10 @@ extension SideListPageViewController: UITableViewDelegate {
     func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? { nil }
     func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat { .leastNormalMagnitude }
 
-    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) { openFocusedRow() }
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        if let id = rows.itemIdentifier(for: indexPath), rowSelected(id) { return select(id) }
+        openFocusedRow()
+    }
 
     /// Coming back to the list lands on the open row.
     func indexPathForPreferredFocusedView(in tableView: UITableView) -> IndexPath? {

@@ -1139,7 +1139,8 @@ final class ShellSidebarViewController: UIViewController {
             order: LibrarySettingsManager.shared.libraryOrder,
             hiddenKeys: LibrarySettingsManager.shared.hiddenLibraryKeys,
             profileName: profileName,
-            pages: SidebarPage.offered(hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty))
+            pages: SidebarPage.offered(hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty,
+                                       hasSeerr: SeerrSession.shared.isSignedIn))
     }
 
     private func item(for tab: SidebarTab) -> ShellSidebarItem {

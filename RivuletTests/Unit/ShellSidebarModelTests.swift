@@ -71,8 +71,8 @@ final class ShellSidebarModelTests: XCTestCase {
                 hiddenKeys: hidden, profileName: "Bain", pages: [.channels])
                 .flatMap(\.items).map(\.tab)
         }
-        XCTAssertTrue(SidebarPage.offered(hasLiveTV: true).contains(.channels))
-        XCTAssertFalse(SidebarPage.offered(hasLiveTV: false).contains(.channels))
+        XCTAssertTrue(SidebarPage.offered(hasLiveTV: true, hasSeerr: false).contains(.channels))
+        XCTAssertFalse(SidebarPage.offered(hasLiveTV: false, hasSeerr: true).contains(.channels))
         XCTAssertEqual(tabs(hidden: []), [.account, .search, .home, .page(.channels), .watchTogether, .settings])
         XCTAssertFalse(tabs(hidden: [SidebarPage.channels.key]).contains(.page(.channels)))
     }

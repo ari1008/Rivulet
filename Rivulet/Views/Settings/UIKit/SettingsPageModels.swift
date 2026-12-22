@@ -203,6 +203,7 @@ enum SettingsContent {
         case .plexServerDetail: return plexServerDetail
         case .jellyfin:    return jellyfin
         case .emby:        return emby
+        case .seerr:       return seerr
         case .embyAddUser: return embyAddUser
         case .embyRemoveUser: return embyRemoveUser
         case .jellyfinAddUser: return jellyfinAddUser
@@ -875,6 +876,11 @@ enum SettingsContent {
                 id: "embyServer", title: "Emby Server",
                 kind: .navigationAction(.emby,
                                         value: { EmbySession.account?.serverName ?? "" },
+                                        prepare: { addSourceDraft = AddSourceDraft() })),
+            SettingsRowItem(
+                id: "seerrServer", title: "Seerr",
+                kind: .navigationAction(.seerr,
+                                        value: { SeerrSession.shared.account?.serverName ?? "" },
                                         prepare: { addSourceDraft = AddSourceDraft() }))
         ] + iCloudRows
     }
@@ -1383,7 +1389,8 @@ enum SettingsContent {
             showFavorites: PersonalHomeRows.offersFavorites,
             showWatchTogether: PlexAuthManager.shared.hasCredentials || ServerDataStore.shared.isSignedIn,
             playlistServers: PlaylistServer.current(PlaylistAvailability.shared.providerIDs),
-            pages: SidebarPage.offered(hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty))
+            pages: SidebarPage.offered(hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty,
+                                       hasSeerr: SeerrSession.shared.isSignedIn))
         let byKey = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         return SidebarArrangement.arrange(rows.map(\.key), order: LibrarySettingsManager.shared.libraryOrder)
             .compactMap { byKey[$0] }

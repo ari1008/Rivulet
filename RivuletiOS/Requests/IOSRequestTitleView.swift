@@ -35,8 +35,8 @@ struct IOSRequestTitleView: View {
                         .clipShape(.rect(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading, spacing: 10) {
                         Text(verbatim: title.title).font(.title.bold())
-                        if !facts.isEmpty {
-                            Text(verbatim: facts).font(.subheadline).foregroundStyle(.secondary)
+                        if !title.facts.isEmpty {
+                            Text(verbatim: title.facts).font(.subheadline).foregroundStyle(.secondary)
                         }
                         if let label = title.availability.label, let symbol = title.availability.symbol {
                             Label(label, systemImage: symbol)
@@ -68,12 +68,6 @@ struct IOSRequestTitleView: View {
         } message: {
             Text(requestFailure ?? "")
         }
-    }
-
-    private var facts: String {
-        let runtime = title.runtime.flatMap { $0 > 0 ? Duration.seconds($0 * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow)) : nil }
-        let genres = title.genres.isEmpty ? nil : title.genres.prefix(2).joined(separator: ", ")
-        return [title.year, runtime, genres].compactMap { $0 }.joined(separator: " · ")
     }
 
     @ViewBuilder private var requestButton: some View {

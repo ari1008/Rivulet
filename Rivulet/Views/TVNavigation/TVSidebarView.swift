@@ -133,7 +133,9 @@ struct TVSidebarView: View {
             nowPlaying: nowPlayingFeed.track)
     }
 
-    private var offeredPages: [SidebarPage] { SidebarPage.offered(hasLiveTV: !liveTVDataStore.sources.isEmpty) }
+    private var offeredPages: [SidebarPage] {
+        SidebarPage.offered(hasLiveTV: !liveTVDataStore.sources.isEmpty, hasSeerr: SeerrSession.shared.isSignedIn)
+    }
 
     /// The open page left the sidebar: hidden in Settings, or its source is gone.
     private var isOnRemovedPage: Bool {
@@ -708,6 +710,7 @@ struct TVSidebarView: View {
             switch page {
             case .channels: return LiveChannelsViewController()
             case .sport: return SportViewController()
+            case .requests: return RequestsViewController()
             }
         case .library(let key):
             // The shell caches per `SidebarTab`, so each library key gets its
