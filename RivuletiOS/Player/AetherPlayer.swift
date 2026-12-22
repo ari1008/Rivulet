@@ -30,7 +30,7 @@ final class AetherPlayer: ObservableObject {
         case failed(String)
     }
 
-    struct Track: Identifiable, Hashable {
+    nonisolated struct Track: Identifiable, Hashable {
         let id: Int
         let name: String
         let codec: String

@@ -99,6 +99,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     private let canPictureInPicture: Bool
     private let actions: IOSPlayerChromeActions
     private let liveScrub: IOSLiveScrub?
+    private let isCovered: Bool
     private let video: (CGFloat?) -> Video
     private let trailing: () -> Trailing
 
@@ -120,6 +121,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     @State private var controlInsetsSize: CGSize = .zero
     @State private var pointerLocation: CGPoint?
     @State private var showsTracksSheet = false
+    @State private var tracksSheetCount = 0
     /// Search for Subtitles opens its own sheet, so it waits for this one to close.
     @State private var pendingSubtitleSearch: (() -> Void)?
 
@@ -128,6 +130,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     ///   - quality: nil hides the quality menu (live).
     ///   - video: the picture and captions; receives the bottom bar's top edge
     ///     while the chrome is up, so captions can lift above it.
+    ///   - isCovered: a sheet of the host is up; count them with `coversPlayer`.
     ///   - trailing: host buttons for the bottom row (Live TV: Channels).
     init(
         title: String,
@@ -147,6 +150,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         canPictureInPicture: Bool = false,
         actions: IOSPlayerChromeActions,
         liveScrub: IOSLiveScrub? = nil,
+        isCovered: Bool = false,
         @ViewBuilder video: @escaping (CGFloat?) -> Video,
         @ViewBuilder trailing: @escaping () -> Trailing
     ) {
@@ -167,6 +171,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         self.canPictureInPicture = canPictureInPicture
         self.actions = actions
         self.liveScrub = liveScrub
+        self.isCovered = isCovered
         self.video = video
         self.trailing = trailing
     }
@@ -223,7 +228,9 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         .tint(.white)
         .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
-        .statusBarHidden(!chromeVisible)
+        // Shown under a sheet: a sheet at full height wants it shown, and while the player hides it the two
+        // undo each other's layout without end, which freezes the app until iPadOS kills it.
+        .statusBarHidden(!chromeVisible && !isCovered && tracksSheetCount == 0)
         .persistentSystemOverlays(chromeVisible ? .automatic : .hidden)
         .animation(.easeInOut(duration: 0.25), value: chromeVisible)
         .onAppear(perform: scheduleHide)
@@ -575,6 +582,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 searchSubtitles: actions.searchSubtitles.map { search in { pendingSubtitleSearch = search } },
                 stepAudioDelay: actions.stepAudioDelay
             )
+            .coversPlayer($tracksSheetCount)
         }
     }
 
@@ -798,19 +806,27 @@ extension IOSPlayerChrome where Trailing == EmptyView {
 
 /// The audio and subtitle picks, a sheet rather than a menu: a menu that outgrows
 /// the screen scrolls, and its rows stopped committing the selection (#938).
-private struct IOSTracksSheet: View {
+private struct IOSTracksSheet: View, Equatable {
     let audioTracks: [AetherPlayer.Track]
     let selectedAudioID: Int?
     let subtitleTracks: [AetherPlayer.Track]
     let selectedSubtitleID: Int?
     let onSelectAudio: (Int) -> Void
     let onSelectSubtitle: (Int?) -> Void
-    var searchSubtitles: (() -> Void)?
-    var stepAudioDelay: ((Int) -> Void)?
+    let searchSubtitles: (@MainActor () -> Void)?
+    let stepAudioDelay: (@MainActor (Int) -> Void)?
 
     @AppStorage(AudioSync.key) private var audioDelayMs = 0
     @AppStorage(CaptionHeight.key) private var captionHeightUnits = 0
     @Environment(\.dismiss) private var dismiss
+
+    /// Without the closures, which are new at every clock tick and would redraw the list each time.
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.audioTracks == rhs.audioTracks && lhs.selectedAudioID == rhs.selectedAudioID
+            && lhs.subtitleTracks == rhs.subtitleTracks && lhs.selectedSubtitleID == rhs.selectedSubtitleID
+            && (lhs.searchSubtitles == nil) == (rhs.searchSubtitles == nil)
+            && (lhs.stepAudioDelay == nil) == (rhs.stepAudioDelay == nil)
+    }
 
     var body: some View {
         NavigationStack {
@@ -945,6 +961,15 @@ private struct IOSTrackRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+extension View {
+    /// For the content of a sheet over the player: counts it from its opening until it has fully gone,
+    /// later than the sheet's own binding, which turns false as the closing animation starts.
+    func coversPlayer(_ sheets: Binding<Int>) -> some View {
+        onAppear { sheets.wrappedValue += 1 }
+            .onDisappear { sheets.wrappedValue = max(0, sheets.wrappedValue - 1) }
     }
 }
 

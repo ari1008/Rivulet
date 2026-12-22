@@ -277,6 +277,7 @@ private struct IOSLivePlayerScreen: View {
     @State private var captionStyle = CaptionAppearance.current()
     @State private var showsChannels = false
     @State private var info: LiveProgrammeSelection?
+    @State private var sheetCount = 0
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
@@ -315,7 +316,8 @@ private struct IOSLivePlayerScreen: View {
                     retry: session.retry,
                     swipeDown: controller.dismissGesture
                 ),
-                liveScrub: liveScrub(now: context.date.addingTimeInterval(-session.liveLag))
+                liveScrub: liveScrub(now: context.date.addingTimeInterval(-session.liveLag)),
+                isCovered: sheetCount > 0
             ) { osdTop in
                 ZStack {
                     IOSPlayerSurface(surface: controller.surface)
@@ -334,9 +336,11 @@ private struct IOSLivePlayerScreen: View {
         }
         .sheet(isPresented: $showsChannels) {
             IOSLiveChannelPicker(current: session.channel) { session.switchChannel(to: $0) }
+                .coversPlayer($sheetCount)
         }
         .sheet(item: $info) { selection in
             IOSLiveProgrammeSheet(selection: selection, onWatch: nil)
+                .coversPlayer($sheetCount)
         }
         .liveRecorder(recorder)
         .alert("Recording in Progress", isPresented: Binding(
