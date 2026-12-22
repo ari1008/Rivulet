@@ -9167,6 +9167,16 @@
         }
       }
     },
+    "Me" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moi"
+          }
+        }
+      }
+    },
     "No Stream Left" : {
       "localizations" : {
         "fr" : {
@@ -30256,6 +30266,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 已離開"
+          }
+        }
+      }
+    },
+    "Whose favorite channels and lists to show. Add people in Rivulet on your iPhone or iPad." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À qui sont les chaînes favorites et les listes affichées. Ajoutez des personnes dans Rivulet sur iPhone ou iPad."
           }
         }
       }

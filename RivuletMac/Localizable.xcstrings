@@ -4079,6 +4079,16 @@
         }
       }
     },
+    "Me" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moi"
+          }
+        }
+      }
+    },
     "Memory" : {
       "localizations" : {
         "de" : {

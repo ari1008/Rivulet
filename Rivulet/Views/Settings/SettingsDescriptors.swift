@@ -526,6 +526,10 @@ enum SettingsDescriptorStore {
             icon: "person.2.badge.gearshape",
             description: "Opens the Plex profile each Apple TV user used last."
         ),
+        "viewer": SettingDescriptor(
+            icon: "person.2.circle",
+            description: "Whose favorite channels and lists to show. Add people in Rivulet on your iPhone or iPad."
+        ),
         "liveTVSources": SettingDescriptor(
             icon: "tv.and.mediabox",
             description: "Add your own Live TV sources: your Plex server's Live TV or an IPTV playlist from your provider. Rivulet provides no channels of its own."

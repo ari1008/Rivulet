@@ -651,6 +651,16 @@
         }
       }
     },
+    "Add a Person" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une personne"
+          }
+        }
+      }
+    },
     "Add Anyway" : {
       "localizations" : {
         "fr" : {
@@ -1797,6 +1807,16 @@
         }
       }
     },
+    "Delete this person?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cette personne ?"
+          }
+        }
+      }
+    },
     "Demuxer Fetched" : {
       "localizations" : {
         "de" : {
@@ -2197,6 +2217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "片長"
+          }
+        }
+      }
+    },
+    "Each person has their own teams, favorite channels, channel lists, hidden scores and tracking accounts. What you have watched depends on the user or profile of your Plex, Jellyfin or Emby server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque personne a ses équipes, ses chaînes favorites, ses listes, ses scores masqués et ses comptes de suivi. Ce que vous avez vu dépend de l’utilisateur ou du profil de votre serveur Plex, Jellyfin ou Emby."
           }
         }
       }
@@ -2755,6 +2785,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "地圖"
+          }
+        }
+      }
+    },
+    "Me" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moi"
           }
         }
       }
@@ -4931,6 +4971,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器未能為此影片啟動串流。"
+          }
+        }
+      }
+    },
+    "The teams, favorites, lists and tracking accounts of %@ will be removed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les équipes, favoris, listes et comptes de suivi de %@ seront supprimés."
           }
         }
       }
