@@ -276,7 +276,10 @@ private struct IOSLivePlayerScreen: View {
     @StateObject private var recorder = LiveRecorder()
     @State private var captionStyle = CaptionAppearance.current()
     @State private var showsChannels = false
+    @State private var showsVariants = false
     @State private var info: LiveProgrammeSelection?
+    /// The same station in every quality and folder, the current channel included.
+    @State private var variants: [UnifiedChannel] = []
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
@@ -335,9 +338,13 @@ private struct IOSLivePlayerScreen: View {
         .sheet(isPresented: $showsChannels) {
             IOSLiveChannelPicker(current: session.channel) { session.switchChannel(to: $0) }
         }
+        .sheet(isPresented: $showsVariants) {
+            IOSLiveQualityPicker(variants: variants, current: session.channel) { session.switchChannel(to: $0) }
+        }
         .sheet(item: $info) { selection in
             IOSLiveProgrammeSheet(selection: selection, onWatch: nil)
         }
+        .task(id: session.channel.id) { await findVariants() }
         .liveRecorder(recorder)
         .alert("Recording in Progress", isPresented: Binding(
             get: { session.startQuestion != nil },
@@ -392,10 +399,32 @@ private struct IOSLivePlayerScreen: View {
         return IOSPlayerFailure(message: message, canRetry: player.canRetry)
     }
 
+    /// Off the main actor: every channel's name is read.
+    private func findVariants() async {
+        let channel = session.channel, all = store.channels
+        variants = await Task.detached(priority: .userInitiated) { ChannelVariants.variants(of: channel, in: all) }.value
+    }
+
+    private var qualityButton: some View {
+        let quality = ChannelVariants.label(for: session.channel).title
+        return Button { showsVariants = true } label: {
+            Text(quality)
+                .font(.footnote.weight(.bold))
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .frame(minWidth: 44, minHeight: 44)
+                .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .accessibilityLabel("Quality")
+        .accessibilityValue(quality)
+    }
+
     @ViewBuilder
     private func hostButtons(programme: UnifiedProgram?) -> some View {
         let channel = session.channel
         glassButton("Channels", systemImage: "list.bullet") { showsChannels = true }
+
+        if variants.count > 1 { qualityButton }
 
         let isFavorite = store.isFavorite(channel)
         glassButton(isFavorite ? "Remove from Favorites" : "Add to Favorites",

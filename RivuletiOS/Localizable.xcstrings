@@ -3696,6 +3696,12 @@
             "state" : "translated",
             "value" : "標準"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
         }
       }
     },
