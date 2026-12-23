@@ -29,6 +29,8 @@ nonisolated struct ServerLabels: Sendable, Equatable {
     /// The server's name for a badge; nil with one server (nothing to tell apart). Two servers
     /// with one name also say their type. An id no longer registered names its kind.
     func badge(providerID: String) -> String? {
+        // IPTV is told apart even beside one server: its titles only mix with the server's in a search.
+        if MediaProviderKind(providerID: providerID) == .iptv { return MediaProviderKind.iptv.displayName }
         guard isMulti else { return nil }
         guard let name = names[providerID] else { return MediaProviderKind(providerID: providerID)?.displayName }
         let twins = names.values.filter { $0 == name }.count

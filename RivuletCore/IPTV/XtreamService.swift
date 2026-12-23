@@ -6,7 +6,7 @@
 //  Rivulet
 //
 //  Xtream Codes (XC) client for live channels: account check, channel list and
-//  the guide URL. Panels disagree on JSON types (the same reply mixes `1` and
+//  the guide URL. Films and series are in XtreamService+Films.swift. Panels disagree on JSON types (the same reply mixes `1` and
 //  `"1"`), so replies are walked by hand rather than decoded into strict structs.
 //
 
@@ -107,7 +107,7 @@ actor XtreamService {
         return allowed.contains("m3u8") ? "m3u8" : "ts"
     }
 
-    private nonisolated func endpoint(_ name: String, query: [URLQueryItem]) -> URL {
+    nonisolated func endpoint(_ name: String, query: [URLQueryItem]) -> URL {
         var components = URLComponents(url: account.server.appendingPathComponent(name),
                                        resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "username", value: account.username),
@@ -140,7 +140,7 @@ actor XtreamService {
         return Self.channels(from: list, categories: categories, service: self, format: format, timeZone: timeZone)
     }
 
-    private func json(_ url: URL, progress: LoadingReport? = nil) async throws -> Any {
+    func json(_ url: URL, progress: LoadingReport? = nil) async throws -> Any {
         let (data, response) = try await BoundedDownload.data(for: URLRequest(url: url),
                                                               limit: BoundedDownload.playlistLimit,
                                                               configuration: session.configuration,

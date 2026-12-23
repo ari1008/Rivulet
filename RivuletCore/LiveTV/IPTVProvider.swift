@@ -150,6 +150,15 @@ actor IPTVProvider: LiveTVProvider {
 
     nonisolated var xtreamAccount: XtreamAccount? { xtreamService?.account }
 
+    /// The panel login of an Xtream source, or the one a playlist address holds (`…/get.php?username=…&password=…`).
+    nonisolated var xtreamLogin: XtreamAccount? {
+        if let xtreamAccount { return xtreamAccount }
+        guard let m3uURL, m3uURL.lastPathComponent.lowercased() == "get.php" else { return nil }
+        let parsed = XtreamService.parseAddress(m3uURL.absoluteString)
+        guard let server = URL(string: parsed.server), let username = parsed.username, let password = parsed.password else { return nil }
+        return XtreamAccount(server: server, username: username, password: password)
+    }
+
     /// Tvheadend: channels and guide from its JSON API, streams from the server.
     init(tvheadend account: TvheadendAccount, sourceId: String, displayName: String, canRecord: Bool? = nil,
          session: URLSession? = nil) {

@@ -30,7 +30,7 @@ nonisolated enum SearchResults {
     }
 
     struct Group: Equatable, Sendable, Identifiable {
-        /// The server, set only while several are searched.
+        /// The server, set only while several have results, or for IPTV, which is always named.
         let providerID: String?
         let section: Section
         let items: [MediaItem]
@@ -81,7 +81,7 @@ nonisolated enum SearchResults {
         }
         func owner(of shelf: SearchShelf) -> String? { shelf.items.first?.ref.providerID }
         let present = Set(visible.map(\.ref.providerID) + people.compactMap(\.providerID) + shelves.compactMap(owner))
-        let multi = present.count > 1
+        let multi = present.count > 1 || present.contains { MediaProviderKind(providerID: $0) == .iptv }
         func section(_ kind: MediaKind) -> Section? {
             switch kind {
             case .movie: .movies

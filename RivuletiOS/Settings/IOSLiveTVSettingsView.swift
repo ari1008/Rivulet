@@ -28,6 +28,8 @@ struct IOSLiveTVSettingsView: View {
                 Text("Sources")
             }
 
+            IOSIPTVLibrariesSection()
+
             IOSBackupGuidesSection()
 
             Section {
@@ -46,6 +48,45 @@ struct IOSLiveTVSettingsView: View {
         }
         .navigationTitle("Live TV")
         .sheet(isPresented: $showingAddSource) { IOSLiveAddSourceSheet() }
+    }
+}
+
+/// Shows or hides the films and series of the IPTV subscriptions, and says what was found.
+private struct IOSIPTVLibrariesSection: View {
+    @ObservedObject private var iptv = IPTVLibraries.shared
+    @State private var isRefreshing = false
+
+    var body: some View {
+        if iptv.hasSubscriptions {
+            Section {
+                Toggle("IPTV Movies & Shows", isOn: $iptv.isShown)
+                ForEach(iptv.providers) { provider in
+                    LabeledContent(provider.displayName) { status(iptv.statuses[provider.id] ?? .loading) }
+                }
+                if iptv.isShown {
+                    Button("Refresh Movies & Shows") {
+                        isRefreshing = true
+                        Task {
+                            await iptv.refresh()
+                            isRefreshing = false
+                        }
+                    }
+                    .disabled(isRefreshing || iptv.isReading)
+                }
+            } footer: {
+                Text("Shows the movies and TV shows your IPTV subscription offers in a category of their own, and in Search after your servers' results.")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func status(_ status: IPTVLibraries.Status) -> some View {
+        switch status {
+        case .loading: ProgressView()
+        case .failed: Text("Couldn't Load")
+        case .ready(0, 0): Text("None")
+        case .ready(let films, let series): Text("\(films) movies, \(series) shows")
+        }
     }
 }
 

@@ -78,6 +78,13 @@ final class MediaProviderRegistry {
             }
     }
 
+    /// The films and series of the IPTV subscriptions: found by id for their pages and the player, and never among
+    /// `secondaryProviders`, which Home and the libraries show.
+    func setIPTVProviders(_ iptv: [any MediaProvider]) {
+        providers = providers.filter { $0.value.kind != .iptv }
+        for provider in iptv { providers[provider.id] = provider }
+    }
+
     /// The Plex server an item lives on: an extra server's own address and
     /// token, else the selected server's (live, so a connection upgrade counts).
     func plexServer(for providerID: String?) -> PlexServerAddress? {
@@ -133,7 +140,7 @@ final class MediaProviderRegistry {
         // Other servers' library settings belong to their own users (an extra
         // Plex server's to the profile), so they load with the sign-in.
         defer { onSecondaryProvidersChanged?(secondaryProviders) }
-        providers = providers.filter { $0.value.kind == .plex && !extraPlexIDs.contains($0.key) }
+        providers = providers.filter { [.plex, .iptv].contains($0.value.kind) && !extraPlexIDs.contains($0.key) }
         extraPlexIDs = []
         for other in OtherServerKind.all {
             if let stored = other.storedProvider() { register(stored) }

@@ -28,6 +28,7 @@ struct IOSPlexSearchView: View {
     }
 
     @EnvironmentObject private var browse: BrowseStore
+    @ObservedObject private var iptv = IPTVLibraries.shared
     @AppStorage("iosRecentSearches") private var recentsRaw = ""
     @State private var query = ""
     @State private var scope = Scope.all
@@ -53,7 +54,7 @@ struct IOSPlexSearchView: View {
 
     @ViewBuilder
     private var content: some View {
-        if !browse.hasServers {
+        if !canSearch {
             IOSPlexConnectView()
         } else if trimmedQuery.isEmpty {
             recentSearches
@@ -117,6 +118,7 @@ struct IOSPlexSearchView: View {
         }
     }
 
+    private var canSearch: Bool { browse.hasServers || !iptv.libraries.isEmpty }
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var recents: [String] { recentsRaw.split(separator: "\n").map(String.init) }
@@ -147,7 +149,7 @@ struct IOSPlexSearchView: View {
     private func search() async {
         let value = trimmedQuery
         error = nil
-        guard !value.isEmpty, browse.hasServers else {
+        guard !value.isEmpty, canSearch else {
             results = SearchHits()
             isSearching = false
             return

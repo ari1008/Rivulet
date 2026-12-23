@@ -159,6 +159,9 @@ protocol MediaProvider: Sendable, Identifiable {
     /// The stream indices are the provider's own track ids; subtitle -1 is off. Default: unsupported.
     func transcodeStream(for itemRef: MediaItemRef, sourceID: String?, startTime: TimeInterval,
                          maxBitrate: Int?, audioStreamIndex: Int?, subtitleStreamIndex: Int?) async throws -> StreamInfo
+    /// The account plays one stream at a time (IPTV): nothing else may open the file while it plays, so no speed
+    /// test and no stills read from it. Default: false.
+    var opensOneStream: Bool { get }
     /// `sourceID` is the `MediaSource.id` being played. Jellyfin needs it on
     /// every report; without it a multi-version item reports against the
     /// wrong version.
@@ -260,6 +263,7 @@ protocol MediaProvider: Sendable, Identifiable {
 extension MediaProvider {
     func themeVideoURL(for itemRef: MediaItemRef) async throws -> URL? { nil }
     func themeSong(for itemRef: MediaItemRef) async throws -> ThemeSong? { nil }
+    var opensOneStream: Bool { false }
 
     func resolveStream(for itemRef: MediaItemRef, sourceID: String?, maxBitrate: Int?,
                        startTime: TimeInterval) async throws -> StreamInfo {

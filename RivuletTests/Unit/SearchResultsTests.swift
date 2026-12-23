@@ -60,6 +60,15 @@ final class SearchResultsTests: XCTestCase {
         XCTAssertEqual(groups.map { "\($0.providerID ?? "-")/\($0.section)" }, ["plex:a/movies", "plex:a/episodes", "jellyfin:s/movies"])
     }
 
+    func test_groups_iptvComesAfterTheServers_andIsAlwaysNamed() {
+        let film = item("movie:1", .movie, provider: "iptv:p")
+        let mixed = SearchResults.groups(SearchHits(titles: [film, item("m1", .movie, provider: "plex:a")]), scope: .all,
+                                         providerOrder: ["plex:a"])
+        XCTAssertEqual(mixed.map(\.providerID), ["plex:a", "iptv:p"])
+        let alone = SearchResults.groups(SearchHits(titles: [film]), scope: .all, providerOrder: ["plex:a"])
+        XCTAssertEqual(alone.map(\.providerID), ["iptv:p"])
+    }
+
     func test_scope_filters() {
         let results = [item("m", .movie, provider: "plex:a"), item("s", .show, provider: "plex:a"), item("e", .episode, provider: "plex:a")]
         let hits = SearchHits(titles: results)

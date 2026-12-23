@@ -156,6 +156,7 @@ message, and a standing exception is listed below. A gap nobody wrote down is a 
 
 Standing exceptions:
 - Emby Connect sign-in is not in the Mac app yet: it signs in by address.
+- IPTV films and series are on iPhone and iPad only so far: tvOS and the Mac app have no page for them (`IPTVLibraries.start()` is never called there). They cannot be downloaded or cast, and what was watched stays on the device.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
 - Holding the picture for 2x, swiping across it to change channel and renaming a channel are iOS only. The new
@@ -689,7 +690,7 @@ The guide fills 24 hours ahead at launch and the full 8 days once a Live TV scre
 in the session (`LiveTVDataStore.fillHorizonHours`, raised by `elevatePreloadPriority`).
 Two layouts: What's On (`LiveBrowseViewController`, the default) and the Guide (`GuideLayoutView`). Both play through `LiveTVAetherPlayerViewController` on the VOD glass rail. Multiview (`LiveMultiviewViewController`) runs **AetherPlayer** per slot (`MultiStreamViewModel` instantiates `AetherPlayer()`, each tile binds the engine surface), up to 4 concurrent slots. HDHomeRun delivers a direct stream; DVB tuners require a Plex transcode URL with full client-profile parameters (see Plex Live TV section below).
 **Start from Beginning (#444)** asks on any tune whose channel Plex is recording now (`LiveRecordingStart`, `LiveStartQuestion`; Plex direct-play grants only). The tune joins the recorder's session; its part key with `offset=0` lists every segment since the recording began, and the engine joins there with `liveJoinsAtPlaylistStart`. Such a session trails live by `liveLag` (the grant's edge `offset` plus the time spent asking), which each app subtracts from its rail clock; Go Live from it is a fresh join that does not ask again. A grab's airing is `Media[mediaIndex]`, not `Media.first`: a repeating programme lists every airing.
-**Xtream Codes** (`RivuletCore/IPTV/XtreamService.swift`) is live channels only, never VOD or series: account check on `player_api.php` with no `action`, channels from `get_live_streams` + `get_live_categories` (not `get.php`), guide from one bulk `xmltv.php`, streams `/live/<user>/<pass>/<id>.ts`. Panels mix ints and strings for the same field, so replies are walked by hand; never put a reply body in a log or error, `player_api.php` echoes the password. Never loop `get_short_epg` across channels: it gets users rate-banned.
+**Xtream Codes** (`RivuletCore/IPTV/XtreamService.swift`) gives the live channels: account check on `player_api.php` with no `action`, channels from `get_live_streams` + `get_live_categories` (not `get.php`), guide from one bulk `xmltv.php`, streams `/live/<user>/<pass>/<id>.ts`. Panels mix ints and strings for the same field, so replies are walked by hand; never put a reply body in a log or error, `player_api.php` echoes the password. Never loop `get_short_epg` across channels: it gets users rate-banned. Films and series are in `XtreamService+Films.swift`, see "IPTV films and series".
 iOS reads the same `LiveTVDataStore` and saved sources and adds sources through the same `LiveTVSourceConnector`. Dispatcharr API keys and M3U playlist/guide URLs (which often embed credentials) live in the Keychain (`liveTVSourceToken_`, `liveTVSourceM3U_`, `liveTVSourceEPG_` + source id); the saved source JSON keeps one only if the Keychain write fails. An M3U source id is a hash of its URL (`m3uSourceId`), never the URL itself; older URL-keyed sources are re-keyed on launch with their saved channel ids renamed.
 
 ### Content Filter (VOD)
@@ -1031,6 +1032,21 @@ which never names a backend.
     else to gate on and no error to raise.
   - The measured facts are in
     `Docs/superpowers/specs/2026-11-04-emby-measured-decisions.md`.
+
+### IPTV films and series
+
+An Xtream subscription's films and series are a fourth backend, `XtreamMediaProvider` (kind `.iptv`,
+`RivuletCore/MediaProvider/Xtream/`), so the library page, detail page and player show them unchanged.
+
+- **They have a category of their own and never mix with a server's.** `IPTVLibraries` registers the providers by
+  id only: `.iptv` is not in `otherServerKinds`, which keeps them off Home, Collections and the library lists. Search
+  is the one shared place: servers first, then IPTV, always labelled.
+- **IPTV Movies & Shows (Account > Live TV) hides all of it**: nothing registered, listed, searched or downloaded.
+- **An account often plays one stream at a time.** `opensOneStream` turns off the speed test and the stills read from
+  the file, and has the engine read it one request at a time (`maxConcurrentSourceRequests`). Anything new that opens a playing title's file must ask it first.
+- **The lists are whole or nothing** (tens of thousands of titles): `XtreamCatalog` keeps them in Caches, reads them
+  again after a day, and sorts and searches on the device. Details are one request per title, never looped over a list.
+- **A panel has no users**, so positions and watched marks are `XtreamWatchStore`'s, one set per person (`ViewerKeys`).
 
 ### Photos
 

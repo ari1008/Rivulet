@@ -11,6 +11,7 @@ enum IOSLibrarySelection: Hashable {
     case watchlist
     case collections
     case requests
+    case iptv
     case library(MediaLibrary)
     case music(MediaLibrary)
     case playlists(providerID: String)
@@ -89,6 +90,7 @@ struct IOSPlexLibrarySplitView: View {
         case .watchlist: IOSWatchlistView(showsAccount: topBar)
         case .collections: IOSCollectionsView(showsAccount: topBar)
         case .requests: IOSRequestsView(showsAccount: topBar)
+        case .iptv: IOSIPTVLibraryView(showsAccount: topBar)
         case .library(let library): IOSLibraryPage(library: library, showsAccount: topBar)
         case .music(let library): IOSMusicLibraryPage(library: library, showsAccount: topBar)
         case .playlists(let providerID): IOSPlexPlaylistsView(providerID: providerID, showsAccount: topBar)
@@ -113,6 +115,7 @@ struct IOSLibraryMenu: View {
     @AppStorage(IOSLibrarySettingsView.showPlaylistsKey) private var showPlaylists = true
     @AppStorage("showFavoritesTab") private var showFavorites = false
     @ObservedObject private var musicStore = MusicLibraries.shared
+    @ObservedObject private var iptv = IPTVLibraries.shared
 
     var body: some View {
         // As tall as its rows, scrolling only once they outgrow the screen.
@@ -136,6 +139,9 @@ struct IOSLibraryMenu: View {
             }
             if SeerrSession.shared.isSignedIn {
                 row(Text("Requests"), icon: "tray.and.arrow.down", .requests)
+            }
+            if !iptv.libraries.isEmpty {
+                row(Text("IPTV Movies & Shows"), icon: "popcorn", .iptv)
             }
             ForEach(browse.libraryGroups(music: musicStore.libraries), id: \.id) { group in
                 Divider().padding(.vertical, 6)
@@ -203,13 +209,14 @@ struct IOSPlexLibrariesView: View {
     @AppStorage(IOSLibrarySettingsView.showPlaylistsKey) private var showPlaylists = true
     @AppStorage("showFavoritesTab") private var showFavorites = false
     @ObservedObject private var musicStore = MusicLibraries.shared
+    @ObservedObject private var iptv = IPTVLibraries.shared
     @State private var editing = false
     /// Music libraries Settings > Library has not hidden.
     private var musicLibraries: [MediaLibrary] { browse.shownMusic(musicStore.libraries) }
 
     var body: some View {
         Group {
-            if !browse.hasServers, downloads.visibleRecords.isEmpty {
+            if !browse.hasServers, downloads.visibleRecords.isEmpty, iptv.libraries.isEmpty {
                 IOSPlexConnectView()
             } else {
                 List(selection: $selection) {
@@ -239,6 +246,11 @@ struct IOSPlexLibrariesView: View {
                             if SeerrSession.shared.isSignedIn {
                                 NavigationLink(value: IOSLibrarySelection.requests) {
                                     Label("Requests", systemImage: "tray.and.arrow.down")
+                                }
+                            }
+                            if !iptv.libraries.isEmpty {
+                                NavigationLink(value: IOSLibrarySelection.iptv) {
+                                    Label("IPTV Movies & Shows", systemImage: "popcorn")
                                 }
                             }
                         }

@@ -2304,6 +2304,16 @@
         }
       }
     },
+    "%lld movies, %lld shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld films, %lld séries"
+          }
+        }
+      }
+    },
     "%lld percent watched" : {
       "localizations" : {
         "de" : {
@@ -18532,6 +18542,16 @@
         }
       }
     },
+    "IPTV Movies & Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et séries IPTV"
+          }
+        }
+      }
+    },
     "It would give away the latest results." : {
       "localizations" : {
         "fr" : {
@@ -28215,6 +28235,16 @@
         }
       }
     },
+    "Refresh Movies & Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les films et séries"
+          }
+        }
+      }
+    },
     "Release Date" : {
       "localizations" : {
         "de" : {
@@ -31747,6 +31777,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示詳細資訊"
+          }
+        }
+      }
+    },
+    "Shows the movies and TV shows your IPTV subscription offers in a category of their own, and in Search after your servers' results." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche les films et séries de votre abonnement IPTV dans une catégorie à part, et dans la recherche après les résultats de vos serveurs."
           }
         }
       }
