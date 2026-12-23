@@ -222,7 +222,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
 
     /// The next or previous channel. It is named at once and loads when the swipes stop.
     func changeChannel(forward: Bool) {
-        guard let next = surf.step(forward: forward, passing: FolderLockStore.shared.hidden.holds) else { return }
+        guard let next = surf.step(forward: forward, passing: LiveTVDataStore.isLocked) else { return }
         surfedChannel = next
         surfTask?.cancel()
         surfTask = Task { [weak self] in

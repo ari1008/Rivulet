@@ -22,6 +22,8 @@ nonisolated struct XtreamTitle: Codable, Hashable, Sendable {
     /// A film's file type, "mkv"; nil for a series.
     let container: String?
     let tmdb: String?
+    /// Marked for adults by the panel.
+    let isAdult: Bool
 }
 
 nonisolated struct XtreamCategory: Codable, Hashable, Sendable {

@@ -69,8 +69,8 @@ final class FolderLockStoreTests: XCTestCase {
     }
 
     func testOnlyShortNumbersAreCodes() {
-        XCTAssertEqual(["1234", "12345678"].filter(FolderLockStore.isValid), ["1234", "12345678"])
-        XCTAssertEqual(["", "123", "123456789", "12a4", "١٢٣٤"].filter(FolderLockStore.isValid), [])
+        XCTAssertEqual(["1234", "12345678"].filter(LockCode.isValid), ["1234", "12345678"])
+        XCTAssertEqual(["", "123", "123456789", "12a4", "١٢٣٤"].filter(LockCode.isValid), [])
         XCTAssertFalse(store().lock(adults, newCode: "12"))
         XCTAssertEqual(store().folders, [])
     }

@@ -54,6 +54,7 @@ struct IOSRootView: View {
     @State private var libraryColumn = NavigationSplitViewColumn.sidebar
     @State private var libraryPath = NavigationPath()
     @ObservedObject private var viewers = ViewerStore.shared
+    @ObservedObject private var adults = AdultLock.shared
     @State private var liveTVPath = NavigationPath()
     /// Each sidebar library tab's pushed pages, by tab value, so they can follow the
     /// library into the Library tab when the window narrows and the tab goes away.
@@ -210,6 +211,7 @@ struct IOSRootView: View {
             case .background:
                 backgroundedAt = .now
                 FolderLockStore.shared.lockAgain()
+                AdultLock.shared.lockAgain()
             case .active:
                 TrackingHub.shared.retryPending()
                 // The one foreground trigger: re-test a connection left for a while, then refetch stale content.
@@ -267,6 +269,14 @@ struct IOSRootView: View {
             libraryPath = NavigationPath()
             sidebarPaths = [:]
             homePath = NavigationPath()
+        }
+        // The adult lock closed: what it hides may be on an open page.
+        .onChange(of: adults.shield.isUp) { _, isUp in
+            guard isUp else { return }
+            libraryPath = NavigationPath()
+            sidebarPaths = [:]
+            homePath = NavigationPath()
+            liveTVPath = NavigationPath()
         }
         .onChange(of: browse.libraries) { _, libraries in
             if !libraries.isEmpty, !browse.isLoadingOtherServers { dropOrphanedLibraryTab() }
@@ -721,8 +731,8 @@ struct IOSRootView: View {
         homePath = NavigationPath([IOSPlexDetailRoute(item: item, scope: "")])
     }
 
-    /// Changes with the server, the profile or the person using the app: open pages hold the earlier one's items.
-    private var pagesID: String { "\(browse.sessionGeneration)|\(viewers.activeID)" }
+    /// Changes with the server, the profile, the person using the app or the adult lock: open pages hold the earlier one's items.
+    private var pagesID: String { "\(browse.sessionGeneration)|\(viewers.activeID)|\(adults.shield.isUp)" }
 
     private func tabStack<Content: View>(
         _ namespace: Namespace.ID,

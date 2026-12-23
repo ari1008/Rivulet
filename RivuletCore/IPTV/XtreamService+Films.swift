@@ -64,7 +64,8 @@ extension XtreamService {
             added: int(raw[kind == .films ? "added" : "last_modified"]) ?? 0,
             categories: listed.reduce(into: []) { if !$0.contains($1) { $0.append($1) } },
             container: string(raw["container_extension"]),
-            tmdb: tmdb(raw))
+            tmdb: tmdb(raw),
+            isAdult: int(raw["is_adult"]) == 1)
     }
 
     // MARK: Details

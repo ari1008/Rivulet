@@ -12,6 +12,7 @@ struct IOSLiveTVView: View {
     @ObservedObject private var store = LiveTVDataStore.shared
     @ObservedObject private var lists = ChannelListStore.shared
     @ObservedObject private var locks = FolderLockStore.shared
+    @ObservedObject private var adults = AdultLock.shared
     @ObservedObject private var deviceRecorder = DeviceRecorder.shared
     @EnvironmentObject private var playback: IOSPlaybackController
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -60,6 +61,7 @@ struct IOSLiveTVView: View {
         .environmentObject(recorder)
         .onChange(of: lists.lists) { leaveDeletedList() }
         .onChange(of: locks.hidden) { leaveLockedFolder() }
+        .onChange(of: adults.shield) { leaveLockedFolder() }
         .task(id: store.hasConfiguredSources) {
             guard store.hasConfiguredSources else { return }
             await store.elevatePreloadPriority()
@@ -101,7 +103,7 @@ struct IOSLiveTVView: View {
     }
 
     private func leaveLockedFolder() {
-        if case .folder(let folder) = scope, locks.hidden.contains(folder) { scope = .mine }
+        if case .folder(let folder) = scope, locks.hidden.contains(folder) || adults.shield.hides([folder], isAdult: false) { scope = .mine }
     }
 
     // MARK: States

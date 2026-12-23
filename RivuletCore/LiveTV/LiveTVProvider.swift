@@ -123,6 +123,9 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
     /// What the source keeps of the channel's past, when it keeps any.
     let archive: ChannelArchive?
 
+    /// For adults, by the source's own mark or by its name (`AdultContent`).
+    let isAdult: Bool?
+
     /// The provider's name, once the viewer gave the channel another.
     private let replacedName: String?
 
@@ -147,6 +150,7 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
         favouriteRank: Int? = nil,
         groupRank: Int? = nil,
         archive: ChannelArchive? = nil,
+        isAdult: Bool? = nil,
         replacedName: String? = nil
     ) {
         self.id = id
@@ -165,6 +169,7 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
         self.favouriteRank = favouriteRank
         self.groupRank = groupRank
         self.archive = archive
+        self.isAdult = isAdult
         self.replacedName = replacedName
     }
 
@@ -197,6 +202,7 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
             favouriteRank: favouriteRank,
             groupRank: groupRank,
             archive: archive,
+            isAdult: isAdult,
             replacedName: replacedName
         )
     }
@@ -207,7 +213,7 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
             name: newName, callSign: callSign, logoURL: logoURL, streamURL: streamURL, tvgId: tvgId,
             groupTitle: groupTitle, isHD: isHD, httpHeaders: httpHeaders,
             isFavourite: isFavourite, favouriteRank: favouriteRank, groupRank: groupRank, archive: archive,
-            replacedName: providerName
+            isAdult: isAdult, replacedName: providerName
         )
     }
 
@@ -217,7 +223,7 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
             name: name, callSign: callSign, logoURL: logoURL, streamURL: streamURL, tvgId: tvgId,
             groupTitle: groupTitle, isHD: isHD, httpHeaders: httpHeaders,
             isFavourite: isFavourite, favouriteRank: favouriteRank, groupRank: rank, archive: archive,
-            replacedName: replacedName
+            isAdult: isAdult, replacedName: replacedName
         )
     }
 }
@@ -541,7 +547,8 @@ extension M3UParser.ParsedChannel {
             isHD: isHD,
             httpHeaders: httpHeaders.isEmpty ? nil : httpHeaders,
             groupRank: groupRank,
-            archive: archive
+            archive: archive,
+            isAdult: isAdult || AdultContent.isNamed(tvgName ?? name) ? true : nil
         )
     }
 }

@@ -23,7 +23,15 @@ class LiveTVDataStore: ObservableObject {
 
     /// The same channels as their sources gave them. Loading and saving work on these.
     private var lineup: [UnifiedChannel] = [] {
-        didSet { showLineup(names: ChannelNameStore.shared.saved, hidden: FolderLockStore.shared.hidden) }
+        didSet {
+            let adults = AdultLock.shared
+            if adults.isActive {
+                adults.note(AdultContent.found(in: lineup.lazy.filter { !$0.sourceType.followsServer }
+                    .map { (folders: $0.folder.map { [$0] } ?? [], isAdult: $0.isAdult == true) }),
+                           from: "channels")
+            }
+            showLineup(names: ChannelNameStore.shared.saved, hidden: FolderLockStore.shared.hidden, adults: adults.shield)
+        }
     }
     private var lineupChanges: AnyCancellable?
 
@@ -268,9 +276,9 @@ class LiveTVDataStore: ObservableObject {
         viewings = userDefaults.data(forKey: viewingsKey)
             .flatMap { try? JSONDecoder().decode([LiveViewing].self, from: $0) } ?? []
         lineupChanges = ChannelNameStore.shared.$saved.removeDuplicates()
-            .combineLatest(FolderLockStore.shared.$hidden.removeDuplicates())
+            .combineLatest(FolderLockStore.shared.$hidden.removeDuplicates(), AdultLock.shared.$shield.removeDuplicates())
             .dropFirst()
-            .sink { [weak self] in self?.showLineup(names: $0, hidden: $1) }
+            .sink { [weak self] in self?.showLineup(names: $0, hidden: $1, adults: $2) }
         loadSavedSources()
         restoring = Task { await restoreFromDisk() }
         observeAppLifecycle()
@@ -279,8 +287,14 @@ class LiveTVDataStore: ObservableObject {
 
     // MARK: - What the viewer sees
 
-    private func showLineup(names: ChannelNameStore.Saved, hidden: Set<ChannelFolder>) {
-        channels = names.applied(to: hidden.isEmpty ? lineup : lineup.filter { !hidden.holds($0) })
+    private func showLineup(names: ChannelNameStore.Saved, hidden: Set<ChannelFolder>, adults: AdultShield) {
+        let isWhole = hidden.isEmpty && !adults.isUp
+        channels = names.applied(to: isWhole ? lineup : lineup.filter { !hidden.holds($0) && !adults.hides($0) })
+    }
+
+    /// Behind the folders' code or the adult lock.
+    static func isLocked(_ channel: UnifiedChannel) -> Bool {
+        FolderLockStore.shared.hidden.holds(channel) || AdultLock.shared.shield.hides(channel)
     }
 
     /// The sources gave channels, though all of them may sit in locked folders.
@@ -568,6 +582,7 @@ class LiveTVDataStore: ObservableObject {
         KeychainHelper.delete(Self.playlistURLKey(sourceId: id))
         KeychainHelper.delete(Self.guideURLKey(sourceId: id))
         FolderLockStore.shared.forget(sourceId: id)
+        AdultLock.shared.forget(sourceId: id, isLast: !providers.contains { $0.key != id && $0.value is IPTVProvider } && withheldIPTVProviders.isEmpty)
         dropSources([id])
         saveSources()
         await updateSourceInfo()

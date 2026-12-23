@@ -63,6 +63,10 @@ final class IPTVLibraries: ObservableObject {
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.reloadSetting() }
             .store(in: &following)
+        // The adult lock can hide a whole library.
+        AdultLock.shared.$shield.dropFirst().removeDuplicates().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.recount() }
+            .store(in: &following)
     }
 
     private func reloadSetting() {
@@ -88,8 +92,12 @@ final class IPTVLibraries: ObservableObject {
         for provider in providers { Task { await read(provider) } }
     }
 
-    private func read(_ provider: XtreamMediaProvider) async {
-        statuses[provider.id] = .loading
+    private func recount() {
+        for provider in providers where statuses[provider.id] != .loading { Task { await read(provider, isQuiet: true) } }
+    }
+
+    private func read(_ provider: XtreamMediaProvider, isQuiet: Bool = false) async {
+        if !isQuiet { statuses[provider.id] = .loading }
         let status: Status
         do {
             _ = try await provider.libraries()
@@ -120,6 +128,6 @@ final class IPTVLibraries: ObservableObject {
     private static func provider(_ login: LiveTVDataStore.XtreamLogin) -> XtreamMediaProvider {
         let name = name(login.id)
         let service = XtreamService(account: login.account)
-        return XtreamMediaProvider(name: name, sourceName: login.name, service: service, catalog: XtreamCatalog(service: service, name: name))
+        return XtreamMediaProvider(name: name, sourceName: login.name, service: service, catalog: XtreamCatalog(service: service, name: name, sourceID: login.id))
     }
 }
