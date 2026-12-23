@@ -61,6 +61,36 @@ final class TMDBAccountTests: XCTestCase {
         }
     }
 
+    func test_theKeyTravelsThroughICloud() async {
+        func entry(_ key: String) -> SyncedAccounts.Entry {
+            .init(id: "tmdb", kind: "tmdb", identity: nil, updatedAt: Date(), deleted: false, body: SyncBodies.encode(["key": key]))
+        }
+        let account = account(200)
+        let kind = SyncedAccountKind.tmdb(account)
+        let nothing = await kind.export()
+        XCTAssertTrue(nothing.isEmpty, "the built-in key never leaves the device")
+
+        let adopted = await kind.adopt(entry(hex))
+        XCTAssertEqual(adopted, .adopted)
+        XCTAssertEqual(TMDBCredential.current, .apiKey(hex))
+        let exports = await kind.export()
+        XCTAssertEqual(exports.map(\.body), [entry(hex).body])
+
+        await kind.remove(entry(hex))
+        XCTAssertFalse(account.hasKey)
+        XCTAssertNil(KeychainHelper.get(TMDBAccount.keychainKey))
+    }
+
+    func test_aKeyFromICloudReplacesTheOneHereOnlyIfItWorks() async throws {
+        try await account(200).connect(hex)
+        for (status, expected) in [(401, AdoptOutcome.refused), (503, .unavailable)] {
+            let account = account(status)
+            let outcome = await account.adopt(String(hex.reversed()))
+            XCTAssertEqual(outcome, expected)
+            XCTAssertEqual(account.savedKey, hex)
+        }
+    }
+
     /// An API key rides the query, which a URL cache would write to disk.
     func test_sessionKeepsNoURLCache() {
         XCTAssertNil(TMDBTransport.makeSession().configuration.urlCache)

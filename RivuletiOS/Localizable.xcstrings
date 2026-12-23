@@ -12136,12 +12136,12 @@
         }
       }
     },
-    "Discover and the collections by streaming service come from TMDB. A key is free with a TMDB account. It stays in this device's Keychain." : {
+    "Discover and the collections by streaming service come from TMDB. A key is free with a TMDB account." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Découvrir et les collections par service de streaming viennent de TMDB. Une clé est gratuite avec un compte TMDB. Elle reste dans le trousseau de cet appareil."
+            "value" : "Découvrir et les collections par service de streaming viennent de TMDB. Une clé est gratuite avec un compte TMDB."
           }
         }
       }

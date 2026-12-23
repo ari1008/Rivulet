@@ -754,8 +754,8 @@ reading and storage are in `RivuletCore/Playback/Subtitles/Online/`; the player'
 - **One source is one `SubtitleSource`** (`Sources/`): search and download, nothing else. Adding one is
   a `SubtitleSourceKind` case plus its lines in `SubtitleAccounts`. `OnlineSubtitleFinder` asks them all at
   once with a time limit; `SubtitleRanking` makes the one list (hash, release, origin, then popularity).
-- **Accounts are the person's own**, typed in Account > Subtitles and kept in this device's Keychain, never
-  synced. OpenSubtitles.com needs its account plus an API key, made on the same site. No key goes in the
+- **Accounts are the person's own**, typed in Account > Subtitles and kept in the Keychain; with
+  iCloud sync on they travel in the encrypted record, one entry per service. OpenSubtitles.com needs its account plus an API key, made on the same site. No key goes in the
   project, a commit, a log or an error.
 - **An added track's id is negative in the iOS `AetherPlayer`**, so it can never match a server stream id.
   Over HLS it is added after the load, because AVPlayer draws a declared one itself, without the delay;
@@ -1142,7 +1142,8 @@ owner steps (developer portal, CloudKit schema deploy, profiles) are in
   conforms to `SyncMergeable` and is encoded with `SyncMerge.encode`: unsorted JSON never settles.
 - **Credentials ride one CloudKit record, encrypted with `encryptedValues`.**
   `AccountVault` holds the record, `AccountSyncCoordinator` runs a cycle, and the
-  kinds (`SyncedAccountKind`: Plex, Live TV, backup guides, Jellyfin, Emby) live in RivuletCore beside
+  kinds (`SyncedAccountKind`: Plex, Live TV, backup guides, Jellyfin, Emby, Seerr,
+  MDBList, TMDB, subtitle services) live in RivuletCore beside
   their sessions. A new account type is one kind registered in `CloudSync.accountKinds`,
   not a per-app hook. Adoption verifies the token with one authenticated call first.
 - **Sign-out asks "this device only" or "all devices" when the account is shared**

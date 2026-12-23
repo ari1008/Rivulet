@@ -17,15 +17,23 @@ extension SettingsContent {
             return [
                 SettingsRowItem(id: "tmdbStatus", title: "Status", kind: .info(value: { tmdbStatus })),
                 SettingsRowItem(id: "tmdbRemove", title: "Remove Key", kind: .action(destructive: true, handler: { vc in
+                    let remove = { (scope: SignOutScope) in
+                        Task { @MainActor in
+                            await TMDBAccount.shared.disconnect(scope: scope)
+                            addSourceDraft = AddSourceDraft()
+                            (vc as? SettingsPageViewController)?.reloadRows()
+                        }
+                    }
+                    if CloudSync.shared.isSynced(accountID: TMDBAccount.syncID) {
+                        presentSignOutChoice(
+                            on: vc, title: String(localized: "Remove your TMDB key?"),
+                            message: String(localized: "\"\("TMDB")\" is shared through iCloud. Remove it from this device only, or from every device?"),
+                            thisDevice: { _ = remove(.thisDevice) }, everywhere: { _ = remove(.everywhere) })
+                        return
+                    }
                     let popup = ConfirmationPopupViewController(
                         title: String(localized: "Remove your TMDB key?"), message: String(localized: "You can enter it again at any time."),
-                        confirmTitle: String(localized: "Remove Key"), destructive: true) {
-                            Task { @MainActor in
-                                await TMDBAccount.shared.disconnect()
-                                addSourceDraft = AddSourceDraft()
-                                (vc as? SettingsPageViewController)?.reloadRows()
-                            }
-                        }
+                        confirmTitle: String(localized: "Remove Key"), destructive: true) { _ = remove(.thisDevice) }
                     vc.present(popup, animated: true)
                 }))
             ]

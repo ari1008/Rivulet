@@ -32,6 +32,7 @@ final class TMDBAccount {
 
     /// Read at launch by the tvOS and iOS apps, so the first request already has the key. The Mac app has no field for it yet.
     static let shared = TMDBAccount()
+    nonisolated static let syncID = "tmdb"
     static let keychainKey = "tmdb.apiKey"
 
     private(set) var hasKey = false
@@ -44,6 +45,23 @@ final class TMDBAccount {
 
     /// Saves the key once TMDB has accepted it.
     func connect(_ text: String) async throws {
+        try await acceptAndSave(text)
+        CloudSync.shared.accountsChanged()
+    }
+
+    /// Takes the key another device connected with, once TMDB has accepted it.
+    func adopt(_ text: String) async -> AdoptOutcome {
+        do {
+            try await acceptAndSave(text)
+            return .adopted
+        } catch TMDBKeyError.wrongKey {
+            return .refused
+        } catch {
+            return .unavailable
+        }
+    }
+
+    private func acceptAndSave(_ text: String) async throws {
         guard let credential = TMDBCredential(text), let request = credential.request("/authentication") else { throw TMDBKeyError.wrongKey }
         let status: Int
         do {
@@ -60,7 +78,11 @@ final class TMDBAccount {
         await change(to: credential)
     }
 
-    func disconnect() async {
+    /// What iCloud carries: the key as it was typed.
+    var savedKey: String? { hasKey ? KeychainHelper.get(Self.keychainKey) : nil }
+
+    func disconnect(scope: SignOutScope = .thisDevice) async {
+        if scope != .syncedRemoval { CloudSync.shared.signedOut(accountID: Self.syncID, identity: nil, scope: scope) }
         KeychainHelper.delete(Self.keychainKey)
         await change(to: nil)
     }
