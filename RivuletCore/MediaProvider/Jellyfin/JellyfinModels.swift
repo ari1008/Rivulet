@@ -83,6 +83,15 @@ nonisolated struct JFFilters: Decodable, Sendable {
 nonisolated struct JFQueryResult: Decodable, Sendable {
     let items: [JFItem]?
     let totalRecordCount: Int?
+    /// Where the answer really starts.
+    let startIndex: Int?
+
+    /// The server went back to an earlier page than the one asked for, as Ether-Remix does past its
+    /// 10,000th title: these entries were already listed.
+    func startsBefore(_ offset: Int) -> Bool {
+        guard let startIndex else { return false }
+        return startIndex > 0 && startIndex < offset
+    }
 }
 
 nonisolated struct JFItem: Decodable, Sendable {

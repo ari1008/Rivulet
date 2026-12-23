@@ -176,12 +176,12 @@ final class JellyfinMusicProvider: MusicProvider, @unchecked Sendable {
     /// Album genres only: without `includeItemTypes` the library answers 39
     /// (artist and track tags too) against its albums' 12.
     func genres(in library: MediaLibrary) async throws -> [MusicGenre] {
-        let result: JFQueryResult = try await client.get("Genres", [
+        let genres = try await client.getAll("Genres", [
             URLQueryItem(name: "parentId", value: library.id),
             URLQueryItem(name: "includeItemTypes", value: "MusicAlbum"),
             URLQueryItem(name: "sortBy", value: "SortName")
         ])
-        return (result.items ?? []).compactMap(JellyfinMusicMapper.genre)
+        return genres.compactMap(JellyfinMusicMapper.genre)
     }
 
     /// Counts against the endpoint and item type each list uses; "#" is everything before "A".
@@ -233,7 +233,7 @@ final class JellyfinMusicProvider: MusicProvider, @unchecked Sendable {
 
     /// Newest first. Artist ids are server-wide, so no library is needed.
     func albums(for artistRef: MediaItemRef) async throws -> [MusicAlbum] {
-        let result: JFQueryResult = try await client.get("Items", [
+        let albums = try await client.getAll("Items", [
             URLQueryItem(name: "recursive", value: "true"),
             URLQueryItem(name: "includeItemTypes", value: "MusicAlbum"),
             URLQueryItem(name: "albumArtistIds", value: artistRef.itemID),
@@ -241,7 +241,7 @@ final class JellyfinMusicProvider: MusicProvider, @unchecked Sendable {
             URLQueryItem(name: "sortOrder", value: "Descending,Ascending"),
             Self.containerFields
         ])
-        return (result.items ?? []).map { JellyfinMusicMapper.album($0, providerID: id, baseURL: baseURL) }
+        return albums.map { JellyfinMusicMapper.album($0, providerID: id, baseURL: baseURL) }
     }
 
     func tracks(for albumRef: MediaItemRef) async throws -> [MusicTrack] {
@@ -255,13 +255,13 @@ final class JellyfinMusicProvider: MusicProvider, @unchecked Sendable {
     }
 
     private func trackList(_ scope: [URLQueryItem], sortBy: String) async throws -> [MusicTrack] {
-        let result: JFQueryResult = try await client.get("Items", scope + [
+        let tracks = try await client.getAll("Items", scope + [
             URLQueryItem(name: "recursive", value: "true"),
             URLQueryItem(name: "includeItemTypes", value: "Audio"),
             URLQueryItem(name: "sortBy", value: sortBy),
             Self.trackFields
         ])
-        return (result.items ?? []).map { JellyfinMusicMapper.track($0, providerID: id, baseURL: baseURL) }
+        return tracks.map { JellyfinMusicMapper.track($0, providerID: id, baseURL: baseURL) }
     }
 
     // MARK: - Playlists
@@ -270,7 +270,7 @@ final class JellyfinMusicProvider: MusicProvider, @unchecked Sendable {
     /// playlist does not come back), so it scopes as Plex's section does.
     func playlists(in library: MediaLibrary, sort: MusicSort) async throws -> [MusicPlaylist] {
         let order = sort == .recentlyAdded ? ("DateCreated,SortName", "Descending,Ascending") : ("SortName", "Ascending")
-        let result: JFQueryResult = try await client.get("Items", [
+        let playlists = try await client.getAll("Items", [
             URLQueryItem(name: "parentId", value: library.id),
             URLQueryItem(name: "recursive", value: "true"),
             URLQueryItem(name: "includeItemTypes", value: "Playlist"),
@@ -278,7 +278,7 @@ final class JellyfinMusicProvider: MusicProvider, @unchecked Sendable {
             URLQueryItem(name: "sortOrder", value: order.1),
             URLQueryItem(name: "fields", value: "ChildCount,DateCreated")
         ])
-        return (result.items ?? []).map { JellyfinMusicMapper.playlist($0, providerID: id, baseURL: baseURL) }
+        return playlists.map { JellyfinMusicMapper.playlist($0, providerID: id, baseURL: baseURL) }
     }
 
     func tracks(inPlaylist playlistRef: MediaItemRef, page: Page) async throws -> PagedResult<MusicTrack> {
@@ -407,6 +407,9 @@ final class JellyfinMusicProvider: MusicProvider, @unchecked Sendable {
     }
 
     private func paged<T: Sendable>(_ result: JFQueryResult, _ page: Page, _ map: (JFItem) -> T) -> PagedResult<T> {
+        guard !result.startsBefore(page.offset) else {
+            return PagedResult(items: [], total: result.totalRecordCount ?? 0, nextPage: nil)
+        }
         let items = (result.items ?? []).map(map)
         let total = result.totalRecordCount ?? items.count
         let next: Page? = page.offset + page.limit < total ? Page(offset: page.offset + page.limit, limit: page.limit) : nil
