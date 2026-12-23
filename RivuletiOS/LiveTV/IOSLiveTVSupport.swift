@@ -12,9 +12,10 @@ enum IOSLiveRoute: Hashable {
 // MARK: - Playing
 
 extension IOSPlaybackController {
-    /// One tap from a channel to full-screen playback.
-    func playLive(_ channel: UnifiedChannel) {
-        start(IOSLivePlayback(channel: channel))
+    /// One tap from a channel to full-screen playback. Swipes there go through `page`, the channels
+    /// shown around it; without one, through its folder.
+    func playLive(_ channel: UnifiedChannel, page: [UnifiedChannel] = []) {
+        start(IOSLivePlayback(channel: channel, page: page))
     }
 
     /// Plays something a channel showed earlier.

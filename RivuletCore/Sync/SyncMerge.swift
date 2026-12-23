@@ -14,6 +14,7 @@ nonisolated enum SyncMerge {
             guard let local = local as? [String], let cloud = cloud as? [String] else { return nil }
             return union(cloud, local).filter(SyncCatalog.isSyncableChannelId)
         case ChannelListStore.storageKey: return merged(ChannelListStore.Saved.self, local, cloud)
+        case ChannelNameStore.storageKey: return merged(ChannelNameStore.Saved.self, local, cloud)
         case SportFollowStore.storageKey: return merged(SportFollowStore.Saved.self, local, cloud)
         case ViewerStore.storageKey: return merged(ViewerStore.Saved.self, local, cloud)
         default: return nil

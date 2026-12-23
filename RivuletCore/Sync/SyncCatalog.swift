@@ -52,7 +52,7 @@ nonisolated enum SyncCatalog {
         // Live TV (not recents, viewings or event slots: device habit)
         "liveTVLayout", "combineLiveTVSources", ChannelFailover.enabledKey, "liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds",
         "liveTVHiddenPlexServers", "liveTVHideJellyfin", "liveTVHideEmby", IPTVLibraries.shownKey,
-        ChannelListStore.storageKey,
+        ChannelListStore.storageKey, ChannelNameStore.storageKey,
         // Followed teams and competitions, hidden scores
         SportFollowStore.storageKey, ScoreGuard.enabledKey, ScoreGuard.revealedKey,
         // Who shares the app. What each has of their own is in `ViewerKeys.personal`.
@@ -116,6 +116,10 @@ nonisolated enum SyncCatalog {
             return SyncMerge.decode(ChannelListStore.Saved.self, value)
                 .flatMap { SyncMerge.encode($0.keeping(isSyncableChannelId)) } ?? value
         }
+        if key == ChannelNameStore.storageKey {
+            return SyncMerge.decode(ChannelNameStore.Saved.self, value)
+                .flatMap { SyncMerge.encode($0.keeping(isSyncableChannelId)) } ?? value
+        }
         guard channelListKeys.contains(key), let ids = value as? [String] else { return value }
         return ids.filter(isSyncableChannelId)
     }
@@ -131,6 +135,11 @@ nonisolated enum SyncCatalog {
             var home = local.keeping { !isSyncableChannelId($0) }
             home.lists.removeAll { !known.contains($0.id) }
             home.pins.removeAll { if case .list = $0 { true } else { false } }
+            return SyncMerge.encode(shared.joined(with: home))
+        }
+        if key == ChannelNameStore.storageKey {
+            guard let shared = SyncMerge.decode(ChannelNameStore.Saved.self, cloud)?.keeping(isSyncableChannelId) else { return cloud }
+            let home = SyncMerge.decode(ChannelNameStore.Saved.self, local)?.keeping { !isSyncableChannelId($0) } ?? .init()
             return SyncMerge.encode(shared.joined(with: home))
         }
         guard channelListKeys.contains(key) else { return cloud }

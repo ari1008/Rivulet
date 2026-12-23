@@ -818,7 +818,7 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
     func configure(channel: UnifiedChannel, nowTitle: String?, onTap: @escaping () -> Void) {
         self.onTap = onTap
         nameLabel.text = channel.name
-        let details = [channel.channelNumber.map(String.init), ChannelName(channel.name).quality?.label].compactMap { $0 }
+        let details = [channel.channelNumber.map(String.init), ChannelName(channel.providerName).quality?.label].compactMap { $0 }
         numberLabel.text = details.joined(separator: " · ")
         numberLabel.isHidden = details.isEmpty
         accessibilityLabel = channel.numberAndName

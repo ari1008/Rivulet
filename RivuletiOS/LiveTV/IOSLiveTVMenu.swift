@@ -10,11 +10,13 @@ struct IOSLiveTVMenu: View {
     let catalog: ChannelCatalog
     let openSport: () -> Void
     @ObservedObject private var store = ChannelListStore.shared
+    @ObservedObject private var locks = FolderLockStore.shared
     @State private var query = ""
     @State private var collapsedSources: Set<String> = []
     @State private var naming: IOSListNaming?
     @State private var editedList: ChannelList?
     @State private var listToDelete: ChannelList?
+    @State private var codeRequest: IOSFolderCodeRequest?
 
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
@@ -24,6 +26,7 @@ struct IOSLiveTVMenu: View {
             if !isSearching {
                 pages
                 myLists
+                if !locks.folders.isEmpty { lockedFolders }
             }
             ForEach(catalog.sources(matching: query)) { source in
                 Section(isExpanded: isExpanded(source)) {
@@ -35,6 +38,7 @@ struct IOSLiveTVMenu: View {
         }
         .listStyle(.sidebar)
         .listNaming($naming)
+        .sheet(item: $codeRequest) { IOSFolderCodeSheet(request: $0) { scope = .folder($0) } }
         .sheet(item: $editedList) { IOSChannelListEditor(listId: $0.id, catalog: catalog) }
         .confirmationDialog("Delete this list?", isPresented: .init(get: { listToDelete != nil }, set: { if !$0 { listToDelete = nil } }),
                             titleVisibility: .visible, presenting: listToDelete) { list in
@@ -90,12 +94,43 @@ struct IOSLiveTVMenu: View {
         Button(role: .destructive) { listToDelete = list } label: { Label("Delete List", systemImage: "trash") }
     }
 
+    // MARK: Locked folders
+
+    /// Shut, the folders are here by name only. Open, they are back among the others, and this offers to shut them.
+    private var lockedFolders: some View {
+        Section("Locked Folders") {
+            if locks.hidden.isEmpty {
+                Button { locks.lockAgain() } label: { Label("Lock Now", systemImage: "lock") }
+                Button { codeRequest = .change } label: { Label("Change Code…", systemImage: "key") }
+            } else {
+                ForEach(locks.hidden.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }) { folder in
+                    Button { codeRequest = .open(folder) } label: { Label(folder.title, systemImage: "lock.fill").lineLimit(1) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func lockMenu(_ folder: ChannelFolder) -> some View {
+        if locks.folders.contains(folder) {
+            Button { locks.removeLock(from: folder) } label: { Label("Remove Lock", systemImage: "lock.slash") }
+        } else {
+            Button { if locks.needsCode { codeRequest = .create(folder) } else { locks.lock(folder) } } label: {
+                Label("Lock with a Code", systemImage: "lock")
+            }
+        }
+    }
+
     // MARK: Folders
 
     private func folderRow(_ folder: ChannelFolder) -> some View {
-        row("\(folder.title)", systemImage: "folder", opens: .folder(folder),
+        row("\(folder.title)", systemImage: locks.folders.contains(folder) ? "lock.open" : "folder", opens: .folder(folder),
             count: catalog.channels(in: folder).count, pin: .folder(folder))
-            .contextMenu { pinMenu(.folder(folder)) }
+            .contextMenu {
+                pinMenu(.folder(folder))
+                Divider()
+                lockMenu(folder)
+            }
     }
 
     /// A search shows its matches whether or not the source was folded away.

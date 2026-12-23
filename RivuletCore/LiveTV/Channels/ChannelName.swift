@@ -58,7 +58,7 @@ nonisolated struct ChannelName: Hashable, Sendable {
 
     /// The name of a playlist channel, read with the help of the folder it sits in.
     init(_ channel: UnifiedChannel) {
-        self.init(Self.resolvingLabel(channel.name, folder: channel.groupTitle))
+        self.init(Self.resolvingLabel(channel.providerName, folder: channel.groupTitle))
     }
 
     /// Some panels write a theme where the country goes: "ENF| GULLI" in the folder "FR| ENFANTS".

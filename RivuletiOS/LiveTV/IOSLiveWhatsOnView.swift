@@ -27,6 +27,7 @@ struct IOSLiveWhatsOnView<Header: View>: View {
     let onWatch: (UnifiedChannel) -> Void
     let onDetails: (LiveProgrammeSelection) -> Void
     let onAddToList: (UnifiedChannel) -> Void
+    let onRename: (UnifiedChannel) -> Void
     let onRecordHere: (UnifiedChannel, UnifiedProgram?) -> Void
     @ViewBuilder let header: () -> Header
     @EnvironmentObject private var recorder: LiveRecorder
@@ -42,11 +43,13 @@ struct IOSLiveWhatsOnView<Header: View>: View {
     init(onWatch: @escaping (UnifiedChannel) -> Void,
          onDetails: @escaping (LiveProgrammeSelection) -> Void,
          onAddToList: @escaping (UnifiedChannel) -> Void,
+         onRename: @escaping (UnifiedChannel) -> Void,
          onRecordHere: @escaping (UnifiedChannel, UnifiedProgram?) -> Void,
          @ViewBuilder header: @escaping () -> Header) {
         self.onWatch = onWatch
         self.onDetails = onDetails
         self.onAddToList = onAddToList
+        self.onRename = onRename
         self.onRecordHere = onRecordHere
         self.header = header
     }
@@ -132,7 +135,7 @@ struct IOSLiveWhatsOnView<Header: View>: View {
                     .contextMenu {
                         IOSLiveMenuContent(sections: LiveMenu.sections(
                             channel: channel, program: item.program, recorder: recorder,
-                            watch: onWatch, details: onDetails, addToList: onAddToList, recordHere: onRecordHere,
+                            watch: onWatch, details: onDetails, addToList: onAddToList, rename: onRename, recordHere: onRecordHere,
                             addToMultiview: IOSPlaybackController.shared.openMultiview
                         ))
                     } preview: {
@@ -385,7 +388,7 @@ struct IOSFavoriteChannelsRow: View {
         if let channel = item.channel {
             Button {
                 if item.kind == .channel {
-                    playback.playLive(channel)
+                    playback.playLive(channel, page: favorites)
                 } else {
                     selection = LiveProgrammeSelection(channel: channel, program: item.program)
                 }
@@ -394,7 +397,7 @@ struct IOSFavoriteChannelsRow: View {
             .contextMenu {
                 IOSLiveMenuContent(sections: LiveMenu.sections(
                     channel: channel, program: item.program, recorder: recorder,
-                    watch: { playback.playLive($0) }, details: { selection = $0 },
+                    watch: { playback.playLive($0, page: favorites) }, details: { selection = $0 },
                     addToMultiview: playback.openMultiview
                 ))
             } preview: {
@@ -403,9 +406,11 @@ struct IOSFavoriteChannelsRow: View {
         }
     }
 
+    private var favorites: [UnifiedChannel] { store.favorites(in: store.channels) }
+
     private func playPending() {
         guard let channel = pendingPlay else { return }
         pendingPlay = nil
-        playback.playLive(channel)
+        playback.playLive(channel, page: favorites)
     }
 }

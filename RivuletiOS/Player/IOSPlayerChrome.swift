@@ -57,6 +57,8 @@ struct IOSPlayerChromeActions {
     var selectSubtitle: (Int?) -> Void = { _ in }
     /// Opens the subtitle search; nil hides the menu entry.
     var searchSubtitles: (() -> Void)?
+    /// Finding and adding subtitles on this device; nil hides them.
+    var subtitleTools: IOSSubtitleTools?
     /// Steps the audio delay by `AudioSync.stepMs` units; nil hides it.
     var stepAudioDelay: ((Int) -> Void)?
     /// Opens the Details sheet; nil hides the button.
@@ -69,6 +71,24 @@ struct IOSPlayerChromeActions {
     var showPictureOnReceiver: () -> Void = {}
     /// Swipe down: into PiP when that is possible, otherwise close.
     var swipeDown: (() -> Void)?
+    /// Live: a swipe across the picture, true towards the next channel. Nil leaves the swipe unused.
+    var changeChannel: ((_ forward: Bool) -> Void)?
+}
+
+/// What the Audio and Subtitles sheet offers beyond the title's own tracks.
+struct IOSSubtitleTools {
+    /// The online sources can know this title.
+    let findsOnline: Bool
+    /// The subtitle that is on was found online: `find` then gives the next one.
+    let hasFound: Bool
+    /// Seconds; nil when the subtitles that are on can't be moved.
+    let delay: Double?
+    let find: () -> Void
+    let browse: () -> Void
+    let openFile: () -> Void
+    /// Takes an added file's track id.
+    let remove: (Int) -> Void
+    let stepDelay: (Int) -> Void
 }
 
 /// The quality menu: the choices, the session's pick, and what is playing.
@@ -116,6 +136,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     @State private var hideTask: Task<Void, Never>?
     @State private var scrubValue: Double?
     @State private var ripple: Ripple?
+    /// The speed to go back to when the finger lifts; nil while nobody holds the picture.
+    @State private var rateBeforeHold: Float?
     @State private var bottomBarTop: CGFloat?
     @State private var topBarBottom: CGFloat?
     @State private var transportSize: CGSize = .zero
@@ -127,6 +149,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     @State private var showsTracksSheet = false
     @State private var tracksSheetCount = 0
     /// Search for Subtitles opens its own sheet, so it waits for this one to close.
+    /// What to open once the tracks sheet has gone: two sheets can't show at once.
     @State private var pendingSubtitleSearch: (() -> Void)?
 
     /// - Parameters:
@@ -210,11 +233,15 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 onDoubleTap: { leading in skipFromGesture(leading: leading) },
                 onPinch: { fill in actions.setFillsScreen(fill) },
                 onSwipeDown: { (actions.swipeDown ?? actions.close)() },
+                onSwipeAcross: actions.changeChannel,
+                onHold: { holding in if holding { speedUp() } else { endSpeedUp() } },
                 onKey: handleKey
             )
             .ignoresSafeArea()
 
             if let ripple { rippleView(ripple) }
+
+            if rateBeforeHold != nil { heldSpeedBadge }
 
             controls
                 .ignoresSafeArea()
@@ -248,11 +275,14 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         .statusBarHidden(!chromeVisible && !isCovered && tracksSheetCount == 0)
         .persistentSystemOverlays(chromeVisible ? .automatic : .hidden)
         .animation(.easeInOut(duration: 0.25), value: chromeVisible)
+        .animation(.easeOut(duration: 0.15), value: rateBeforeHold)
+        .sensoryFeedback(.impact, trigger: rateBeforeHold) { $1 != nil }
         .onAppear {
             scheduleHide()
             CastBrowser.shared.start()
         }
         .onDisappear {
+            endSpeedUp()
             hideTask?.cancel()
             CastBrowser.shared.stop()
         }
@@ -481,7 +511,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
             HStack(spacing: 10) {
                 if let rate { speedMenu(rate) }
                 if let quality { qualityMenu(quality) }
-                if !audioTracks.isEmpty || !subtitleTracks.isEmpty { tracksButton }
+                if !audioTracks.isEmpty || !subtitleTracks.isEmpty || actions.subtitleTools != nil { tracksButton }
                 trailing()
                 Spacer(minLength: 0)
             }
@@ -624,6 +654,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 onSelectAudio: { id in actions.selectAudio(id) },
                 onSelectSubtitle: { id in actions.selectSubtitle(id) },
                 searchSubtitles: actions.searchSubtitles.map { search in { pendingSubtitleSearch = search } },
+                subtitleTools: actions.subtitleTools,
+                openAfter: { pendingSubtitleSearch = $0 },
                 stepAudioDelay: actions.stepAudioDelay,
                 showsSubtitleHeight: !screen.isElsewhere
             )
@@ -791,12 +823,38 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         }
     }
 
+    /// Holding the picture plays faster until the finger lifts. Live has no speed to change (`rate` is nil).
+    private func speedUp() {
+        guard rateBeforeHold == nil, let rate, rate < Self.heldSpeed, isPlaying, failure == nil else { return }
+        rateBeforeHold = rate
+        actions.setRate(Self.heldSpeed)
+    }
+
+    private func endSpeedUp() {
+        guard let rate = rateBeforeHold else { return }
+        rateBeforeHold = nil
+        actions.setRate(rate)
+    }
+
+    private var heldSpeedBadge: some View {
+        Label(Self.speedLabel(Self.heldSpeed), systemImage: "forward.fill")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.top, 12)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .allowsHitTesting(false)
+            .transition(.opacity)
+    }
+
     private struct Ripple {
         let leading: Bool
         let seconds: Int
         let id = UUID()
     }
 
+    private static var heldSpeed: Float { 2 }
     private static var speeds: [Float] { [0.5, 0.75, 1, 1.25, 1.5, 2] }
 
     private static func speedLabel(_ rate: Float) -> String {
@@ -859,6 +917,9 @@ private struct IOSTracksSheet: View, Equatable {
     let onSelectAudio: (Int) -> Void
     let onSelectSubtitle: (Int?) -> Void
     let searchSubtitles: (@MainActor () -> Void)?
+    let subtitleTools: IOSSubtitleTools?
+    /// Runs something once this sheet has closed.
+    let openAfter: (@escaping () -> Void) -> Void
     let stepAudioDelay: (@MainActor (Int) -> Void)?
     /// The height applies to subtitles drawn on this device, not by a TV.
     let showsSubtitleHeight: Bool
@@ -872,6 +933,10 @@ private struct IOSTracksSheet: View, Equatable {
         lhs.audioTracks == rhs.audioTracks && lhs.selectedAudioID == rhs.selectedAudioID
             && lhs.subtitleTracks == rhs.subtitleTracks && lhs.selectedSubtitleID == rhs.selectedSubtitleID
             && (lhs.searchSubtitles == nil) == (rhs.searchSubtitles == nil)
+            && (lhs.subtitleTools == nil) == (rhs.subtitleTools == nil)
+            && lhs.subtitleTools?.findsOnline == rhs.subtitleTools?.findsOnline
+            && lhs.subtitleTools?.hasFound == rhs.subtitleTools?.hasFound
+            && lhs.subtitleTools?.delay == rhs.subtitleTools?.delay
             && (lhs.stepAudioDelay == nil) == (rhs.stepAudioDelay == nil)
             && lhs.showsSubtitleHeight == rhs.showsSubtitleHeight
     }
@@ -918,17 +983,33 @@ private struct IOSTracksSheet: View, Equatable {
                             onSelectSubtitle(track.id)
                             dismiss()
                         }
+                        .swipeActions {
+                            if track.isAdded, let tools = subtitleTools {
+                                Button("Remove", systemImage: "trash", role: .destructive) { tools.remove(track.id) }
+                            }
+                        }
                     }
                 }
-                if let search = searchSubtitles {
-                    Section {
-                        Button {
-                            search()
-                            dismiss()
-                        } label: {
-                            Label("Search for Subtitles", systemImage: "magnifyingglass")
+                if subtitleTools != nil || searchSubtitles != nil { findSection }
+                if let tools = subtitleTools, let delay = tools.delay {
+                    // Applies without closing: the delay is tuned by eye.
+                    Section("Subtitle Delay") {
+                        HStack {
+                            Button { tools.stepDelay(-1) } label: { Label("Earlier", systemImage: "minus") }
+                                .buttonStyle(.plain)
+                                .buttonRepeatBehavior(.enabled)
+                            Spacer()
+                            Button { tools.stepDelay(Int((-delay / SubtitleDelay.step).rounded())) } label: {
+                                Text(SubtitleDelay.formatted(delay)).monospacedDigit()
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(delay == 0)
+                            .accessibilityLabel("Reset subtitle delay")
+                            Spacer()
+                            Button { tools.stepDelay(1) } label: { Label("Later", systemImage: "plus") }
+                                .buttonStyle(.plain)
+                                .buttonRepeatBehavior(.enabled)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
                 if showsSubtitleHeight {
@@ -963,6 +1044,35 @@ private struct IOSTracksSheet: View, Equatable {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var findSection: some View {
+        Section("Find Subtitles") {
+            if let tools = subtitleTools {
+                if tools.findsOnline {
+                    row(tools.hasFound ? "Out of Sync? Try the Next One" : "Find the Best Subtitle",
+                        systemImage: tools.hasFound ? "arrow.trianglehead.2.clockwise" : "sparkles", tools.find)
+                    row("Search Online", systemImage: "magnifyingglass") { openAfter(tools.browse) }
+                }
+                row("Choose a File…", systemImage: "folder") { openAfter(tools.openFile) }
+            }
+            if let search = searchSubtitles {
+                row(subtitleTools?.findsOnline == true ? "Search with the Server" : "Search for Subtitles",
+                    systemImage: subtitleTools?.findsOnline == true ? "server.rack" : "magnifyingglass", search)
+            }
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, systemImage: String, _ action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            dismiss()
+        } label: {
+            Label(title, systemImage: systemImage)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -1201,8 +1311,7 @@ private struct IOSTimelineSections: View {
     }
 }
 /// UIKit for what SwiftUI arbitrates poorly: single vs double tap with the
-/// touch location, pinch, and a vertical swipe that must not steal horizontal
-/// pans; plus the hardware keys and the pointer. Controls sit above this
+/// touch location, a hold, pinch, and one-finger swipes, down or across; plus the hardware keys and the pointer. Controls sit above this
 /// surface. The view is the first responder while nothing is presented over
 /// the player, so its key commands fire whether or not the chrome is up, and
 /// a sheet gets the keyboard back (its own Escape) while it is open.
@@ -1217,6 +1326,10 @@ private struct IOSPlayerInputSurface: UIViewRepresentable {
     let onDoubleTap: (_ leading: Bool) -> Void
     let onPinch: (_ fill: Bool) -> Void
     let onSwipeDown: () -> Void
+    /// True for a swipe to the left, as when turning a page. Nil when across does nothing.
+    let onSwipeAcross: ((_ forward: Bool) -> Void)?
+    /// True once a finger has rested on the picture, false when it lifts.
+    let onHold: (Bool) -> Void
     let onKey: (Key) -> Void
 
     func makeUIView(context: Context) -> SurfaceView {
@@ -1229,7 +1342,10 @@ private struct IOSPlayerInputSurface: UIViewRepresentable {
         let pinch = UIPinchGestureRecognizer(target: view, action: #selector(SurfaceView.pinch(_:)))
         let pan = UIPanGestureRecognizer(target: view, action: #selector(SurfaceView.pan(_:)))
         pan.delegate = view
-        [single, double, pinch, pan].forEach(view.addGestureRecognizer)
+        // Two fingers are a pinch.
+        pan.maximumNumberOfTouches = 1
+        let hold = UILongPressGestureRecognizer(target: view, action: #selector(SurfaceView.hold(_:)))
+        [single, double, pinch, pan, hold].forEach(view.addGestureRecognizer)
         view.addInteraction(UIPointerInteraction(delegate: view))
         return view
     }
@@ -1343,18 +1459,30 @@ private struct IOSPlayerInputSurface: UIViewRepresentable {
             if recognizer.scale < 0.95 { surface?.onPinch(false) }
         }
 
+        @objc func hold(_ recognizer: UILongPressGestureRecognizer) {
+            switch recognizer.state {
+            case .began: surface?.onHold(true)
+            case .ended, .cancelled, .failed: surface?.onHold(false)
+            default: break
+            }
+        }
+
         @objc func pan(_ recognizer: UIPanGestureRecognizer) {
             guard recognizer.state == .ended else { return }
-            let translation = recognizer.translation(in: self).y
-            let velocity = recognizer.velocity(in: self).y
-            if translation > 80 || velocity > 900 { surface?.onSwipeDown() }
+            let translation = recognizer.translation(in: self)
+            let velocity = recognizer.velocity(in: self)
+            if abs(translation.x) > abs(translation.y) {
+                if abs(translation.x) > 80 || abs(velocity.x) > 900 { surface?.onSwipeAcross?(translation.x < 0) }
+            } else if translation.y > 80 || velocity.y > 900 {
+                surface?.onSwipeDown()
+            }
         }
 
         // UIView asks its own recognizers this too, so it is an override, not only the delegate.
         override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
             let velocity = pan.velocity(in: self)
-            return velocity.y > abs(velocity.x)
+            return velocity.y > abs(velocity.x) || surface?.onSwipeAcross != nil && abs(velocity.x) > abs(velocity.y)
         }
     }
 }

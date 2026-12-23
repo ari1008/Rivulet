@@ -20,6 +20,8 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
     @Published private(set) var copies: [UnifiedChannel] = []
     /// Says that the app changed channel by itself, for a few seconds.
     @Published private(set) var switchNotice: String?
+    /// The channel a swipe leads to, named on screen before and while it loads.
+    @Published private(set) var surfedChannel: UnifiedChannel?
     var onItemChange: (() -> Void)?
     /// In multiview the channel joins live without asking, and leaves alone the ones already shown.
     var isTile = false { didSet { player.isTile = isTile } }
@@ -38,6 +40,10 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
     private var failover = ChannelFailover()
     private var outageTask: Task<Void, Never>?
     private var noticeTask: Task<Void, Never>?
+    private var surf: ChannelSurf
+    private var surfTask: Task<Void, Never>?
+    /// Swipes in a row load only the channel they end on: a provider often allows one stream at a time.
+    private static let surfPause: Duration = .milliseconds(600)
     /// While a load runs it reports its own failure, after asking whether the source is busy.
     private var isJoining = false
     /// A provider can refuse a stream while it still counts the one just left, so a quick refusal is asked again once.
@@ -49,8 +55,10 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
     /// live item down under rapid taps.
     private let windowSeeker = LiveWindowSeekController()
 
-    init(channel: UnifiedChannel) {
+    /// `page` is the channels shown around this one, which swipes then go through.
+    init(channel: UnifiedChannel, page: [UnifiedChannel] = []) {
         self.channel = channel
+        surf = ChannelSurf(from: channel, on: page, in: store.channels)
         let player = player
         windowSeeker.attach(LiveWindowSeekController.Player(
             window: { [weak player] in
@@ -191,6 +199,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         rolloverTask?.cancel()
         outageTask?.cancel()
         noticeTask?.cancel()
+        surfTask?.cancel()
         keepalive.stop()
     }
 
@@ -201,7 +210,31 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
     var canCast: Bool { true }
     func castSource() -> (any IOSCastSource)? { IOSCastLiveSource(channel: channel) }
 
+    /// A channel picked in a list. Another copy of this station leaves the viewer where they were among the channels.
     func switchChannel(to newChannel: UnifiedChannel) {
+        surfTask?.cancel()
+        surfedChannel = nil
+        if !surf.move(to: newChannel), !copies.contains(where: { $0.id == newChannel.id }) {
+            surf = ChannelSurf(from: newChannel, in: store.channels)
+        }
+        play(newChannel)
+    }
+
+    /// The next or previous channel. It is named at once and loads when the swipes stop.
+    func changeChannel(forward: Bool) {
+        guard let next = surf.step(forward: forward, passing: FolderLockStore.shared.hidden.holds) else { return }
+        surfedChannel = next
+        surfTask?.cancel()
+        surfTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.surfPause)
+            guard !Task.isCancelled else { return }
+            self?.play(next)
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { self?.surfedChannel = nil }
+        }
+    }
+
+    private func play(_ newChannel: UnifiedChannel) {
         guard newChannel.id != channel.id else { return }
         switchNotice = nil
         show(newChannel)
@@ -423,7 +456,8 @@ private struct IOSLivePlayerScreen: View {
                     setFillsScreen: { player.fillsScreen = $0 },
                     retry: session.retry,
                     showPictureOnReceiver: player.showPictureOnReceiver,
-                    swipeDown: controller.dismissGesture
+                    swipeDown: controller.dismissGesture,
+                    changeChannel: session.changeChannel(forward:)
                 ),
                 liveScrub: liveScrub(now: context.date.addingTimeInterval(-session.liveLag)),
                 isCovered: sheetCount > 0,
@@ -458,6 +492,7 @@ private struct IOSLivePlayerScreen: View {
         }
         .deviceRecordingSheet($recordingDraft, sheets: $sheetCount)
         .overlay(alignment: .top) { switchNotice }
+        .overlay(alignment: .top) { surfedChannel }
         .task(id: session.channel.id) { await session.findCopies() }
         .liveRecorder(recorder)
         .alert("Recording in Progress", isPresented: Binding(
@@ -529,6 +564,34 @@ private struct IOSLivePlayerScreen: View {
             }
         }
         .animation(.default, value: session.switchNotice)
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder private var surfedChannel: some View {
+        ZStack {
+            if let channel = session.surfedChannel {
+                HStack(spacing: 14) {
+                    IOSLiveLogo(url: channel.logoURL).frame(width: 64, height: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(channel.numberAndName).font(.headline)
+                        if let programme = store.getCurrentProgram(for: channel) {
+                            Text(programme.displayTitle).font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                        }
+                    }
+                    .lineLimit(1)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                .padding(.top, 72)
+                .padding(.horizontal, 24)
+                .transition(.opacity)
+            }
+        }
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .animation(.default, value: session.surfedChannel)
+        .sensoryFeedback(.selection, trigger: session.surfedChannel) { $1 != nil }
         .allowsHitTesting(false)
     }
 

@@ -159,6 +159,12 @@ Standing exceptions:
 - IPTV films and series are on iPhone and iPad only so far: tvOS and the Mac app have no page for them (`IPTVLibraries.start()` is never called there). They cannot be downloaded or cast, and what was watched stays on the device.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
+- Holding the picture for 2x, swiping across it to change channel and renaming a channel are iOS only. The new
+  names show on every app once iCloud syncs them. Read `providerName`, never `name`, to match a channel with
+  anything (guide, copies, country, recorder): `name` is what the viewer chose.
+- Folders locked with a code (`FolderLockStore`) are iOS only and stay on their device. `LiveTVDataStore.channels`
+  leaves their channels out, so a page needs no check of its own; only recordings use `channel(withId:)`.
+- Online subtitle search and picking a subtitle file are iOS only for now (see "Added subtitles").
 - The pause screen is tvOS only: iOS and the Mac app keep their controls up while paused, as the system player does.
 - CarPlay and Apple HomeView are iPhone only, and video only: Apple allows one CarPlay category per app, so music is not offered there.
 - Start from Beginning on Live TV is Plex only: Jellyfin, Emby and IPTV have no recorder session to join.
@@ -736,6 +742,23 @@ Rules that look wrong until you know them:
   every other term has an innocent host ("Scunthorpe", "cocktail", romanized names).
 - **The rail button pauses filtering for the current title only.** It shows only
   while filtering is on in Settings, and `reset()` clears the pause on every item.
+
+### Added subtitles (iOS)
+
+A subtitle found online or picked in Files, played from this device. The search, ranking, file
+reading and storage are in `RivuletCore/Playback/Subtitles/Online/`; the player's side is
+`IOSPlexPlayback+Subtitles.swift`.
+
+- **One source is one `SubtitleSource`** (`Sources/`): search and download, nothing else. Adding one is
+  a `SubtitleSourceKind` case plus its lines in `SubtitleAccounts`. `OnlineSubtitleFinder` asks them all at
+  once with a time limit; `SubtitleRanking` makes the one list (hash, release, origin, then popularity).
+- **Accounts are the person's own**, typed in Account > Subtitles and kept in this device's Keychain, never
+  synced. OpenSubtitles.com needs its account plus an API key, made on the same site. No key goes in the
+  project, a commit, a log or an error.
+- **An added track's id is negative in the iOS `AetherPlayer`**, so it can never match a server stream id.
+  Over HLS it is added after the load, because AVPlayer draws a declared one itself, without the delay;
+  only an AirPlay TV gets it in the stream.
+- `AddedSubtitleStore` keeps the files per title, streamed or downloaded, and reopens the one last used.
 
 ### Watch Together (#494)
 

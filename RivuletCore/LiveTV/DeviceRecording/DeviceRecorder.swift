@@ -37,7 +37,7 @@ final class DeviceRecorder: ObservableObject {
             archive: { channelId, span in
                 guard let channel = await channel(channelId) else {
                     // An empty lineup is a source that did not answer, not a channel that is gone.
-                    if LiveTVDataStore.shared.channels.isEmpty { throw URLError(.notConnectedToInternet) }
+                    if !LiveTVDataStore.shared.hasChannels { throw URLError(.notConnectedToInternet) }
                     return nil
                 }
                 guard var request = channel.archiveRequest(for: span, now: Date()) else { return nil }
@@ -52,8 +52,8 @@ final class DeviceRecorder: ObservableObject {
     /// Due right at launch, a recording can come before the lineup.
     private static func channel(_ id: String) async -> UnifiedChannel? {
         let store = LiveTVDataStore.shared
-        if !store.channels.contains(where: { $0.id == id }) { await store.loadChannels() }
-        return store.channels.first { $0.id == id }
+        if store.channel(withId: id) == nil { await store.loadChannels() }
+        return store.channel(withId: id)
     }
 
     @Published private(set) var plans: [DeviceRecordingPlan] { didSet { save(plans, Self.plansKey) } }

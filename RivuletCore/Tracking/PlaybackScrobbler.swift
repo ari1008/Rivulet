@@ -58,7 +58,7 @@ final class PlaybackScrobbler {
     func flush() async { await tail?.value }
 
     /// A Jellyfin or Emby episode carries its own ids only; the show's come from its page.
-    private static func identified(_ title: TrackedTitle, _ playback: ProviderPlayback?) async -> TrackedTitle? {
+    static func identified(_ title: TrackedTitle, _ playback: ProviderPlayback?) async -> TrackedTitle? {
         guard title.episode != nil, title.ids.isEmpty, let playback, let show = playback.item.grandparentRef,
               let detail = try? await playback.provider.fullDetail(for: show), var found = TrackedTitle(detail) else { return title }
         found.episode = title.episode

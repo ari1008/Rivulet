@@ -11,6 +11,7 @@ struct IOSLiveTVView: View {
     let openSport: () -> Void
     @ObservedObject private var store = LiveTVDataStore.shared
     @ObservedObject private var lists = ChannelListStore.shared
+    @ObservedObject private var locks = FolderLockStore.shared
     @ObservedObject private var deviceRecorder = DeviceRecorder.shared
     @EnvironmentObject private var playback: IOSPlaybackController
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -23,6 +24,7 @@ struct IOSLiveTVView: View {
     @State private var selection: LiveProgrammeSelection?
     @State private var pendingPlay: UnifiedChannel?
     @State private var channelToList: UnifiedChannel?
+    @State private var channelToRename: UnifiedChannel?
     @State private var recordingDraft: IOSRecordingDraft?
     @State private var showingAddSource = false
     @State private var jumpToken = 0
@@ -30,7 +32,7 @@ struct IOSLiveTVView: View {
 
     private var catalog: ChannelCatalog { catalogModel.catalog }
     private var isWide: Bool { sizeClass == .regular }
-    private var hasChannels: Bool { store.hasConfiguredSources && !store.channels.isEmpty }
+    private var hasChannels: Bool { store.hasConfiguredSources && store.hasChannels }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -50,12 +52,14 @@ struct IOSLiveTVView: View {
             IOSLiveProgrammeSheet(selection: selection) { pendingPlay = $0 }
         }
         .sheet(item: $channelToList) { IOSAddToListSheet(channel: $0) }
+        .channelNaming($channelToRename)
         .deviceRecordingSheet($recordingDraft)
         .sheet(isPresented: $showingAddSource) { IOSLiveAddSourceSheet() }
         .sheet(isPresented: $showingMenuSheet) { menuSheet }
         .liveRecorder(recorder)
         .environmentObject(recorder)
         .onChange(of: lists.lists) { leaveDeletedList() }
+        .onChange(of: locks.hidden) { leaveLockedFolder() }
         .task(id: store.hasConfiguredSources) {
             guard store.hasConfiguredSources else { return }
             await store.elevatePreloadPriority()
@@ -96,6 +100,10 @@ struct IOSLiveTVView: View {
         if case .list(let id) = scope, lists.list(id) == nil { scope = .mine }
     }
 
+    private func leaveLockedFolder() {
+        if case .folder(let folder) = scope, locks.hidden.contains(folder) { scope = .mine }
+    }
+
     // MARK: States
 
     @ViewBuilder
@@ -109,7 +117,7 @@ struct IOSLiveTVView: View {
                 Button("Add Source") { showingAddSource = true }
                     .buttonStyle(.glassProminent)
             }
-        } else if store.channels.isEmpty {
+        } else if !store.hasChannels {
             ScrollView {
                 Group {
                     if store.isLoadingChannels {
@@ -129,7 +137,8 @@ struct IOSLiveTVView: View {
             }
             .refreshable { await reloadEverything() }
         } else if scope == .whatsOn {
-            IOSLiveWhatsOnView(onWatch: play, onDetails: { selection = $0 }, onAddToList: { channelToList = $0 }, onRecordHere: recordHere) { banner }
+            IOSLiveWhatsOnView(onWatch: play, onDetails: { selection = $0 }, onAddToList: { channelToList = $0 },
+                               onRename: { channelToRename = $0 }, onRecordHere: recordHere) { banner }
                 .refreshable { await reloadEverything() }
         } else if scope == .countries {
             IOSCountryChannelsView(model: countryModel, play: play, menu: menu) { banner }
@@ -144,10 +153,14 @@ struct IOSLiveTVView: View {
 
     // MARK: Guide
 
+    private var sections: [ChannelSection] {
+        LiveTVPage.sections(for: scope, catalog: catalog, favorites: store.favorites(in: catalog.channels),
+                            lists: lists.lists, pins: lists.pins)
+    }
+
     @ViewBuilder
     private var guidePage: some View {
-        let sections = LiveTVPage.sections(for: scope, catalog: catalog, favorites: store.favorites(in: catalog.channels),
-                                           lists: lists.lists, pins: lists.pins)
+        let sections = sections
         if sections.isEmpty {
             emptyPage
         } else {
@@ -159,7 +172,8 @@ struct IOSLiveTVView: View {
 
     @ViewBuilder
     private var emptyPage: some View {
-        if catalog.channels.isEmpty {
+        // The catalog follows the lineup a moment later, as when a locked folder opens.
+        if catalog.channels.count != store.channels.count {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if scope == .mine {
             ContentUnavailableView {
@@ -270,13 +284,15 @@ struct IOSLiveTVView: View {
     // MARK: Actions
 
     private func play(_ channel: UnifiedChannel) {
-        playback.playLive(channel)
+        let country = scope == .countries ? countryModel.lineup?.stations(around: channel) : nil
+        playback.playLive(channel, page: country ?? sections.flatMap(\.channels))
     }
 
     private func menu(_ channel: UnifiedChannel, _ program: UnifiedProgram?) -> [[LiveMenuAction]] {
         LiveMenu.sections(
             channel: channel, program: program, recorder: recorder,
-            watch: play, details: { selection = $0 }, addToList: { channelToList = $0 }, recordHere: recordHere,
+            watch: play, details: { selection = $0 }, addToList: { channelToList = $0 },
+            rename: { channelToRename = $0 }, recordHere: recordHere,
             addToMultiview: playback.openMultiview
         )
     }

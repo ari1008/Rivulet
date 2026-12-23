@@ -15,45 +15,16 @@ import CoreGraphics
 
 enum SubtitleAdjustments {
 
-    // MARK: - Delay (per media)
+    // MARK: - Delay (per media, shared with iOS: `SubtitleDelay`)
 
-    /// One stepper press worth of delay, in seconds.
-    static let delayStep: Double = 0.1
-    /// Largest delay either way. The engine keeps image subtitles this far behind and ahead.
-    static let maxDelay: Double = 15
-
-    private static let delayMapKey = "subtitleDelayByMedia"
+    static let delayStep = SubtitleDelay.step
+    static let maxDelay = SubtitleDelay.max
 
     /// Stored delay for a media key ("plex:<ratingKey>" / "live:<channelId>").
-    /// 0 when never adjusted.
-    static func delay(forKey key: String) -> Double {
-        let map = UserDefaults.standard.dictionary(forKey: delayMapKey) as? [String: Double]
-        return min(max(map?[key] ?? 0, -maxDelay), maxDelay)
-    }
-
-    /// Persists `value` for `key`. A value of 0 removes the entry so the map
-    /// only holds media the user actually adjusted.
-    static func setDelay(_ value: Double, forKey key: String) {
-        var map = (UserDefaults.standard.dictionary(forKey: delayMapKey) as? [String: Double]) ?? [:]
-        if abs(value) < delayStep / 2 {
-            map.removeValue(forKey: key)
-        } else {
-            map[key] = value
-        }
-        UserDefaults.standard.set(map, forKey: delayMapKey)
-    }
-
-    /// Rounds a raw delay to one decimal so repeated ±0.1 steps can't drift
-    /// into binary-fraction noise (0.30000000000000004), within ±maxDelay.
-    static func roundedDelay(_ value: Double) -> Double {
-        min(max((value * 10).rounded() / 10, -maxDelay), maxDelay)
-    }
-
-    /// "0.0s", "+0.3s", "-1.2s" — the stepper's centre label.
-    static func formattedDelay(_ value: Double) -> String {
-        if abs(value) < delayStep / 2 { return "0.0s" }
-        return String(format: "%+.1fs", value)
-    }
+    static func delay(forKey key: String) -> Double { SubtitleDelay.value(forKey: key) }
+    static func setDelay(_ value: Double, forKey key: String) { SubtitleDelay.set(value, forKey: key) }
+    static func roundedDelay(_ value: Double) -> Double { SubtitleDelay.rounded(value) }
+    static func formattedDelay(_ value: Double) -> String { SubtitleDelay.formatted(value) }
 
     // MARK: - Height (global)
 

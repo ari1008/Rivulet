@@ -283,13 +283,13 @@ extension IPTVProvider: LiveTVRecordingProvider {
     private func dispatcharrChannel(for channel: UnifiedChannel,
                                     using service: DispatcharrService) async throws -> DispatcharrChannelSummary? {
         let index = try await channelIndex(using: service)
-        if let hit = index.match(streamURL: channel.streamURL, number: channel.channelNumber, name: channel.name) {
+        if let hit = index.match(streamURL: channel.streamURL, number: channel.channelNumber, name: channel.providerName) {
             return hit
         }
         // Added on the server since the index was built.
         dvrChannelIndex = nil
         return try await channelIndex(using: service)
-            .match(streamURL: channel.streamURL, number: channel.channelNumber, name: channel.name)
+            .match(streamURL: channel.streamURL, number: channel.channelNumber, name: channel.providerName)
     }
 
     private func epgData(for channel: DispatcharrChannelSummary,

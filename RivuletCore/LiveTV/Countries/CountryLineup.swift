@@ -49,7 +49,7 @@ nonisolated struct CountryLineup: Sendable {
             // A lineup has tens of thousands of channels in a few hundred folders.
             let filed = folders[folder] ?? ChannelName.country(ofFolder: folder)
             folders[folder] = .some(filed)
-            let country = filed ?? ChannelName(channel.name).country ?? channel.tvgId.flatMap(ChannelName.country(ofGuideId:))
+            let country = filed ?? ChannelName(channel.providerName).country ?? channel.tvgId.flatMap(ChannelName.country(ofGuideId:))
             drafts[country, default: Draft(country: country)].add(channel)
         }
         let byName = drafts.values.map { draft in
@@ -60,6 +60,11 @@ nonisolated struct CountryLineup: Sendable {
         countries = byName.sorted {
             $0.rank != $1.rank ? $0.rank < $1.rank : $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }.map(\.country)
+    }
+
+    /// The best copy of each station in this channel's country, in order. Nil for a channel that heads no station.
+    func stations(around channel: UnifiedChannel) -> [UnifiedChannel]? {
+        countries.lazy.map { $0.stations.map(\.channel) }.first { $0.contains { $0.id == channel.id } }
     }
 
     static func name(of country: String, in locale: Locale = .current) -> String {
@@ -76,8 +81,8 @@ nonisolated struct CountryLineup: Sendable {
 
     /// One-off events, round-the-clock reruns and the headings panels slip among their channels are no stations.
     private static func isStation(_ channel: UnifiedChannel) -> Bool {
-        let texts = [channel.name, channel.groupTitle ?? ""]
-        return !channel.name.contains("##")
+        let texts = [channel.providerName, channel.groupTitle ?? ""]
+        return !channel.providerName.contains("##")
             && !texts.contains { $0.contains("PPV") || $0.contains("24/7") || $0.contains("REPLAY") }
     }
 
@@ -94,14 +99,14 @@ nonisolated struct CountryLineup: Sendable {
         }
 
         mutating func add(_ channel: UnifiedChannel) {
-            let title = ChannelName.title(of: channel.name)
+            let title = ChannelName.title(of: channel.providerName)
             let station = ChannelName(title).station
             guard !station.isEmpty else { return }
             let place = order.place(of: station)
             // Two names of one place are one station.
             let key = place.map { "#\($0.rank)" } ?? station
             if copies[key] == nil { found.append((key, place?.name ?? title, place?.rank ?? .max)) }
-            copies[key, default: []].append((channel, ChannelName(channel.name).quality?.rawValue ?? -1))
+            copies[key, default: []].append((channel, ChannelName(channel.providerName).quality?.rawValue ?? -1))
         }
 
         var stations: [Station] {
@@ -119,7 +124,7 @@ nonisolated struct CountryLineup: Sendable {
                     if shared != other { return shared < other }
                     return a.value != b.value ? a.value > b.value : a.key.absoluteString < b.key.absoluteString
                 }
-                return Station(id: "\(country ?? "")|\(entry.key)", name: entry.name, copies: best, logos: ranked.map(\.key))
+                return Station(id: "\(country ?? "")|\(entry.key)", name: best.first { $0.isRenamed }?.name ?? entry.name, copies: best, logos: ranked.map(\.key))
             }
         }
     }
