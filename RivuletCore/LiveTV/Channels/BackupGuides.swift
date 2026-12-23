@@ -128,7 +128,7 @@ actor BackupGuideReader {
         if let failed = failedAt[guide.id], now.timeIntervalSince(failed) < Self.retryDelay {
             return cache[guide.id]?.guide
         }
-        let candidates = Dictionary(channels.map { ($0.id, [$0.tvgId, ChannelName.resolvingLabel($0.name, folder: $0.groupTitle)].compactMap(\.self)) },
+        let candidates = Dictionary(channels.map { ($0.id, [$0.tvgId, ChannelName.resolvingLabel($0.providerName, folder: $0.groupTitle)].compactMap(\.self)) },
                                     uniquingKeysWith: { first, _ in first })
         let result: XMLTVParser.ParseResult
         do {

@@ -28687,6 +28687,16 @@
         }
       }
     },
+    "Rename Channel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer la chaîne"
+          }
+        }
+      }
+    },
     "Rename List" : {
       "localizations" : {
         "fr" : {
@@ -40265,6 +40275,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放大"
+          }
+        }
+      }
+    },
+    "Use Original Name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre le nom d’origine"
           }
         }
       }

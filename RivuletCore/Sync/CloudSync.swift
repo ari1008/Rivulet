@@ -197,6 +197,7 @@ final class CloudSync: ObservableObject {
                 PlexExtraServers.shared.syncedPreferencesChanged(applied)
                 let changed = Set(applied.map(ViewerKeys.base))
                 if changed.contains(ChannelListStore.storageKey) { ChannelListStore.shared.reload() }
+                if changed.contains(ChannelNameStore.storageKey) { ChannelNameStore.shared.reload() }
                 if changed.contains(SportFollowStore.storageKey) { SportFollowStore.shared.reload() }
                 if changed.contains(ScoreGuard.enabledKey) || changed.contains(ScoreGuard.revealedKey) { ScoreGuard.shared.reload() }
                 if changed.contains(ViewerStore.storageKey) { ViewerStore.shared.reload() }

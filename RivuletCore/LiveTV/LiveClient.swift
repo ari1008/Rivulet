@@ -130,6 +130,7 @@ enum LiveMenu {
         watch: @escaping (UnifiedChannel) -> Void,
         details: ((LiveProgrammeSelection) -> Void)? = nil,
         addToList: ((UnifiedChannel) -> Void)? = nil,
+        rename: ((UnifiedChannel) -> Void)? = nil,
         recordHere: ((UnifiedChannel, UnifiedProgram?) -> Void)? = nil,
         addToMultiview: ((UnifiedChannel) -> Void)? = nil
     ) -> [[LiveMenuAction]] {
@@ -196,6 +197,10 @@ enum LiveMenu {
         if let addToList {
             favoriteGroup.append(LiveMenuAction(id: "list", title: String(localized: "Add to List…"),
                                                 systemImage: "text.badge.plus") { addToList(channel) })
+        }
+        if let rename {
+            favoriteGroup.append(LiveMenuAction(id: "rename", title: String(localized: "Rename…"),
+                                                systemImage: "character.cursor.ibeam") { rename(channel) })
         }
         return [watchGroup, recordGroup, favoriteGroup].filter { !$0.isEmpty }
     }

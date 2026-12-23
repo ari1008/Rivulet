@@ -95,6 +95,7 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
     let sourceType: LiveTVSourceType
     let sourceId: String
     let channelNumber: ChannelNumber?
+    /// What the viewer reads: the name they gave the channel (`ChannelNameStore`), or else the provider's.
     let name: String
     let callSign: String?
     let logoURL: URL?
@@ -122,6 +123,13 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
     /// What the source keeps of the channel's past, when it keeps any.
     let archive: ChannelArchive?
 
+    /// The provider's name, once the viewer gave the channel another.
+    private let replacedName: String?
+
+    /// What the source calls the channel. Its quality, country and station are read from this.
+    var providerName: String { replacedName ?? name }
+    var isRenamed: Bool { replacedName != nil }
+
     init(
         id: String,
         sourceType: LiveTVSourceType,
@@ -138,7 +146,8 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
         isFavourite: Bool = false,
         favouriteRank: Int? = nil,
         groupRank: Int? = nil,
-        archive: ChannelArchive? = nil
+        archive: ChannelArchive? = nil,
+        replacedName: String? = nil
     ) {
         self.id = id
         self.sourceType = sourceType
@@ -156,6 +165,7 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
         self.favouriteRank = favouriteRank
         self.groupRank = groupRank
         self.archive = archive
+        self.replacedName = replacedName
     }
 
     /// Create a unique identifier combining source and channel
@@ -186,7 +196,18 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
             isFavourite: isFavourite,
             favouriteRank: favouriteRank,
             groupRank: groupRank,
-            archive: archive
+            archive: archive,
+            replacedName: replacedName
+        )
+    }
+
+    func renamed(_ newName: String) -> UnifiedChannel {
+        UnifiedChannel(
+            id: id, sourceType: sourceType, sourceId: sourceId, channelNumber: channelNumber,
+            name: newName, callSign: callSign, logoURL: logoURL, streamURL: streamURL, tvgId: tvgId,
+            groupTitle: groupTitle, isHD: isHD, httpHeaders: httpHeaders,
+            isFavourite: isFavourite, favouriteRank: favouriteRank, groupRank: groupRank, archive: archive,
+            replacedName: providerName
         )
     }
 
@@ -195,7 +216,8 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
             id: id, sourceType: sourceType, sourceId: sourceId, channelNumber: channelNumber,
             name: name, callSign: callSign, logoURL: logoURL, streamURL: streamURL, tvgId: tvgId,
             groupTitle: groupTitle, isHD: isHD, httpHeaders: httpHeaders,
-            isFavourite: isFavourite, favouriteRank: favouriteRank, groupRank: rank, archive: archive
+            isFavourite: isFavourite, favouriteRank: favouriteRank, groupRank: rank, archive: archive,
+            replacedName: replacedName
         )
     }
 }

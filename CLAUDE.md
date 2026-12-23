@@ -158,6 +158,9 @@ Standing exceptions:
 - Emby Connect sign-in is not in the Mac app yet: it signs in by address.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
+- Holding the picture for 2x, swiping across it to change channel and renaming a channel are iOS only. The new
+  names show on every app once iCloud syncs them. Read `providerName`, never `name`, to match a channel with
+  anything (guide, copies, country, recorder): `name` is what the viewer chose.
 - Online subtitle search and picking a subtitle file are iOS only for now (see "Added subtitles").
 - The pause screen is tvOS only: iOS and the Mac app keep their controls up while paused, as the system player does.
 - CarPlay and Apple HomeView are iPhone only, and video only: Apple allows one CarPlay category per app, so music is not offered there.

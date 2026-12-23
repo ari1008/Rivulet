@@ -23,6 +23,7 @@ struct IOSLiveTVView: View {
     @State private var selection: LiveProgrammeSelection?
     @State private var pendingPlay: UnifiedChannel?
     @State private var channelToList: UnifiedChannel?
+    @State private var channelToRename: UnifiedChannel?
     @State private var recordingDraft: IOSRecordingDraft?
     @State private var showingAddSource = false
     @State private var jumpToken = 0
@@ -50,6 +51,7 @@ struct IOSLiveTVView: View {
             IOSLiveProgrammeSheet(selection: selection) { pendingPlay = $0 }
         }
         .sheet(item: $channelToList) { IOSAddToListSheet(channel: $0) }
+        .channelNaming($channelToRename)
         .deviceRecordingSheet($recordingDraft)
         .sheet(isPresented: $showingAddSource) { IOSLiveAddSourceSheet() }
         .sheet(isPresented: $showingMenuSheet) { menuSheet }
@@ -129,7 +131,8 @@ struct IOSLiveTVView: View {
             }
             .refreshable { await reloadEverything() }
         } else if scope == .whatsOn {
-            IOSLiveWhatsOnView(onWatch: play, onDetails: { selection = $0 }, onAddToList: { channelToList = $0 }, onRecordHere: recordHere) { banner }
+            IOSLiveWhatsOnView(onWatch: play, onDetails: { selection = $0 }, onAddToList: { channelToList = $0 },
+                               onRename: { channelToRename = $0 }, onRecordHere: recordHere) { banner }
                 .refreshable { await reloadEverything() }
         } else if scope == .countries {
             IOSCountryChannelsView(model: countryModel, play: play, menu: menu) { banner }
@@ -281,7 +284,8 @@ struct IOSLiveTVView: View {
     private func menu(_ channel: UnifiedChannel, _ program: UnifiedProgram?) -> [[LiveMenuAction]] {
         LiveMenu.sections(
             channel: channel, program: program, recorder: recorder,
-            watch: play, details: { selection = $0 }, addToList: { channelToList = $0 }, recordHere: recordHere,
+            watch: play, details: { selection = $0 }, addToList: { channelToList = $0 },
+            rename: { channelToRename = $0 }, recordHere: recordHere,
             addToMultiview: playback.openMultiview
         )
     }

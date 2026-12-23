@@ -27,7 +27,7 @@ nonisolated enum ChannelVariants {
 
     /// What tells a copy apart in a menu: its quality, then its folder.
     static func label(for channel: UnifiedChannel) -> (title: String, folder: String?) {
-        (ChannelName(channel.name).quality?.label ?? String(localized: "Standard"), LiveGroupOrder.trimmed(channel.groupTitle))
+        (ChannelName(channel.providerName).quality?.label ?? String(localized: "Standard"), LiveGroupOrder.trimmed(channel.groupTitle))
     }
 
     /// Two countries can use one station name, so countries that are both known must agree.
