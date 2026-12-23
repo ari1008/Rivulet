@@ -128,6 +128,14 @@ class SideListPageViewController: UIViewController {
         }
     }
 
+    /// Opens a title's page over this one.
+    final func showDetail(_ item: MediaItem) {
+        var top: UIViewController = self
+        while let presented = top.presentedViewController { top = presented }
+        top.present(PreviewCarouselViewController(items: [item], selectedIndex: 0, sourceFrame: .zero, sourceTarget: nil,
+                                                  standaloneDetail: true, onDismiss: { _ in }), animated: true)
+    }
+
     // MARK: Lifecycle
 
     override func viewDidLoad() {

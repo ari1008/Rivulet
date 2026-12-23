@@ -84,6 +84,25 @@ nonisolated final class JellyfinClient: Sendable {
         try await send("GET", path, query: query, body: nil)
     }
 
+    /// Every entry of a list. Jellyfin answers a request without a limit with all of them; Ether-Remix
+    /// answers with the first 50, so the rest is asked for a page at a time.
+    func getAll(_ path: String, _ query: [URLQueryItem]) async throws -> [JFItem] {
+        let first: JFQueryResult = try await get(path, query)
+        var items = first.items ?? []
+        var seen = Set(items.compactMap(\.id))
+        while !items.isEmpty, items.count < first.totalRecordCount ?? 0 {
+            let page: JFQueryResult = try await get(path, query + [
+                URLQueryItem(name: "startIndex", value: "\(items.count)"),
+                URLQueryItem(name: "limit", value: "1000")
+            ])
+            // Nothing new means the server's count overstated, or that it goes no further.
+            let new = (page.items ?? []).filter { $0.id.map { seen.insert($0).inserted } ?? false }
+            guard !new.isEmpty else { break }
+            items += new
+        }
+        return items
+    }
+
     /// The raw body of a 2xx GET (an image sheet); nil on any failure.
     @concurrent
     func bytes(_ path: String, _ query: [URLQueryItem] = []) async -> Data? {

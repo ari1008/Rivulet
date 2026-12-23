@@ -95,7 +95,7 @@ extension JellyfinProvider {
 
     func filmography(of person: MediaPerson) async throws -> [FilmographyEntry] {
         guard let personID = await personID(for: person) else { return [] }
-        let result: JFQueryResult = try await client.get("Items", [
+        let titles = try await client.getAll("Items", [
             URLQueryItem(name: "personIds", value: personID),
             URLQueryItem(name: "includeItemTypes", value: "Movie,Series"),
             URLQueryItem(name: "recursive", value: "true"),
@@ -103,7 +103,7 @@ extension JellyfinProvider {
             URLQueryItem(name: "sortOrder", value: "Descending,Ascending"),
             Self.listFields
         ])
-        return (result.items ?? []).map { dto in
+        return titles.map { dto in
             FilmographyEntry(item: JellyfinMediaMapper.item(dto, providerID: id, baseURL: baseURL), isOnServer: true,
                              tmdbId: dto.providerIds?["Tmdb"].flatMap { Int($0) })
         }

@@ -201,11 +201,4 @@ final class CollectionsViewController: SideListPageViewController {
             ProviderPlayer.play(target ?? item, fromBeginning: false, from: self, onDismiss: nil)
         }
     }
-
-    private func showDetail(_ item: MediaItem) {
-        var top: UIViewController = self
-        while let presented = top.presentedViewController { top = presented }
-        top.present(PreviewCarouselViewController(items: [item], selectedIndex: 0, sourceFrame: .zero, sourceTarget: nil,
-                                                  standaloneDetail: true, onDismiss: { _ in }), animated: true)
-    }
 }

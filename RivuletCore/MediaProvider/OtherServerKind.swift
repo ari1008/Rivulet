@@ -46,6 +46,12 @@ struct OtherServerKind {
     let switchUser: (String) async -> ServerUserSwitchResult
     let removeUser: (String) async -> Void
 
+    /// Said beside the address field: which other servers speak this one's language.
+    var addressNote: String? {
+        guard kind == .jellyfin else { return nil }
+        return String(localized: "An Ether-Remix server signs in here too, with its own address, once Jellyfin is turned on under Applications in its console.")
+    }
+
     struct OnlineAccount {
         let name: String
         /// Email or username, password: the servers linked to the account.
