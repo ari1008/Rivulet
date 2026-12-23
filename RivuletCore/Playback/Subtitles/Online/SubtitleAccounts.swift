@@ -33,12 +33,21 @@ nonisolated extension SubtitleSourceKind {
     }
 
     fileprivate var keychainKey: String { "subtitles.\(rawValue)" }
+
+    /// One entry per service, so each can be signed out of on its own.
+    var syncID: String { "\(SubtitleAccounts.syncKind):\(rawValue)" }
+    init?(syncID: String) {
+        let prefix = SubtitleAccounts.syncKind + ":"
+        guard syncID.hasPrefix(prefix) else { return nil }
+        self.init(rawValue: String(syncID.dropFirst(prefix.count)))
+    }
 }
 
 /// The person's own accounts on the subtitle services, in this device's Keychain.
 @Observable @MainActor
 final class SubtitleAccounts {
     static let shared = SubtitleAccounts()
+    nonisolated static let syncKind = "subtitles"
 
     private(set) var logins: [SubtitleSourceKind: SubtitleLogin] = [:]
     @ObservationIgnored private let http: SubtitleHTTP
@@ -57,6 +66,23 @@ final class SubtitleAccounts {
     func connect(_ kind: SubtitleSourceKind, key: String, name: String = "", password: String = "") async throws {
         let login = SubtitleLogin(key: key.trimmingCharacters(in: .whitespacesAndNewlines),
                                   name: name.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+        try await acceptAndSave(kind, login)
+        CloudSync.shared.accountsChanged()
+    }
+
+    /// Takes the account another device connected with, once the service has accepted it.
+    func adopt(_ kind: SubtitleSourceKind, _ login: SubtitleLogin) async -> AdoptOutcome {
+        do {
+            try await acceptAndSave(kind, login)
+            return logins[kind] == login ? .adopted : .refused
+        } catch SubtitleSourceError.wrongAccount {
+            return .refused
+        } catch {
+            return .unavailable
+        }
+    }
+
+    private func acceptAndSave(_ kind: SubtitleSourceKind, _ login: SubtitleLogin) async throws {
         switch source(kind, login) {
         case let source as OpenSubtitlesSource: try await source.signedIn()
         case let source as SubDLSource: try await source.checkAccount()
@@ -65,10 +91,11 @@ final class SubtitleAccounts {
         }
         guard let text = try? String(data: JSONEncoder().encode(login), encoding: .utf8),
               KeychainHelper.set(text, forKey: kind.keychainKey) else { throw SubtitleSourceError.notSaved }
-        logins[kind] = login
+        if let old = logins.updateValue(login, forKey: kind), old != login { OpenSubtitlesTokens.shared.forget(old) }
     }
 
-    func disconnect(_ kind: SubtitleSourceKind) {
+    func disconnect(_ kind: SubtitleSourceKind, scope: SignOutScope = .thisDevice) {
+        if scope != .syncedRemoval { CloudSync.shared.signedOut(accountID: kind.syncID, identity: nil, scope: scope) }
         KeychainHelper.delete(kind.keychainKey)
         if let login = logins.removeValue(forKey: kind) { OpenSubtitlesTokens.shared.forget(login) }
     }

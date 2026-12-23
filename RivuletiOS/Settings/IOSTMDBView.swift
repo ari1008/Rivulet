@@ -9,13 +9,20 @@ struct IOSTMDBView: View {
     @State private var key = ""
     @State private var isConnecting = false
     @State private var failure: String?
+    @State private var confirmingDisconnect = false
 
     var body: some View {
         Form {
             if account.hasKey {
                 Section {
                     LabeledContent("Status", value: String(localized: "Connected"))
-                    Button("Remove Key", role: .destructive) { Task { await account.disconnect() } }
+                    Button("Remove Key", role: .destructive) {
+                        if CloudSync.shared.isSynced(accountID: TMDBAccount.syncID) { confirmingDisconnect = true } else { Task { await account.disconnect() } }
+                    }
+                    .confirmationDialog("Remove Key", isPresented: $confirmingDisconnect) {
+                        Button("This Device Only") { Task { await account.disconnect() } }
+                        Button("All Devices", role: .destructive) { Task { await account.disconnect(scope: .everywhere) } }
+                    }
                 }
             } else {
                 Section {
@@ -26,7 +33,7 @@ struct IOSTMDBView: View {
                     Button("Connect", action: connect)
                         .disabled(key.isEmpty || isConnecting)
                 } footer: {
-                    Text("Discover and the collections by streaming service come from TMDB. A key is free with a TMDB account. It stays in this device's Keychain.")
+                    Text("Discover and the collections by streaming service come from TMDB. A key is free with a TMDB account.")
                 }
                 Section {
                     Link("Create a Key on TMDB", destination: URL(string: "https://www.themoviedb.org/settings/api")!)

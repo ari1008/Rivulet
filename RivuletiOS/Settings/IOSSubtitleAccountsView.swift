@@ -24,6 +24,7 @@ private struct IOSSubtitleServiceSection: View {
     @State private var password = ""
     @State private var isConnecting = false
     @State private var failure: String?
+    @State private var confirmingDisconnect = false
 
     var body: some View {
         Section {
@@ -31,7 +32,13 @@ private struct IOSSubtitleServiceSection: View {
                 LabeledContent("Status", value: String(localized: "Always On"))
             } else if let login = accounts.logins[kind] {
                 LabeledContent("Status", value: login.name.isEmpty ? String(localized: "Connected") : login.name)
-                Button("Disconnect", role: .destructive) { accounts.disconnect(kind) }
+                Button("Disconnect", role: .destructive) {
+                    if CloudSync.shared.isSynced(accountID: kind.syncID) { confirmingDisconnect = true } else { accounts.disconnect(kind) }
+                }
+                .confirmationDialog("Disconnect", isPresented: $confirmingDisconnect) {
+                    Button("This Device Only") { accounts.disconnect(kind) }
+                    Button("All Devices", role: .destructive) { accounts.disconnect(kind, scope: .everywhere) }
+                }
             } else {
                 if kind.signIn == .keyAndPassword {
                     IOSFormField("Username", text: $name, prompt: "Required", kind: .username)
