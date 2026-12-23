@@ -33023,6 +33023,16 @@
         }
       }
     },
+    "The account couldn't be saved in the Keychain." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le compte n'a pas pu être enregistré dans le trousseau."
+          }
+        }
+      }
+    },
     "The download is too large." : {
       "localizations" : {
         "de" : {
@@ -34711,6 +34721,36 @@
         }
       }
     },
+    "The service answered with an error (%lld)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a répondu par une erreur (%lld)."
+          }
+        }
+      }
+    },
+    "The service can't be reached. Check your connection." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service est injoignable. Vérifiez votre connexion."
+          }
+        }
+      }
+    },
+    "The service refused this account. Check it in Account > Subtitles." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a refusé ce compte. Vérifiez-le dans Compte > Sous-titres."
+          }
+        }
+      }
+    },
     "These set how far the skip buttons jump." : {
       "localizations" : {
         "de" : {
@@ -35015,6 +35055,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 Dolby Vision 檔案沒有此裝置可解碼的備用層。"
+          }
+        }
+      }
+    },
+    "This file isn't a subtitle the player can read." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier n'est pas un sous-titre que le lecteur sait lire."
           }
         }
       }
@@ -35848,6 +35898,16 @@
         }
       }
     },
+    "Today's download limit is reached." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La limite de téléchargements du jour est atteinte."
+          }
+        }
+      }
+    },
     "Toggle Subtitles" : {
       "localizations" : {
         "de" : {
@@ -35918,6 +35978,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "爛番茄新鮮度，影評人"
+          }
+        }
+      }
+    },
+    "Too many requests. Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de demandes. Réessayez dans un instant."
           }
         }
       }

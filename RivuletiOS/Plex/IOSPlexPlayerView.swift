@@ -5,6 +5,7 @@ import Combine
 import Sentry
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// A Plex item on the iOS player: timeline reports, skip markers and Up Next.
 /// Owned by `IOSPlaybackController`, so it keeps reporting while in PiP.
@@ -76,7 +77,16 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     private var playbackStart = PlaybackStartState()
     private var didFallBack = false
     /// Subtitles turned off in the player hold for this title, whatever the saved mode.
-    private var subtitlesPickedOff = false
+    var subtitlesPickedOff = false
+    let addedStore = AddedSubtitleStore.shared
+    /// The subtitle file added on this device that is on, over any of the server's.
+    @Published var selectedAddedSubtitle: UUID?
+    /// One a fresh load still has to turn on.
+    var pendingAddedSubtitle: UUID?
+    /// How late the subtitles are drawn, for this title or this added file.
+    @Published var subtitleDelay: Double = 0
+    lazy var finder = makeSubtitleFinder()
+    var findTask: Task<Void, Never>?
     /// A direct-play title still to pick its starting tracks once the engine lists them.
     private var needsStartingTracks = false
     private var cancellables = Set<AnyCancellable>()
@@ -118,6 +128,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
         nextTask?.cancel()
         reloadTask?.cancel()
         longStallTask?.cancel()
+        findTask?.cancel()
         transcodeStartWatch?.cancel()
         timeline.transportChanged(.other)
         releaseThumbnails()
@@ -146,7 +157,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     func castSource() -> (any IOSCastSource)? {
         guard canCast else { return nil }
         let playing = isTranscoding
-            ? TrackPicks(audio: selectedAudioID, subtitle: SubtitlePick(selectedSubtitleID))
+            ? TrackPicks(audio: selectedAudioID, subtitle: selectedAddedSubtitle == nil ? SubtitlePick(selectedSubtitleID) : .off)
             : player.audioTracks.isEmpty ? nil : enginePicksAsPlexIDs()
         let time = player.pendingSeekTarget ?? player.currentTime
         return IOSCastLibrarySource(request: request, backend: plex, queue: queue, picks: playing,
@@ -170,9 +181,11 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
             lastPlayhead = 0
             subtitlesPickedOff = false
             needsStartingTracks = !isTranscoding
+            selectedAddedSubtitle = request.addedSubtitlesKey.flatMap { addedStore.title($0).selected }
             // Plex reads the part's selection when a transcode session starts.
             if isTranscoding {
-                let start = TrackIntentResolver.startingPlexSelection(streams: plexStreams)
+                var start = TrackIntentResolver.startingPlexSelection(streams: plexStreams)
+                if selectedAddedSubtitle != nil { start.subtitle = .off }
                 if start.audio != request.selectedPlexStreamID(streamType: 2)
                     || start.subtitle != SubtitlePick(request.selectedPlexStreamID(streamType: 3)) {
                     await plex.selectStream(start, in: loadingRequest)
@@ -189,6 +202,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
         // opens on its default tracks, so picks made on a transcode carry back.
         pendingEngineAudio = isTranscoding ? nil : chosenAudioID
         pendingEngineSubtitle = isTranscoding ? selectedSubtitleID.map(SubtitlePick.track) : chosenSubtitle
+        prepareAddedSubtitles()
         guard canLoad, playbackReports.session === session else {
             await plex.discardPreparedPlayback(loadingRequest, replacing: playbackReports.session === session ? nil : request)
             return
@@ -463,7 +477,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
                    codec: track.codec, isDefault: track.isDefault, isForced: track.isForced,
                    isHearingImpaired: track.isHearingImpaired, isCommentary: track.isCommentary,
                    isAudioDescription: track.isAudioDescription, channels: track.channels > 0 ? track.channels : nil,
-                   streamIndex: track.isExternal ? nil : track.id, isExternal: track.isExternal)
+                   streamIndex: track.isExternal || track.isAdded ? nil : track.id, isExternal: track.isExternal)
     }
 
     var selectedAudioID: Int? {
@@ -471,10 +485,11 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     }
 
     var subtitleTracks: [AetherPlayer.Track] {
-        isTranscoding ? request.plexTracks(streamType: 3) : player.subtitleTracks
+        isTranscoding ? request.plexTracks(streamType: 3) + player.subtitleTracks.filter(\.isAdded) : player.subtitleTracks
     }
 
     var selectedSubtitleID: Int? {
+        if let track = selectedAddedSubtitle.flatMap(trackID) { return track }
         guard isTranscoding else { return player.currentSubtitleTrackId }
         guard let chosenSubtitle else { return request.selectedPlexStreamID(streamType: 3) }
         return chosenSubtitle.trackID
@@ -488,7 +503,8 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
            TrackIntentResolver.resolveAudio(intent: TrackIntentStore.effectiveAudioIntent, in: tracks)?.id != id {
             TrackIntentStore.audioIntent = AudioIntent(from: track)
         }
-        let subtitle = foreignAudioSubtitle(forAudio: tracks.first { $0.id == id })
+        // A file the viewer added stays on whatever the audio.
+        let subtitle = selectedAddedSubtitle == nil ? foreignAudioSubtitle(forAudio: tracks.first { $0.id == id }) : nil
         guard isTranscoding else {
             player.selectAudioTrack(id: id)
             if let subtitle { player.selectSubtitleTrack(id: subtitle.trackID) }
@@ -509,12 +525,20 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     }
 
     func selectSubtitle(_ id: Int?) {
+        if let id, let added = addedSubtitle(track: id) { return turnOn(added) }
+        let replacesAdded = selectedAddedSubtitle != nil
+        useAddedSubtitle(nil)
         subtitlesPickedOff = id == nil
         let audio = mediaAudio.first { $0.id == selectedAudioID }
         TrackIntentStore.savePick(
             id.flatMap { id in mediaSubtitles.first { $0.id == id } },
             audioLanguage: audio?.languageCode ?? audio?.language)
         guard isTranscoding else { return player.selectSubtitleTrack(id: id) }
+        if replacesAdded {
+            player.selectSubtitleTrack(id: nil)
+            // The server's own were off already, so its stream needs no restart.
+            if id == nil { return }
+        }
         chosenSubtitle = SubtitlePick(id)
         reload(quality: request.quality, plan: request.plan, streams: TrackPicks(audio: nil, subtitle: SubtitlePick(id)))
     }
@@ -584,6 +608,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
                     audioLanguage: mediaAudio.first { $0.id == selectedAudioID }.flatMap { $0.languageCode ?? $0.language })
             }
             reloadTask?.cancel()
+            useAddedSubtitle(nil)
             subtitlesPickedOff = false
             if let audio { chosenAudioID = audio }
             chosenSubtitle = .track(id)
@@ -596,6 +621,25 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
         }
     }
 
+    /// A passing note about the subtitles.
+    func note(_ title: String, _ detail: String? = nil, symbol: String) {
+        notice = PlaybackNotice(title: title, detail: detail, symbol: symbol)
+    }
+
+    var audioLanguage: String? { mediaAudio.first { $0.id == selectedAudioID }.flatMap { $0.languageCode ?? $0.language } }
+
+    /// Opens the stream again at the playhead, without the server's subtitles, for `selectedAddedSubtitle`.
+    func restartWithAddedSubtitle() {
+        guard !isTranscoding else {
+            chosenSubtitle = .off
+            return reload(quality: request.quality, plan: request.plan, streams: TrackPicks(audio: nil, subtitle: .off))
+        }
+        chosenAudioID = enginePicksAsPlexIDs().audio ?? chosenAudioID
+        request.startTime = player.pendingSeekTarget ?? player.currentTime
+        reloadTask?.cancel()
+        reloadTask = Task { [weak self] in await self?.load(keepingTransport: true) }
+    }
+
     /// The engine's playing tracks as server stream ids, joined as `TrackMerge` joins them.
     private func enginePicksAsPlexIDs() -> TrackPicks {
         let streams = plexStreams
@@ -603,7 +647,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
             TrackMerge.serverID(forEngine: $0, engine: player.audioTracks.map(Self.mediaTrack),
                                 server: streams.filter(\.isAudio).map { MediaTrack(from: $0) })
         }
-        guard let subtitleID = player.currentSubtitleTrackId else { return TrackPicks(audio: audio, subtitle: .off) }
+        guard selectedAddedSubtitle == nil, let subtitleID = player.currentSubtitleTrackId else { return TrackPicks(audio: audio, subtitle: .off) }
         let subtitle = TrackMerge.serverID(forEngine: subtitleID, engine: player.subtitleTracks.map(Self.mediaTrack),
                                            server: streams.filter(\.isSubtitle).map { MediaTrack(from: $0) })
         return TrackPicks(audio: audio, subtitle: subtitle.map(SubtitlePick.track))
@@ -618,13 +662,19 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
             pendingEngineAudio = nil
             player.selectAudioTrack(id: index)
         }
+        if let id = pendingAddedSubtitle {
+            guard let track = trackID(id), player.subtitleTracks.contains(where: { $0.id == track }) else { return }
+            pendingAddedSubtitle = nil
+            pendingEngineSubtitle = nil
+            return player.selectSubtitleTrack(id: track)
+        }
         guard let pick = pendingEngineSubtitle, !player.subtitleTracks.isEmpty else { return }
         guard let id = pick.trackID, let stream = streams.first(where: { $0.id == id }) else {
             pendingEngineSubtitle = nil
             if pick == .off { player.selectSubtitleTrack(id: nil) }
             return
         }
-        let tracks = player.subtitleTracks
+        let tracks = player.subtitleTracks.filter { !$0.isAdded }
         // A transcode's renditions carry only a language; the file's tracks join as the merge does.
         let match: Int? = if isTranscoding {
             (tracks.first { Self.sameLanguage($0.language, stream.languageCode ?? stream.language) }
@@ -650,6 +700,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
             opened: audio.first { openedIndex != nil && $0.streamIndex == openedIndex }, in: audio)
         if let audioTrack, audioTrack.id != player.currentAudioTrackId { player.selectAudioTrack(id: audioTrack.id) }
 
+        guard pendingAddedSubtitle == nil else { return }
         let subtitle = TrackIntentResolver.resolveSubtitle(
             intent: TrackIntentStore.effectiveSubtitleIntent, in: mediaSubtitles,
             audioLanguage: audioTrack?.languageCode ?? audioTrack?.language)
@@ -685,6 +736,19 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
             .combineLatest(player.$subtitleTracks)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.applyPendingEngineTracks() }
+            .store(in: &cancellables)
+
+        // A file added after the load is not in the stream a TV gets.
+        player.$screen
+            .map(\.isElsewhere)
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] elsewhere in
+                guard let self, elsewhere, let url = self.selectedAddedSubtitle.flatMap(self.addedURL),
+                      !self.player.streamCarries(url) else { return }
+                self.restartWithAddedSubtitle()
+            }
             .store(in: &cancellables)
 
         player.$isStalled
@@ -945,6 +1009,8 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
             if let queueIndex { queue?.jump(to: queueIndex) }
             chosenAudioID = nil
             chosenSubtitle = nil
+            findTask?.cancel()
+            finder = makeSubtitleFinder()
             didFallBack = false
             stallTracker = StallTracker()
             nextEpisode = nil
@@ -969,6 +1035,8 @@ private struct IOSPlexPlayerScreen: View {
     @State private var showsPlaylist = false
     @State private var showsChapters = false
     @State private var subtitleSearch: SubtitleSearchModel?
+    @State private var browsesSubtitles = false
+    @State private var picksSubtitleFile = false
     @State private var showsWatchTogether = false
     @State private var showsDetails = false
     @State private var sheetCount = 0
@@ -1015,6 +1083,7 @@ private struct IOSPlexPlayerScreen: View {
                 selectAudio: session.selectAudio,
                 selectSubtitle: session.selectSubtitle,
                 searchSubtitles: session.subtitleSearchAvailable ? { subtitleSearch = session.makeSubtitleSearch() } : nil,
+                subtitleTools: subtitleTools,
                 stepAudioDelay: player.stepAudioDelay,
                 details: { showsDetails = true },
                 pictureInPicture: controller.startPictureInPicture,
@@ -1024,13 +1093,13 @@ private struct IOSPlexPlayerScreen: View {
                 showPictureOnReceiver: player.showPictureOnReceiver,
                 swipeDown: controller.dismissGesture
             ),
-            isCovered: sheetCount > 0,
+            isCovered: sheetCount > 0 || picksSubtitleFile,
             screen: player.screen
         ) { osdTop in
             ZStack {
                 IOSPlayerSurface(surface: controller.surface)
                 IOSAetherSubtitleOverlay(
-                    cues: player.subtitleCues.filter { $0.startTime <= player.sourceTime && $0.endTime >= player.sourceTime },
+                    cues: player.subtitleCues.filter { $0.startTime <= subtitleTime && $0.endTime >= subtitleTime },
                     nativeCues: player.nativeSubtitleCues,
                     style: captionStyle,
                     osdTop: osdTop,
@@ -1082,6 +1151,12 @@ private struct IOSPlexPlayerScreen: View {
             IOSSubtitleSearchPane(model: model)
                 .coversPlayer($sheetCount)
         }
+        .sheet(isPresented: $browsesSubtitles) {
+            IOSOnlineSubtitlesPane(finder: session.finder)
+                .coversPlayer($sheetCount)
+        }
+        .fileImporter(isPresented: $picksSubtitleFile, allowedContentTypes: Self.subtitleTypes, allowsMultipleSelection: true,
+                      onCompletion: session.openSubtitleFiles)
         .sheet(isPresented: $showsDetails) {
             IOSPlayerDetailsPane(session: session)
                 .coversPlayer($sheetCount)
@@ -1131,6 +1206,20 @@ private struct IOSPlexPlayerScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: CaptionAppearance.changedNotification)) { _ in
             captionStyle = CaptionAppearance.current()
         }
+    }
+
+    private static let subtitleTypes = SubtitleFile.fileExtensions.compactMap { UTType(filenameExtension: $0) }
+
+    /// Where the subtitles are read: earlier in the title when they are drawn later.
+    private var subtitleTime: Double { player.sourceTime - session.subtitleDelay }
+
+    private var subtitleTools: IOSSubtitleTools? {
+        guard session.addsSubtitleFiles else { return nil }
+        return IOSSubtitleTools(
+            findsOnline: session.findsSubtitles, hasFound: session.hasFoundSubtitle,
+            delay: session.canDelaySubtitles ? session.subtitleDelay : nil,
+            find: session.findSubtitle, browse: { browsesSubtitles = true }, openFile: { picksSubtitleFile = true },
+            remove: session.removeAddedSubtitle, stepDelay: session.stepSubtitleDelay)
     }
 
     private var failure: IOSPlayerFailure? {

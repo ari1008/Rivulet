@@ -253,6 +253,11 @@ struct IOSAccountView: View {
                 }
             }
             NavigationLink {
+                IOSSubtitleAccountsView()
+            } label: {
+                Label("Subtitles", systemImage: "captions.bubble")
+            }
+            NavigationLink {
                 IOSTrackingView()
             } label: {
                 LabeledContent {

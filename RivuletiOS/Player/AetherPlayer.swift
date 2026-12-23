@@ -31,7 +31,7 @@ final class AetherPlayer: ObservableObject {
     }
 
     nonisolated struct Track: Identifiable, Hashable {
-        let id: Int
+        var id: Int
         let name: String
         let codec: String
         let language: String?
@@ -42,6 +42,8 @@ final class AetherPlayer: ObservableObject {
         var isCommentary = false
         var isAudioDescription = false
         var isExternal = false
+        /// A file added on this device, which no server lists. Its id is negative: it can't meet a server stream's.
+        var isAdded = false
         /// The menu's second line when the caller has a better one ("TrueHD 7.1 Atmos").
         var menuDetail: String?
 
@@ -108,6 +110,10 @@ final class AetherPlayer: ObservableObject {
     private static let nativeAudioTrackIDBase = 300_000
 
     private let engine: AetherEngine
+    private var addedSubtitles: [SidecarSubtitle] = []
+    /// The engine's id of each added file it knows.
+    private var addedTracks: [Int: URL] = [:]
+    private var addedInStream: Set<URL> = []
     /// Opened on the first chapter still and closed with the source.
     private var frameExtractor: FrameExtractor?
     private var cancellables = Set<AnyCancellable>()
@@ -226,8 +232,8 @@ final class AetherPlayer: ObservableObject {
         // The engine otherwise uses system trust alone, so a server the API
         // session accepts would browse and never play (#337).
         EngineTLS.serverTrustEvaluator = { PlexCertificateDelegate.trustsServer($0) }
-        // No subtitle delay control here, so image subtitles keep the engine's minimum window.
-        engine.maximumSubtitleOffsetSeconds = 0
+        // Image subtitles are kept as far around the playhead as the delay can reach.
+        engine.maximumSubtitleOffsetSeconds = SubtitleDelay.max
         // The app owns the session on iOS, so the engine releases it off-main
         // on final teardown (no host-side setActive(false) racing the stop).
         engine.deactivatesAudioSessionOnStop = true
@@ -305,7 +311,8 @@ final class AetherPlayer: ObservableObject {
         engine.$subtitleTracks
             .receive(on: DispatchQueue.main)
             .sink { [weak self] tracks in
-                self?.subtitleTracks = tracks.map(Self.translate)
+                guard let self else { return }
+                self.subtitleTracks = tracks.map(self.hostSubtitleTrack)
             }
             .store(in: &cancellables)
 
@@ -319,7 +326,11 @@ final class AetherPlayer: ObservableObject {
 
         engine.$activeSubtitleTrackIndex
             .receive(on: DispatchQueue.main)
-            .assign(to: &$currentSubtitleTrackId)
+            .sink { [weak self] id in
+                guard let self else { return }
+                self.currentSubtitleTrackId = id.map(self.hostSubtitleID)
+            }
+            .store(in: &cancellables)
 
         engine.clock.$currentTime
             .receive(on: DispatchQueue.main)
@@ -684,6 +695,7 @@ final class AetherPlayer: ObservableObject {
         sequentialDuration: TimeInterval? = nil
     ) async throws {
         beginLoad(keepingTransport: keepingTransport)
+        let declaredSubtitles = subtitles + declareAddedSubtitles(after: subtitles.count, inStreamOf: url)
         pendingSeekTarget = startTime.map { $0 + partStart } ?? replayStart
         isStarting = true
         var options = LoadOptions(
@@ -700,18 +712,7 @@ final class AetherPlayer: ObservableObject {
             maxAnalyzeDuration: 8_000_000,
             preferredAudioLanguages: [],
             preferredSubtitleLanguages: [],
-            externalSubtitles: subtitles.map {
-                ExternalSubtitleTrack(
-                    url: $0.url,
-                    name: $0.name,
-                    language: $0.language,
-                    isForced: $0.isForced,
-                    isHearingImpaired: $0.isHearingImpaired,
-                    isDefault: $0.isDefault,
-                    httpHeaders: nil,
-                    formatHint: $0.formatHint
-                )
-            },
+            externalSubtitles: declaredSubtitles.map(Self.engineTrack),
             teletextPage: Self.regionTeletextPage()
         )
         if let sequentialDuration, !Self.isHLSURL(url) {
@@ -750,6 +751,7 @@ final class AetherPlayer: ObservableObject {
                                   audioSourceStreamIndex: audioStreamIndex.flatMap { Int32(exactly: $0) })
             if userIntendsToPlay, rate != 1 { engine.setRate(rate) }
             if engine.sourceDVProfile == 7 { probeEnhancementLayer(url: url, headers: headers) }
+            for file in addedSubtitles where !addedTracks.values.contains(file.url) { register(file) }
             seedVideoSize()
         } catch {
             failLoad(error)
@@ -1010,12 +1012,70 @@ final class AetherPlayer: ObservableObject {
             if let item = nativeMediaItem {
                 ensureNativeLegibleOutput(on: item)
             }
-            engine.selectSubtitleTrack(index: id)
+            engine.selectSubtitleTrack(index: abs(id))
         } else {
             engine.clearSubtitle()
             subtitleCues = []
             clearNativeSubtitleText()
         }
+    }
+
+    // MARK: - Added subtitle files
+
+    /// The files to offer beside the server's subtitles, from the next load on.
+    func setAddedSubtitles(_ files: [SidecarSubtitle]) { addedSubtitles = files }
+
+    /// Offers one more file while the title plays.
+    func addSubtitle(_ file: SidecarSubtitle) {
+        guard !addedSubtitles.contains(where: { $0.url == file.url }) else { return }
+        addedSubtitles.append(file)
+        register(file)
+    }
+
+    func removeAddedSubtitle(_ url: URL) {
+        addedSubtitles.removeAll { $0.url == url }
+        guard let id = addedTracks.first(where: { $0.value == url })?.key else { return }
+        engine.removeExternalSubtitleTrack(id: id)
+        addedTracks[id] = nil
+    }
+
+    func trackID(ofAdded url: URL) -> Int? { addedTracks.first { $0.value == url }.map { -$0.key } }
+
+    /// Whether an AirPlay TV gets this file too. One added after the load is only drawn on this device.
+    func streamCarries(_ url: URL) -> Bool { addedInStream.contains(url) }
+
+    /// The files that go in the load, after the server's `count`, with the ids the engine will give them.
+    /// Over HLS a file in the stream is drawn by AVPlayer, which has no delay, so it goes in only for a TV.
+    private func declareAddedSubtitles(after count: Int, inStreamOf url: URL) -> [SidecarSubtitle] {
+        addedTracks = [:]
+        addedInStream = []
+        guard !Self.isHLSURL(url) || screen.isElsewhere else { return [] }
+        for (index, file) in addedSubtitles.enumerated() {
+            addedTracks[AetherEngine.externalSubtitleTrackIDBase + count + index] = file.url
+            addedInStream.insert(file.url)
+        }
+        return addedSubtitles
+    }
+
+    private func register(_ file: SidecarSubtitle) {
+        addedTracks[engine.addExternalSubtitleTrack(Self.engineTrack(file)).id] = file.url
+    }
+
+    private func hostSubtitleID(_ engineID: Int) -> Int { addedTracks[engineID] == nil ? engineID : -engineID }
+
+    private func hostSubtitleTrack(_ track: TrackInfo) -> Track {
+        var host = Self.translate(track)
+        guard addedTracks[track.id] != nil else { return host }
+        host.id = -track.id
+        host.isAdded = true
+        host.isExternal = false
+        return host
+    }
+
+    private static func engineTrack(_ file: SidecarSubtitle) -> ExternalSubtitleTrack {
+        ExternalSubtitleTrack(url: file.url, name: file.name, language: file.language, isForced: file.isForced,
+                              isHearingImpaired: file.isHearingImpaired, isDefault: file.isDefault,
+                              httpHeaders: nil, formatHint: file.formatHint)
     }
 
     func stop() {

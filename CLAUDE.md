@@ -158,6 +158,7 @@ Standing exceptions:
 - Emby Connect sign-in is not in the Mac app yet: it signs in by address.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
+- Online subtitle search and picking a subtitle file are iOS only for now (see "Added subtitles").
 - The pause screen is tvOS only: iOS and the Mac app keep their controls up while paused, as the system player does.
 - CarPlay and Apple HomeView are iPhone only, and video only: Apple allows one CarPlay category per app, so music is not offered there.
 - Start from Beginning on Live TV is Plex only: Jellyfin, Emby and IPTV have no recorder session to join.
@@ -735,6 +736,23 @@ Rules that look wrong until you know them:
   every other term has an innocent host ("Scunthorpe", "cocktail", romanized names).
 - **The rail button pauses filtering for the current title only.** It shows only
   while filtering is on in Settings, and `reset()` clears the pause on every item.
+
+### Added subtitles (iOS)
+
+A subtitle found online or picked in Files, played from this device. The search, ranking, file
+reading and storage are in `RivuletCore/Playback/Subtitles/Online/`; the player's side is
+`IOSPlexPlayback+Subtitles.swift`.
+
+- **One source is one `SubtitleSource`** (`Sources/`): search and download, nothing else. Adding one is
+  a `SubtitleSourceKind` case plus its lines in `SubtitleAccounts`. `OnlineSubtitleFinder` asks them all at
+  once with a time limit; `SubtitleRanking` makes the one list (hash, release, origin, then popularity).
+- **Accounts are the person's own**, in this device's Keychain, never synced. OpenSubtitles.com also needs an
+  application key, read from the gitignored `RivuletCore/Config/OpenSubtitlesKey.txt`: without it the source is
+  not offered. No key goes in a commit, a log, an error or an IPA (`build-ipa.yml` checks).
+- **An added track's id is negative in the iOS `AetherPlayer`**, so it can never match a server stream id.
+  Over HLS it is added after the load, because AVPlayer draws a declared one itself, without the delay;
+  only an AirPlay TV gets it in the stream.
+- `AddedSubtitleStore` keeps the files per title, streamed or downloaded, and reopens the one last used.
 
 ### Watch Together (#494)
 

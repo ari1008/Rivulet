@@ -57,6 +57,8 @@ struct IOSPlayerChromeActions {
     var selectSubtitle: (Int?) -> Void = { _ in }
     /// Opens the subtitle search; nil hides the menu entry.
     var searchSubtitles: (() -> Void)?
+    /// Finding and adding subtitles on this device; nil hides them.
+    var subtitleTools: IOSSubtitleTools?
     /// Steps the audio delay by `AudioSync.stepMs` units; nil hides it.
     var stepAudioDelay: ((Int) -> Void)?
     /// Opens the Details sheet; nil hides the button.
@@ -69,6 +71,22 @@ struct IOSPlayerChromeActions {
     var showPictureOnReceiver: () -> Void = {}
     /// Swipe down: into PiP when that is possible, otherwise close.
     var swipeDown: (() -> Void)?
+}
+
+/// What the Audio and Subtitles sheet offers beyond the title's own tracks.
+struct IOSSubtitleTools {
+    /// The online sources can know this title.
+    let findsOnline: Bool
+    /// The subtitle that is on was found online: `find` then gives the next one.
+    let hasFound: Bool
+    /// Seconds; nil when the subtitles that are on can't be moved.
+    let delay: Double?
+    let find: () -> Void
+    let browse: () -> Void
+    let openFile: () -> Void
+    /// Takes an added file's track id.
+    let remove: (Int) -> Void
+    let stepDelay: (Int) -> Void
 }
 
 /// The quality menu: the choices, the session's pick, and what is playing.
@@ -127,6 +145,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     @State private var showsTracksSheet = false
     @State private var tracksSheetCount = 0
     /// Search for Subtitles opens its own sheet, so it waits for this one to close.
+    /// What to open once the tracks sheet has gone: two sheets can't show at once.
     @State private var pendingSubtitleSearch: (() -> Void)?
 
     /// - Parameters:
@@ -481,7 +500,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
             HStack(spacing: 10) {
                 if let rate { speedMenu(rate) }
                 if let quality { qualityMenu(quality) }
-                if !audioTracks.isEmpty || !subtitleTracks.isEmpty { tracksButton }
+                if !audioTracks.isEmpty || !subtitleTracks.isEmpty || actions.subtitleTools != nil { tracksButton }
                 trailing()
                 Spacer(minLength: 0)
             }
@@ -624,6 +643,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 onSelectAudio: { id in actions.selectAudio(id) },
                 onSelectSubtitle: { id in actions.selectSubtitle(id) },
                 searchSubtitles: actions.searchSubtitles.map { search in { pendingSubtitleSearch = search } },
+                subtitleTools: actions.subtitleTools,
+                openAfter: { pendingSubtitleSearch = $0 },
                 stepAudioDelay: actions.stepAudioDelay,
                 showsSubtitleHeight: !screen.isElsewhere
             )
@@ -859,6 +880,9 @@ private struct IOSTracksSheet: View, Equatable {
     let onSelectAudio: (Int) -> Void
     let onSelectSubtitle: (Int?) -> Void
     let searchSubtitles: (@MainActor () -> Void)?
+    let subtitleTools: IOSSubtitleTools?
+    /// Runs something once this sheet has closed.
+    let openAfter: (@escaping () -> Void) -> Void
     let stepAudioDelay: (@MainActor (Int) -> Void)?
     /// The height applies to subtitles drawn on this device, not by a TV.
     let showsSubtitleHeight: Bool
@@ -872,6 +896,10 @@ private struct IOSTracksSheet: View, Equatable {
         lhs.audioTracks == rhs.audioTracks && lhs.selectedAudioID == rhs.selectedAudioID
             && lhs.subtitleTracks == rhs.subtitleTracks && lhs.selectedSubtitleID == rhs.selectedSubtitleID
             && (lhs.searchSubtitles == nil) == (rhs.searchSubtitles == nil)
+            && (lhs.subtitleTools == nil) == (rhs.subtitleTools == nil)
+            && lhs.subtitleTools?.findsOnline == rhs.subtitleTools?.findsOnline
+            && lhs.subtitleTools?.hasFound == rhs.subtitleTools?.hasFound
+            && lhs.subtitleTools?.delay == rhs.subtitleTools?.delay
             && (lhs.stepAudioDelay == nil) == (rhs.stepAudioDelay == nil)
             && lhs.showsSubtitleHeight == rhs.showsSubtitleHeight
     }
@@ -918,17 +946,33 @@ private struct IOSTracksSheet: View, Equatable {
                             onSelectSubtitle(track.id)
                             dismiss()
                         }
+                        .swipeActions {
+                            if track.isAdded, let tools = subtitleTools {
+                                Button("Remove", systemImage: "trash", role: .destructive) { tools.remove(track.id) }
+                            }
+                        }
                     }
                 }
-                if let search = searchSubtitles {
-                    Section {
-                        Button {
-                            search()
-                            dismiss()
-                        } label: {
-                            Label("Search for Subtitles", systemImage: "magnifyingglass")
+                if subtitleTools != nil || searchSubtitles != nil { findSection }
+                if let tools = subtitleTools, let delay = tools.delay {
+                    // Applies without closing: the delay is tuned by eye.
+                    Section("Subtitle Delay") {
+                        HStack {
+                            Button { tools.stepDelay(-1) } label: { Label("Earlier", systemImage: "minus") }
+                                .buttonStyle(.plain)
+                                .buttonRepeatBehavior(.enabled)
+                            Spacer()
+                            Button { tools.stepDelay(Int((-delay / SubtitleDelay.step).rounded())) } label: {
+                                Text(SubtitleDelay.formatted(delay)).monospacedDigit()
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(delay == 0)
+                            .accessibilityLabel("Reset subtitle delay")
+                            Spacer()
+                            Button { tools.stepDelay(1) } label: { Label("Later", systemImage: "plus") }
+                                .buttonStyle(.plain)
+                                .buttonRepeatBehavior(.enabled)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
                 if showsSubtitleHeight {
@@ -963,6 +1007,35 @@ private struct IOSTracksSheet: View, Equatable {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var findSection: some View {
+        Section("Find Subtitles") {
+            if let tools = subtitleTools {
+                if tools.findsOnline {
+                    row(tools.hasFound ? "Out of Sync? Try the Next One" : "Find the Best Subtitle",
+                        systemImage: tools.hasFound ? "arrow.trianglehead.2.clockwise" : "sparkles", tools.find)
+                    row("Search Online", systemImage: "magnifyingglass") { openAfter(tools.browse) }
+                }
+                row("Choose a File…", systemImage: "folder") { openAfter(tools.openFile) }
+            }
+            if let search = searchSubtitles {
+                row(subtitleTools?.findsOnline == true ? "Search with the Server" : "Search for Subtitles",
+                    systemImage: subtitleTools?.findsOnline == true ? "server.rack" : "magnifyingglass", search)
+            }
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, systemImage: String, _ action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            dismiss()
+        } label: {
+            Label(title, systemImage: systemImage)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

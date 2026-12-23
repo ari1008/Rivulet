@@ -3770,6 +3770,16 @@
         }
       }
     },
+    "Add a Service" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un service"
+          }
+        }
+      }
+    },
     "Add Another Guide…" : {
       "localizations" : {
         "fr" : {
@@ -3840,6 +3850,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter un guide"
+          }
+        }
+      }
+    },
+    "Add one in Account > Subtitles." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez-en un dans Compte > Sous-titres."
           }
         }
       }
@@ -4662,6 +4682,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "永遠"
+          }
+        }
+      }
+    },
+    "Always On" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toujours actif"
           }
         }
       }
@@ -7258,6 +7288,16 @@
         }
       }
     },
+    "Choose a File…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un fichier…"
+          }
+        }
+      }
+    },
     "Choose a Library" : {
       "localizations" : {
         "de" : {
@@ -9372,6 +9412,16 @@
         }
       }
     },
+    "Couldn't Open Subtitles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'ouvrir les sous-titres"
+          }
+        }
+      }
+    },
     "Couldn't Play" : {
       "localizations" : {
         "de" : {
@@ -10630,6 +10680,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立"
+          }
+        }
+      }
+    },
+    "Create a Free Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un compte gratuit"
           }
         }
       }
@@ -14778,6 +14838,16 @@
         }
       }
     },
+    "Exact match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspond au fichier"
+          }
+        }
+      }
+    },
     "Export Movies" : {
       "localizations" : {
         "fr" : {
@@ -15758,6 +15828,26 @@
         }
       }
     },
+    "Find Subtitles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver des sous-titres"
+          }
+        }
+      }
+    },
+    "Find the Best Subtitle" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver le meilleur sous-titre"
+          }
+        }
+      }
+    },
     "Finished" : {
       "localizations" : {
         "fr" : {
@@ -16716,6 +16806,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取得一個可分享的代碼。在有人按下播放之前，這裡會保持暫停。"
+          }
+        }
+      }
+    },
+    "Get a Free Key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtenir une clé gratuite"
           }
         }
       }
@@ -18832,6 +18932,16 @@
         }
       }
     },
+    "Language" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue"
+          }
+        }
+      }
+    },
     "Later" : {
       "localizations" : {
         "de" : {
@@ -19711,6 +19821,16 @@
         }
       }
     },
+    "Machine translation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduction automatique"
+          }
+        }
+      }
+    },
     "Make Bigger" : {
       "localizations" : {
         "fr" : {
@@ -20427,12 +20547,52 @@
         }
       }
     },
+    "Movies and shows, matched to the exact file. A free account downloads 20 subtitles a day." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et séries, avec reconnaissance du fichier exact. Un compte gratuit télécharge 20 sous-titres par jour."
+          }
+        }
+      }
+    },
+    "Movies and shows. Create an account, then copy the key from its API page." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et séries. Créez un compte, puis copiez la clé depuis sa page API."
+          }
+        }
+      }
+    },
+    "Movies and shows. Create an account, then copy the key from the API tab of its dashboard." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et séries. Créez un compte, puis copiez la clé depuis l'onglet API de son tableau de bord."
+          }
+        }
+      }
+    },
     "Movies and TV Shows to Request" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Films et séries à demander"
+          }
+        }
+      }
+    },
+    "Movies need at least one account, and each account adds more subtitles." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les films demandent au moins un compte, et chaque compte ajoute des sous-titres."
           }
         }
       }
@@ -21931,6 +22091,16 @@
         }
       }
     },
+    "No Other Subtitles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun autre sous-titre"
+          }
+        }
+      }
+    },
     "No Photos" : {
       "localizations" : {
         "de" : {
@@ -22159,6 +22329,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun flux disponible"
+          }
+        }
+      }
+    },
+    "No Subtitle Service" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun service de sous-titres"
           }
         }
       }
@@ -23361,6 +23541,16 @@
         }
       }
     },
+    "Online Subtitles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres en ligne"
+          }
+        }
+      }
+    },
     "Only needed if your server asks for a login, and to record. Leave both empty to just watch." : {
       "localizations" : {
         "de" : {
@@ -23977,6 +24167,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autres chaînes"
+          }
+        }
+      }
+    },
+    "Other release" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autre version"
+          }
+        }
+      }
+    },
+    "Out of Sync? Try the Next One" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décalé ? Essayer le suivant"
           }
         }
       }
@@ -28843,6 +29053,16 @@
         }
       }
     },
+    "Reset subtitle delay" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser le décalage des sous-titres"
+          }
+        }
+      }
+    },
     "Reset subtitle height" : {
       "localizations" : {
         "de" : {
@@ -29823,6 +30043,16 @@
         }
       }
     },
+    "Same release" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Même version"
+          }
+        }
+      }
+    },
     "Same Size" : {
       "localizations" : {
         "fr" : {
@@ -30183,6 +30413,16 @@
         }
       }
     },
+    "Search Online" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher en ligne"
+          }
+        }
+      }
+    },
     "Search Results" : {
       "localizations" : {
         "de" : {
@@ -30223,6 +30463,16 @@
         }
       }
     },
+    "Search with the Server" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher avec le serveur"
+          }
+        }
+      }
+    },
     "Search Your Libraries" : {
       "localizations" : {
         "de" : {
@@ -30253,6 +30503,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋你的資料庫"
+          }
+        }
+      }
+    },
+    "Searching for Subtitles…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche de sous-titres…"
           }
         }
       }
@@ -32093,6 +32353,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "相似藝人"
+          }
+        }
+      }
+    },
+    "Similar release" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version proche"
           }
         }
       }
@@ -34154,6 +34424,16 @@
         }
       }
     },
+    "Subtitle Delay" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décalage des sous-titres"
+          }
+        }
+      }
+    },
     "Subtitle Height" : {
       "localizations" : {
         "de" : {
@@ -34228,6 +34508,16 @@
         }
       }
     },
+    "Subtitle Services" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Services de sous-titres"
+          }
+        }
+      }
+    },
     "Subtitles" : {
       "localizations" : {
         "de" : {
@@ -34264,6 +34554,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "字幕"
+          }
+        }
+      }
+    },
+    "Subtitles On" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres activés"
+          }
+        }
+      }
+    },
+    "Subtitles provided by OpenSubtitles.com" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres fournis par OpenSubtitles.com"
           }
         }
       }
@@ -34942,6 +35252,16 @@
         }
       }
     },
+    "The account couldn't be saved in the Keychain." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le compte n'a pas pu être enregistré dans le trousseau."
+          }
+        }
+      }
+    },
     "The App Store couldn't be reached. Try again later." : {
       "localizations" : {
         "de" : {
@@ -35426,6 +35746,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "供應商的 M3U 連結。"
+          }
+        }
+      }
+    },
+    "The player searches every connected service at once. More services means more subtitles." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lecteur cherche dans tous les services connectés à la fois. Plus il y en a, plus il trouve de sous-titres."
           }
         }
       }
@@ -36780,6 +37110,26 @@
         }
       }
     },
+    "The service refused this account. Check it in Account > Subtitles." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a refusé ce compte. Vérifiez-le dans Compte > Sous-titres."
+          }
+        }
+      }
+    },
+    "The service refused this account. Check what you typed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a refusé ce compte. Vérifiez ce que vous avez saisi."
+          }
+        }
+      }
+    },
     "The service refused: %@ (%lld)." : {
       "localizations" : {
         "fr" : {
@@ -37194,6 +37544,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 Dolby Vision 檔案沒有此裝置可解碼的備用層。"
+          }
+        }
+      }
+    },
+    "This file isn't a subtitle the player can read." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier n'est pas un sous-titre que le lecteur sait lire."
           }
         }
       }
@@ -38181,6 +38541,16 @@
         }
       }
     },
+    "Today's download limit is reached." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La limite de téléchargements du jour est atteinte."
+          }
+        }
+      }
+    },
     "Tomatometer, critics" : {
       "localizations" : {
         "de" : {
@@ -38221,6 +38591,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce soir pour vous"
+          }
+        }
+      }
+    },
+    "Too many requests. Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de demandes. Réessayez dans un instant."
           }
         }
       }
@@ -39021,6 +39401,16 @@
         }
       }
     },
+    "TV episodes, with no account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épisodes de séries, sans compte."
+          }
+        }
+      }
+    },
     "TV Show" : {
       "localizations" : {
         "de" : {
@@ -39377,6 +39767,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未授權：請檢查 Dispatcharr 身分驗證"
+          }
+        }
+      }
+    },
+    "Unavailable" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indisponible"
           }
         }
       }

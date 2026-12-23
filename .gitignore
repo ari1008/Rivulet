@@ -64,6 +64,7 @@ worktrees/
 # Secrets (do not commit)
 RivuletCore/Config/Secrets.swift
 RivuletCore/Config/TMDBKey.txt
+RivuletCore/Config/OpenSubtitlesKey.txt
 .env
 .env.*
 .dev.vars

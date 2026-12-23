@@ -44823,6 +44823,16 @@
         }
       }
     },
+    "The account couldn't be saved in the Keychain." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le compte n'a pas pu être enregistré dans le trousseau."
+          }
+        }
+      }
+    },
     "The App Store couldn't be reached. Try again later." : {
       "localizations" : {
         "de" : {
@@ -46621,6 +46631,16 @@
         }
       }
     },
+    "The service refused this account. Check it in Account > Subtitles." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a refusé ce compte. Vérifiez-le dans Compte > Sous-titres."
+          }
+        }
+      }
+    },
     "The stream couldn't be loaded. Check that your server is running and reachable." : {
       "localizations" : {
         "de" : {
@@ -47155,6 +47175,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 Dolby Vision 檔案沒有這台 Apple TV 可解碼的備援層。"
+          }
+        }
+      }
+    },
+    "This file isn't a subtitle the player can read." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier n'est pas un sous-titre que le lecteur sait lire."
           }
         }
       }
@@ -48804,6 +48834,16 @@
         }
       }
     },
+    "Today's download limit is reached." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La limite de téléchargements du jour est atteinte."
+          }
+        }
+      }
+    },
     "Toggle Watchlist" : {
       "localizations" : {
         "de" : {
@@ -48880,6 +48920,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "爛番茄新鮮度，影評人"
+          }
+        }
+      }
+    },
+    "Too many requests. Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de demandes. Réessayez dans un instant."
           }
         }
       }
