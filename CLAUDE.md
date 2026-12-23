@@ -746,9 +746,9 @@ reading and storage are in `RivuletCore/Playback/Subtitles/Online/`; the player'
 - **One source is one `SubtitleSource`** (`Sources/`): search and download, nothing else. Adding one is
   a `SubtitleSourceKind` case plus its lines in `SubtitleAccounts`. `OnlineSubtitleFinder` asks them all at
   once with a time limit; `SubtitleRanking` makes the one list (hash, release, origin, then popularity).
-- **Accounts are the person's own**, in this device's Keychain, never synced. OpenSubtitles.com also needs an
-  application key, read from the gitignored `RivuletCore/Config/OpenSubtitlesKey.txt`: without it the source is
-  not offered. No key goes in a commit, a log, an error or an IPA (`build-ipa.yml` checks).
+- **Accounts are the person's own**, typed in Account > Subtitles and kept in this device's Keychain, never
+  synced. OpenSubtitles.com needs its account plus an API key, made on the same site. No key goes in the
+  project, a commit, a log or an error.
 - **An added track's id is negative in the iOS `AetherPlayer`**, so it can never match a server stream id.
   Over HLS it is added after the load, because AVPlayer draws a declared one itself, without the delay;
   only an AirPlay TV gets it in the stream.

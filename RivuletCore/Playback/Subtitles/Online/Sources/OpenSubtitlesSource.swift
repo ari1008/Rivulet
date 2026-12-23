@@ -4,19 +4,9 @@
 import Foundation
 import Synchronization
 
-/// The key naming this app to OpenSubtitles, which wants one per app and never asks a person to type it.
-/// It comes from the gitignored `RivuletCore/Config/OpenSubtitlesKey.txt`; a build without it goes without this source.
-nonisolated enum OpenSubtitlesKey {
-    static let bundled: String? = Bundle.main.url(forResource: "OpenSubtitlesKey", withExtension: "txt")
-        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .flatMap { $0.isEmpty ? nil : $0 }
-}
-
 /// https://opensubtitles.stoplight.io/docs/opensubtitles-api
 nonisolated struct OpenSubtitlesSource: SubtitleSource {
     let kind = SubtitleSourceKind.openSubtitles
-    let appKey: String
     let login: SubtitleLogin
     var http = SubtitleHTTP()
     /// Shared, as signing in is limited to a few times an hour.
@@ -50,7 +40,7 @@ nonisolated struct OpenSubtitlesSource: SubtitleSource {
         if let session = tokens.session(for: login) { return session }
         var request = request(Self.host, "login")
         request.httpMethod = "POST"
-        request.httpBody = try JSONEncoder().encode(["username": login.name, "password": login.secret])
+        request.httpBody = try JSONEncoder().encode(["username": login.name, "password": login.password])
         let answer = try await http.json(LoginAnswer.self, request)
         // A paid account gets a server of its own.
         let host = answer.base_url.flatMap { $0.hasSuffix(".opensubtitles.com") ? $0 : nil } ?? Self.host
@@ -96,7 +86,7 @@ nonisolated struct OpenSubtitlesSource: SubtitleSource {
 
     private func request(_ host: String, _ path: String, _ parameters: [(String, String?)] = []) -> URLRequest {
         var request = URLRequest(url: SubtitleHTTP.url("https://\(host)/api/v1/\(path)", parameters))
-        request.setValue(appKey, forHTTPHeaderField: "Api-Key")
+        request.setValue(login.key, forHTTPHeaderField: "Api-Key")
         request.setValue("*/*", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         return request

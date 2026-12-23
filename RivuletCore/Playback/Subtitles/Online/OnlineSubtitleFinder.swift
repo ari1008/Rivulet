@@ -104,7 +104,7 @@ final class OnlineSubtitleFinder: ObservableObject {
             guard let source = sources.first(where: { $0.kind == copy.source }) else { continue }
             do {
                 let data = try await source.download(copy)
-                let file = try SubtitleFile.read([(name: item.release ?? "", data: data)], for: query)
+                let file = try SubtitleFile.read([(name: item.release ?? "", data: data)], language: copy.language, for: query)
                 guard await install(file, copy, item.release ?? copy.source.name) else { return .failed(.unreadable) }
                 tried.insert(item.id)
                 installed = item.id

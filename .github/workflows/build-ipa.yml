@@ -90,10 +90,6 @@ jobs:
             echo "::error::A personal TMDB key is in the app."
             exit 1
           fi
-          if [ -e "$APP/OpenSubtitlesKey.txt" ]; then
-            echo "::error::A personal OpenSubtitles key is in the app."
-            exit 1
-          fi
           zip -qry "${{ matrix.ipa }}.ipa" Payload
 
       - name: Keep the IPA for the release

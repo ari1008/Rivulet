@@ -10,7 +10,7 @@ struct IOSSubtitleAccountsView: View {
             Section {} footer: {
                 Text("The player searches every connected service at once. More services means more subtitles.")
             }
-            ForEach(SubtitleSourceKind.allCases.filter(\.isOffered)) { IOSSubtitleServiceSection(kind: $0) }
+            ForEach(SubtitleSourceKind.allCases) { IOSSubtitleServiceSection(kind: $0) }
         }
         .navigationTitle("Subtitles")
     }
@@ -19,8 +19,9 @@ struct IOSSubtitleAccountsView: View {
 private struct IOSSubtitleServiceSection: View {
     let kind: SubtitleSourceKind
     private let accounts = SubtitleAccounts.shared
+    @State private var key = ""
     @State private var name = ""
-    @State private var secret = ""
+    @State private var password = ""
     @State private var isConnecting = false
     @State private var failure: String?
 
@@ -32,17 +33,14 @@ private struct IOSSubtitleServiceSection: View {
                 LabeledContent("Status", value: login.name.isEmpty ? String(localized: "Connected") : login.name)
                 Button("Disconnect", role: .destructive) { accounts.disconnect(kind) }
             } else {
-                if kind.signIn == .nameAndPassword {
+                if kind.signIn == .keyAndPassword {
                     IOSFormField("Username", text: $name, prompt: "Required", kind: .username)
-                    IOSFormField("Password", text: $secret, prompt: "Required", kind: .password)
-                } else {
-                    IOSFormField("API Key", text: $secret, prompt: "Required", kind: .password)
+                    IOSFormField("Password", text: $password, prompt: "Required", kind: .password)
                 }
+                IOSFormField("API Key", text: $key, prompt: "Required", kind: .password)
                 Button("Connect", action: connect)
-                    .disabled(secret.isEmpty || kind.signIn == .nameAndPassword && name.isEmpty || isConnecting)
-                if let page = kind.accountPage {
-                    Link(kind.signIn == .key ? "Get a Free Key" : "Create a Free Account", destination: page)
-                }
+                    .disabled(!isFilled || isConnecting)
+                if let page = kind.keyPage { Link("Get a Free Key", destination: page) }
             }
         } header: {
             Text(verbatim: kind.name)
@@ -56,12 +54,16 @@ private struct IOSSubtitleServiceSection: View {
         }
     }
 
+    private var isFilled: Bool {
+        !key.isEmpty && (kind.signIn == .key || !name.isEmpty && !password.isEmpty)
+    }
+
     private var explanation: LocalizedStringKey {
         switch kind {
         case .subvault: "TV episodes, with no account."
         case .subdl: "Movies and shows. Create an account, then copy the key from its API page."
         case .subSource: "Movies and shows. Create an account, then copy the key from the API tab of its dashboard."
-        case .openSubtitles: "Movies and shows, matched to the exact file. A free account downloads 20 subtitles a day."
+        case .openSubtitles: "Movies and shows, matched to the exact file. Create an account on opensubtitles.com, then a key on its API page. A free account downloads 20 subtitles a day."
         }
     }
 
@@ -70,8 +72,8 @@ private struct IOSSubtitleServiceSection: View {
         Task {
             defer { isConnecting = false }
             do {
-                try await accounts.connect(kind, name: name, secret: secret)
-                (name, secret) = ("", "")
+                try await accounts.connect(kind, key: key, name: name, password: password)
+                (key, name, password) = ("", "", "")
             } catch SubtitleSourceError.wrongAccount {
                 failure = String(localized: "The service refused this account. Check what you typed.")
             } catch { failure = error.localizedDescription }

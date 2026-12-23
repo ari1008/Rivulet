@@ -21,11 +21,12 @@ nonisolated struct SubtitleFile: Equatable, Sendable {
     static let fileExtensions = ["srt", "ass", "ssa", "vtt", "sup", "idx", "sub", "zip", "txt"]
 
     /// `files` is one download, or what the person picked at once: a subtitle, a zip, or an `.idx` with its `.sub`.
-    static func read(_ files: [(name: String, data: Data)], for query: SubtitleQuery?) throws -> SubtitleFile {
+    /// `language` is the one the source announced; without it, a file's name can tell.
+    static func read(_ files: [(name: String, data: Data)], language: String? = nil, for query: SubtitleQuery?) throws -> SubtitleFile {
         let opened = files.flatMap { file in ZipArchive.isZip(file.data) ? unzipped(file.data) : [file] }
         // A pair's `.sub` is only pictures: it is not a subtitle by itself.
         let readable = opened.compactMap { file -> SubtitleFile? in
-            guard let (format, data) = recognize(file.data) else { return nil }
+            guard let (format, data) = recognize(file.data, language ?? SubtitleLanguageName.detect(fileName: file.name, text: nil)) else { return nil }
             guard format == .idx else { return SubtitleFile(name: file.name, format: format, data: data) }
             let base = (file.name as NSString).deletingPathExtension.lowercased()
             let subs = opened.filter { ($0.name as NSString).pathExtension.lowercased() == "sub" }
@@ -60,9 +61,9 @@ nonisolated struct SubtitleFile: Equatable, Sendable {
     // MARK: - Recognizing
 
     /// By content, not by name: a source can answer with a web page, and a `.txt` can be a subtitle.
-    private static func recognize(_ data: Data) -> (Format, Data)? {
+    private static func recognize(_ data: Data, _ language: String?) -> (Format, Data)? {
         if data.starts(with: [0x50, 0x47]) { return (.sup, data) }
-        guard let text = text(of: data) else { return nil }
+        guard let text = SubtitleText.decode(data, language: language) else { return nil }
         let start = text.prefix(4000).trimmingCharacters(in: .whitespacesAndNewlines.union(["\u{FEFF}"]))
         let format: Format
         if start.hasPrefix("WEBVTT") { format = .vtt }
@@ -70,21 +71,13 @@ nonisolated struct SubtitleFile: Equatable, Sendable {
         else if start.contains("VobSub index file") { format = .idx }
         else if text.firstMatch(of: /\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}/) != nil { format = .srt }
         else { return nil }
-        // The engine reads UTF-8 and the old one-byte encodings, not UTF-16.
-        return (format, isUTF16(data) ? Data(text.utf8) : data)
+        // Always UTF-8 from here on, so the accents never depend on what reads the file next.
+        return (format, Data(text.utf8))
     }
-
-    /// The text in whatever encoding it is; accents can be wrong in an old one, which does not matter for recognizing it.
-    static func text(of data: Data) -> String? {
-        if isUTF16(data) { return String(data: data, encoding: .utf16) }
-        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? String(data: data, encoding: .isoLatin1)
-    }
-
-    private static func isUTF16(_ data: Data) -> Bool { data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) }
 
     /// The words alone, without numbers, times and tags, to tell the language from.
     var spokenText: String? {
-        guard format != .sup, format != .idx, let text = Self.text(of: data) else { return nil }
+        guard format != .sup, format != .idx, let text = String(data: data, encoding: .utf8) else { return nil }
         let lines = text.split(whereSeparator: \.isNewline).lazy
             .map { $0.hasPrefix("Dialogue:") ? $0.split(separator: ",", maxSplits: 9).last ?? "" : $0 }
             .filter { line in !line.contains("-->") && line.contains(where: \.isLetter) }

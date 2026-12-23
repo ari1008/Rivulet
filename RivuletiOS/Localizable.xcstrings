@@ -10684,16 +10684,6 @@
         }
       }
     },
-    "Create a Free Account" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Créer un compte gratuit"
-          }
-        }
-      }
-    },
     "Create a Key on TMDB" : {
       "localizations" : {
         "fr" : {
@@ -20547,12 +20537,12 @@
         }
       }
     },
-    "Movies and shows, matched to the exact file. A free account downloads 20 subtitles a day." : {
+    "Movies and shows, matched to the exact file. Create an account on opensubtitles.com, then a key on its API page. A free account downloads 20 subtitles a day." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Films et séries, avec reconnaissance du fichier exact. Un compte gratuit télécharge 20 sous-titres par jour."
+            "value" : "Films et séries, avec reconnaissance du fichier exact. Créez un compte sur opensubtitles.com, puis une clé sur sa page API. Un compte gratuit télécharge 20 sous-titres par jour."
           }
         }
       }

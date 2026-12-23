@@ -5,7 +5,7 @@ import Foundation
 
 /// The online sources, in the order their copies of one subtitle are tried: the one with the smallest daily limit last.
 ///
-/// To add a source: a case here, a `SubtitleSource` in `Sources/`, and what `SubtitleAccounts` asks for it (`signIn`, `accountPage`, `source`).
+/// To add a source: a case here, a `SubtitleSource` in `Sources/`, and what `SubtitleAccounts` asks for it (`signIn`, `keyPage`, `source`).
 nonisolated enum SubtitleSourceKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case subvault, subdl, subSource, openSubtitles
 

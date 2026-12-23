@@ -4,35 +4,33 @@
 import Foundation
 import Observation
 
-/// What a source asks a person for: a name and a password, or a key alone (`name` is then empty).
+/// The person's account on a source: a key, and a name and a password where it wants them too.
 nonisolated struct SubtitleLogin: Codable, Hashable, Sendable {
+    let key: String
     var name = ""
-    let secret: String
+    var password = ""
 }
 
 nonisolated extension SubtitleSourceKind {
-    enum SignIn: Sendable { case none, key, nameAndPassword }
+    enum SignIn: Sendable { case none, key, keyAndPassword }
 
     var signIn: SignIn {
         switch self {
         case .subvault: .none
         case .subdl, .subSource: .key
-        case .openSubtitles: .nameAndPassword
+        case .openSubtitles: .keyAndPassword
         }
     }
 
-    /// Where a person creates the account or the key.
-    var accountPage: URL? {
+    /// Where a person signed in to the service makes a key.
+    var keyPage: URL? {
         switch self {
         case .subvault: nil
         case .subdl: URL(string: "https://subdl.com/panel/api")
         case .subSource: URL(string: "https://subsource.net/dashboard/api")
-        case .openSubtitles: URL(string: "https://www.opensubtitles.com/users/sign_up")
+        case .openSubtitles: URL(string: "https://www.opensubtitles.com/en/consumers")
         }
     }
-
-    /// False when this copy of the app can't use it at all.
-    var isOffered: Bool { self != .openSubtitles || OpenSubtitlesKey.bundled != nil }
 
     fileprivate var keychainKey: String { "subtitles.\(rawValue)" }
 }
@@ -44,11 +42,9 @@ final class SubtitleAccounts {
 
     private(set) var logins: [SubtitleSourceKind: SubtitleLogin] = [:]
     @ObservationIgnored private let http: SubtitleHTTP
-    @ObservationIgnored private let openSubtitlesKey: String?
 
-    init(http: SubtitleHTTP = SubtitleHTTP(), openSubtitlesKey: String? = OpenSubtitlesKey.bundled) {
+    init(http: SubtitleHTTP = SubtitleHTTP()) {
         self.http = http
-        self.openSubtitlesKey = openSubtitlesKey
         for kind in SubtitleSourceKind.allCases {
             logins[kind] = KeychainHelper.get(kind.keychainKey).flatMap { try? JSONDecoder().decode(SubtitleLogin.self, from: Data($0.utf8)) }
         }
@@ -58,9 +54,9 @@ final class SubtitleAccounts {
     var sources: [any SubtitleSource] { SubtitleSourceKind.allCases.compactMap { source($0, logins[$0]) } }
 
     /// Saves the account once the service has accepted it.
-    func connect(_ kind: SubtitleSourceKind, name: String = "", secret: String) async throws {
-        let login = SubtitleLogin(name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                                  secret: kind.signIn == .key ? secret.trimmingCharacters(in: .whitespacesAndNewlines) : secret)
+    func connect(_ kind: SubtitleSourceKind, key: String, name: String = "", password: String = "") async throws {
+        let login = SubtitleLogin(key: key.trimmingCharacters(in: .whitespacesAndNewlines),
+                                  name: name.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
         switch source(kind, login) {
         case let source as OpenSubtitlesSource: try await source.signedIn()
         case let source as SubDLSource: try await source.checkAccount()
@@ -81,12 +77,9 @@ final class SubtitleAccounts {
     private func source(_ kind: SubtitleSourceKind, _ login: SubtitleLogin?) -> (any SubtitleSource)? {
         switch kind {
         case .subvault: SubvaultSource(http: http)
-        case .subdl: login.map { SubDLSource(key: $0.secret, http: http) }
-        case .subSource: login.map { SubSourceSource(key: $0.secret, http: http) }
-        case .openSubtitles:
-            if let openSubtitlesKey, let login {
-                OpenSubtitlesSource(appKey: openSubtitlesKey, login: login, http: http)
-            } else { nil }
+        case .subdl: login.map { SubDLSource(key: $0.key, http: http) }
+        case .subSource: login.map { SubSourceSource(key: $0.key, http: http) }
+        case .openSubtitles: login.map { OpenSubtitlesSource(login: $0, http: http) }
         }
     }
 }

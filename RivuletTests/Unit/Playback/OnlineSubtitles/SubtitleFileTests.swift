@@ -22,12 +22,22 @@ final class SubtitleFileTests: XCTestCase {
         }
     }
 
-    func test_turnsUTF16IntoUTF8_andLeavesOldEncodings() throws {
-        let text = "1\n00:00:01,000 --> 00:00:02,000\nÉté\n"
+    func test_oldEncodingsKeepTheirLetters() throws {
+        func cues(_ line: String) -> String { "1\n00:00:01,000 --> 00:00:02,000\n\(line)\n" }
+        for (language, line, encoding) in [("fr", "Tu te lèves tôt, à l’œil", String.Encoding.windowsCP1252), ("ru", "Привет", .windowsCP1251),
+                                           ("pl", "Dziękuję, żółw", .windowsCP1250), ("ja", "ありがとう", .shiftJIS)] {
+            let old = try XCTUnwrap(cues(line).data(using: encoding))
+            let read = try SubtitleFile.read([(name: "x", data: old)], language: language, for: nil)
+            XCTAssertEqual(String(data: read.data, encoding: .utf8), cues(line))
+        }
+    }
+
+    func test_turnsUTF16IntoUTF8_andGuessesWithoutALanguage() throws {
+        let text = "1\n00:00:01,000 --> 00:00:02,000\nL'été dernier, j'étais à la forêt, près de chez ma mère.\n"
         let wide = try read([("a.srt", Data([0xFF, 0xFE]) + text.data(using: .utf16LittleEndian)!)])
-        XCTAssertEqual(String(data: wide.data, encoding: .utf8)?.contains("Été"), true)
+        XCTAssertEqual(String(data: wide.data, encoding: .utf8)?.contains("été dernier"), true)
         let old = text.data(using: .windowsCP1252)!
-        XCTAssertEqual(try read([("a.srt", old)]).data, old)
+        XCTAssertEqual(String(data: try read([("a.srt", old)]).data, encoding: .utf8), text)
     }
 
     func test_vobSubNeedsItsPictures() throws {

@@ -11,27 +11,29 @@ final class SubtitleAccountsTests: XCTestCase {
     override func tearDown() async throws { clean() }
 
     func test_savesAKeyOnlyOnceTheServiceAcceptsIt() async throws {
-        let refusing = SubtitleAccounts(http: FakeSubtitleServer { _ in (403, Data()) }.http, openSubtitlesKey: nil)
-        do { try await refusing.connect(.subdl, secret: "bad"); XCTFail("accepted") } catch {
+        let refusing = SubtitleAccounts(http: FakeSubtitleServer { _ in (403, Data()) }.http)
+        do { try await refusing.connect(.subdl, key: "bad"); XCTFail("accepted") } catch {
             XCTAssertEqual(error as? SubtitleSourceError, .wrongAccount)
         }
         XCTAssertNil(refusing.logins[.subdl])
 
         let server = FakeSubtitleServer { _ in (200, Data("{}".utf8)) }
-        let accounts = SubtitleAccounts(http: server.http, openSubtitlesKey: nil)
+        let accounts = SubtitleAccounts(http: server.http)
         XCTAssertEqual(accounts.sources.map(\.kind), [.subvault])
-        try await accounts.connect(.subdl, secret: " key \n")
+        try await accounts.connect(.subdl, key: " key \n")
         XCTAssertEqual(server.requests[0].value(forHTTPHeaderField: "X-API-Key"), "key")
-        XCTAssertEqual(SubtitleAccounts(http: server.http, openSubtitlesKey: nil).sources.map(\.kind), [.subvault, .subdl])
+        XCTAssertEqual(SubtitleAccounts(http: server.http).sources.map(\.kind), [.subvault, .subdl])
         accounts.disconnect(.subdl)
-        XCTAssertEqual(SubtitleAccounts(http: server.http, openSubtitlesKey: nil).sources.map(\.kind), [.subvault])
+        XCTAssertEqual(SubtitleAccounts(http: server.http).sources.map(\.kind), [.subvault])
     }
 
-    func test_openSubtitlesNeedsTheAppKeyAndTheAccount() async throws {
-        let http = FakeSubtitleServer { _ in (200, Data(#"{"token":"t"}"#.utf8)) }.http
-        let accounts = SubtitleAccounts(http: http, openSubtitlesKey: "app")
-        try await accounts.connect(.openSubtitles, name: "ari", secret: "pass")
-        XCTAssertEqual(accounts.sources.map(\.kind), [.subvault, .openSubtitles])
-        XCTAssertEqual(SubtitleAccounts(http: http, openSubtitlesKey: nil).sources.map(\.kind), [.subvault])
+    func test_openSubtitlesSignsInWithItsKeyNameAndPassword() async throws {
+        let server = FakeSubtitleServer { _ in (200, Data(#"{"token":"t"}"#.utf8)) }
+        let accounts = SubtitleAccounts(http: server.http)
+        try await accounts.connect(.openSubtitles, key: "app ", name: "ari", password: " pass ")
+        XCTAssertEqual(server.requests[0].value(forHTTPHeaderField: "Api-Key"), "app")
+        XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(server.requests[0].httpBody)),
+                       ["username": "ari", "password": " pass "])
+        XCTAssertEqual(SubtitleAccounts(http: server.http).sources.map(\.kind), [.subvault, .openSubtitles])
     }
 }

@@ -99,7 +99,7 @@ final class SubtitleSourcesTests: XCTestCase {
 
     // MARK: - OpenSubtitles
 
-    private let login = SubtitleLogin(name: "ari", secret: "pass")
+    private let login = SubtitleLogin(key: "app", name: "ari", password: "pass")
 
     func test_openSubtitles_sendsSortedParametersAndReadsTheHashMatch() async throws {
         let server = FakeSubtitleServer { _ in (200, Data("""
@@ -109,7 +109,7 @@ final class SubtitleSourcesTests: XCTestCase {
         """.utf8)) }
         var query = SubtitleQuery.movie()
         query.fileHash = "8e245d9679d31e12"
-        let found = try await OpenSubtitlesSource(appKey: "app", login: login, http: server.http, tokens: .init()).search(query)
+        let found = try await OpenSubtitlesSource(login: login, http: server.http, tokens: .init()).search(query)
         XCTAssertEqual(found.map(\.fileID), ["55"])
         XCTAssertTrue(found[0].matchesHash)
         XCTAssertEqual(server.requests[0].url!.query(percentEncoded: false), "imdb_id=1160419&languages=en,fr&moviehash=8e245d9679d31e12")
@@ -126,7 +126,7 @@ final class SubtitleSourcesTests: XCTestCase {
             default: return (200, srt())
             }
         }
-        let source = OpenSubtitlesSource(appKey: "app", login: login, http: server.http, tokens: .init())
+        let source = OpenSubtitlesSource(login: login, http: server.http, tokens: .init())
         let data = try await source.download(OnlineSubtitle(source: .openSubtitles, fileID: "55", language: "fr"))
         XCTAssertEqual(data, srt())
         XCTAssertEqual(server.requests.map { $0.url!.lastPathComponent }, ["login", "download", "login", "download", "x.srt"])
@@ -136,7 +136,7 @@ final class SubtitleSourcesTests: XCTestCase {
 
     func test_openSubtitles_keepsItsTokenOnItsOwnServers() async throws {
         let server = FakeSubtitleServer { _ in (200, Data(#"{"token":"t","base_url":"evil.example"}"#.utf8)) }
-        let session = try await OpenSubtitlesSource(appKey: "app", login: login, http: server.http, tokens: .init()).signedIn()
+        let session = try await OpenSubtitlesSource(login: login, http: server.http, tokens: .init()).signedIn()
         XCTAssertEqual(session.host, "api.opensubtitles.com")
     }
 
