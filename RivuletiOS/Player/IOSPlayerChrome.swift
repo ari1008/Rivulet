@@ -134,6 +134,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     @State private var hideTask: Task<Void, Never>?
     @State private var scrubValue: Double?
     @State private var ripple: Ripple?
+    /// The speed to go back to when the finger lifts; nil while nobody holds the picture.
+    @State private var rateBeforeHold: Float?
     @State private var bottomBarTop: CGFloat?
     @State private var topBarBottom: CGFloat?
     @State private var transportSize: CGSize = .zero
@@ -229,11 +231,14 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 onDoubleTap: { leading in skipFromGesture(leading: leading) },
                 onPinch: { fill in actions.setFillsScreen(fill) },
                 onSwipeDown: { (actions.swipeDown ?? actions.close)() },
+                onHold: { holding in if holding { speedUp() } else { endSpeedUp() } },
                 onKey: handleKey
             )
             .ignoresSafeArea()
 
             if let ripple { rippleView(ripple) }
+
+            if rateBeforeHold != nil { heldSpeedBadge }
 
             controls
                 .ignoresSafeArea()
@@ -267,11 +272,14 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         .statusBarHidden(!chromeVisible && !isCovered && tracksSheetCount == 0)
         .persistentSystemOverlays(chromeVisible ? .automatic : .hidden)
         .animation(.easeInOut(duration: 0.25), value: chromeVisible)
+        .animation(.easeOut(duration: 0.15), value: rateBeforeHold)
+        .sensoryFeedback(.impact, trigger: rateBeforeHold) { $1 != nil }
         .onAppear {
             scheduleHide()
             CastBrowser.shared.start()
         }
         .onDisappear {
+            endSpeedUp()
             hideTask?.cancel()
             CastBrowser.shared.stop()
         }
@@ -812,12 +820,38 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         }
     }
 
+    /// Holding the picture plays faster until the finger lifts. Live has no speed to change (`rate` is nil).
+    private func speedUp() {
+        guard rateBeforeHold == nil, let rate, rate < Self.heldSpeed, isPlaying, failure == nil else { return }
+        rateBeforeHold = rate
+        actions.setRate(Self.heldSpeed)
+    }
+
+    private func endSpeedUp() {
+        guard let rate = rateBeforeHold else { return }
+        rateBeforeHold = nil
+        actions.setRate(rate)
+    }
+
+    private var heldSpeedBadge: some View {
+        Label(Self.speedLabel(Self.heldSpeed), systemImage: "forward.fill")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.top, 12)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .allowsHitTesting(false)
+            .transition(.opacity)
+    }
+
     private struct Ripple {
         let leading: Bool
         let seconds: Int
         let id = UUID()
     }
 
+    private static var heldSpeed: Float { 2 }
     private static var speeds: [Float] { [0.5, 0.75, 1, 1.25, 1.5, 2] }
 
     private static func speedLabel(_ rate: Float) -> String {
@@ -1274,7 +1308,7 @@ private struct IOSTimelineSections: View {
     }
 }
 /// UIKit for what SwiftUI arbitrates poorly: single vs double tap with the
-/// touch location, pinch, and a vertical swipe that must not steal horizontal
+/// touch location, a hold, pinch, and a vertical swipe that must not steal horizontal
 /// pans; plus the hardware keys and the pointer. Controls sit above this
 /// surface. The view is the first responder while nothing is presented over
 /// the player, so its key commands fire whether or not the chrome is up, and
@@ -1290,6 +1324,8 @@ private struct IOSPlayerInputSurface: UIViewRepresentable {
     let onDoubleTap: (_ leading: Bool) -> Void
     let onPinch: (_ fill: Bool) -> Void
     let onSwipeDown: () -> Void
+    /// True once a finger has rested on the picture, false when it lifts.
+    let onHold: (Bool) -> Void
     let onKey: (Key) -> Void
 
     func makeUIView(context: Context) -> SurfaceView {
@@ -1302,7 +1338,8 @@ private struct IOSPlayerInputSurface: UIViewRepresentable {
         let pinch = UIPinchGestureRecognizer(target: view, action: #selector(SurfaceView.pinch(_:)))
         let pan = UIPanGestureRecognizer(target: view, action: #selector(SurfaceView.pan(_:)))
         pan.delegate = view
-        [single, double, pinch, pan].forEach(view.addGestureRecognizer)
+        let hold = UILongPressGestureRecognizer(target: view, action: #selector(SurfaceView.hold(_:)))
+        [single, double, pinch, pan, hold].forEach(view.addGestureRecognizer)
         view.addInteraction(UIPointerInteraction(delegate: view))
         return view
     }
@@ -1414,6 +1451,14 @@ private struct IOSPlayerInputSurface: UIViewRepresentable {
             guard recognizer.state == .ended else { return }
             if recognizer.scale > 1.05 { surface?.onPinch(true) }
             if recognizer.scale < 0.95 { surface?.onPinch(false) }
+        }
+
+        @objc func hold(_ recognizer: UILongPressGestureRecognizer) {
+            switch recognizer.state {
+            case .began: surface?.onHold(true)
+            case .ended, .cancelled, .failed: surface?.onHold(false)
+            default: break
+            }
         }
 
         @objc func pan(_ recognizer: UIPanGestureRecognizer) {
