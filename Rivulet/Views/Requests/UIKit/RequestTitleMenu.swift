@@ -3,13 +3,15 @@
 
 import UIKit
 
-/// What a title of Seerr offers: what it is, where it stands, and Request. A show can be asked for season by season.
+/// What a title of Seerr offers: what it is, where it stands, Watch once it has arrived, and Request. A show can be asked for season by season.
 @MainActor
 enum RequestTitleMenu {
     /// `title` comes from its own page: a list's entry does not know the seasons.
     static func make(for title: SeerrTitle, status: SeerrAvailability, sourceFrame: CGRect?,
-                     request: @escaping ([Int]) -> Void, cancel: (() -> Void)?) -> UIViewController {
-        var actions = title.canRequest ? requests(for: title, request) : []
+                     watch: @escaping () -> Void, request: @escaping ([Int]) -> Void, cancel: (() -> Void)?) -> UIViewController {
+        var actions = [.available, .partiallyAvailable].contains(title.availability)
+            ? [TileMenuAction(title: "Watch", systemImage: "play.fill", handler: watch)] : []
+        if title.canRequest { actions += requests(for: title, request) }
         if let cancel {
             actions.append(TileMenuAction(title: "Cancel Request", systemImage: "xmark.circle", destructive: true, handler: cancel))
         }

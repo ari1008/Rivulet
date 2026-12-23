@@ -41,6 +41,25 @@ final class DiscoverOwnershipTests: XCTestCase {
         XCTAssertEqual(plex.ownedRequests.first, [1, 2, 3].map { TitleMatch(kind: .movie, externalIDs: ["tmdb": "\($0)"], plexGUID: nil) })
     }
 
+    /// A title requested in Seerr opens the copy that arrived, whatever Seerr says of it.
+    func test_aRequestedTitleFindsItsCopy_inAShownLibrary() async throws {
+        let server = StubMediaProvider(id: "jellyfin:s", kind: .jellyfin)
+        server.ownedItemsResult = [copy("j1", on: "jellyfin:s", .show, ids: ["tmdb": "1"], library: "shows")]
+        let decoder = JSONDecoder()
+        decoder.userInfo[.seerrMediaType] = SeerrMediaType.tv
+        let show = try decoder.decode(SeerrTitle.self, from: Data(#"{"id":1,"name":"Dark"}"#.utf8))
+        decoder.userInfo[.seerrMediaType] = SeerrMediaType.movie
+        let movie = try decoder.decode(SeerrTitle.self, from: Data(#"{"id":1,"title":"Ariel"}"#.utf8))
+
+        let found = await show.copy(on: [server], isShown: { _ in true })
+        let hidden = await show.copy(on: [server], isShown: { $0.libraryID != "shows" })
+        let other = await movie.copy(on: [server], isShown: { _ in true })
+
+        XCTAssertEqual(found?.ref.itemID, "j1")
+        XCTAssertNil(hidden)
+        XCTAssertNil(other)
+    }
+
     func test_twoServersOwningATitle_theFirstGivenWins() async {
         let plex = StubMediaProvider(id: "plex:a", kind: .plex)
         plex.ownedItemsResult = [copy("p1", on: "plex:a", ids: ["tmdb": "1"])]

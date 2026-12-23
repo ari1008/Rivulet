@@ -187,10 +187,26 @@ final class RequestsViewController: SideListPageViewController {
                 let status = tile.request?.availability ?? title.availability
                 let taken = tile.request.flatMap { $0.canCancel ? $0 : nil }
                 present(RequestTitleMenu.make(for: title, status: status, sourceFrame: frame,
+                                              watch: { [weak self] in self?.watch(title) },
                                               request: { [weak self] in self?.request(title.id, seasons: $0) },
                                               cancel: taken.map { request in { [weak self] in self?.cancel(request) } }), animated: false)
             } catch {
                 if !Task.isCancelled { self?.showFailure(String(localized: "Couldn't Load This Title"), error) }
+            }
+        }
+    }
+
+    /// Opens your server's copy. Seerr can have it on a server that isn't signed in here.
+    private func watch(_ title: SeerrTitle) {
+        work?.cancel()
+        work = Task { [weak self] in
+            let copy = await title.copy(on: SignedInServers.providers, isShown: SignedInServers.isShown)
+            guard !Task.isCancelled, let self, presentedViewController == nil, view.window != nil else { return }
+            if let copy {
+                showDetail(copy)
+            } else {
+                showMessage(String(localized: "Not on Your Servers Yet"),
+                            String(localized: "Seerr has this title, but none of the servers you're signed in to does. Try again in a few minutes."))
             }
         }
     }
@@ -215,9 +231,11 @@ final class RequestsViewController: SideListPageViewController {
         }
     }
 
-    private func showFailure(_ title: String, _ error: Error) {
+    private func showFailure(_ title: String, _ error: Error) { showMessage(title, error.localizedDescription) }
+
+    private func showMessage(_ title: String, _ message: String) {
         guard view.window != nil, presentedViewController == nil else { return }
-        present(ConfirmationPopupViewController(title: title, message: error.localizedDescription, confirmTitle: String(localized: "OK"),
+        present(ConfirmationPopupViewController(title: title, message: message, confirmTitle: String(localized: "OK"),
                                                 cancelTitle: nil, onConfirm: {}), animated: true)
     }
 }

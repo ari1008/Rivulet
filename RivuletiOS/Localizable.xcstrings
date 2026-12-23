@@ -40603,6 +40603,16 @@
         }
       }
     },
+    "Watch on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder sur %@"
+          }
+        }
+      }
+    },
     "Watch Together" : {
       "localizations" : {
         "de" : {
