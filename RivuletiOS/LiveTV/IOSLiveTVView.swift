@@ -11,6 +11,7 @@ struct IOSLiveTVView: View {
     let openSport: () -> Void
     @ObservedObject private var store = LiveTVDataStore.shared
     @ObservedObject private var lists = ChannelListStore.shared
+    @ObservedObject private var locks = FolderLockStore.shared
     @ObservedObject private var deviceRecorder = DeviceRecorder.shared
     @EnvironmentObject private var playback: IOSPlaybackController
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -31,7 +32,7 @@ struct IOSLiveTVView: View {
 
     private var catalog: ChannelCatalog { catalogModel.catalog }
     private var isWide: Bool { sizeClass == .regular }
-    private var hasChannels: Bool { store.hasConfiguredSources && !store.channels.isEmpty }
+    private var hasChannels: Bool { store.hasConfiguredSources && store.hasChannels }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -58,6 +59,7 @@ struct IOSLiveTVView: View {
         .liveRecorder(recorder)
         .environmentObject(recorder)
         .onChange(of: lists.lists) { leaveDeletedList() }
+        .onChange(of: locks.hidden) { leaveLockedFolder() }
         .task(id: store.hasConfiguredSources) {
             guard store.hasConfiguredSources else { return }
             await store.elevatePreloadPriority()
@@ -98,6 +100,10 @@ struct IOSLiveTVView: View {
         if case .list(let id) = scope, lists.list(id) == nil { scope = .mine }
     }
 
+    private func leaveLockedFolder() {
+        if case .folder(let folder) = scope, locks.hidden.contains(folder) { scope = .mine }
+    }
+
     // MARK: States
 
     @ViewBuilder
@@ -111,7 +117,7 @@ struct IOSLiveTVView: View {
                 Button("Add Source") { showingAddSource = true }
                     .buttonStyle(.glassProminent)
             }
-        } else if store.channels.isEmpty {
+        } else if !store.hasChannels {
             ScrollView {
                 Group {
                     if store.isLoadingChannels {
@@ -166,7 +172,8 @@ struct IOSLiveTVView: View {
 
     @ViewBuilder
     private var emptyPage: some View {
-        if catalog.channels.isEmpty {
+        // The catalog follows the lineup a moment later, as when a locked folder opens.
+        if catalog.channels.count != store.channels.count {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if scope == .mine {
             ContentUnavailableView {

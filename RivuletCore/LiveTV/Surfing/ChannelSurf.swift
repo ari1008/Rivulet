@@ -21,13 +21,13 @@ nonisolated struct ChannelSurf: Sendable {
     }
 
     /// Moves to the next or previous station. The other copies of the one just left are passed over.
-    /// Nil when there is nothing else to show.
-    mutating func step(forward: Bool) -> UnifiedChannel? {
+    /// `isPassed` are channels to leave out. Nil when there is nothing else to show.
+    mutating func step(forward: Bool, passing isPassed: (UnifiedChannel) -> Bool = { _ in false }) -> UnifiedChannel? {
         guard channels.indices.contains(index) else { return nil }
         let left = ChannelName(channels[index]).station
         for distance in 1..<max(channels.count, 1) {
             let place = (index + (forward ? distance : channels.count - distance)) % channels.count
-            guard left.isEmpty || ChannelName(channels[place]).station != left else { continue }
+            guard left.isEmpty || ChannelName(channels[place]).station != left, !isPassed(channels[place]) else { continue }
             index = place
             return channels[place]
         }

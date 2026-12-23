@@ -3168,6 +3168,16 @@
         }
       }
     },
+    "4 to 8 digits. The code opens every locked folder on this device. If you forget it, remove the Live TV source and add it again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 4 à 8 chiffres. Le code ouvre tous les dossiers verrouillés sur cet appareil. En cas d’oubli, supprimez la source de TV en direct et ajoutez-la de nouveau."
+          }
+        }
+      }
+    },
     "4K First" : {
       "localizations" : {
         "de" : {
@@ -6818,6 +6828,26 @@
         }
       }
     },
+    "Change Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer le code"
+          }
+        }
+      }
+    },
+    "Change Code…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer le code…"
+          }
+        }
+      }
+    },
     "Changelog" : {
       "localizations" : {
         "de" : {
@@ -7680,7 +7710,15 @@
       }
     },
     "Code" : {
-      "shouldTranslate" : false
+      "shouldTranslate" : false,
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        }
+      }
     },
     "Codec" : {
       "localizations" : {
@@ -19669,6 +19707,36 @@
         }
       }
     },
+    "Lock Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouiller maintenant"
+          }
+        }
+      }
+    },
+    "Lock with a Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouiller avec un code"
+          }
+        }
+      }
+    },
+    "Locked Folders" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers verrouillés"
+          }
+        }
+      }
+    },
     "Loudness Leveling" : {
       "localizations" : {
         "de" : {
@@ -23685,6 +23753,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只有主持人可以控制播放。"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir"
           }
         }
       }
@@ -28567,6 +28645,16 @@
         }
       }
     },
+    "Remove Lock" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le verrou"
+          }
+        }
+      }
+    },
     "Remove Source" : {
       "localizations" : {
         "de" : {
@@ -28787,6 +28875,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Répéter"
+          }
+        }
+      }
+    },
+    "Repeat the Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répéter le code"
           }
         }
       }
@@ -35342,6 +35440,16 @@
         }
       }
     },
+    "The code couldn't be saved." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code n’a pas pu être enregistré."
+          }
+        }
+      }
+    },
     "The code has expired. Try again." : {
       "localizations" : {
         "fr" : {
@@ -38645,6 +38753,16 @@
         }
       }
     },
+    "Too many wrong codes. Try again at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de codes incorrects. Réessayez à %@."
+          }
+        }
+      }
+    },
     "Top Rated Movies" : {
       "localizations" : {
         "de" : {
@@ -41632,6 +41750,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "編劇"
+          }
+        }
+      }
+    },
+    "Wrong code." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code incorrect."
           }
         }
       }

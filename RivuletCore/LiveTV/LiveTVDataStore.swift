@@ -23,7 +23,7 @@ class LiveTVDataStore: ObservableObject {
 
     /// The same channels as their sources gave them. Loading and saving work on these.
     private var lineup: [UnifiedChannel] = [] {
-        didSet { showLineup(names: ChannelNameStore.shared.saved) }
+        didSet { showLineup(names: ChannelNameStore.shared.saved, hidden: FolderLockStore.shared.hidden) }
     }
     private var lineupChanges: AnyCancellable?
 
@@ -267,8 +267,10 @@ class LiveTVDataStore: ObservableObject {
         eventSlotIds = Self.loadEventSlots(from: eventSlotsFile, migrating: userDefaults, key: eventSlotsKey)
         viewings = userDefaults.data(forKey: viewingsKey)
             .flatMap { try? JSONDecoder().decode([LiveViewing].self, from: $0) } ?? []
-        lineupChanges = ChannelNameStore.shared.$saved.dropFirst().removeDuplicates()
-            .sink { [weak self] in self?.showLineup(names: $0) }
+        lineupChanges = ChannelNameStore.shared.$saved.removeDuplicates()
+            .combineLatest(FolderLockStore.shared.$hidden.removeDuplicates())
+            .dropFirst()
+            .sink { [weak self] in self?.showLineup(names: $0, hidden: $1) }
         loadSavedSources()
         restoring = Task { await restoreFromDisk() }
         observeAppLifecycle()
@@ -277,9 +279,15 @@ class LiveTVDataStore: ObservableObject {
 
     // MARK: - What the viewer sees
 
-    private func showLineup(names: ChannelNameStore.Saved) {
-        channels = names.applied(to: lineup)
+    private func showLineup(names: ChannelNameStore.Saved, hidden: Set<ChannelFolder>) {
+        channels = names.applied(to: hidden.isEmpty ? lineup : lineup.filter { !hidden.holds($0) })
     }
+
+    /// The sources gave channels, though all of them may sit in locked folders.
+    var hasChannels: Bool { !lineup.isEmpty }
+
+    /// Found in a locked folder too: a recording planned there still has to run.
+    func channel(withId id: String) -> UnifiedChannel? { lineup.first { $0.id == id } }
 
     // MARK: - Saved lineup
 
@@ -543,6 +551,7 @@ class LiveTVDataStore: ObservableObject {
         KeychainHelper.delete(Self.apiTokenKey(sourceId: id))
         KeychainHelper.delete(Self.playlistURLKey(sourceId: id))
         KeychainHelper.delete(Self.guideURLKey(sourceId: id))
+        FolderLockStore.shared.forget(sourceId: id)
         dropSources([id])
         saveSources()
         await updateSourceInfo()

@@ -208,6 +208,7 @@ struct IOSRootView: View {
             switch phase {
             case .background:
                 backgroundedAt = .now
+                FolderLockStore.shared.lockAgain()
             case .active:
                 TrackingHub.shared.retryPending()
                 // The one foreground trigger: re-test a connection left for a while, then refetch stale content.
