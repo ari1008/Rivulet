@@ -27,6 +27,7 @@ struct IOSRootView: View {
     @ObservedObject private var playback = IOSPlaybackController.shared
     @ObservedObject private var musicNow = IOSMusicNowState.shared
     @ObservedObject private var musicStore = MusicLibraries.shared
+    @ObservedObject private var iptv = IPTVLibraries.shared
     /// Music libraries Settings > Library has not hidden.
     private var musicLibraries: [MediaLibrary] { browse.shownMusic(musicStore.libraries) }
     @Namespace private var musicZoom
@@ -294,9 +295,14 @@ struct IOSRootView: View {
             dropOrphanedLibraryTab()
             dropMissingLibrarySelection()
         }
+        .onChange(of: [showsIPTV, iptv.isReading]) {
+            dropOrphanedLibraryTab()
+            dropMissingLibrarySelection()
+            restoreLibrary()
+        }
     }
 
-    /// The iPad sidebar's own tabs: Downloads, Favorites, Watchlist, Collections, Requests, each library, music library and playlist list.
+    /// The iPad sidebar's own tabs: Downloads, Favorites, Watchlist, Collections, Requests, IPTV, each library, music library and playlist list.
     @TabContentBuilder<String>
     private var sidebarLibraryTabs: some TabContent<String> {
         if showsSidebarLibraries {
@@ -333,6 +339,13 @@ struct IOSRootView: View {
             }
             .defaultVisibility(.hidden, for: .tabBar)
             .customizationID("requests")
+        }
+        if showsSidebarLibraries, showsIPTV {
+            Tab("IPTV Movies & Shows", systemImage: "popcorn", value: "iptv") {
+                sidebarStack("iptv") { IOSIPTVLibraryView(showsAccount: true) }
+            }
+            .defaultVisibility(.hidden, for: .tabBar)
+            .customizationID("iptv")
         }
         // Not by `id`: that is the server's own section number, so two servers collide and UIKit's sidebar throws.
         ForEach(showsSidebarLibraries ? videoLibraries : [], id: \.self) { library in
@@ -399,7 +412,7 @@ struct IOSRootView: View {
              .music(let library) where !musicLibraries.contains(library):
             librarySelection = nil
             libraryPath = NavigationPath()
-        case .requests where !seerr.isSignedIn:
+        case .requests where !seerr.isSignedIn, .iptv where !showsIPTV && !iptv.isReading:
             librarySelection = nil
             libraryPath = NavigationPath()
         default:
@@ -503,6 +516,8 @@ struct IOSRootView: View {
     /// A sidebar library tab vanishes on a server without that library.
     private func dropOrphanedLibraryTab() {
         guard Self.isSidebarTab(selectedTab), !sidebarTabs.contains(selectedTab) else { return }
+        // At launch the catalog can come back after the servers.
+        if selectedTab == "iptv", iptv.isReading { return }
         selectedTab = "library"
     }
 
@@ -547,6 +562,7 @@ struct IOSRootView: View {
         tab.hasPrefix("library:") || tab.hasPrefix("playlists:") || tab == "downloads" || tab == "favorites" || tab == "watchlist"
             || tab == "collections"
             || tab == "requests"
+            || tab == "iptv"
     }
 
     private func tab(for selection: IOSLibrarySelection) -> String {
@@ -556,6 +572,7 @@ struct IOSRootView: View {
         case .watchlist: "watchlist"
         case .collections: "collections"
         case .requests: "requests"
+        case .iptv: "iptv"
         case .library(let library), .music(let library): libraryTab(library)
         case .playlists(let providerID): playlistsTab(providerID)
         }
@@ -567,6 +584,7 @@ struct IOSRootView: View {
         if tab == "watchlist", showsWatchlist { return .watchlist }
         if tab == "collections", showsCollections { return .collections }
         if tab == "requests", seerr.isSignedIn { return .requests }
+        if tab == "iptv", showsIPTV { return .iptv }
         if let library = videoLibraries.first(where: { libraryTab($0) == tab }) { return .library(library) }
         if let library = musicLibraries.first(where: { libraryTab($0) == tab }) { return .music(library) }
         if let id = playlistServers.first(where: { playlistsTab($0) == tab }) { return .playlists(providerID: id) }
@@ -580,10 +598,14 @@ struct IOSRootView: View {
             + (showsFavorites ? ["favorites"] : []) + (showsWatchlist ? ["watchlist"] : [])
             + (showsCollections ? ["collections"] : [])
             + (seerr.isSignedIn ? ["requests"] : [])
+            + (showsIPTV ? ["iptv"] : [])
     }
 
     /// The Library list's Favorites row, which Account > Library turns on.
     private var showsFavorites: Bool { showFavorites && browse.offersFavorites }
+
+    /// The IPTV subscriptions' films and series, unless Account > Live TV hides them.
+    private var showsIPTV: Bool { !iptv.libraries.isEmpty }
 
     /// The Plex account's Watchlist, with Plex signed in.
     private var showsWatchlist: Bool { plex.isSignedIn }

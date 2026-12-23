@@ -59,6 +59,7 @@ struct RivuletiOSApp: App {
         // The Live TV store re-keys old URL-named M3U favorites when it starts. That must finish before the
         // first sync pass, or a playlist URL with its login could be uploaded as a channel id.
         _ = LiveTVDataStore.shared
+        IPTVLibraries.shared.start()
         // The iOS views read their synced keys live (@AppStorage), so no reload hook is needed.
         CloudSync.shared.start()
         TipJar.start()
