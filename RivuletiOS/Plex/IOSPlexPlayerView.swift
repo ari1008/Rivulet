@@ -84,7 +84,8 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     private let loadPlayer: (AetherPlayer, PlexPlaybackRequest, Bool, Int?) async throws -> Void
 
     init(request: PlexPlaybackRequest, plex: any PlayerBackend, queue: PlayQueue<PlexMetadata>? = nil,
-         loadPlayer: @escaping (AetherPlayer, PlexPlaybackRequest, Bool, Int?) async throws -> Void = { player, request, keepingTransport, audioStreamIndex in
+         loadPlayer: @escaping (AetherPlayer, PlexPlaybackRequest, Bool, Int?) async throws -> Void = { @MainActor player, request, keepingTransport, audioStreamIndex in
+             player.opensOneStream = request.providerPlayback?.provider.opensOneStream == true
              try await player.load(url: request.url, headers: request.headers, startTime: request.startTime,
                                    externalSubtitles: request.sidecarSubtitles, audioStreamIndex: audioStreamIndex,
                                    keepingTransport: keepingTransport, stackedParts: request.stackedParts)
@@ -405,6 +406,8 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     // MARK: - Tracks
 
     private var isTranscoding: Bool { request.plan != .original }
+    /// Stills open the file a second time: not a transcode, nor an account that plays one stream at a time.
+    private var readsStills: Bool { !isTranscoding && !player.opensOneStream }
 
     /// The Plex part whose BIF is held, released when the item changes or playback ends.
     private var thumbnailPartID: Int?
@@ -424,7 +427,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
                 partId: partID, time: time, serverURL: request.serverURL, authToken: request.token)
             if let still { return UIImage(cgImage: still) }
         }
-        guard !isTranscoding, let frame = await player.still(atSeconds: time, maxWidth: 320) else { return nil }
+        guard readsStills, let frame = await player.still(atSeconds: time, maxWidth: 320) else { return nil }
         return UIImage(cgImage: frame)
     }
 
@@ -845,7 +848,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     /// A frame from the file for a chapter the server has no image for. Not on a transcode,
     /// where a second reader would open another server session.
     func chapterStill(at seconds: TimeInterval) async -> UIImage? {
-        guard !isTranscoding, let frame = await player.still(atSeconds: seconds) else { return nil }
+        guard readsStills, let frame = await player.still(atSeconds: seconds) else { return nil }
         return UIImage(cgImage: frame)
     }
 

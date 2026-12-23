@@ -108,6 +108,8 @@ final class AetherPlayer: ObservableObject {
     private static let nativeAudioTrackIDBase = 300_000
 
     private let engine: AetherEngine
+    /// The next title's account plays one stream at a time (`MediaProvider.opensOneStream`): its file is read one request at a time.
+    var opensOneStream = false
     /// Opened on the first chapter still and closed with the source.
     private var frameExtractor: FrameExtractor?
     private var cancellables = Set<AnyCancellable>()
@@ -719,6 +721,7 @@ final class AetherPlayer: ObservableObject {
             options.declaredDurationSeconds = sequentialDuration
         }
         options.sourceOpenPolicy = SourceOpenBudget.policy
+        if opensOneStream { options.maxConcurrentSourceRequests = 1 }
         options.autoplay = userIntendsToPlay
         // The app's own captions never leave this device, so a TV needs them in the stream.
         options.prepareNativeSubtitles = true
@@ -749,7 +752,7 @@ final class AetherPlayer: ObservableObject {
             try await engine.load(url: url, startPosition: startTime, options: options,
                                   audioSourceStreamIndex: audioStreamIndex.flatMap { Int32(exactly: $0) })
             if userIntendsToPlay, rate != 1 { engine.setRate(rate) }
-            if engine.sourceDVProfile == 7 { probeEnhancementLayer(url: url, headers: headers) }
+            if engine.sourceDVProfile == 7, !opensOneStream { probeEnhancementLayer(url: url, headers: headers) }
             seedVideoSize()
         } catch {
             failLoad(error)
