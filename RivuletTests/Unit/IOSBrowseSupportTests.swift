@@ -30,11 +30,12 @@ final class IOSBrowseSupportTests: XCTestCase {
 
     // MARK: - Gate
 
-    func test_playbackGate_plexJellyfinAndEmbyPlay() {
+    func test_playbackGate_everyKnownServerPlays() {
         XCTAssertTrue(IOSPlaybackGate.canPlay(MediaItemRef(providerID: "plex:a", itemID: "1")))
         XCTAssertTrue(IOSPlaybackGate.canPlay(MediaItemRef(providerID: "jellyfin:s", itemID: "1")))
         XCTAssertTrue(IOSPlaybackGate.canPlay(MediaItemRef(providerID: "emby:e", itemID: "1")))
-        XCTAssertFalse(IOSPlaybackGate.canPlay(MediaItemRef(providerID: "iptv:x", itemID: "1")))
+        XCTAssertTrue(IOSPlaybackGate.canPlay(MediaItemRef(providerID: "iptv:x", itemID: "movie:1")))
+        XCTAssertFalse(IOSPlaybackGate.canPlay(MediaItemRef(providerID: "other:x", itemID: "1")))
     }
 
     func test_playlistQueue_keepsOrderAndPosition_andNamesRepeatsApart() {

@@ -16,6 +16,10 @@ final class ServerLabelsTests: XCTestCase {
         XCTAssertEqual(labels.title("Movies", providerID: "plex:a"), "Movies")
     }
 
+    func test_iptv_isNamedEvenBesideOneServer() {
+        XCTAssertEqual(ServerLabels([(id: "plex:a", name: "Home", kind: .plex)]).badge(providerID: "iptv:p"), "IPTV")
+    }
+
     func test_severalServers_nameTheirRowsAndTitles() {
         let labels = ServerLabels([(id: "plex:a", name: "Home", kind: .plex), (id: "jellyfin:s", name: "Attic", kind: .jellyfin)])
         XCTAssertEqual(labels.badge(providerID: "jellyfin:s"), "Attic")

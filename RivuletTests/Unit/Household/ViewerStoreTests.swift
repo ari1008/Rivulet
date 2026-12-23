@@ -96,7 +96,8 @@ final class ViewerStoreTests: XCTestCase {
     func test_everyonesKeysSyncAndWhoIsHereDoesNot() {
         for base in ViewerKeys.personal {
             let key = ViewerKeys.key(base, viewer: "A1B2C3D4")
-            XCTAssertTrue(SyncCatalog.isSynced(key), key)
+            // Watched IPTV films stay on the device: iCloud's key-value store is too small for them.
+            XCTAssertEqual(SyncCatalog.isSynced(key), base != XtreamWatchStore.storageKey, key)
             XCTAssertEqual(ViewerKeys.base(of: key), base)
             // Apple counts 64 bytes for a key.
             XCTAssertLessThanOrEqual(key.utf8.count, 64, key)

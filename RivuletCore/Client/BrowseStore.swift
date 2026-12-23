@@ -133,9 +133,14 @@ final class BrowseStore: ObservableObject {
     /// Every server a search asks.
     var searchProviders: [any MediaProvider] { allProviders }
 
-    /// What the device already knows for `query`, with no request.
+    /// What the device already knows for `query`, with no request: the servers' titles, then those of the IPTV
+    /// subscriptions, whose whole catalog is here.
     func instantSearch(_ query: String) async -> SearchHits {
-        await catalog.search(query, providerOrder: providerOrder)
+        var hits = await catalog.search(query, providerOrder: providerOrder)
+        for provider in IPTVLibraries.shared.providers {
+            hits.titles += (try? await provider.searchHits(query, inLibraries: nil).titles) ?? []
+        }
+        return hits
     }
 
     /// The collections the shown libraries' titles make by themselves.

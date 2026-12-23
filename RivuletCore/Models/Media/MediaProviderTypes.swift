@@ -14,6 +14,8 @@ enum MediaProviderKind: String, Sendable, Hashable, Codable, CaseIterable {
     case plex
     case jellyfin
     case emby
+    /// The films and series of an Xtream subscription (`IPTVLibraries`), kept apart from the servers.
+    case iptv
 }
 
 enum ConnectionState: Sendable, Hashable {
@@ -51,7 +53,7 @@ extension MediaProviderKind {
     }
 
     /// The servers beside the selected Plex one, in the order Home and the sidebar list them.
-    static let otherServerKinds = allCases.filter { $0 != .plex }
+    static let otherServerKinds: [Self] = [.jellyfin, .emby]
 
     /// The server type as a source badge shows it.
     var displayName: String {
@@ -59,6 +61,7 @@ extension MediaProviderKind {
         case .plex: "Plex"
         case .jellyfin: "Jellyfin"
         case .emby: "Emby"
+        case .iptv: "IPTV"
         }
     }
 }

@@ -51,7 +51,7 @@ nonisolated enum SyncCatalog {
         "contentFilter.enabled", "contentFilter.profanityStrength", "contentFilter.customWords",
         // Live TV (not recents, viewings or event slots: device habit)
         "liveTVLayout", "combineLiveTVSources", ChannelFailover.enabledKey, "liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds",
-        "liveTVHiddenPlexServers", "liveTVHideJellyfin", "liveTVHideEmby",
+        "liveTVHiddenPlexServers", "liveTVHideJellyfin", "liveTVHideEmby", IPTVLibraries.shownKey,
         ChannelListStore.storageKey,
         // Followed teams and competitions, hidden scores
         SportFollowStore.storageKey, ScoreGuard.enabledKey, ScoreGuard.revealedKey,

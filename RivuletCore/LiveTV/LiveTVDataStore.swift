@@ -503,6 +503,22 @@ class LiveTVDataStore: ObservableObject {
     /// Whether a source with this id is in use.
     func hasSource(id: String) -> Bool { providers[id] != nil }
 
+    /// A source's login to an Xtream panel, for its films and series (`IPTVLibraries`).
+    struct XtreamLogin: Equatable {
+        let id: String
+        let name: String
+        let account: XtreamAccount
+    }
+
+    /// Each panel once: a playlist address often holds the same login as an Xtream source.
+    var xtreamLogins: [XtreamLogin] {
+        let logins = providers.values.compactMap { $0 as? IPTVProvider }.compactMap { provider in
+            provider.xtreamLogin.map { XtreamLogin(id: Self.xtreamSourceId(for: $0), name: provider.displayName, account: $0) }
+        }
+        return Dictionary(logins.map { ($0.id, $0) }, uniquingKeysWith: { first, second in first.name <= second.name ? first : second })
+            .values.sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+    }
+
     /// How many streams a source's subscription allows at a time; nil when it does not say.
     func streamLimit(ofSource id: String) async -> Int? { await providers[id]?.streamLimit() }
 

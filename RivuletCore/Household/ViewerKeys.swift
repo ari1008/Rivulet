@@ -13,7 +13,7 @@ nonisolated enum ViewerKeys {
     /// What each person has of their own.
     static let personal: Set<String> = [
         SportFollowStore.storageKey, ChannelListStore.storageKey, "liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds",
-        ScoreGuard.enabledKey, ScoreGuard.revealedKey,
+        ScoreGuard.enabledKey, ScoreGuard.revealedKey, XtreamWatchStore.storageKey,
     ]
 
     /// `viewer` is nil for the first person.

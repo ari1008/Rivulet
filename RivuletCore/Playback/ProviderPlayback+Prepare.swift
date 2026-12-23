@@ -37,7 +37,7 @@ extension ProviderPlayback {
             stream = try await provider.resolveStream(for: item.ref, sourceID: sourceID)
             detail = try await fetched
         }
-        let decided = await decideQuality(quality, version: version, stream: stream,
+        let decided = await decideQuality(quality, version: version, stream: stream, canProbe: !provider.opensOneStream,
                                           sources: detail.mediaSources, throughput: throughput)
         var settled = decided.quality
         if decided.quality.plan != .original || decided.sourceID != stream.source.id {
@@ -65,10 +65,10 @@ extension ProviderPlayback {
     /// The plan for an uncapped `stream`, and the version that should play under it.
     /// Probes the direct stream only when Auto has no measurement younger than 10 minutes.
     private static func decideQuality(
-        _ quality: StreamingQuality?, version: VersionChoice, stream: StreamInfo, sources: [MediaSource],
+        _ quality: StreamingQuality?, version: VersionChoice, stream: StreamInfo, canProbe: Bool, sources: [MediaSource],
         throughput: (kbps: Int, at: Date)?
     ) async -> (quality: ProviderQuality, sourceID: String) {
-        let directURL = stream.source.streamKind == .directPlay ? stream.source.streamURL : nil
+        let directURL = canProbe && stream.source.streamKind == .directPlay ? stream.source.streamURL : nil
         var settled = ProviderQuality()
         settled.isHome = StreamingQuality.isHome(serverURL: stream.source.streamURL?.absoluteString ?? "")
         settled.choice = quality ?? StreamingQuality.setting(home: settled.isHome)
