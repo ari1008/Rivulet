@@ -5827,6 +5827,16 @@
         }
       }
     },
+    "An Ether-Remix server signs in here too, with its own address, once Jellyfin is turned on under Applications in its console." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un serveur Ether-Remix se connecte aussi ici, avec sa propre adresse, une fois Jellyfin activé dans Applications, dans sa console."
+          }
+        }
+      }
+    },
     "An M3U playlist link from an IPTV provider you subscribe to, with an optional guide link. Rivulet supplies no channels of its own." : {
       "localizations" : {
         "de" : {

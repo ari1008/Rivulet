@@ -363,7 +363,7 @@ final class EmbySessionTests: XCTestCase {
                 XCTFail("expected a throw")
             } catch JellyfinSignInError.notJellyfin {
             } catch { XCTFail("got \(error)") }
-            XCTAssertEqual(jellyfin.requests.count, 1, "no credential reached the wrong backend")
+            XCTAssertTrue(jellyfin.requests.allSatisfy { $0.url?.lastPathComponent == "Public" }, "no credential reached the wrong backend")
         }
     }
 }

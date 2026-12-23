@@ -386,7 +386,10 @@ struct MacServerSignInSheet: View {
         } header: {
             Text("\(name) Server")
         } footer: {
-            Text("Your \(name) server's address, with its port.")
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Your \(name) server's address, with its port.")
+                if let note = server.addressNote { Text(verbatim: note) }
+            }
         }
         Section {
             MacFormField("Username", text: $username, prompt: "Required", kind: .username)

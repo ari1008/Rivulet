@@ -58,14 +58,15 @@ struct EntryStep {
     let set: (String) -> Void
 
     /// Literal `title`, `message` and `placeholder` are extracted to the string catalog.
-    init(id: String, title: String.LocalizationValue, message: String.LocalizationValue,
+    /// `note` is already localized and goes under the message.
+    init(id: String, title: String.LocalizationValue, message: String.LocalizationValue, note: String? = nil,
          placeholder: String.LocalizationValue = "Optional", keyboard: UIKeyboardType = .default,
          contentType: UITextContentType? = nil, isSecure: Bool = false,
          suggestions: [(label: String, value: String)] = [],
          value: @escaping () -> String, set: @escaping (String) -> Void) {
         self.id = id
         self.title = String(localized: title)
-        self.message = String(localized: message)
+        self.message = [String(localized: message), note].compactMap { $0 }.joined(separator: "\n\n")
         self.placeholder = String(localized: placeholder)
         self.keyboard = keyboard
         self.contentType = contentType
