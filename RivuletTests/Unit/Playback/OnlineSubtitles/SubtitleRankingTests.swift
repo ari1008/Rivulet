@@ -98,6 +98,10 @@ final class SubtitleRankingTests: XCTestCase {
                               subtitle("3", release, source: .subSource) { $0.isHearingImpaired = true }]).count, 3)
     }
 
+    func test_rank_listsARepeatedSubtitleOnce() {
+        XCTAssertEqual(order([subtitle("1", "WEB-DL"), subtitle("1", "WEB-DL")]), ["1"])
+    }
+
     // MARK: - The best one
 
     func test_best_isInThePreferredLanguage_notForced_andNotTried() {

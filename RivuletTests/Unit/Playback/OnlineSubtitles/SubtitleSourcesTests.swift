@@ -80,13 +80,13 @@ final class SubtitleSourcesTests: XCTestCase {
                 ? (200, Data(#"{"shows":[{"id":"abc","name":"Dexter","tmdbId":1405}]}"#.utf8))
                 : (200, Data("""
                 {"matchingSubtitles":[
-                 {"subtitleId":"1","version":"NTb","completed":true,"hearingImpaired":false,"downloadCount":9,"release":null},
+                 {"subtitleId":"1","version":"NTb","completed":true,"hearingImpaired":false,"downloadCount":9,"release":"WEB-NTb, WEBRip-ION10"},
                  {"subtitleId":"2","version":"X","completed":false,"hearingImpaired":false,"downloadCount":1,"release":null}]}
                 """.utf8))
         }
         let found = try await SubvaultSource(http: server.http).search(.episode())
         XCTAssertEqual(found.map(\.fileID), ["1"])
-        XCTAssertEqual(found[0].releases, ["NTb"])
+        XCTAssertEqual(found[0].releases, ["WEB-NTb", "WEBRip-ION10"])
         XCTAssertEqual(server.requests.map { $0.url!.path() }, ["/shows/external/tvdb/79349", "/subtitles/get/abc/8/2/fr"])
     }
 

@@ -28,7 +28,9 @@ nonisolated struct RankedSubtitle: Identifiable, Equatable, Sendable {
 nonisolated enum SubtitleRanking {
     static func rank(_ found: [OnlineSubtitle], for query: SubtitleQuery) -> [RankedSubtitle] {
         let file = query.fileName.map(ReleaseName.init)
-        let ranked = found.compactMap { rate($0, against: file, query) }.sorted { isBetter($0, $1, query) }
+        // A source can list the same subtitle twice.
+        var seen: Set<OnlineSubtitle.ID> = []
+        let ranked = found.filter { seen.insert($0.id).inserted }.compactMap { rate($0, against: file, query) }.sorted { isBetter($0, $1, query) }
         return withoutDuplicates(ranked)
     }
 

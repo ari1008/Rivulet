@@ -70,7 +70,9 @@ nonisolated struct SubvaultSource: SubtitleSource {
             let release: String?
 
             func subtitle(_ language: String) -> OnlineSubtitle {
-                OnlineSubtitle(source: .subvault, fileID: subtitleId, language: language, releases: [release ?? version],
+                // One text can name several releases: "WEBRip-ION10, WEB-AFG".
+                let releases = (release ?? version).split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                return OnlineSubtitle(source: .subvault, fileID: subtitleId, language: language, releases: releases.filter { !$0.isEmpty },
                                isHearingImpaired: hearingImpaired, downloads: downloadCount)
             }
         }
