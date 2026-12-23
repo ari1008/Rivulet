@@ -23,7 +23,10 @@ nonisolated enum MovieHash {
     /// Reads the two ends of the original file, on this device or on the server. Nil when it can't: the search goes on without.
     static func of(_ request: PlexPlaybackRequest) async -> String? {
         guard !request.isStacked, let url = await originalFile(of: request) else { return nil }
-        return url.isFileURL ? local(url) : await remote(url, headers: request.headers)
+        if url.isFileURL { return local(url) }
+        // Reading the file again would cut the picture on an account that plays one stream at a time.
+        if request.providerPlayback?.provider.opensOneStream == true { return nil }
+        return await remote(url, headers: request.headers)
     }
 
     @MainActor
