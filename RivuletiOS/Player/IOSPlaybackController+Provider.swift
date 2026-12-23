@@ -38,7 +38,9 @@ extension IOSPlaybackController {
             return
         }
         guard let provider = MediaProviderRegistry.shared.provider(for: record.providerID) else {
-            playbackError = String(localized: "Sign in to the server to play this download.")
+            playbackError = record.takesTheLine
+                ? String(localized: "Turn on IPTV Movies & Shows in Account > Live TV to play this download.")
+                : String(localized: "Sign in to the server to play this download.")
             return
         }
         let backend = ProviderBackend(provider: provider, onWatchStateChange: { [weak plex] in

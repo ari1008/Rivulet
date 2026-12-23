@@ -327,6 +327,17 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
     func setSelectedAudioTrack(_ trackID: String, source sourceID: String, of itemRef: MediaItemRef) async throws {}
     func setSelectedSubtitleTrack(_ trackID: String?, source sourceID: String, of itemRef: MediaItemRef) async throws {}
 
+    // MARK: Downloads
+
+    func canDownloadMedia() async -> Bool { true }
+
+    /// The address holds the login, so it is made at each start and never kept with the download.
+    func downloadSource(for itemRef: MediaItemRef, sourceID: String?) async throws -> DownloadSource {
+        let stream = try await resolveStream(for: itemRef, sourceID: sourceID, maxBitrate: nil)
+        guard let url = stream.source.streamURL else { throw MediaProviderError.notPlayable }
+        return DownloadSource(url: url, headers: stream.headers)
+    }
+
     // MARK: Watched
 
     func markPlayed(_ itemRef: MediaItemRef) async throws {
@@ -390,6 +401,20 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
     func isOnWatchlist(_ ref: MediaItemRef) async -> Bool { false }
     func addToWatchlist(_ ref: MediaItemRef) async throws { throw MediaProviderError.backendSpecific(underlying: "watchlist not supported") }
     func removeFromWatchlist(_ ref: MediaItemRef) async throws { throw MediaProviderError.backendSpecific(underlying: "watchlist not supported") }
+}
+
+extension XtreamMediaProvider: AdultMarking {
+    func adultMark(of itemRef: MediaItemRef) async -> AdultMark? {
+        try? await prepare()
+        let place: (folders: [ChannelFolder], isAdult: Bool)? = switch XtreamItemID(itemRef.itemID) {
+        case .film(let id): await catalog.place(.films, id: id)
+        case .show(let id), .season(let id, _), .episode(let id, _): await catalog.place(.series, id: id)
+        case nil: nil
+        }
+        return place.map { place in
+            AdultMark(folders: place.folders, isAdult: place.isAdult || place.folders.contains(where: adultLock.looksAdult))
+        }
+    }
 }
 
 /// Keeps the position on the device as the player reports it.

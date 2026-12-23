@@ -12,6 +12,10 @@ extension DownloadRecord {
             return String(localized: "Waiting for Wi-Fi")
         case .waitingForServer:
             return String(localized: "Waiting for Server")
+        case .waitingForPlayback:
+            return String(localized: "Subscription in Use")
+        case .waitingForTurn:
+            return String(localized: "Waiting")
         case .preparing:
             return String(localized: "Preparing on Server")
         case .downloading:
@@ -43,7 +47,7 @@ extension DownloadRecord {
         switch state {
         case .preparing(let progress):
             return min(max(progress / 100, 0), 1)
-        case .downloading, .pausedByUser:
+        case .downloading, .pausedByUser, .waitingForPlayback:
             guard let expected = expectedBytes, expected > 0 else { return nil }
             return min(Double(receivedBytes) / Double(expected), 1)
         default:
@@ -59,7 +63,7 @@ extension DownloadRecord {
         switch state {
         case .completed, .failed: return 1
         case .preparing: return (progress ?? 0) * 0.5
-        case .downloading, .pausedByUser: return (converted ? 0.5 : 0) + (progress ?? 0) * (converted ? 0.5 : 1)
+        case .downloading, .pausedByUser, .waitingForPlayback: return (converted ? 0.5 : 0) + (progress ?? 0) * (converted ? 0.5 : 1)
         default: return 0
         }
     }

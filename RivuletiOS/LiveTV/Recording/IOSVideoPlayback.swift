@@ -47,13 +47,18 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
         loadTask = Task {
             switch source {
             case .file(let url): try? await player.load(url: url)
-            case .replay(let replay): try? await player.load(replay)
+            case .replay(let replay):
+                await SubscriptionLine.shared.take(for: self)
+                if !Task.isCancelled { try? await player.load(replay) }
             }
         }
         await loadTask?.value
     }
 
-    func end() { loadTask?.cancel() }
+    func end() {
+        loadTask?.cancel()
+        SubscriptionLine.shared.release(self)
+    }
 
     func retry() {
         loadTask?.cancel()

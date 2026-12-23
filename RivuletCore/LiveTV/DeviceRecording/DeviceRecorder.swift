@@ -286,6 +286,10 @@ final class DeviceRecorder: ObservableObject {
             guard let stream = try await environment.stream(channelId) else {
                 return settle(recording.id, as: .failed, problem: String(localized: "The channel is no longer in your sources."))
             }
+            let channel = LiveTVDataStore.shared.channel(withId: channelId)
+            let user = NSObject()
+            if let channel, !channel.sourceType.followsServer { await SubscriptionLine.shared.take(for: user) }
+            defer { SubscriptionLine.shared.release(user) }
             try await environment.capture(stream.url, stream.headers, file(of: recording), end) { [weak self] bytes in
                 Task { @MainActor in self?.update(recording.id) { $0.bytes = max($0.bytes, bytes) } }
             }

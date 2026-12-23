@@ -201,6 +201,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         noticeTask?.cancel()
         surfTask?.cancel()
         keepalive.stop()
+        SubscriptionLine.shared.release(self)
     }
 
     func screen(_ controller: IOSPlaybackController) -> AnyView {
@@ -328,6 +329,12 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         keepalive.stop()
         watchTask?.cancel()
         let channel = channel
+        if channel.sourceType.followsServer {
+            SubscriptionLine.shared.release(self)
+        } else {
+            await SubscriptionLine.shared.take(for: self)
+            guard !Task.isCancelled else { return }
+        }
         watchTask = store.beganWatching(channel)
 
         let url: URL

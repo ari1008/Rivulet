@@ -205,6 +205,22 @@ final class XtreamMediaProviderTests: XCTestCase {
         XCTAssertEqual(found.count, 2)
     }
 
+    // MARK: Downloads
+
+    func test_downloadIsTheFileItselfAndItsPlaceIsKnown() async throws {
+        answer("get_vod_streams", #"[{"stream_id":1,"name":"Dune","category_id":"3","container_extension":"mkv"},{"stream_id":2,"name":"Bare","category_id":"4"}]"#)
+        answer("get_vod_categories", #"[{"category_id":"3","category_name":"Sci-Fi"},{"category_id":"4","category_name":"XXX"}]"#)
+        let source = try await provider.downloadSource(for: ref(.film("1")), sourceID: nil)
+        XCTAssertEqual(source.request.url?.absoluteString, "http://panel.test/movie/u/p/1.mkv")
+        let plain = await provider.adultMark(of: ref(.film("1")))
+        XCTAssertEqual(plain?.isAdult, false)
+        XCTAssertEqual(plain?.folders.map(\.title), ["Sci-Fi"])
+        let adult = await provider.adultMark(of: ref(.film("2")))
+        XCTAssertEqual(adult?.isAdult, true)
+        let unknown = await provider.adultMark(of: ref(.film("99")))
+        XCTAssertNil(unknown)
+    }
+
     // MARK: Show or hide
 
     func test_hidden_nothingIsRegisteredOrDownloaded() async throws {

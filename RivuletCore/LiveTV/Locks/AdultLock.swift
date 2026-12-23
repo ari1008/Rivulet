@@ -53,6 +53,8 @@ final class AdultLock: ObservableObject {
 
     var locksSomething: Bool { isActive && !(folders.isEmpty && mixed.isEmpty) }
     func isAdult(_ folder: ChannelFolder) -> Bool { folders.contains(folder) }
+    /// Before the viewer had a say.
+    func looksAdult(_ folder: ChannelFolder) -> Bool { found.values.contains { $0.folders.contains(folder) } }
 
     func note(_ content: AdultContent.Found, from place: String) {
         guard found[place] != content else { return }

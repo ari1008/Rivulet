@@ -34588,6 +34588,16 @@
         }
       }
     },
+    "Subscription in Use" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnement en cours d’utilisation"
+          }
+        }
+      }
+    },
     "Subtitle" : {
       "localizations" : {
         "de" : {
@@ -39639,6 +39649,16 @@
         }
       }
     },
+    "Turn on IPTV Movies & Shows in Account > Live TV to play this download." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez Films et séries IPTV dans Compte > TV en direct pour lire ce téléchargement."
+          }
+        }
+      }
+    },
     "Turnovers" : {
       "localizations" : {
         "fr" : {
@@ -40889,6 +40909,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片"
+          }
+        }
+      }
+    },
+    "Waiting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente"
           }
         }
       }

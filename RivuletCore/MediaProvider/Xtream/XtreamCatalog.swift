@@ -157,6 +157,13 @@ actor XtreamCatalog {
             .filter { seen.insert($0).inserted }
     }
 
+    /// The folders a title is in, and whether the panel marks it.
+    func place(_ kind: XtreamShelf.Kind, id: String) -> (folders: [ChannelFolder], isAdult: Bool)? {
+        guard let title = title(kind, id: id) else { return nil }
+        let folders = folders(of: wholeShelf(kind))
+        return (title.categories.compactMap { folders[$0] }, title.isAdult)
+    }
+
     /// Whether the adult lock hides this title.
     func isHidden(_ kind: XtreamShelf.Kind, id: String) -> Bool {
         title(kind, id: id) != nil && !shelf(kind).titles.contains { $0.id == id }

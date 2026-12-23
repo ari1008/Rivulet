@@ -55,6 +55,9 @@ final class DownloadCenter: ObservableObject {
     private var queueIDs: [String: Int] = [:]
     /// When each conversion beside Plex was last asked about; a whole show can be waiting at once.
     private var conversionPolls: [String: Date] = [:]
+    /// IPTV downloads a panel refused.
+    private var refusals: [String: RefusalPace] = [:]
+    private let line = SubscriptionLine.shared
     private static let conversionPollInterval: TimeInterval = 15
     private var ticker: Task<Void, Never>?
     private var reconciled = false
@@ -95,6 +98,14 @@ final class DownloadCenter: ObservableObject {
             let away = NetworkPathMonitor.isAway(path)
             Task { @MainActor in await self?.networkChanged(away: away) }
         }
+        AdultLock.shared.$shield.dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+                self?.markAdults()
+            }
+            .store(in: &cancellables)
+        line.giveUp = { [weak self] in await self?.giveUpTheLine() ?? false }
+        line.freed = { [weak self] in self?.ensureTicking() }
         pathMonitor.start(queue: DispatchQueue(label: "rivulet.downloads.path"))
     }
 
@@ -153,8 +164,14 @@ final class DownloadCenter: ObservableObject {
 
     var visibleMusicRecords: [DownloadRecord] { allVisibleRecords.filter { $0.track != nil } }
 
-    /// Video and music, for the work loop and for lookups by id.
+    /// Video and music, for lookups by id.
     var allVisibleRecords: [DownloadRecord] {
+        let shield = AdultLock.shared.shield
+        return ownRecords.filter { !$0.isHidden(by: shield) }
+    }
+
+    /// The visible ones and those behind the adult lock, which go on downloading.
+    private var ownRecords: [DownloadRecord] {
         let accounts = Dictionary(uniqueKeysWithValues: registry.secondaryProviders.filter { $0.kind != .plex }
             .compactMap { provider in provider.accountID.map { (provider.id, $0) } })
         return DownloadRules.visible(records, profileID: currentProfileID,
@@ -256,7 +273,7 @@ final class DownloadCenter: ObservableObject {
     /// Keeps a download's resume point current so an offline play resumes where the last one stopped.
     func noteProgress(for request: PlexPlaybackRequest, offsetMs: Int, watched: Bool, persist: Bool) {
         guard let key = request.item.ratingKey, let providerID = request.downloadProviderID,
-              let id = record(providerID: providerID, itemID: key)?.id,
+              let id = ownRecords.first(where: { $0.itemID == key && DownloadIdentity.matches($0.providerID, providerID) })?.id,
               let index = records.firstIndex(where: { $0.id == id }) else { return }
         // Written directly: PlexMetadata's == sees only ratingKey, so `update` would skip it.
         if watched {
@@ -306,7 +323,20 @@ final class DownloadCenter: ObservableObject {
             item: item.storedForDownload(providerID: key),
             metadata: key.hasPrefix("plex:") ? item.plexStub : ProviderPlaybackMetadata.listing(item: item)))
         save()
+        markAdults()
         ensureTicking()
+    }
+
+    /// Notes where each new IPTV title sits, at once: with the lock closed it is hidden until then.
+    private func markAdults() {
+        for record in records where record.takesTheLine && record.adultMark == nil {
+            guard let provider = registry.provider(for: record.providerID) as? any AdultMarking else { continue }
+            let ref = MediaItemRef(providerID: record.providerID, itemID: record.itemID)
+            Task {
+                guard let mark = await provider.adultMark(of: ref) else { return }
+                update(record.id) { $0.adultMark = mark }
+            }
+        }
     }
 
     /// Every episode of a season, started together so the session queues them at once.
@@ -330,6 +360,7 @@ final class DownloadCenter: ObservableObject {
     func retry(recordID id: String) {
         guard let record = record(id), case .failed = record.state else { return }
         authRetried.remove(id)
+        refusals[id] = nil
         update(id) {
             $0.state = .waitingForServer
             $0.fileName = nil
@@ -392,12 +423,22 @@ final class DownloadCenter: ObservableObject {
 
     func handle(_ event: DownloadTransfer.Event) {
         switch event {
-        case let .progress(id, taskID, received):
+        case let .progress(id, taskID, received, expected):
             guard accepts(id, taskID, progress: true) else { return }
             activeTasks[id] = taskID
+            // An IPTV file was not asked for its size beforehand.
+            if let expected, let record = record(id), record.takesTheLine, record.expectedBytes == nil, !hasRoom(for: expected - received) {
+                retiredTasks.insert(taskID)
+                activeTasks[id] = nil
+                Task { await transfer.cancel(recordID: id) }
+                return fail(id, DownloadRules.noSpaceReason)
+            }
+            // More than an error page.
+            if received > 1_000_000 { refusals[id] = nil }
             update(id, save: false) {
                 guard !$0.state.isSettled else { return }
                 $0.receivedBytes = received
+                if $0.takesTheLine { $0.expectedBytes = $0.expectedBytes ?? expected }
                 $0.state = .downloading
             }
 
@@ -409,6 +450,7 @@ final class DownloadCenter: ObservableObject {
             }
             activeTasks[id] = nil
             authRetried.remove(id)
+            refusals[id] = nil
             // PMS ignores If-Range, so a resume onto a changed file only shows here.
             if (record.expectedBytes.map { $0 != bytes } ?? false) || (record.etag != nil && etag != nil && record.etag != etag) {
                 removeFile(fileName)
@@ -430,7 +472,9 @@ final class DownloadCenter: ObservableObject {
             activeTasks[id] = nil
             try? FileManager.default.removeItem(at: DownloadTransfer.resumeDataURL(id))
             if status == 404 { forgetConversion(id) }
-            if status == 401, authRetried.insert(id).inserted {
+            if record(id)?.takesTheLine == true, ![0, 404, 410].contains(status) {
+                refusedLine(id, status: status)
+            } else if status == 401, authRetried.insert(id).inserted {
                 // Resume data replays the old token; start over with the current one.
                 set(id, .waitingForServer)
             } else {
@@ -441,9 +485,37 @@ final class DownloadCenter: ObservableObject {
         case let .interrupted(id, taskID, state):
             guard accepts(id, taskID) else { return }
             activeTasks[id] = nil
+            // Cut in the middle: what came is kept, and the panel is left alone for a while.
+            if record(id)?.takesTheLine == true, state == .waitingForServer { _ = refusals[id, default: .init()].refused(at: Date()) }
             set(id, state)
             ensureTicking()
         }
+    }
+
+    /// Mostly a panel that still counts another stream, whatever status it says it with.
+    private func refusedLine(_ id: String, status: Int) {
+        if refusals[id, default: .init()].refused(at: Date()) {
+            set(id, .waitingForServer)
+        } else {
+            refusals[id] = nil
+            fail(id, String(localized: "The server refused the download (HTTP \(status))"))
+        }
+    }
+
+    /// Stops the IPTV transfers, keeping what came. Returns once their connections are closed.
+    private func giveUpTheLine() async -> Bool {
+        let given = activeTasks.filter { record($0.key)?.takesTheLine == true }
+        guard !given.isEmpty else { return false }
+        for (id, taskID) in given {
+            activeTasks[id] = nil
+            retiredTasks.insert(taskID)
+            set(id, .waitingForPlayback)
+        }
+        for task in await transfer.allTasks() where given.values.contains(task.taskIdentifier) {
+            await withCheckedContinuation { done in transfer.pause(task) { done.resume() } }
+        }
+        ensureTicking()
+        return true
     }
 
     /// Events from a retired task are stale, and so is progress from an unbound one once launch reconciled.
@@ -469,9 +541,17 @@ final class DownloadCenter: ObservableObject {
     /// Starts work on each record that has no transfer. False when none needs any.
     private func advanceWaiting() -> Bool {
         // A record hidden from this profile or account waits for its owner and keeps nothing running.
-        let pending = DownloadRules.pending(records, visibleIDs: Set(allVisibleRecords.map(\.id)), activeIDs: Set(activeTasks.keys))
+        let pending = DownloadRules.pending(records, visibleIDs: Set(ownRecords.map(\.id)), activeIDs: Set(activeTasks.keys))
+        let waiting = DownloadRules.waitingForTheLine(
+            pending, carrying: Set(activeTasks.keys.compactMap { record($0)?.providerID }), isTaken: line.isTaken)
         for record in pending where !busy.contains(record.id) {
-            Task { await advance(record.id) }
+            if let state = waiting[record.id] {
+                set(record.id, state)
+            } else if refusals[record.id].map({ $0.waitsUntil > Date() }) ?? false {
+                set(record.id, .waitingForServer)
+            } else {
+                Task { await advance(record.id) }
+            }
         }
         return !pending.isEmpty
     }
@@ -684,7 +764,36 @@ final class DownloadCenter: ObservableObject {
         }
     }
 
-    // MARK: - Jellyfin and Emby
+    /// Starts or resumes an IPTV transfer. The file is not probed first: that is a stream too, and the panel would
+    /// refuse the next. The size comes with the first bytes, and the session itself checks a resumed file is the same.
+    private func startOnTheLine(_ id: String, request: URLRequest) {
+        let cellular = UserDefaults.standard.bool(forKey: DownloadTransfer.cellularKey)
+        let away = NetworkPathMonitor.shared.isAwayPath
+        if !cellular, away { return set(id, .waitingForNetwork) }
+        // Playback may have begun while this was prepared.
+        guard !line.isTaken else { return set(id, .waitingForPlayback) }
+        guard let record = record(id), !record.state.isSettled, activeTasks[id] == nil else { return }
+        let resumeURL = DownloadTransfer.resumeDataURL(id)
+        let flagFits = DownloadRules.pathAction(
+            away: away, cellularAllowed: cellular, taskAllowsCellular: record.cellularAllowed ?? false) == .run
+        let resumeData = flagFits ? try? Data(contentsOf: resumeURL) : nil
+        try? FileManager.default.removeItem(at: resumeURL)
+        activeTasks[id] = if let resumeData {
+            transfer.resume(data: resumeData, recordID: id, expectedBytes: record.expectedBytes)
+        } else {
+            transfer.start(request: request, recordID: id, expectedBytes: nil, cellular: cellular)
+        }
+        update(id) {
+            if resumeData == nil {
+                $0.receivedBytes = 0
+                $0.expectedBytes = nil
+                $0.cellularAllowed = cellular
+            }
+            $0.state = .downloading
+        }
+    }
+
+    // MARK: - Jellyfin, Emby and IPTV
 
     /// One step for a record on a server beside Plex: plan it, then fetch its original file or a converted one.
     private func advanceProvider(_ id: String) async {
@@ -706,7 +815,11 @@ final class DownloadCenter: ObservableObject {
             }
             let source = try await provider.downloadSource(
                 for: MediaItemRef(providerID: provider.id, itemID: planned.itemID), sourceID: planned.sourceID)
-            try await startTransfer(id, request: source.request, fallbackSize: planned.expectedBytes, ranged: true)
+            if planned.takesTheLine {
+                startOnTheLine(id, request: source.request)
+            } else {
+                try await startTransfer(id, request: source.request, fallbackSize: planned.expectedBytes, ranged: true)
+            }
         } catch PlexAPIError.httpError(let status, _) {
             if let reason = DownloadRules.failureReason(httpStatus: status, kind: record.kind ?? .jellyfin) {
                 fail(id, reason)

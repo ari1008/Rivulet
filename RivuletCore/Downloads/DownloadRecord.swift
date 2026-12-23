@@ -7,6 +7,10 @@ import Foundation
 nonisolated enum DownloadState: Codable, Sendable, Equatable {
     case waitingForNetwork
     case waitingForServer
+    /// An IPTV download gives way to what is watched or recorded.
+    case waitingForPlayback
+    /// Behind another download of the same IPTV subscription.
+    case waitingForTurn
     /// Server conversion progress, 0 to 100.
     case preparing(progress: Double)
     case downloading
@@ -69,6 +73,8 @@ nonisolated struct DownloadRecord: Codable, Sendable, Equatable, Identifiable {
     var completedAt: Date?
     /// A music download's track, stored with no artwork; the saved cover is `posterFileName`. Nil for video.
     var track: MusicTrack?
+    /// An IPTV title's place in its subscription. Nil until asked.
+    var adultMark: AdultMark?
 }
 
 extension DownloadRecord {

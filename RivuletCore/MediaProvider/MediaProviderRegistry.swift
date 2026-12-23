@@ -85,6 +85,9 @@ final class MediaProviderRegistry {
         for provider in iptv { providers[provider.id] = provider }
     }
 
+    /// Everyone who keeps a resume point beside Plex: the other servers and the IPTV subscriptions.
+    var progressProviders: [any MediaProvider] { secondaryProviders + providers.values.filter { $0.kind == .iptv } }
+
     /// The Plex server an item lives on: an extra server's own address and
     /// token, else the selected server's (live, so a connection upgrade counts).
     func plexServer(for providerID: String?) -> PlexServerAddress? {
