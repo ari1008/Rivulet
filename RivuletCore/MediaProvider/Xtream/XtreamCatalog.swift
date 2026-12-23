@@ -29,6 +29,11 @@ actor XtreamCatalog {
     private let service: XtreamService
     private let file: URL
     private var saved: Saved?
+    /// The Live TV source these come from, as in its folders' names.
+    nonisolated let sourceID: String
+    private var shield = AdultShield()
+    private var visible: [XtreamShelf.Kind: XtreamShelf] = [:]
+    private var adults: AdultContent.Found?
     private var readsDisk = true
     private var loading: Task<Void, Error>?
     private var lastFailure: Date?
@@ -40,9 +45,10 @@ actor XtreamCatalog {
     private var series: [String: (at: Date, task: Task<XtreamSeries, Error>)] = [:]
 
     /// `name` tells one subscription's file from another's.
-    init(service: XtreamService, name: String,
+    init(service: XtreamService, name: String, sourceID: String,
          directory: URL = .cachesDirectory.appending(path: "XtreamCatalog", directoryHint: .isDirectory)) {
         self.service = service
+        self.sourceID = sourceID
         file = directory.appending(path: name)
     }
 
@@ -78,8 +84,8 @@ actor XtreamCatalog {
         // Half a catalog is shown now and asked for again next time.
         next.readAt = failures.isEmpty ? Date() : saved?.readAt ?? .distantPast
         saved = next
-        listing = nil
-        searchNames = [:]
+        adults = nil
+        forgetLists()
         writeFile(next)
     }
 
@@ -99,23 +105,85 @@ actor XtreamCatalog {
 
     // MARK: Reading
 
-    private func shelf(_ kind: XtreamShelf.Kind) -> XtreamShelf {
+    /// Everything the subscription has, locked or not.
+    private func wholeShelf(_ kind: XtreamShelf.Kind) -> XtreamShelf {
         (kind == .films ? saved?.films : saved?.series) ?? XtreamShelf()
+    }
+
+    /// Without what the adult lock hides: all that lists, rows and searches read.
+    private func shelf(_ kind: XtreamShelf.Kind) -> XtreamShelf {
+        if let known = visible[kind] { return known }
+        var shelf = wholeShelf(kind)
+        let folders = folders(of: shelf)
+        shelf.titles.removeAll { shield.hides($0.categories.compactMap { folders[$0] }, isAdult: $0.isAdult) }
+        visible[kind] = shelf
+        return shelf
+    }
+
+    /// A folder of the same name among films and series is one.
+    private func folders(of shelf: XtreamShelf) -> [String: ChannelFolder] {
+        Dictionary(shelf.categories.map { ($0.id, ChannelFolder(sourceId: sourceID, title: $0.name)) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Hides what the adult lock says.
+    func show(through shield: AdultShield) {
+        guard shield != self.shield else { return }
+        self.shield = shield
+        forgetLists()
+    }
+
+    private func forgetLists() {
+        visible = [:]
+        listing = nil
+        searchNames = [:]
+    }
+
+    /// The pornography of the whole catalog.
+    func adultContent() -> AdultContent.Found {
+        if let adults { return adults }
+        let items = XtreamShelf.Kind.allCases.flatMap { kind in
+            let shelf = wholeShelf(kind), folders = folders(of: shelf)
+            return shelf.titles.map { (folders: $0.categories.compactMap { folders[$0] }, isAdult: $0.isAdult) }
+        }
+        let found = AdultContent.found(in: items)
+        if saved != nil { adults = found }
+        return found
+    }
+
+    /// Every folder that is not hidden, films' first.
+    func visibleFolders() -> [ChannelFolder] {
+        var seen = Set<ChannelFolder>()
+        return XtreamShelf.Kind.allCases.flatMap { kind in categories(kind).map { ChannelFolder(sourceId: sourceID, title: $0.name) } }
+            .filter { seen.insert($0).inserted }
+    }
+
+    /// The folders a title is in, and whether the panel marks it.
+    func place(_ kind: XtreamShelf.Kind, id: String) -> (folders: [ChannelFolder], isAdult: Bool)? {
+        guard let title = title(kind, id: id) else { return nil }
+        let folders = folders(of: wholeShelf(kind))
+        return (title.categories.compactMap { folders[$0] }, title.isAdult)
+    }
+
+    /// Whether the adult lock hides this title.
+    func isHidden(_ kind: XtreamShelf.Kind, id: String) -> Bool {
+        title(kind, id: id) != nil && !shelf(kind).titles.contains { $0.id == id }
     }
 
     func count(_ kind: XtreamShelf.Kind) -> Int { shelf(kind).titles.count }
 
     /// The categories that hold something, in the panel's order.
     func categories(_ kind: XtreamShelf.Kind) -> [XtreamCategory] {
-        let used = Set(shelf(kind).titles.flatMap(\.categories))
-        return shelf(kind).categories.filter { used.contains($0.id) }
+        // A title can also sit in a folder that is locked: that one is not listed.
+        let shelf = shelf(kind), folders = folders(of: shelf), used = Set(shelf.titles.flatMap(\.categories))
+        return shelf.categories.filter { used.contains($0.id) && !(folders[$0.id].map { shield.hides([$0], isAdult: false) } ?? false) }
     }
 
     func decades(_ kind: XtreamShelf.Kind) -> [Int] {
         Array(Set(shelf(kind).titles.compactMap(\.year).map { $0 / 10 * 10 })).sorted(by: >)
     }
 
-    func title(_ kind: XtreamShelf.Kind, id: String) -> XtreamTitle? { shelf(kind).titles.first { $0.id == id } }
+    /// Locked or not: a title already playing goes on when the lock closes.
+    func title(_ kind: XtreamShelf.Kind, id: String) -> XtreamTitle? { wholeShelf(kind).titles.first { $0.id == id } }
 
     /// `excluded` titles are left out (the watched ones, when only the others are wanted).
     func page(_ query: Query, excluding excluded: Set<String> = [], page: Page) -> PagedResult<XtreamTitle> {

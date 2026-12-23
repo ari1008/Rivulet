@@ -93,7 +93,10 @@ final class IOSDownloadActivity {
     private static func title(_ items: [DownloadRecord]) -> (String, String) {
         let open = items.filter { !$0.state.isSettled }
         let current = open.first { $0.state == .downloading } ?? open.first ?? items.first
+        let shield = AdultLock.shared.shield
         let name = current.map { record in
+            // The Lock Screen shows this.
+            if record.isHidden(by: shield) { return "" }
             let item = record.item
             guard item.kind == .episode else { return item.displayTitle }
             return [item.seriesTitle, item.episodeNumber.map { String(localized: "E\($0)") }, item.displayTitle].compactMap { $0 }.joined(separator: " · ")

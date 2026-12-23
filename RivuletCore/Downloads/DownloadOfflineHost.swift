@@ -61,7 +61,7 @@ enum OfflineProgress {
         isFlushingProviders = true
         defer { isFlushingProviders = false }
         var sent = false
-        for provider in MediaProviderRegistry.shared.secondaryProviders where provider.kind != .plex {
+        for provider in MediaProviderRegistry.shared.progressProviders where provider.kind != .plex {
             let due = ProviderProgressReplay.due(log.entries, providerID: provider.id, accountID: provider.accountID,
                                                  profileID: ClientHost.offline.currentProfileID)
             guard !due.isEmpty else { continue }

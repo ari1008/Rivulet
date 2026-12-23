@@ -19,18 +19,53 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
     private let service: XtreamService
     private let watchStore: XtreamWatchStore
     private let map: XtreamMapper
+    private let adultLock: AdultLock
 
     /// Titles in a row, and similar ones under a title.
     private static let rowLength = 20
     private static let searchLimit = 40
 
-    init(name: String, sourceName: String, service: XtreamService, catalog: XtreamCatalog, watchStore: XtreamWatchStore = .shared) {
+    init(name: String, sourceName: String, service: XtreamService, catalog: XtreamCatalog, watchStore: XtreamWatchStore = .shared,
+         adultLock: AdultLock = .shared) {
         id = "\(MediaProviderKind.iptv.rawValue):\(name)"
         displayName = sourceName
         self.service = service
         self.catalog = catalog
         self.watchStore = watchStore
+        self.adultLock = adultLock
         map = XtreamMapper(providerID: id)
+    }
+
+    // MARK: Adult lock
+
+    /// Every list goes through here first, so none shows what the lock hides.
+    private func prepare() async throws {
+        try await catalog.load()
+        await hideLocked()
+    }
+
+    private func hideLocked() async {
+        adultLock.note(await catalog.adultContent(), from: id)
+        await catalog.show(through: adultLock.shield)
+    }
+
+    /// The folders that are not hidden, for the page that marks them.
+    func visibleFolders() async -> [ChannelFolder] {
+        await hideLocked()
+        return await catalog.visibleFolders()
+    }
+
+    private func visible(_ items: [MediaItem]) async -> [MediaItem] {
+        var kept: [MediaItem] = []
+        for item in items {
+            let isHidden = switch XtreamItemID((item.grandparentRef ?? item.ref).itemID) {
+            case .film(let id): await catalog.isHidden(.films, id: id)
+            case .show(let id): await catalog.isHidden(.series, id: id)
+            default: false
+            }
+            if !isHidden { kept.append(item) }
+        }
+        return kept
     }
 
     // MARK: Libraries
@@ -43,7 +78,7 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
 
     /// The halves that hold something: some subscriptions have films and no series.
     func libraries() async throws -> [MediaLibrary] {
-        try await catalog.load()
+        try await prepare()
         var found: [MediaLibrary] = []
         for kind in XtreamShelf.Kind.allCases where await catalog.count(kind) > 0 { found.append(library(kind)) }
         return found
@@ -67,13 +102,13 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
     /// The panel's own folders stand where a server has genres.
     func filterOptions(in library: MediaLibrary) async throws -> LibraryFilterOptions {
         let kind = try shelf(library)
-        try await catalog.load()
+        try await prepare()
         return LibraryFilterOptions(genres: await catalog.categories(kind).map { LibraryGenre(id: $0.id, name: $0.name) },
                                     decades: await catalog.decades(kind))
     }
 
     private func listing(_ query: XtreamCatalog.Query, excluding excluded: Set<String> = [], page: Page) async throws -> PagedResult<MediaItem> {
-        try await catalog.load()
+        try await prepare()
         let found = await catalog.page(query, excluding: excluded, page: page)
         return PagedResult(items: items(found.items, query.kind), total: found.total, nextPage: found.nextPage)
     }
@@ -96,7 +131,7 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
 
     func shuffledItems(in library: MediaLibrary, unwatchedOnly: Bool, limit: Int) async throws -> [MediaItem] {
         let kind = try shelf(library)
-        try await catalog.load()
+        try await prepare()
         let excluded = unwatchedOnly ? playedIDs(kind) : []
         guard kind == .series else { return items(await catalog.random(.films, excluding: excluded, limit: limit), .films) }
         // Episodes come one request a series, so a few series stand for all of them.
@@ -112,8 +147,8 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
     /// Continue Watching, the newest, then a row for each of the panel's folders.
     func hubs(in library: MediaLibrary) async throws -> [MediaHub] {
         let kind = try shelf(library)
-        try await catalog.load()
-        let underWay = watchStore.state.continueWatching(id, kind == .films ? .movie : .episode)
+        try await prepare()
+        let underWay = await visible(watchStore.state.continueWatching(id, kind == .films ? .movie : .episode))
         var rows = [MediaHub(id: "\(library.id).continueWatching", providerID: id, title: String(localized: "Continue Watching"),
                              style: .shelf, items: underWay)]
         if let recent = try await recentlyAddedHub(in: library) { rows.append(recent) }
@@ -148,7 +183,8 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
 
     func continueWatching(limit: Int) async throws -> [MediaItem] {
         let state = watchStore.state
-        return Array((state.continueWatching(id, .movie) + state.continueWatching(id, .episode)).prefix(limit))
+        try await prepare()
+        return Array(await visible(state.continueWatching(id, .movie) + state.continueWatching(id, .episode)).prefix(limit))
     }
 
     func recentlyAdded(limit: Int) async throws -> [MediaItem] {
@@ -157,11 +193,13 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
 
     /// In what is already on the device: a search never waits for the lists to download.
     func search(_ query: String) async throws -> [MediaItem] {
-        items(await catalog.search(query, .films, limit: Self.searchLimit), .films)
+        await hideLocked()
+        return items(await catalog.search(query, .films, limit: Self.searchLimit), .films)
             + items(await catalog.search(query, .series, limit: Self.searchLimit), .series)
     }
 
     func related(for ref: MediaItemRef, kind: MediaKind) async throws -> RelatedContent {
+        await hideLocked()
         let similar: [MediaItem] = switch XtreamItemID(ref.itemID) {
         case .film(let id): items(await catalog.similar(to: id, .films, limit: Self.rowLength), .films)
         case .show(let id), .season(let id, _), .episode(let id, _):
@@ -182,7 +220,7 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
     }
 
     private func show(_ showID: String) async throws -> Show {
-        try await catalog.load()
+        try await prepare()
         let series = try await catalog.series(id: showID)
         let state = watchStore.state
         let bare = map.show(showID, series, listed: await catalog.title(.series, id: showID))
@@ -246,7 +284,7 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
 
     /// Some panels answer nothing for some films: the list then tells what it knows.
     private func filmDetail(_ id: String) async throws -> MediaItemDetail {
-        try await catalog.load()
+        try await prepare()
         let title = await catalog.title(.films, id: id)
         let film: XtreamFilm?
         do { film = try await catalog.film(id: id) } catch {
@@ -288,6 +326,17 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
 
     func setSelectedAudioTrack(_ trackID: String, source sourceID: String, of itemRef: MediaItemRef) async throws {}
     func setSelectedSubtitleTrack(_ trackID: String?, source sourceID: String, of itemRef: MediaItemRef) async throws {}
+
+    // MARK: Downloads
+
+    func canDownloadMedia() async -> Bool { true }
+
+    /// The address holds the login, so it is made at each start and never kept with the download.
+    func downloadSource(for itemRef: MediaItemRef, sourceID: String?) async throws -> DownloadSource {
+        let stream = try await resolveStream(for: itemRef, sourceID: sourceID, maxBitrate: nil)
+        guard let url = stream.source.streamURL else { throw MediaProviderError.notPlayable }
+        return DownloadSource(url: url, headers: stream.headers)
+    }
 
     // MARK: Watched
 
@@ -352,6 +401,20 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
     func isOnWatchlist(_ ref: MediaItemRef) async -> Bool { false }
     func addToWatchlist(_ ref: MediaItemRef) async throws { throw MediaProviderError.backendSpecific(underlying: "watchlist not supported") }
     func removeFromWatchlist(_ ref: MediaItemRef) async throws { throw MediaProviderError.backendSpecific(underlying: "watchlist not supported") }
+}
+
+extension XtreamMediaProvider: AdultMarking {
+    func adultMark(of itemRef: MediaItemRef) async -> AdultMark? {
+        try? await prepare()
+        let place: (folders: [ChannelFolder], isAdult: Bool)? = switch XtreamItemID(itemRef.itemID) {
+        case .film(let id): await catalog.place(.films, id: id)
+        case .show(let id), .season(let id, _), .episode(let id, _): await catalog.place(.series, id: id)
+        case nil: nil
+        }
+        return place.map { place in
+            AdultMark(folders: place.folders, isAdult: place.isAdult || place.folders.contains(where: adultLock.looksAdult))
+        }
+    }
 }
 
 /// Keeps the position on the device as the player reports it.

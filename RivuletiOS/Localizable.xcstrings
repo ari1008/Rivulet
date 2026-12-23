@@ -956,6 +956,16 @@
         }
       }
     },
+    "%@, Movies & Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, films et séries"
+          }
+        }
+      }
+    },
     "%@, repeats" : {
       "localizations" : {
         "fr" : {
@@ -3188,6 +3198,16 @@
         }
       }
     },
+    "4 to 8 digits. The code shows adult channels, movies and shows until you leave the app. If you forget it, remove your IPTV sources and add them again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 à 8 chiffres. Le code affiche les chaînes, films et séries pour adultes jusqu’à ce que vous quittiez l’app. En cas d’oubli, supprimez vos sources IPTV et ajoutez-les à nouveau."
+          }
+        }
+      }
+    },
     "4K First" : {
       "localizations" : {
         "de" : {
@@ -4244,6 +4264,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "位址"
+          }
+        }
+      }
+    },
+    "Adult" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adulte"
+          }
+        }
+      }
+    },
+    "Adult Content" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contenu pour adultes"
           }
         }
       }
@@ -10738,6 +10778,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立"
+          }
+        }
+      }
+    },
+    "Create a Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un code"
+          }
+        }
+      }
+    },
+    "Create a Code…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un code…"
           }
         }
       }
@@ -18838,6 +18898,16 @@
         }
       }
     },
+    "Keeps pornographic channels, movies and shows out of every page and out of Search until you type the code. Other titles stay visible, whatever their age rating." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garde les chaînes, films et séries pornographiques hors de toutes les pages et de la recherche tant que vous n’avez pas saisi le code. Les autres titres restent visibles, quelle que soit leur classification d’âge."
+          }
+        }
+      }
+    },
     "Keeps your settings, favorites, channel lists and teams the same on all your devices. Sign in to your servers and Live TV sources on each one." : {
       "localizations" : {
         "de" : {
@@ -22515,6 +22585,16 @@
         }
       }
     },
+    "None Found" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun trouvé"
+          }
+        }
+      }
+    },
     "None of your servers have %@." : {
       "localizations" : {
         "de" : {
@@ -22555,6 +22635,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune de vos équipes ne joue ce soir."
+          }
+        }
+      }
+    },
+    "Not Adult" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas adulte"
           }
         }
       }
@@ -31603,6 +31693,16 @@
         }
       }
     },
+    "Show Adult Content…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le contenu pour adultes…"
+          }
+        }
+      }
+    },
     "Show in My Channels" : {
       "localizations" : {
         "fr" : {
@@ -34494,6 +34594,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "製片公司"
+          }
+        }
+      }
+    },
+    "Subscription in Use" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnement en cours d’utilisation"
           }
         }
       }
@@ -39549,6 +39659,16 @@
         }
       }
     },
+    "Turn on IPTV Movies & Shows in Account > Live TV to play this download." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez Films et séries IPTV dans Compte > TV en direct pour lire ce téléchargement."
+          }
+        }
+      }
+    },
     "Turnovers" : {
       "localizations" : {
         "fr" : {
@@ -40799,6 +40919,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片"
+          }
+        }
+      }
+    },
+    "Waiting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente"
           }
         }
       }

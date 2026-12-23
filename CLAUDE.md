@@ -156,7 +156,7 @@ message, and a standing exception is listed below. A gap nobody wrote down is a 
 
 Standing exceptions:
 - Emby Connect sign-in is not in the Mac app yet: it signs in by address.
-- IPTV films and series are on iPhone and iPad only so far: tvOS and the Mac app have no page for them (`IPTVLibraries.start()` is never called there). They cannot be downloaded or cast, and what was watched stays on the device.
+- IPTV films and series are on iPhone and iPad only so far: tvOS and the Mac app have no page for them (`IPTVLibraries.start()` is never called there). They cannot be cast, and what was watched stays on the device.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
 - Holding the picture for 2x, swiping across it to change channel and renaming a channel are iOS only. The new
@@ -164,6 +164,8 @@ Standing exceptions:
   anything (guide, copies, country, recorder): `name` is what the viewer chose.
 - Folders locked with a code (`FolderLockStore`) are iOS only and stay on their device. `LiveTVDataStore.channels`
   leaves their channels out, so a page needs no check of its own; only recordings use `channel(withId:)`.
+- The adult lock (`AdultLock`) is on iPhone and iPad only: tvOS and the Mac app have no page to open it, so they hide
+  nothing (`isActive` stays false there).
 - Online subtitle search and picking a subtitle file are iOS only for now (see "Added subtitles").
 - The pause screen is tvOS only: iOS and the Mac app keep their controls up while paused, as the system player does.
 - CarPlay and Apple HomeView are iPhone only, and video only: Apple allows one CarPlay category per app, so music is not offered there.
@@ -1044,8 +1046,19 @@ An Xtream subscription's films and series are a fourth backend, `XtreamMediaProv
 - **IPTV Movies & Shows (Account > Live TV) hides all of it**: nothing registered, listed, searched or downloaded.
 - **An account often plays one stream at a time.** `opensOneStream` turns off the speed test and the stills read from
   the file, and has the engine read it one request at a time (`maxConcurrentSourceRequests`). Anything new that opens a playing title's file must ask it first.
+- **What is watched or recorded takes the account's stream, downloads give it up** (`SubscriptionLine`). Whatever opens an
+  IPTV stream calls `take(for:)` first and `release(_:)` after. An IPTV download runs one at a time, is never probed first,
+  and waits longer after each refusal (`OneStreamDownloads.swift`). After a pause it carries on
+  where it was only if the panel sends an `ETag` or `Last-Modified`; otherwise the system starts the file over. Recordings fetched from a channel's archive in the
+  background are the one stream that does not take it.
+- **A download's address holds the login**: it is built at each start, never kept in the record or logged. The record keeps
+  the title's `AdultMark`, so a file stays behind the adult lock, and hidden until its place is known.
 - **The lists are whole or nothing** (tens of thousands of titles): `XtreamCatalog` keeps them in Caches, reads them
   again after a day, and sorts and searches on the device. Details are one request per title, never looped over a list.
+- **Pornography is hidden from the start, code or no code** (`AdultLock`, apart from the folders' `FolderLockStore`): the
+  channels in `LiveTVDataStore.channels`, the films and series in `XtreamCatalog`'s shelves, which every list and search
+  reads. `AdultContent` finds it by the panel's `is_adult` mark and the folder's name, never by an age rating; the
+  viewer corrects it in Account > Live TV > Adult Content.
 - **A panel has no users**, so positions and watched marks are `XtreamWatchStore`'s, one set per person (`ViewerKeys`).
 
 ### Photos

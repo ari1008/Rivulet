@@ -56,6 +56,8 @@ struct RivuletiOSApp: App {
         _splashGate = StateObject(wrappedValue: LaunchSplashGate(browse: session.browse))
         // Start the path monitor now; its first reading arrives after a delay.
         _ = NetworkPathMonitor.shared
+        // Before the first channel is shown.
+        AdultLock.shared.isActive = true
         // The Live TV store re-keys old URL-named M3U favorites when it starts. That must finish before the
         // first sync pass, or a playlist URL with its login could be uploaded as a channel id.
         _ = LiveTVDataStore.shared

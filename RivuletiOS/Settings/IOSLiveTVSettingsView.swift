@@ -30,6 +30,10 @@ struct IOSLiveTVSettingsView: View {
 
             IOSIPTVLibrariesSection()
 
+            if store.sources.contains(where: { !$0.sourceType.followsServer }) {
+                Section { NavigationLink("Adult Content") { IOSAdultContentView() } }
+            }
+
             IOSBackupGuidesSection()
 
             Section {

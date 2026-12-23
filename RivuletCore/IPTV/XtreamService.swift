@@ -229,7 +229,8 @@ actor XtreamService {
                 key: "xc\(id)",
                 groupRank: string(stream["category_id"]).flatMap { ranks[$0] },
                 archive: int(stream["tv_archive"]) == 1
-                    ? ChannelArchive(days: max(int(stream["tv_archive_duration"]) ?? 1, 1), style: .xtream(timeZone: timeZone)) : nil)
+                    ? ChannelArchive(days: max(int(stream["tv_archive_duration"]) ?? 1, 1), style: .xtream(timeZone: timeZone)) : nil,
+                isAdult: int(stream["is_adult"]) == 1)
         }
     }
 

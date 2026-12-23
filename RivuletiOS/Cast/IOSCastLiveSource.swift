@@ -40,6 +40,7 @@ final class IOSCastLiveSource: IOSCastSource {
     func selectSubtitle(_ id: Int?) {}
 
     func open(at time: TimeInterval?) async throws -> IOSCastStream {
+        if !channel.sourceType.followsServer { await SubscriptionLine.shared.take(for: self) }
         guard let url = try await store.resolveStreamURL(for: channel) else { throw CastError.cannotPlay }
         // A tune that finished after a stop still holds the tuner.
         guard !Task.isCancelled else {
@@ -67,6 +68,7 @@ final class IOSCastLiveSource: IOSCastSource {
     func finish(at time: TimeInterval) {
         watchTask?.cancel()
         keepalive.stop()
+        SubscriptionLine.shared.release(self)
     }
 
     var next: (any IOSCastSource)? { nil }

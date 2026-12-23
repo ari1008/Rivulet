@@ -11,27 +11,6 @@ import Foundation
 final class FolderLockStore: ObservableObject {
     static let shared = FolderLockStore()
     nonisolated static let storageKey = "liveTVLockedFolders"
-    nonisolated static let codeLength = 4...8
-
-    enum Attempt: Equatable {
-        case opened
-        case wrongCode
-        /// Too many wrong codes: none is read before then.
-        case tooSoon(until: Date)
-    }
-
-    /// Where the code is kept. The Keychain, but for tests.
-    struct CodeVault {
-        var read: () -> String?
-        /// False when it could not be saved; nil forgets the code.
-        var write: (String?) -> Bool
-
-        static let keychain = CodeVault(
-            read: { KeychainHelper.get(key) },
-            write: { code in code.map { KeychainHelper.set($0, forKey: key) } ?? KeychainHelper.delete(key) }
-        )
-        private static let key = "liveTVFolderCode"
-    }
 
     /// Every folder behind the code, open for now or not.
     @Published private(set) var folders: Set<ChannelFolder>
@@ -40,31 +19,23 @@ final class FolderLockStore: ObservableObject {
     private(set) var isOpen = false
 
     private let defaults: UserDefaults
-    private let vault: CodeVault
-    private var wrongCodes = 0
-    private var waitsUntil = Date.distantPast
-    private static let freeTries = 5
-    private static let wait: TimeInterval = 60
+    private let code: LockCode
 
-    init(defaults: UserDefaults = .standard, vault: CodeVault = .keychain) {
+    init(defaults: UserDefaults = .standard, vault: LockCode.Vault = .keychain("liveTVFolderCode")) {
         self.defaults = defaults
-        self.vault = vault
+        code = LockCode(vault)
         folders = SyncMerge.decode(Set<ChannelFolder>.self, defaults.data(forKey: Self.storageKey)) ?? []
         update()
     }
 
     /// A first folder needs a code to be chosen.
-    var needsCode: Bool { folders.isEmpty || vault.read() == nil }
-
-    nonisolated static func isValid(_ code: String) -> Bool {
-        codeLength.contains(code.count) && code.allSatisfy { $0.isASCII && $0.isNumber }
-    }
+    var needsCode: Bool { folders.isEmpty || !code.isChosen }
 
     /// Puts a folder behind the code already chosen, or behind `newCode`. False when the code could not be saved.
     @discardableResult
     func lock(_ folder: ChannelFolder, newCode: String? = nil) -> Bool {
         if let newCode {
-            guard Self.isValid(newCode), vault.write(newCode) else { return false }
+            guard code.choose(newCode) else { return false }
             isOpen = false
         }
         folders.insert(folder)
@@ -78,18 +49,13 @@ final class FolderLockStore: ObservableObject {
         drop { $0 == folder }
     }
 
-    func open(with code: String, now: Date = Date()) -> Attempt {
-        guard now >= waitsUntil else { return .tooSoon(until: waitsUntil) }
-        guard code == vault.read() else {
-            wrongCodes += 1
-            guard wrongCodes >= Self.freeTries else { return .wrongCode }
-            waitsUntil = now.addingTimeInterval(Self.wait)
-            return .tooSoon(until: waitsUntil)
+    func open(with code: String, now: Date = Date()) -> LockCode.Attempt {
+        let attempt = self.code.attempt(code, now: now)
+        if attempt == .opened {
+            isOpen = true
+            update()
         }
-        wrongCodes = 0
-        isOpen = true
-        update()
-        return .opened
+        return attempt
     }
 
     func lockAgain() {
@@ -99,7 +65,7 @@ final class FolderLockStore: ObservableObject {
     }
 
     /// Only while the folders are open. False when it could not be saved.
-    func changeCode(to code: String) -> Bool { isOpen && Self.isValid(code) && vault.write(code) }
+    func changeCode(to code: String) -> Bool { isOpen && self.code.choose(code) }
 
     /// The source is gone, and its folders with it. Whoever adds it again has its login, which is the way back
     /// from a forgotten code.
@@ -109,7 +75,7 @@ final class FolderLockStore: ObservableObject {
         guard folders.contains(where: isDropped) else { return }
         folders = folders.filter { !isDropped($0) }
         if folders.isEmpty {
-            _ = vault.write(nil)
+            code.forget()
             isOpen = false
         }
         save()
@@ -122,7 +88,7 @@ final class FolderLockStore: ObservableObject {
 
     /// Without a code (a device restored without its Keychain) nothing could open the folders, so none is hidden.
     private func update() {
-        let new = isOpen || folders.isEmpty || vault.read() == nil ? [] : folders
+        let new = isOpen || folders.isEmpty || !code.isChosen ? [] : folders
         if new != hidden { hidden = new }
     }
 }

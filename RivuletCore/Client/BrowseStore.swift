@@ -446,7 +446,9 @@ final class BrowseStore: ObservableObject {
     /// Whether the item can be downloaded: a Plex server still signed in, or a server whose account may.
     func canDownload(_ item: MediaItem) -> Bool {
         IOSDownloadGate.canDownload(item.ref)
-            && (item.ref.plexRoute != nil || downloadableProviders.contains(item.ref.providerID))
+            // A subscription has no permission to ask for.
+            && (item.ref.plexRoute != nil || MediaProviderKind(providerID: item.ref.providerID) == .iptv
+                || downloadableProviders.contains(item.ref.providerID))
     }
 
     func canDelete(_ item: MediaItem) -> Bool {

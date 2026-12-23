@@ -9,6 +9,8 @@ struct IOSIPTVLibraryView: View {
     var showsAccount = false
     @ObservedObject private var iptv = IPTVLibraries.shared
     @ObservedObject private var viewers = ViewerStore.shared
+    @ObservedObject private var adults = AdultLock.shared
+    @State private var adultRequest: IOSAdultCodeRequest?
     @AppStorage("iosIPTVLibrary") private var pickedKey = ""
 
     private var library: MediaLibrary? {
@@ -16,10 +18,23 @@ struct IOSIPTVLibraryView: View {
     }
 
     var body: some View {
+        page
+            .toolbar {
+                if adults.locksSomething {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("Adult Content", systemImage: adults.isOpen ? "lock.open" : "lock") { IOSAdultLockButtons(request: $adultRequest) }
+                    }
+                }
+            }
+            .adultCodeSheet($adultRequest)
+    }
+
+    @ViewBuilder
+    private var page: some View {
         if let library {
             IOSLibraryPage(library: library, showsAccount: showsAccount)
-                // Its grid and rows are view state: another library, or another person's marks, start afresh.
-                .id("\(library.settingKey)|\(viewers.activeID)")
+                // Its grid and rows are view state: another library, or another person's marks, or the adult lock's move, start afresh.
+                .id("\(library.settingKey)|\(viewers.activeID)|\(adults.shield.hashValue)")
                 .safeAreaBar(edge: .top) { if iptv.libraries.count > 1 { switcher(library) } }
         } else if iptv.isReading {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

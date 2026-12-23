@@ -96,6 +96,12 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     init(request: PlexPlaybackRequest, plex: any PlayerBackend, queue: PlayQueue<PlexMetadata>? = nil,
          loadPlayer: @escaping (AetherPlayer, PlexPlaybackRequest, Bool, Int?) async throws -> Void = { @MainActor player, request, keepingTransport, audioStreamIndex in
              player.opensOneStream = request.providerPlayback?.provider.opensOneStream == true
+             if player.opensOneStream {
+                 await SubscriptionLine.shared.take(for: player)
+                 try Task.checkCancellation()
+             } else {
+                 SubscriptionLine.shared.release(player)
+             }
              try await player.load(url: request.url, headers: request.headers, startTime: request.startTime,
                                    externalSubtitles: request.sidecarSubtitles, audioStreamIndex: audioStreamIndex,
                                    keepingTransport: keepingTransport, stackedParts: request.stackedParts)
@@ -123,6 +129,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
 
     func end() {
         ended = true
+        SubscriptionLine.shared.release(player)
         WatchTogetherClient.shared.playbackClosed(self)
         countdownTask?.cancel()
         nextLookupTask?.cancel()

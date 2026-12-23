@@ -201,6 +201,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         noticeTask?.cancel()
         surfTask?.cancel()
         keepalive.stop()
+        SubscriptionLine.shared.release(self)
     }
 
     func screen(_ controller: IOSPlaybackController) -> AnyView {
@@ -222,7 +223,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
 
     /// The next or previous channel. It is named at once and loads when the swipes stop.
     func changeChannel(forward: Bool) {
-        guard let next = surf.step(forward: forward, passing: FolderLockStore.shared.hidden.holds) else { return }
+        guard let next = surf.step(forward: forward, passing: LiveTVDataStore.isLocked) else { return }
         surfedChannel = next
         surfTask?.cancel()
         surfTask = Task { [weak self] in
@@ -328,6 +329,12 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         keepalive.stop()
         watchTask?.cancel()
         let channel = channel
+        if channel.sourceType.followsServer {
+            SubscriptionLine.shared.release(self)
+        } else {
+            await SubscriptionLine.shared.take(for: self)
+            guard !Task.isCancelled else { return }
+        }
         watchTask = store.beganWatching(channel)
 
         let url: URL

@@ -44,10 +44,10 @@ final class XtreamMediaProviderTests: XCTestCase {
         MockURLProtocol.reset()
     }
 
-    private func makeProvider() -> XtreamMediaProvider {
+    private func makeProvider(adultLock: AdultLock? = nil) -> XtreamMediaProvider {
         XtreamMediaProvider(name: "test", sourceName: "Panel", service: service,
-                            catalog: XtreamCatalog(service: service, name: "test", directory: directory),
-                            watchStore: XtreamWatchStore(defaults: defaults))
+                            catalog: XtreamCatalog(service: service, name: "test", sourceID: "xtream", directory: directory),
+                            watchStore: XtreamWatchStore(defaults: defaults), adultLock: adultLock ?? AdultLock(defaults: defaults, vault: .init(read: { nil }, write: { _ in true })))
     }
 
     private func answer(_ action: String, id: (String, String)? = nil, _ body: String) {
@@ -159,6 +159,66 @@ final class XtreamMediaProviderTests: XCTestCase {
         try await provider.markUnplayed(ref(.season(show: "9", number: 2)))
         let show = try await provider.fullDetail(for: ref(.show("9"))).item
         XCTAssertFalse(show.userState.isPlayed)
+    }
+
+    // MARK: Adult lock
+
+    func test_pornographyIsNowhereUntilTheCodeIsTyped() async throws {
+        answer("get_vod_streams", """
+        [{"stream_id":1,"name":"Dune","added":"100","category_id":"3"},
+         {"stream_id":2,"name":"Dune naked","added":"300","category_id":"4"},
+         {"stream_id":3,"name":"Dune bare","added":"200","category_id":"3","is_adult":"1"},
+         {"stream_id":4,"name":"Dune slasher 18+","added":"50","category_id":"5"},
+         {"stream_id":5,"name":"Arrival","added":"40","category_id":"3"}]
+        """)
+        answer("get_vod_categories", #"[{"category_id":"3","category_name":"Sci-Fi"},{"category_id":"4","category_name":"XXX"},{"category_id":"5","category_name":"Horror 18+"}]"#)
+        var code: String?
+        let lock = AdultLock(defaults: defaults, vault: .init(read: { code }, write: { code = $0; return true }), isActive: true)
+        provider = makeProvider(adultLock: lock)
+        let films = provider.library(.films)
+
+        let rows = try await provider.hubs(in: films)
+        XCTAssertEqual(rows.map(\.title).dropFirst(), ["Sci-Fi", "Horror 18+"])
+        var listed = try await provider.items(in: films, sort: .titleAsc, page: page)
+        XCTAssertEqual(listed.total, 3)
+        let genres = try await provider.filterOptions(in: films).genres
+        XCTAssertEqual(genres.map(\.name), ["Sci-Fi", "Horror 18+"])
+        var found = try await provider.search("dune")
+        XCTAssertEqual(Set(found.map(\.ref.itemID)), ["movie:1", "movie:4"], "an age rating hides nothing")
+        let shuffled = try await provider.shuffledItems(in: films, unwatchedOnly: false, limit: 10)
+        XCTAssertEqual(shuffled.count, 3)
+
+        try await provider.updateProgress(ref(.film("2")), position: 600)
+        var underWay = try await provider.continueWatching(limit: 10)
+        XCTAssertTrue(underWay.isEmpty)
+
+        XCTAssertTrue(lock.create(code: "1234"))
+        found = try await provider.search("dune")
+        XCTAssertEqual(found.count, 4)
+        listed = try await provider.items(in: films, sort: .titleAsc, page: page)
+        XCTAssertEqual(listed.total, 5)
+        underWay = try await provider.continueWatching(limit: 10)
+        XCTAssertEqual(underWay.count, 1)
+
+        lock.lockAgain()
+        found = try await provider.search("dune")
+        XCTAssertEqual(found.count, 2)
+    }
+
+    // MARK: Downloads
+
+    func test_downloadIsTheFileItselfAndItsPlaceIsKnown() async throws {
+        answer("get_vod_streams", #"[{"stream_id":1,"name":"Dune","category_id":"3","container_extension":"mkv"},{"stream_id":2,"name":"Bare","category_id":"4"}]"#)
+        answer("get_vod_categories", #"[{"category_id":"3","category_name":"Sci-Fi"},{"category_id":"4","category_name":"XXX"}]"#)
+        let source = try await provider.downloadSource(for: ref(.film("1")), sourceID: nil)
+        XCTAssertEqual(source.request.url?.absoluteString, "http://panel.test/movie/u/p/1.mkv")
+        let plain = await provider.adultMark(of: ref(.film("1")))
+        XCTAssertEqual(plain?.isAdult, false)
+        XCTAssertEqual(plain?.folders.map(\.title), ["Sci-Fi"])
+        let adult = await provider.adultMark(of: ref(.film("2")))
+        XCTAssertEqual(adult?.isAdult, true)
+        let unknown = await provider.adultMark(of: ref(.film("99")))
+        XCTAssertNil(unknown)
     }
 
     // MARK: Show or hide

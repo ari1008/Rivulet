@@ -31,6 +31,8 @@ actor M3UParser {
         let groupRank: Int?
         /// What the source keeps of the channel's past.
         let archive: ChannelArchive?
+        /// The source marks it for adults (Xtream).
+        let isAdult: Bool
 
         init(
             tvgId: String?,
@@ -43,8 +45,10 @@ actor M3UParser {
             httpHeaders: [String: String] = [:],
             key: String? = nil,
             groupRank: Int? = nil,
-            archive: ChannelArchive? = nil
+            archive: ChannelArchive? = nil,
+            isAdult: Bool = false
         ) {
+            self.isAdult = isAdult
             self.archive = archive
             self.key = key
             self.groupRank = groupRank

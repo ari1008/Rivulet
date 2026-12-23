@@ -25,7 +25,8 @@ nonisolated final class DownloadTransfer: NSObject, URLSessionDownloadDelegate, 
 
     /// Delivered to `DownloadCenter` on the main queue, in order.
     enum Event: Sendable {
-        case progress(recordID: String, taskID: Int, received: Int64)
+        /// `expected` is the whole file's size, nil when the server did not say.
+        case progress(recordID: String, taskID: Int, received: Int64, expected: Int64?)
         case finished(recordID: String, taskID: Int, fileName: String, bytes: Int64, etag: String?)
         /// A non-2xx body, or 0 when the file is shorter than the response said.
         case rejected(recordID: String, taskID: Int, status: Int)
@@ -81,10 +82,14 @@ nonisolated final class DownloadTransfer: NSObject, URLSessionDownloadDelegate, 
     }
 
     /// Cancels without reporting back, saving resume data for a later start.
-    func pause(_ task: URLSessionTask) {
-        guard let download = task as? URLSessionDownloadTask, let recordID = task.taskDescription else { return cancel(task) }
+    func pause(_ task: URLSessionTask, paused: @escaping @Sendable () -> Void = {}) {
+        guard let download = task as? URLSessionDownloadTask, let recordID = task.taskDescription else {
+            cancel(task)
+            return paused()
+        }
         lock.withLock { _ = cancelledByApp.insert(task.taskIdentifier) }
         download.cancel { data in
+            defer { paused() }
             guard let data else { return }
             try? FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
             try? data.write(to: Self.resumeDataURL(recordID), options: .atomic)
@@ -122,7 +127,8 @@ nonisolated final class DownloadTransfer: NSObject, URLSessionDownloadDelegate, 
         let now = Date()
         if let last = lastProgress[downloadTask.taskIdentifier], now.timeIntervalSince(last) < 0.5 { return }
         lastProgress[downloadTask.taskIdentifier] = now
-        send(.progress(recordID: recordID, taskID: downloadTask.taskIdentifier, received: totalBytesWritten))
+        send(.progress(recordID: recordID, taskID: downloadTask.taskIdentifier, received: totalBytesWritten,
+                       expected: totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : nil))
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
@@ -134,6 +140,8 @@ nonisolated final class DownloadTransfer: NSObject, URLSessionDownloadDelegate, 
             let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
             return send(.rejected(recordID: recordID, taskID: taskID, status: status))
         }
+        // An IPTV panel can refuse with a page and a 200.
+        if http.mimeType == "text/html" { return send(.rejected(recordID: recordID, taskID: taskID, status: 503)) }
         let bytes = Int64((try? location.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1)
         if let total = Self.totalLength(http), total != bytes {
             return send(.rejected(recordID: recordID, taskID: taskID, status: 0))

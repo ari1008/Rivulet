@@ -110,12 +110,12 @@ final class AetherPlayer: ObservableObject {
     private static let nativeAudioTrackIDBase = 300_000
 
     private let engine: AetherEngine
+    /// The next title's account plays one stream at a time (`MediaProvider.opensOneStream`): its file is read one request at a time.
+    var opensOneStream = false
     private var addedSubtitles: [SidecarSubtitle] = []
     /// The engine's id of each added file it knows.
     private var addedTracks: [Int: URL] = [:]
     private var addedInStream: Set<URL> = []
-    /// The next title's account plays one stream at a time (`MediaProvider.opensOneStream`): its file is read one request at a time.
-    var opensOneStream = false
     /// Opened on the first chapter still and closed with the source.
     private var frameExtractor: FrameExtractor?
     private var cancellables = Set<AnyCancellable>()

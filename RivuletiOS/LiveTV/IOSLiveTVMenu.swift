@@ -11,12 +11,14 @@ struct IOSLiveTVMenu: View {
     let openSport: () -> Void
     @ObservedObject private var store = ChannelListStore.shared
     @ObservedObject private var locks = FolderLockStore.shared
+    @ObservedObject private var adults = AdultLock.shared
     @State private var query = ""
     @State private var collapsedSources: Set<String> = []
     @State private var naming: IOSListNaming?
     @State private var editedList: ChannelList?
     @State private var listToDelete: ChannelList?
     @State private var codeRequest: IOSFolderCodeRequest?
+    @State private var adultRequest: IOSAdultCodeRequest?
 
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
@@ -27,6 +29,7 @@ struct IOSLiveTVMenu: View {
                 pages
                 myLists
                 if !locks.folders.isEmpty { lockedFolders }
+                if adults.locksSomething { Section("Adult Content") { IOSAdultLockButtons(request: $adultRequest) } }
             }
             ForEach(catalog.sources(matching: query)) { source in
                 Section(isExpanded: isExpanded(source)) {
@@ -39,6 +42,7 @@ struct IOSLiveTVMenu: View {
         .listStyle(.sidebar)
         .listNaming($naming)
         .sheet(item: $codeRequest) { IOSFolderCodeSheet(request: $0) { scope = .folder($0) } }
+        .adultCodeSheet($adultRequest)
         .sheet(item: $editedList) { IOSChannelListEditor(listId: $0.id, catalog: catalog) }
         .confirmationDialog("Delete this list?", isPresented: .init(get: { listToDelete != nil }, set: { if !$0 { listToDelete = nil } }),
                             titleVisibility: .visible, presenting: listToDelete) { list in
