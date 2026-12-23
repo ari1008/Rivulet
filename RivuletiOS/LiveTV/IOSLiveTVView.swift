@@ -144,10 +144,14 @@ struct IOSLiveTVView: View {
 
     // MARK: Guide
 
+    private var sections: [ChannelSection] {
+        LiveTVPage.sections(for: scope, catalog: catalog, favorites: store.favorites(in: catalog.channels),
+                            lists: lists.lists, pins: lists.pins)
+    }
+
     @ViewBuilder
     private var guidePage: some View {
-        let sections = LiveTVPage.sections(for: scope, catalog: catalog, favorites: store.favorites(in: catalog.channels),
-                                           lists: lists.lists, pins: lists.pins)
+        let sections = sections
         if sections.isEmpty {
             emptyPage
         } else {
@@ -270,7 +274,8 @@ struct IOSLiveTVView: View {
     // MARK: Actions
 
     private func play(_ channel: UnifiedChannel) {
-        playback.playLive(channel)
+        let country = scope == .countries ? countryModel.lineup?.stations(around: channel) : nil
+        playback.playLive(channel, page: country ?? sections.flatMap(\.channels))
     }
 
     private func menu(_ channel: UnifiedChannel, _ program: UnifiedProgram?) -> [[LiveMenuAction]] {

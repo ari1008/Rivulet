@@ -62,6 +62,11 @@ nonisolated struct CountryLineup: Sendable {
         }.map(\.country)
     }
 
+    /// The best copy of each station in this channel's country, in order. Nil for a channel that heads no station.
+    func stations(around channel: UnifiedChannel) -> [UnifiedChannel]? {
+        countries.lazy.map { $0.stations.map(\.channel) }.first { $0.contains { $0.id == channel.id } }
+    }
+
     static func name(of country: String, in locale: Locale = .current) -> String {
         locale.localizedString(forRegionCode: country) ?? country.uppercased()
     }

@@ -385,7 +385,7 @@ struct IOSFavoriteChannelsRow: View {
         if let channel = item.channel {
             Button {
                 if item.kind == .channel {
-                    playback.playLive(channel)
+                    playback.playLive(channel, page: favorites)
                 } else {
                     selection = LiveProgrammeSelection(channel: channel, program: item.program)
                 }
@@ -394,7 +394,7 @@ struct IOSFavoriteChannelsRow: View {
             .contextMenu {
                 IOSLiveMenuContent(sections: LiveMenu.sections(
                     channel: channel, program: item.program, recorder: recorder,
-                    watch: { playback.playLive($0) }, details: { selection = $0 },
+                    watch: { playback.playLive($0, page: favorites) }, details: { selection = $0 },
                     addToMultiview: playback.openMultiview
                 ))
             } preview: {
@@ -403,9 +403,11 @@ struct IOSFavoriteChannelsRow: View {
         }
     }
 
+    private var favorites: [UnifiedChannel] { store.favorites(in: store.channels) }
+
     private func playPending() {
         guard let channel = pendingPlay else { return }
         pendingPlay = nil
-        playback.playLive(channel)
+        playback.playLive(channel, page: favorites)
     }
 }

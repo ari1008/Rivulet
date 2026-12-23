@@ -71,6 +71,8 @@ struct IOSPlayerChromeActions {
     var showPictureOnReceiver: () -> Void = {}
     /// Swipe down: into PiP when that is possible, otherwise close.
     var swipeDown: (() -> Void)?
+    /// Live: a swipe across the picture, true towards the next channel. Nil leaves the swipe unused.
+    var changeChannel: ((_ forward: Bool) -> Void)?
 }
 
 /// What the Audio and Subtitles sheet offers beyond the title's own tracks.
@@ -231,6 +233,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                 onDoubleTap: { leading in skipFromGesture(leading: leading) },
                 onPinch: { fill in actions.setFillsScreen(fill) },
                 onSwipeDown: { (actions.swipeDown ?? actions.close)() },
+                onSwipeAcross: actions.changeChannel,
                 onHold: { holding in if holding { speedUp() } else { endSpeedUp() } },
                 onKey: handleKey
             )
@@ -1308,8 +1311,7 @@ private struct IOSTimelineSections: View {
     }
 }
 /// UIKit for what SwiftUI arbitrates poorly: single vs double tap with the
-/// touch location, a hold, pinch, and a vertical swipe that must not steal horizontal
-/// pans; plus the hardware keys and the pointer. Controls sit above this
+/// touch location, a hold, pinch, and one-finger swipes, down or across; plus the hardware keys and the pointer. Controls sit above this
 /// surface. The view is the first responder while nothing is presented over
 /// the player, so its key commands fire whether or not the chrome is up, and
 /// a sheet gets the keyboard back (its own Escape) while it is open.
@@ -1324,6 +1326,8 @@ private struct IOSPlayerInputSurface: UIViewRepresentable {
     let onDoubleTap: (_ leading: Bool) -> Void
     let onPinch: (_ fill: Bool) -> Void
     let onSwipeDown: () -> Void
+    /// True for a swipe to the left, as when turning a page. Nil when across does nothing.
+    let onSwipeAcross: ((_ forward: Bool) -> Void)?
     /// True once a finger has rested on the picture, false when it lifts.
     let onHold: (Bool) -> Void
     let onKey: (Key) -> Void
@@ -1338,6 +1342,8 @@ private struct IOSPlayerInputSurface: UIViewRepresentable {
         let pinch = UIPinchGestureRecognizer(target: view, action: #selector(SurfaceView.pinch(_:)))
         let pan = UIPanGestureRecognizer(target: view, action: #selector(SurfaceView.pan(_:)))
         pan.delegate = view
+        // Two fingers are a pinch.
+        pan.maximumNumberOfTouches = 1
         let hold = UILongPressGestureRecognizer(target: view, action: #selector(SurfaceView.hold(_:)))
         [single, double, pinch, pan, hold].forEach(view.addGestureRecognizer)
         view.addInteraction(UIPointerInteraction(delegate: view))
@@ -1463,16 +1469,20 @@ private struct IOSPlayerInputSurface: UIViewRepresentable {
 
         @objc func pan(_ recognizer: UIPanGestureRecognizer) {
             guard recognizer.state == .ended else { return }
-            let translation = recognizer.translation(in: self).y
-            let velocity = recognizer.velocity(in: self).y
-            if translation > 80 || velocity > 900 { surface?.onSwipeDown() }
+            let translation = recognizer.translation(in: self)
+            let velocity = recognizer.velocity(in: self)
+            if abs(translation.x) > abs(translation.y) {
+                if abs(translation.x) > 80 || abs(velocity.x) > 900 { surface?.onSwipeAcross?(translation.x < 0) }
+            } else if translation.y > 80 || velocity.y > 900 {
+                surface?.onSwipeDown()
+            }
         }
 
         // UIView asks its own recognizers this too, so it is an override, not only the delegate.
         override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
             let velocity = pan.velocity(in: self)
-            return velocity.y > abs(velocity.x)
+            return velocity.y > abs(velocity.x) || surface?.onSwipeAcross != nil && abs(velocity.x) > abs(velocity.y)
         }
     }
 }
