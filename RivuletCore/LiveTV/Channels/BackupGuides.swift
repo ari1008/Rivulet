@@ -92,7 +92,7 @@ actor BackupGuideReader {
     }
 
     private static let fetch: Fetch = { url, filter in
-        guard FreeGuides.all.contains(where: { $0.url == url }) else { return try await XMLTVParser().parse(from: url, filter: filter) }
+        guard FreeGuideFiles.keeps(url) else { return try await XMLTVParser().parse(from: url, filter: filter) }
         return try await XMLTVParser().parse(data: FreeGuideFiles.data(from: url), filter: filter)
     }
 

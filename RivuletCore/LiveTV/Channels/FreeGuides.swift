@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
+import CryptoKit
 import Foundation
 
 /// Public XMLTV guides Live TV reads by itself, so a provider's poor guide is completed without
@@ -78,8 +79,8 @@ nonisolated enum FreeGuides {
     }
 }
 
-/// The free guides' files, kept on the device: they are rebuilt once a day and weigh several megabytes,
-/// too much to fetch at every launch. Never used for a viewer's own address, which can hold a password.
+/// Public guides' files, kept on the device: they are rebuilt once or twice a day and weigh several megabytes,
+/// too much to fetch at every launch.
 nonisolated enum FreeGuideFiles {
     private static let freshFor: TimeInterval = 12 * 3600
     /// A site that is down leaves the last file in use; they reach four or five days ahead.
@@ -87,9 +88,19 @@ nonisolated enum FreeGuideFiles {
 
     typealias Download = @Sendable (URL) async throws -> Data
 
+    /// Whether `url` leads to a compressed file anyone can read, and not to a provider's page, which answers for one account.
+    static func keeps(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == "gz" && url.query() == nil && url.user() == nil
+    }
+
+    /// Never the address itself: it can hold a password, whatever it looks like.
+    private static func fileName(for url: URL) -> String {
+        SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
     static func data(from url: URL, in folder: URL = Self.defaultFolder, now: Date = Date(),
                      download: Download = Self.download) async throws -> Data {
-        let file = folder.appending(path: url.lastPathComponent)
+        let file = folder.appending(path: fileName(for: url))
         let age = age(of: file, now: now)
         if let age, age < freshFor, let kept = try? Data(contentsOf: file) { return kept }
         do {
