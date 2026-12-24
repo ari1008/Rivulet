@@ -13,6 +13,8 @@ nonisolated struct GuideMatcher: Sendable {
     private let idsIgnoringCase: [String: String]
     private let idsByName: [String: String]
     private let idsByStation: [String: [String]]
+    /// By country and `CountryChannelOrder.key`, for stations two feeds name differently.
+    private let idsByPlace: [String: [String]]
 
     init(channels: [String: XMLTVParser.ParsedXMLTVChannel], programmeIds: Set<String> = []) {
         let ids = Set(channels.keys).union(programmeIds)
@@ -36,6 +38,17 @@ nonisolated struct GuideMatcher: Sendable {
         idsByStation = Dictionary(grouping: named + stems) { ChannelName($0.name).station }
             .filter { !$0.key.isEmpty }
             .mapValues(best)
+
+        let placed = (named + stems).compactMap { entry -> (key: String, entry: (name: String, rank: Int, id: String))? in
+            guard let country = ChannelName.country(ofGuideId: entry.id) else { return nil }
+            let station = ChannelName(entry.name).station
+            return station.isEmpty ? nil : (Self.place(station, in: country), entry)
+        }
+        idsByPlace = Dictionary(grouping: placed, by: \.key).mapValues { best($0.map(\.entry)) }
+    }
+
+    private static func place(_ station: String, in country: String) -> String {
+        "\(country)|\(CountryChannelOrder(country: country).key(of: station))"
     }
 
     /// Every guide id that could be this channel's, best first, without repeats.
@@ -59,7 +72,8 @@ nonisolated struct GuideMatcher: Sendable {
                 return Set(found.map(ChannelName.country(ofGuideId:))).count > 1 ? [] : found
             }
             let sameCountry = found.filter { ChannelName.country(ofGuideId: $0) == country }
-            return sameCountry + found.filter { ChannelName.country(ofGuideId: $0) == nil }
+            let samePlace = name.station.isEmpty ? [] : idsByPlace[Self.place(name.station, in: country)] ?? []
+            return sameCountry + found.filter { ChannelName.country(ofGuideId: $0) == nil } + samePlace
         }
     }
 

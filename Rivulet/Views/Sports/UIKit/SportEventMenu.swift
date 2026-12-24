@@ -44,10 +44,10 @@ enum SportEventMenu {
         let start = event.start.formatted(event.hasTime ? .dateTime.weekday(.wide).day().month().hour().minute()
                                                         : .dateTime.weekday(.wide).day().month())
         let summary: String? = switch event.state {
-        case .scheduled where broadcasts.isEmpty: String(localized: "No channel in your guide names this event yet.")
+        case .scheduled where broadcasts.isEmpty: event.noChannelText
         case .scheduled:
             broadcasts.prefix(channelLimit).map { "\(ChannelName.title(of: $0.channel.name)) · \($0.program.timeRange)" }.joined(separator: "\n")
-        case .live where broadcasts.isEmpty: String(localized: "No channel in your guide names this event yet.")
+        case .live where broadcasts.isEmpty: event.noChannelText
         case .live, .finished, .postponed: nil
         }
         return TileMenuHeader(title: event.name, detail: [event.competition?.name, start].compactMap(\.self).joined(separator: " · "),

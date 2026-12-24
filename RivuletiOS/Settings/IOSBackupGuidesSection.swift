@@ -3,17 +3,26 @@
 
 import SwiftUI
 
-/// Account > Live TV: XMLTV guides that fill channels the sources leave empty.
+/// Account > Live TV: the guides that fill what the sources leave empty, free ones and the user's.
 struct IOSBackupGuidesSection: View {
     @ObservedObject private var list = BackupGuideList.shared
     @ObservedObject private var store = LiveTVDataStore.shared
-    @State private var showingAdd = false
 
-    private var suggestions: [BackupGuide] {
-        BackupGuide.suggestions.filter { suggestion in !list.guides.contains { $0.id == suggestion.id } }
-    }
+    @AppStorage(FreeGuides.enabledKey) private var readsFreeGuides = true
+    @AppStorage(FreeGuides.comeFirstKey) private var freeGuidesFirst = false
 
     var body: some View {
+        Section {
+            Toggle("Free Guides", isOn: $readsFreeGuides)
+                .onChange(of: readsFreeGuides) { reload() }
+            if readsFreeGuides {
+                Toggle("Prefer Free Guides", isOn: $freeGuidesFirst)
+                    .onChange(of: freeGuidesFirst) { reload() }
+            }
+        } footer: {
+            Text("Fill what your provider's guide is missing on French, British, American, Spanish and Portuguese channels. Prefer them if your provider's guide is wrong. They come from xmltvfr.fr and epgshare01.online.")
+        }
+
         Section {
             ForEach(list.guides) { guide in
                 row(guide)
@@ -21,17 +30,16 @@ struct IOSBackupGuidesSection: View {
                         Button("Remove", role: .destructive) { Task { await store.removeBackupGuide(guide) } }
                     }
             }
-            ForEach(suggestions) { guide in
-                Button("Add \(guide.name)") { Task { await store.addBackupGuide(guide) } }
-            }
-            Button("Add Another Guide…") { showingAdd = true }
+            // A page, not a sheet: one presented from a section closed at once, and took the Account sheet with it.
+            NavigationLink("Add Another Guide…") { IOSBackupGuideForm() }
         } header: {
             Text("Backup Guides")
         } footer: {
-            Text("Used only for channels whose own guide is empty. Guides are tried from top to bottom.")
+            Text("Your own guides, read before the free ones to fill what a channel is missing. Guides are tried from top to bottom.")
         }
-        .sheet(isPresented: $showingAdd) { IOSBackupGuideForm() }
     }
+
+    private func reload() { Task { await store.reloadBackupGuides() } }
 
     private func row(_ guide: BackupGuide) -> some View {
         LabeledContent {
@@ -62,31 +70,25 @@ private struct IOSBackupGuideForm: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    IOSFormField("Guide", text: $address, prompt: "https://example.com/guide.xml.gz", kind: .url)
-                    IOSFormField("Name", text: $name, prompt: "Optional")
-                } footer: {
-                    Text("An XMLTV link, compressed or not.")
-                }
-            }
-            .navigationTitle("Add Guide")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        guard let guide else { return }
-                        Task { await LiveTVDataStore.shared.addBackupGuide(guide) }
-                        dismiss()
-                    }
-                    .disabled(guide == nil)
-                }
+        Form {
+            Section {
+                IOSFormField("Guide", text: $address, prompt: "https://example.com/guide.xml.gz", kind: .url)
+                IOSFormField("Name", text: $name, prompt: "Optional")
+            } footer: {
+                Text("An XMLTV link, compressed or not.")
             }
         }
-        .presentationSizing(.form)
+        .navigationTitle("Add Guide")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Add") {
+                    guard let guide else { return }
+                    Task { await LiveTVDataStore.shared.addBackupGuide(guide) }
+                    dismiss()
+                }
+                .disabled(guide == nil)
+            }
+        }
     }
 }

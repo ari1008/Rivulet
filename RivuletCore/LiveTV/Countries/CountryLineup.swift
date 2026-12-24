@@ -80,7 +80,7 @@ nonisolated struct CountryLineup: Sendable {
     // MARK: Building
 
     /// One-off events, round-the-clock reruns and the headings panels slip among their channels are no stations.
-    private static func isStation(_ channel: UnifiedChannel) -> Bool {
+    static func isStation(_ channel: UnifiedChannel) -> Bool {
         let texts = [channel.providerName, channel.groupTitle ?? ""]
         return !channel.providerName.contains("##")
             && !texts.contains { $0.contains("PPV") || $0.contains("24/7") || $0.contains("REPLAY") }

@@ -38,13 +38,25 @@ nonisolated enum BroadcastLanguage: Int, Comparable, Codable, Sendable {
 
 /// A channel showing an event.
 nonisolated struct Broadcast: Hashable, Identifiable, Sendable {
+    /// What tells that the channel shows it, the surest first.
+    enum Origin: Int, Sendable { case guide, channelName, announced }
+
     let channel: UnifiedChannel
     let program: UnifiedProgram
     let language: BroadcastLanguage?
+    var origin = Origin.guide
     var id: String { channel.id }
 }
 
 extension [Broadcast] {
+    /// French first, then English, then the rest; in each language, the surest first.
+    nonisolated var bestFirst: [Broadcast] {
+        sorted {
+            let (a, b) = (($0.language?.rawValue ?? 9, $0.origin.rawValue), ($1.language?.rawValue ?? 9, $1.origin.rawValue))
+            return a != b ? a < b : $0.channel.name.localizedStandardCompare($1.channel.name) == .orderedAscending
+        }
+    }
+
     /// Without the programmes that are over. All of them when none is left: a match can outlast its listing.
     nonisolated func worthWatching(at now: Date) -> [Broadcast] {
         let left = filter { $0.program.endTime > now }
@@ -109,7 +121,7 @@ nonisolated struct BroadcastFinder: Sendable {
         for event in events {
             guard let competition = event.competition else { continue }
             let shown = airings(naming: event, in: competition).filter { Self.isOn($0.program, at: event) }.map(broadcast)
-            if !shown.isEmpty { found[event.id] = Self.ordered(shown) }
+            if !shown.isEmpty { found[event.id] = shown.bestFirst }
         }
         return found
     }
@@ -133,13 +145,6 @@ nonisolated struct BroadcastFinder: Sendable {
                   language: BroadcastLanguage(channel: airing.channel, program: airing.program))
     }
 
-    private static func ordered(_ broadcasts: [Broadcast]) -> [Broadcast] {
-        broadcasts.sorted {
-            let (a, b) = ($0.language?.rawValue ?? 9, $1.language?.rawValue ?? 9)
-            return a != b ? a < b : $0.channel.name.localizedStandardCompare($1.channel.name) == .orderedAscending
-        }
-    }
-
     // MARK: Matching
 
     private func airings(saying phrases: PhraseSet) -> [Airing] {
@@ -148,14 +153,8 @@ nonisolated struct BroadcastFinder: Sendable {
     }
 
     private func airings(naming event: SportEvent, in competition: Competition) -> [Airing] {
-        guard let home = event.home, let away = event.away else { return airings(saying: PhraseSet(competition.guideWords)) }
-        let awayNames = TeamNames(away.team)
-        let ownWords = PhraseSet(competition.sport.guideWords + competition.guideWords)
-        let otherWords = PhraseSet(Sport.allCases.filter { $0 != competition.sport }.flatMap(\.guideWords))
-        return airings(saying: TeamNames(home.team).variants).filter {
-            // "Handball : PSG - Nantes" is not the football match of the same evening.
-            awayNames.appear(in: $0.text) && (ownWords.appears(in: $0.text) || !otherWords.appears(in: $0.text))
-        }
+        guard let names = MatchNames(event) else { return airings(saying: PhraseSet(competition.guideWords)) }
+        return airings(saying: names.home.variants).filter { names.appear(in: $0.text) }
     }
 
     /// Whether the programme is on when the event starts. A studio show may open well before kick-off.

@@ -1300,7 +1300,7 @@ class LiveTVDataStore: ObservableObject {
         let channelsBySource = Dictionary(grouping: lineup, by: { $0.sourceId })
         let generation = providersGeneration
         let gathered = lineup
-        let backupGuides = BackupGuideList.shared.guides
+        let backupGuides = Self.guidesBesidesSources()
 
         // Detached for the same reason as loadChannels: `Task {}` would inherit
         // MainActor and put the EPG merge on the main thread.
@@ -1355,6 +1355,14 @@ class LiveTVDataStore: ObservableObject {
                 }
             }
 
+            // The other guides can take a minute: with nothing on screen yet, show what there is.
+            let own = allEPG
+            await MainActor.run {
+                guard !Task.isCancelled, self.epg.isEmpty, !own.isEmpty else { return }
+                self.epg = own
+                self.epgLoadedThrough = endDate
+            }
+
             let filled = await Self.fillingGaps(in: allEPG, channels: gathered, backupGuides: backupGuides,
                                                 from: startDate.addingTimeInterval(-Self.epgLookback), to: endDate)
             allEPG = filled.guide
@@ -1406,19 +1414,36 @@ class LiveTVDataStore: ObservableObject {
         if !epg.isEmpty { keepGuideFresh() }
     }
 
-    /// Fills channels their sources left empty: first from the same station elsewhere in the
-    /// lineup, then from the user's backup guides.
+    /// The guides read on top of the sources' own: the user's, then the free ones.
+    private static func guidesBesidesSources() -> [BackupGuide] {
+        let added = BackupGuideList.shared.guides
+        return added + FreeGuides.guides(besides: added)
+    }
+
+    /// Fills what the sources left empty: first from the same station elsewhere in the lineup,
+    /// then from the backup guides.
     private nonisolated static func fillingGaps(
         in guide: [String: [UnifiedProgram]], channels: [UnifiedChannel], backupGuides: [BackupGuide],
         from start: Date, to end: Date
     ) async -> (guide: [String: [UnifiedProgram]], issues: [EPGFetchIssue]) {
         var filled = GuideGaps.sharingBetweenSameStations(guide, channels: channels)
         guard !backupGuides.isEmpty else { return (filled, []) }
-        let empty = GuideGaps.channelsWithoutGuide(channels, in: filled)
-        let reading = await BackupGuideReader.shared.read(backupGuides, for: empty, from: start, to: end)
-        filled.merge(reading.listings) { own, _ in own }
-        let issues = reading.failures.map { failure in
+        let freeComeFirst = FreeGuides.comeFirst
+        let fillable = GuideGaps.fillable(channels), upcoming = max(start, Date())
+        let needing = fillable.filter {
+            freeComeFirst || GuideBlend.isThin(filled[$0.id] ?? [], on: $0, from: upcoming, to: end)
+        }
+        let reading = await BackupGuideReader.shared.read(backupGuides, for: fillable, needing: Set(needing.map(\.id)), from: start, to: end)
+        for channel in needing {
+            guard let other = reading.listings[channel.id] else { continue }
+            let own = filled[channel.id] ?? []
+            filled[channel.id] = freeComeFirst ? GuideBlend.blending(other, with: own, on: channel)
+                : GuideBlend.blending(own, with: other, on: channel)
+        }
+        let issues = reading.failures.compactMap { failure -> EPGFetchIssue? in
             DiagLog.error(.liveTV, "Backup guide failed: \(DiagLog.describe(failure.error))")
+            // Nobody asked for a free guide by name: without it, the sources' own guide shows.
+            guard failure.guide.country == nil else { return nil }
             return EPGFetchIssue(sourceId: failure.guide.id, sourceName: failure.guide.name,
                                  reason: shortEPGFailureReason(for: failure.error))
         }
@@ -1494,7 +1519,7 @@ class LiveTVDataStore: ObservableObject {
         // A big lineup's merge held the main actor for most of a second per chunk: build it
         // off it, and merge again in place only if another write landed meanwhile.
         let base = epg, answers = newEPG, generation = epgGeneration
-        let gathered = lineup, backupGuides = BackupGuideList.shared.guides
+        let gathered = lineup, backupGuides = Self.guidesBesidesSources()
         let (incoming, merged) = await Task.detached(priority: .utility) {
             let incoming = await Self.fillingGaps(in: answers, channels: gathered, backupGuides: backupGuides,
                                                   from: from, to: to).guide

@@ -150,7 +150,7 @@ final class SportEventViewController: UIViewController {
         message.text = if hidesScore {
             String(localized: "The score is hidden, and what happened with it.")
         } else if page.event.state == .scheduled {
-            String(localized: "No channel in your guide names this event yet.")
+            page.event.noChannelText
         } else {
             String(localized: "Nothing more is known about this event.")
         }

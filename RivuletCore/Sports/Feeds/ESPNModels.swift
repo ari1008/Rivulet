@@ -55,6 +55,25 @@ nonisolated enum ESPN {
         let type: Kind?
         let status: Status?
         let competitors: Lenient<Competitor>
+        let broadcasts: Networks?
+        let geoBroadcasts: Networks?
+    }
+
+    /// Who shows a match: `{"names": ["ESPN"]}` in one list, `{"media": {"shortName": "ESPN"}}` in the other.
+    /// Never fails, so an unexpected shape costs the channels and not the match.
+    struct Networks: Decodable, Sendable {
+        let names: [String]
+
+        private struct Entry: Decodable, Sendable {
+            struct Media: Decodable, Sendable { let shortName: String? }
+            let names: [String]?
+            let media: Media?
+        }
+
+        init(from decoder: Decoder) throws {
+            let entries = (try? Lenient<Entry>(from: decoder))?.elements ?? []
+            names = entries.flatMap { ($0.names ?? []) + [$0.media?.shortName].compactMap(\.self) }
+        }
     }
 
     struct Status: Decodable, Sendable { let displayClock: String?; let period: Int?; let type: StatusType? }

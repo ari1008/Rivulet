@@ -36,20 +36,22 @@ nonisolated enum LiveGenre: String, CaseIterable, Sendable {
         case .sports:
             return ["sport", "football", "soccer", "basketball", "baseball", "hockey", "golf", "tennis",
                     "racing", "motorsport", "boxing", "wrestling", "olympic", "espn", "nfl", "nba", "mlb",
-                    "nhl", "ufc", "nascar", "cricket", "rugby"]
+                    "nhl", "ufc", "nascar", "cricket", "rugby", "deport", "desport", "futbol", "fútbol", "futebol"]
         case .news:
-            return ["news", "weather", "affairs", "politic", "business", "financ"]
+            return ["news", "weather", "affairs", "politic", "business", "financ", "journal", "information", "actualité",
+                    "météo", "notici", "notíci", "informativo"]
         case .kids:
-            return ["kid", "child", "animat", "cartoon"]
+            return ["kid", "child", "animat", "cartoon", "jeunesse", "enfant", "infantil", "dessin"]
         case .movies:
-            return ["movie", "film", "cinema"]
+            return ["movie", "film", "cinema", "cinéma", "téléfilm", "telefilm", "cine", "película", "pelicula"]
         case .documentaries:
-            return ["documentar", "history", "science", "nature", "travel", "factual", "explore"]
+            return ["documenta", "histoire", "histor", "science", "nature", "travel", "factual", "explore"]
         case .music:
-            return ["music", "concert"]
+            return ["music", "concert", "musique", "música", "musica"]
         case .entertainment:
             // Not "series": it is a format, and news channels carry it too.
-            return ["entertainment", "comedy", "drama", "reality", "talk", "sitcom"]
+            return ["entertainment", "comedy", "drama", "reality", "talk", "sitcom", "divertissement", "série", "telenovela", "comédie",
+                    "humour", "jeu", "téléréalité", "feuilleton"]
         }
     }
 

@@ -184,9 +184,18 @@ nonisolated struct ChannelName: Hashable, Sendable {
         return names
     }()
 
-    /// The country an XMLTV id ends with: "TF1.fr" is French, "ESPN.us" American.
+    /// The country an XMLTV id ends with: "TF1.fr" is French, "ESPN.us" American. Some guides number theirs: "ESPN.us2".
     static func country(ofGuideId id: String) -> String? {
         guard let dot = id.lastIndex(of: ".") else { return nil }
-        return prefixCountries[id[id.index(after: dot)...].lowercased()]
+        let code = id[id.index(after: dot)...].lowercased()
+        return prefixCountries[String(code.prefix { $0.isLetter })].flatMap { country in
+            code.drop { $0.isLetter }.allSatisfy(\.isNumber) ? country : nil
+        }
+    }
+
+    /// The country a channel is filed under: by its folder, then its name, then its guide id.
+    static func country(of channel: UnifiedChannel) -> String? {
+        channel.groupTitle.flatMap(country(ofFolder:)) ?? ChannelName(channel.providerName).country
+            ?? channel.tvgId.flatMap(country(ofGuideId:))
     }
 }

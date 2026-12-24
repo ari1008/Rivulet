@@ -146,7 +146,13 @@ nonisolated struct ESPNFeed: SportsFeed {
             stage: stage, start: start, hasTime: match.timeValid ?? true, state: state,
             clock: state == .live ? status.flatMap { clock($0, in: competition) } : nil,
             // A session lists its entrants before it runs, in no order that means anything.
-            sides: isRace && state == .scheduled ? [] : sides, isRace: isRace)
+            sides: isRace && state == .scheduled ? [] : sides, isRace: isRace, networks: networks(of: match))
+    }
+
+    /// Each broadcaster once, in ESPN's order.
+    private static func networks(of match: ESPN.Competition) -> [String] {
+        var seen = Set<String>()
+        return ((match.broadcasts?.names ?? []) + (match.geoBroadcasts?.names ?? [])).filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     /// "63'", "Half-time", "Q2 8:01", "End of Q3". The boards write all but the first in English words.

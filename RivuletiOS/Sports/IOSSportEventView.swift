@@ -65,10 +65,13 @@ struct IOSSportEventView: View {
                     VStack(spacing: 6) {
                         if let homeScore = home.score, let awayScore = away.score {
                             Text("\(homeScore) – \(awayScore)").font(.system(size: 44, weight: .bold)).monospacedDigit()
+                                .lineLimit(1).minimumScaleFactor(0.5)
                         }
                         IOSEventStatus(event: event, showsDay: true).font(.headline)
                     }
                     .padding(.top, 12)
+                    // The score takes its room first; the names wrap in what is left.
+                    .layoutPriority(1)
                     side(away)
                 }
             } else {
@@ -95,7 +98,7 @@ struct IOSSportEventView: View {
         .buttonStyle(.plain)
         .navigationLinkIndicatorVisibility(.hidden)
         .disabled(event.competition?.sport == .tennis)
-        .frame(maxWidth: .infinity)
+        .frame(minWidth: 88, maxWidth: .infinity)
     }
 
     // MARK: Watch
@@ -107,14 +110,14 @@ struct IOSSportEventView: View {
                 if broadcasts == nil {
                     Label { Text("Searching…") } icon: { ProgressView() }.foregroundStyle(.secondary)
                 } else if broadcasts == [] {
-                    Text("No channel in your guide names this event yet.").foregroundStyle(.secondary)
+                    Text(event.noChannelText).foregroundStyle(.secondary)
                 }
                 ForEach(broadcasts ?? []) { broadcast in
                     HStack(spacing: 12) {
                         IOSBroadcastBadge(broadcast: broadcast)
                         VStack(alignment: .leading) {
                             Text(broadcast.channel.name)
-                            Text("\(broadcast.program.displayTitle) · \(broadcast.program.timeRange)")
+                            detail(of: broadcast)
                                 .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                         }
                         Spacer(minLength: 0)
@@ -135,6 +138,14 @@ struct IOSSportEventView: View {
                     Button { playback.playReplay(replay) { [id = loaded.id] in ScoreGuard.shared.reveal(id) } } label: { Label(replay.channel.name, systemImage: "backward.end.fill") }
                 }
             }
+        }
+    }
+
+    private func detail(of broadcast: Broadcast) -> Text {
+        switch broadcast.origin {
+        case .guide, .channelName: Text("\(broadcast.program.displayTitle) · \(broadcast.program.timeRange)")
+        // The hours are the match's: this channel's guide does not list it.
+        case .announced: Text("Announced on this channel · \(broadcast.program.startTime.formatted(date: .omitted, time: .shortened))")
         }
     }
 
