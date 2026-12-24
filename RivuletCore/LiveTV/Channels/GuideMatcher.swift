@@ -23,9 +23,9 @@ nonisolated struct GuideMatcher: Sendable {
 
         // The first display name wins a clash with a later one, then the lower id.
         let named = channels.values.flatMap { channel in
-            channel.allNames.enumerated().map { (name: $0.element, rank: $0.offset, id: channel.id) }
+            channel.allNames.enumerated().map { Entry(name: $0.element, rank: $0.offset, id: channel.id) }
         }
-        func best(_ entries: [(name: String, rank: Int, id: String)]) -> [String] {
+        func best(_ entries: [Entry]) -> [String] {
             var seen = Set<String>()
             return entries.sorted { ($0.rank, $0.id) < ($1.rank, $1.id) }.map(\.id).filter { seen.insert($0).inserted }
         }
@@ -34,17 +34,25 @@ nonisolated struct GuideMatcher: Sendable {
             .compactMapValues { best($0).first }
 
         // Ids carry a station too ("LEquipe21.fr"), read after every display name.
-        let stems = ids.map { id in (name: Self.stem(of: id), rank: Int.max, id: id) }
-        idsByStation = Dictionary(grouping: named + stems) { ChannelName($0.name).station }
-            .filter { !$0.key.isEmpty }
-            .mapValues(best)
+        let stems = ids.map { Entry(name: Self.stem(of: $0), rank: .max, id: $0) }
+        let stations = Dictionary(grouping: named + stems) { ChannelName($0.name).station }.filter { !$0.key.isEmpty }
+        idsByStation = stations.mapValues(best)
 
-        let placed = (named + stems).compactMap { entry -> (key: String, entry: (name: String, rank: Int, id: String))? in
-            guard let country = ChannelName.country(ofGuideId: entry.id) else { return nil }
-            let station = ChannelName(entry.name).station
-            return station.isEmpty ? nil : (Self.place(station, in: country), entry)
+        var places: [String: [Entry]] = [:]
+        for (station, entries) in stations {
+            for entry in entries {
+                guard let country = ChannelName.country(ofGuideId: entry.id) else { continue }
+                places[Self.place(station, in: country), default: []].append(entry)
+            }
         }
-        idsByPlace = Dictionary(grouping: placed, by: \.key).mapValues { best($0.map(\.entry)) }
+        idsByPlace = places.mapValues(best)
+    }
+
+    /// One of a guide channel's names.
+    private struct Entry {
+        let name: String
+        let rank: Int
+        let id: String
     }
 
     private static func place(_ station: String, in country: String) -> String {
