@@ -35,7 +35,12 @@ nonisolated struct GuideMatcher: Sendable {
 
         // Ids carry a station too ("LEquipe21.fr"), read after every display name.
         let stems = ids.map { Entry(name: Self.stem(of: $0), rank: .max, id: $0) }
-        let stations = Dictionary(grouping: named + stems) { ChannelName($0.name).station }.filter { !$0.key.isEmpty }
+        let plain = named.flatMap { entry in
+            let country = ChannelName.country(ofGuideId: entry.id)
+            let names = country.map { GuideName.plainNames(of: entry.name, in: $0) } ?? []
+            return names.enumerated().map { Entry(name: $0.element, rank: Self.plainRank + $0.offset, id: entry.id) }
+        }
+        let stations = Dictionary(grouping: named + plain + stems) { ChannelName($0.name).station }.filter { !$0.key.isEmpty }
         idsByStation = stations.mapValues(best)
 
         var places: [String: [Entry]] = [:]
@@ -47,6 +52,9 @@ nonisolated struct GuideMatcher: Sendable {
         }
         idsByPlace = places.mapValues(best)
     }
+
+    /// After the names as the guide writes them.
+    private static let plainRank = 1_000
 
     /// One of a guide channel's names.
     private struct Entry {

@@ -87,6 +87,17 @@ final class FreeGuidesTests: XCTestCase {
         XCTAssertEqual(ids("UK| ESPN", "ESPN.HD.us2", "ESPN HD"), [])
     }
 
+    func test_namesTheGuidesDressUpAreReadPlainly() {
+        XCTAssertEqual(GuideName.plainNames(of: "Canal ESPN (Argentina)", in: "ar"), ["ESPN", "Canal ESPN"])
+        XCTAssertEqual(GuideName.plainNames(of: "Canal ESPN 2 (Bolivia)", in: "ar"), [], "a neighbour's feed")
+        XCTAssertEqual(GuideName.plainNames(of: "Canal 13 de Argentina (El Trece)", in: "ar"), ["Canal 13", "El Trece"])
+        XCTAssertEqual(GuideName.plainNames(of: "São Paulo/SP  Globo HD", in: "br"), ["Globo HD"])
+        XCTAssertEqual(GuideName.plainNames(of: "[121] Discovery Channel HD", in: "ke"), ["Discovery Channel HD"])
+        XCTAssertEqual(GuideName.plainNames(of: "EN: MBC Action", in: "sa"), ["MBC Action"])
+        XCTAssertEqual(GuideName.plainNames(of: "Canal+ Sport", in: "fr"), [])
+        XCTAssertEqual(GuideName.plainNames(of: "TF1", in: "fr"), [])
+    }
+
     func test_aFileIsKeptForHalfADay_andServesWhenTheSiteIsDown() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }

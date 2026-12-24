@@ -99,13 +99,31 @@ nonisolated struct CountryChannelOrder: Sendable {
             Eurosport 1, Eurosport 2
             """,
         "it": "Rai 1, Rai 2, Rai 3, Rete 4, Canale 5, Italia 1, La7, TV8, Nove, Rai 4",
-        "de": "Das Erste = ARD, ZDF, RTL, Sat.1, ProSieben, VOX, Kabel Eins, RTLZWEI, 3sat, Arte",
+        "de": "Das Erste = ARD, ZDF, RTL, Sat.1, ProSieben = Pro7, VOX, Kabel Eins, RTLZWEI = RTL 2, 3sat, Arte",
         "pt": """
             RTP 1, RTP 2, SIC, TVI, SIC Notícias, RTP Notícias = RTP 3, CNN Portugal, CMTV = CM TV, Canal 11,
             Sport TV+, Sport TV 1, Sport TV 2, Sport TV 3, Sport TV 4, Sport TV 5, Sport TV 6, Sport TV 7,
             DAZN 1 = Eleven Sports 1, DAZN 2 = Eleven Sports 2, DAZN 3 = Eleven Sports 3, DAZN 4 = Eleven Sports 4, DAZN 5 = Eleven Sports 5,
-            Benfica TV = BTV, Sporting TV, Porto Canal
+            Benfica TV = BTV = BTV1, Sporting TV, Porto Canal
             """,
-        "nl": "NPO 1, NPO 2, NPO 3, RTL 4, RTL 5, SBS 6, RTL 7, Veronica = Veronica / Disney Jr, Net 5, RTL 8, SBS 9, RTL Z",
+        "nl": "NPO 1, NPO 2, NPO 3, RTL 4, RTL 5, SBS 6, RTL 7, Veronica = Veronica / Disney Jr, Net 5, RTL 8, SBS 9, RTL Z, ESPN 1 = ESPN, ESPN 2, ESPN 3, ESPN 4",
+        "pl": "TVP 1, TVP 2, Polsat, TVN, TV4, Polsat Sport 1 = Polsat Sport",
+        "tr": "TRT 1, Kanal D, Show TV, Star TV, ATV, NOW = NOW TV = FOX TV, TV8, beIN Sports 1 = beIN Sports = Beinsports, beIN Sports 2, beIN Sports 3, beIN Sports 4",
+        // The networks run one station per city: Toronto's in English, Montreal's in French.
+        "ca": """
+            CBC = CBC Toronto = CBLT, CTV = CTV Toronto, Global = Global Toronto, Citytv = Citytv Toronto,
+            ICI Radio-Canada Télé = Radio-Canada = ICI Télé = CBFT Montréal = CBFT-DT, TVA = TVA Montréal = CFTM Montréal,
+            Noovo, Télé-Québec, TSN 1, TSN 2, TSN 3, TSN 4, TSN 5, RDS, RDS 2, TVA Sports, TVA Sports 2
+            """,
+        "br": "Globo = TV Globo = Rede Globo = Globo SP, SBT, Record = Record TV, Band, RedeTV!, SporTV, SporTV 2, SporTV 3, Premiere = Premiere Clubes",
+        "mx": """
+            Las Estrellas = Canal 2 = Canal de las Estrellas, Azteca Uno = Azteca 1, Azteca 7 = Azteca 7 (XHLAT) Nuevo Laredo MX, Canal 5,
+            Canal Once = Canal 11, TUDN, ESPN = ESPN MX, ESPN 2, ESPN 3
+            """,
+        "ar": "Telefe, El Trece = Canal 13, América TV = América, El Nueve = Canal 9, TV Pública = Televisión Pública = Canal 7, TyC Sports, ESPN, ESPN 2, ESPN 3",
+        "ae": "Dubai TV = Dubai, Abu Dhabi TV = Abu Dhabi, Sharjah TV = Sharjah",
+        "in": "Sony TV = Sony Entertainment Television = SET = SET SD, Sony SAB, Star Plus, Zee TV, Colors",
+        // Each city has its own.
+        "au": "ABC = ABC Sydney = ABCSydney, SBS, Channel 7 = 7 = Seven = 7Sydney, Channel 9 = 9 = Nine = 9Sydney, Channel 10 = 10 = Ten = 10Sydney",
     ]
 }
