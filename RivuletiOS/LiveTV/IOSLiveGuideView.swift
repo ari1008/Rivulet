@@ -836,8 +836,9 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
 
         logoView.contentMode = .scaleAspectFit
         nameLabel.font = GuideFonts.font(.caption1, size: 11.5, weight: .semibold)
-        nameLabel.numberOfLines = 2
         nameLabel.textAlignment = .center
+        nameLabel.adjustsFontSizeToFitWidth = true
+        nameLabel.minimumScaleFactor = 0.8
         numberLabel.font = GuideFonts.font(.caption2, size: 10.5, weight: .medium)
         numberLabel.textColor = .secondaryLabel
         numberLabel.textAlignment = .center
@@ -882,10 +883,13 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
 
     func configure(channel: UnifiedChannel, nowTitle: String?, onTap: @escaping () -> Void) {
         self.onTap = onTap
-        nameLabel.text = channel.name
+        // The country and quality marks left no room to tell France 2 from France 3. Quality has its own line.
+        nameLabel.text = channel.isRenamed ? channel.name : ChannelName.title(of: channel.name)
         let details = [channel.channelNumber.map(String.init), ChannelName(channel.providerName).quality?.label].compactMap { $0 }
         numberLabel.text = details.joined(separator: " · ")
         numberLabel.isHidden = details.isEmpty
+        // Sky Sport channels differ by their last word: the free line goes to the name.
+        nameLabel.numberOfLines = details.isEmpty ? 3 : 2
         accessibilityLabel = channel.numberAndName
         accessibilityValue = nowTitle
 
@@ -994,10 +998,10 @@ private final class IOSLiveGuideCornerView: UICollectionReusableView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .systemBackground
-        button.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4)
-        button.configuration?.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 8, weight: .bold))
-        button.configuration?.imagePlacement = .trailing
-        button.configuration?.imagePadding = 3
+        button.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2)
+        button.configuration?.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 7, weight: .bold))
+        button.configuration?.imagePlacement = .bottom
+        button.configuration?.imagePadding = 1
         button.configuration?.baseForegroundColor = .label
         button.configuration?.titleLineBreakMode = .byTruncatingTail
         button.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in

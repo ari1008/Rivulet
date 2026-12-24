@@ -175,7 +175,7 @@ struct IOSSportEventView: View {
                 Grid(horizontalSpacing: 16, verticalSpacing: 8) {
                     ForEach([home, away], id: \.team.id) { side in
                         GridRow {
-                            Text(side.team.shortName).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(side.team.shortName).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
                             ForEach(Array(side.periods.enumerated()), id: \.offset) { Text($1).monospacedDigit().foregroundStyle(.secondary) }
                             if event.competition?.sport != .tennis { Text(side.score ?? "").monospacedDigit().bold() }
                         }
