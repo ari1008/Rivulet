@@ -25,9 +25,25 @@ nonisolated struct CountryChannelOrder: Sendable {
     /// The same for every name of one station. American networks run an eastern feed, the one meant
     /// when nothing is said, and a Pacific one three hours later.
     func key(of station: String) -> String {
-        let bare = country == "us" && station.hasSuffix("east") && station != "east" ? String(station.dropLast(4)) : station
-        return (place(of: station) ?? place(of: bare)).map { "#\($0.rank)" } ?? bare
+        guard country == "us" else { return place(of: station).map { "#\($0.rank)" } ?? station }
+        let bare = station.hasSuffix("east") && station != "east" ? String(station.dropLast(4)) : station
+        let local = Self.localStation(bare)
+        return (place(of: station) ?? place(of: bare) ?? local.flatMap(place(of:))).map { "#\($0.rank)" } ?? local ?? bare
     }
+
+    /// Whether `station` is one of this country's, as far as its name alone tells.
+    func has(_ station: String) -> Bool {
+        place(of: station) != nil || (country == "us" && Self.localStation(station) != nil)
+    }
+
+    /// A network's station in one city, without its number: "fox5atlanta" and "foxnewsatlanta" are "foxatlanta".
+    private static func localStation(_ station: String) -> String? {
+        guard let match = station.wholeMatch(of: /(abc|cbs|nbc|fox)\d*(?:news)?([a-z]{4,})/) else { return nil }
+        return String(match.1 + match.2)
+    }
+
+    /// The countries whose stations have a place.
+    static let countries = Array(lists.keys)
 
     private static let byCountry = lists.mapValues { list in
         var places: [String: Place] = [:]
@@ -66,8 +82,8 @@ nonisolated struct CountryChannelOrder: Sendable {
         // Numbers change with the city and the cable company: the broadcast networks, with their New York stations,
         // then sport, entertainment, films, news and children's channels.
         "us": """
-            ABC = ABC National Feed = ABC 7 New York = ABC7 New York = ABC 7 New York NY (WABC), CBS = CBS Streaming East feed = CBS 2 New York NY (WCBS) = A3 New York 02 WCBS CBS,
-            NBC = NBC East Stream = NBC 4 New York NY (WNBC), FOX = FOX 5 New York NY (WNYW) = A3 New York 05 WNYW FOX New York,
+            ABC = ABC National Feed = ABC 7 New York = ABC7 New York = ABC 7 New York NY (WABC) = ABC New York, CBS = CBS Streaming East feed = CBS 2 New York NY (WCBS) = A3 New York 02 WCBS CBS = CBS New York,
+            NBC = NBC East Stream = NBC 4 New York NY (WNBC) = NBC New York, FOX = FOX 5 New York NY (WNYW) = A3 New York 05 WNYW FOX New York = FOX New York,
             The CW = CW = CW PIX11 (WPIX) New York, PBS = PBS Stream = PBS NY | New York (WNET), ION = ION Television,
             ESPN, ESPN2, ESPNU, ESPNews, SEC Network = SECN, ACC Network = ACCN, Big Ten Network = BTN,
             FOX Sports 1 = FS1 = FS1 Fox Sports 1, FOX Sports 2 = FS2 = FS2 Fox Sports 2, CBS Sports Network = CBSSN, NBC Sports = NBC Sports Network = NBCSN,

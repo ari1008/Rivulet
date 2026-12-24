@@ -98,6 +98,24 @@ final class FreeGuidesTests: XCTestCase {
         XCTAssertEqual(GuideName.plainNames(of: "TF1", in: "fr"), [])
     }
 
+    func test_aNetworksStationIsFoundInAGuideThatNamesNoCountry() {
+        func ids(_ name: String, _ display: String) -> [String] {
+            GuideMatcher(channels: ["I5.1.gracenote.com": .init(id: "I5.1.gracenote.com", displayName: display, iconURL: nil)]).guideIds(for: [name])
+        }
+        XCTAssertEqual(ids("US| FOX HD", "FOX New York").count, 1)
+        XCTAssertEqual(ids("US| FOX 5 ATLANTA HD", "FOX Atlanta").count, 1)
+        XCTAssertEqual(ids("US| FOX 13 MEMPHIS", "US - FOX News Memphis").count, 1)
+        XCTAssertEqual(ids("US| FOX HD", "FOX Atlanta"), [])
+        XCTAssertEqual(ids("US| FOX NEWS", "FOX New York"), [])
+        XCTAssertEqual(ids("TR| FOX HD", "US - FOX New York"), [])
+    }
+
+    func test_onlyPublicFilesAreKept() {
+        XCTAssertTrue(FreeGuides.all.allSatisfy { FreeGuideFiles.keeps($0.url) })
+        XCTAssertFalse(FreeGuideFiles.keeps(URL(string: "https://tv.invalid/xmltv.php?username=a&password=b")!))
+        XCTAssertFalse(FreeGuideFiles.keeps(URL(string: "https://a:b@tv.invalid/guide.xml.gz")!))
+    }
+
     func test_aFileIsKeptForHalfADay_andServesWhenTheSiteIsDown() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -46,8 +46,10 @@ nonisolated struct GuideMatcher: Sendable {
         var places: [String: [Entry]] = [:]
         for (station, entries) in stations {
             for entry in entries {
-                guard let country = ChannelName.country(ofGuideId: entry.id) else { continue }
-                places[Self.place(station, in: country), default: []].append(entry)
+                let country = ChannelName.country(ofGuideId: entry.id) ?? ChannelName(entry.name).country
+                for place in country.map({ [Self.place(station, in: $0)] }) ?? Self.places(of: station) {
+                    places[place, default: []].append(entry)
+                }
             }
         }
         idsByPlace = places.mapValues(best)
@@ -65,6 +67,11 @@ nonisolated struct GuideMatcher: Sendable {
 
     private static func place(_ station: String, in country: String) -> String {
         "\(country)|\(CountryChannelOrder(country: country).key(of: station))"
+    }
+
+    /// Where a station belongs when its guide names no country: wherever a list knows it.
+    private static func places(of station: String) -> [String] {
+        CountryChannelOrder.countries.filter { CountryChannelOrder(country: $0).has(station) }.map { place(station, in: $0) }
     }
 
     /// Every guide id that could be this channel's, best first, without repeats.
