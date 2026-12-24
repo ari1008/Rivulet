@@ -15,8 +15,10 @@ nonisolated enum FreeGuides {
     static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
     static var comeFirst: Bool { isEnabled && UserDefaults.standard.bool(forKey: comeFirstKey) }
 
-    /// By country, the fullest guide first.
-    static let all = [
+    static let all = everyday + world
+
+    /// Read as soon as the lineup has channels of theirs. By country, the fullest guide first.
+    static let everyday = [
         BackupGuide(name: "XMLTV France", url: URL(string: "https://xmltvfr.fr/xmltv/xmltv_fr.xml.gz")!, country: "fr"),
         epgShare("FR1", country: "fr"),
         epgShare("UK1", country: "gb"),
@@ -26,10 +28,48 @@ nonisolated enum FreeGuides {
         epgShare("PT1", country: "pt"),
     ]
 
-    /// The guides to read after the viewer's own, `added`. One they added by hand is not read twice.
-    static func guides(besides added: [BackupGuide], isEnabled: Bool = Self.isEnabled) -> [BackupGuide] {
+    /// The rest of the world, over 100 MB together: read once the viewer looks at a channel of the country
+    /// (`FreeGuideCountries`).
+    static let world = [
+        // Europe
+        epgShare("BE2", country: "be"), epgShare("CH1", country: "ch"), epgShare("LU1", country: "lu"),
+        epgShare("DE1", country: "de"), epgShare("AT1", country: "at"), epgShare("IT1", country: "it"),
+        epgShare("NL1", country: "nl"), epgShare("IE1", country: "ie"), epgShare("MT1", country: "mt"),
+        epgShare("DK1", country: "dk"), epgShare("SE1", country: "se"), epgShare("NO1", country: "no"),
+        epgShare("FI1", country: "fi"), epgShare("LT1", country: "lt"), epgShare("LV1", country: "lv"),
+        epgShare("PL1", country: "pl"), epgShare("CZ1", country: "cz"), epgShare("SK1", country: "sk"),
+        epgShare("HU1", country: "hu"), epgShare("RO1", country: "ro"), epgShare("RO2", country: "ro"),
+        epgShare("BG1", country: "bg"), epgShare("GR1", country: "gr"), epgShare("CY1", country: "cy"),
+        epgShare("AL1", country: "al"), epgShare("BA1", country: "ba"), epgShare("HR1", country: "hr"),
+        epgShare("RS1", country: "rs"), epgShare("UA1", country: "ua"), epgShare("TR3", country: "tr"),
+        epgShare("TR1", country: "tr"),
+        // Americas
+        epgShare("CA2", country: "ca"), epgShare("MX1", country: "mx"), epgShare("BR1", country: "br"),
+        epgShare("BR2", country: "br"), epgShare("AR1", country: "ar"), epgShare("CL1", country: "cl"),
+        epgShare("CO1", country: "co"), epgShare("PE1", country: "pe"), epgShare("UY1", country: "uy"),
+        epgShare("EC1", country: "ec"), epgShare("CR1", country: "cr"), epgShare("PA1", country: "pa"),
+        epgShare("DO1", country: "do"), epgShare("SV1", country: "sv"), epgShare("JM1", country: "jm"),
+        // Africa and the Middle East
+        epgShare("ZA1", country: "za"), epgShare("KE1", country: "ke"), epgShare("NG1", country: "ng"),
+        epgShare("AE1", country: "ae"), epgShare("SA2", country: "sa"), epgShare("IL1", country: "il"),
+        // Asia and Oceania
+        epgShare("IN1", country: "in"), epgShare("IN4", country: "in"), epgShare("JP1", country: "jp"),
+        epgShare("JP2", country: "jp"), epgShare("KR1", country: "kr"), epgShare("HK1", country: "hk"),
+        epgShare("SG1", country: "sg"), epgShare("MY1", country: "my"), epgShare("PH2", country: "ph"),
+        epgShare("ID1", country: "id"), epgShare("VN1", country: "vn"), epgShare("AU1", country: "au"),
+        epgShare("NZ1", country: "nz"),
+    ]
+
+    /// The guides to read after the viewer's own, `added`: the everyday ones and those of `countries`.
+    /// One they added by hand is not read twice.
+    static func guides(besides added: [BackupGuide], countries: [String] = FreeGuideCountries.saved(),
+                       isEnabled: Bool = Self.isEnabled) -> [BackupGuide] {
         guard isEnabled else { return [] }
-        return all.filter { guide in !added.contains { $0.id == guide.id } }
+        return (everyday + world(of: countries)).filter { guide in !added.contains { $0.id == guide.id } }
+    }
+
+    static func world(of countries: [String]) -> [BackupGuide] {
+        world.filter { $0.country.map(countries.contains) ?? false }
     }
 
     private static func epgShare(_ file: String, country: String) -> BackupGuide {

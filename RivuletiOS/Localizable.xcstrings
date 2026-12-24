@@ -15782,12 +15782,12 @@
         }
       }
     },
-    "Fill what your provider's guide is missing on French, British, American, Spanish and Portuguese channels. Prefer them if your provider's guide is wrong. They come from xmltvfr.fr and epgshare01.online." : {
+    "Fill what your provider's guide is missing. French, British, American, Spanish and Portuguese channels come first; another country's guide is fetched when you look at its channels. Prefer them if your provider's guide is wrong. They come from xmltvfr.fr and epgshare01.online." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Complètent le guide du fournisseur sur les chaînes françaises, britanniques, américaines, espagnoles et portugaises. À préférer si celui du fournisseur est faux. Ils viennent de xmltvfr.fr et epgshare01.online."
+            "value" : "Complètent le guide du fournisseur. Les chaînes françaises, britanniques, américaines, espagnoles et portugaises d’abord ; le guide d’un autre pays est téléchargé quand tu regardes ses chaînes. À préférer si celui du fournisseur est faux. Ils viennent de xmltvfr.fr et epgshare01.online."
           }
         }
       }

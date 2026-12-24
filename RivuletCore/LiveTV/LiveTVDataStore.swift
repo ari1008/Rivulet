@@ -79,6 +79,13 @@ class LiveTVDataStore: ObservableObject {
     private static let fillChunkHours = 12
     private var fillTask: Task<Void, Never>?
     private var keepFreshTask: Task<Void, Never>?
+    /// Countries whose free guide the one on screen was built without.
+    private var newCountries: Set<String> = []
+    private var countriesTask: Task<Void, Never>?
+    private lazy var guideCountries = FreeGuideCountries { [weak self] added in
+        self?.newCountries.formUnion(added)
+        self?.readNewCountries()
+    }
     /// VOD players currently up. While any is, the half-day fill holds: the far-off guide (a 16 MB,
     /// ~6 s `/grid` response per half day on a slow PMS) is not needed behind a film, and filling it
     /// then cost the player network and main-actor time. A count, not a flag, so a player that
@@ -1410,6 +1417,7 @@ class LiveTVDataStore: ObservableObject {
 
         await task.value
         if epgLoad?.task == task { epgLoad = nil }
+        readNewCountries()
         fillGuide()
         if !epg.isEmpty { keepGuideFresh() }
     }
@@ -1418,6 +1426,35 @@ class LiveTVDataStore: ObservableObject {
     private static func guidesBesidesSources() -> [BackupGuide] {
         let added = BackupGuideList.shared.guides
         return added + FreeGuides.guides(besides: added)
+    }
+
+    /// To call as a channel appears on screen: its country's free guide is read if it was not yet.
+    func channelAppeared(_ channel: UnifiedChannel) {
+        guard FreeGuides.isEnabled else { return }
+        guideCountries.appeared(channel)
+    }
+
+    /// Completes the guide on screen with the free guides of `newCountries`, leaving the others alone.
+    /// A load under way started without them: it calls this again once done.
+    private func readNewCountries() {
+        guard countriesTask == nil, !newCountries.isEmpty, !isLoadingEPG, !showsSavedGuide, let end = epgLoadedThrough else { return }
+        let countries = newCountries, start = Date().addingTimeInterval(-Self.epgLookback)
+        newCountries = []
+        countriesTask = Task { [weak self] in
+            guard let self else { return }
+            let base = epg, gathered = lineup, generation = epgGeneration, guides = FreeGuides.world(of: Array(countries))
+            let filled = await Task.detached(priority: .utility) {
+                await Self.fillingGaps(in: base, channels: gathered, backupGuides: guides, from: start, to: end).guide
+            }.value
+            countriesTask = nil
+            if generation == epgGeneration {
+                epg = filled
+            } else {
+                // Another part of the guide landed meanwhile. The files are read by now, so again is quick.
+                newCountries.formUnion(countries)
+            }
+            readNewCountries()
+        }
     }
 
     /// Fills what the sources left empty: first from the same station elsewhere in the lineup,

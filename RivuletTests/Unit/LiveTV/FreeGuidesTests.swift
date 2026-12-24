@@ -39,8 +39,39 @@ final class FreeGuidesTests: XCTestCase {
 
     func test_aGuideAddedByHandIsNotReadTwice() {
         let added = BackupGuide(name: "Mine", url: FreeGuides.all[0].url)
-        XCTAssertEqual(FreeGuides.guides(besides: [added], isEnabled: true).count, FreeGuides.all.count - 1)
-        XCTAssertTrue(FreeGuides.guides(besides: [], isEnabled: false).isEmpty)
+        XCTAssertEqual(FreeGuides.guides(besides: [added], countries: [], isEnabled: true).count, FreeGuides.everyday.count - 1)
+        XCTAssertTrue(FreeGuides.guides(besides: [], countries: [], isEnabled: false).isEmpty)
+    }
+
+    func test_theRestOfTheWorldIsReadByCountry() {
+        let read = FreeGuides.guides(besides: [], countries: ["ro", "it"], isEnabled: true)
+        XCTAssertEqual(Set(read.dropFirst(FreeGuides.everyday.count).compactMap(\.country)), ["ro", "it"])
+    }
+
+    func test_everyCountryWithAGuideIsReadBackFromANameAndAnId() {
+        for country in Set(FreeGuides.all.compactMap(\.country)) {
+            let name = ChannelName(ChannelName.filing("LAT| CANAL 9 HD", under: country, isKnown: true))
+            XCTAssertEqual(name.country, country)
+            XCTAssertEqual(name.station, "canal9")
+            XCTAssertEqual(ChannelName.country(ofGuideId: "Canal.9.\(country == "gb" ? "uk" : country)"), country)
+        }
+        XCTAssertNil(ChannelName("AR| BEIN SPORTS 1").country, "AR is Arabic, not Argentina")
+        XCTAssertNotEqual(ChannelName(ChannelName.filing("AR| BEIN SPORTS 1", under: "fr", isKnown: false)).station, "beinsport1")
+    }
+
+    @MainActor
+    func test_onlyTheCountriesTheScreenStopsOnAreKept() async throws {
+        let suite = UUID().uuidString, defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let added = expectation(description: "added")
+        var countries: [String] = []
+        let seen = FreeGuideCountries(defaults: defaults, settles: .milliseconds(50)) { countries = $0; added.fulfill() }
+        for _ in 0..<40 { seen.appeared(channel("pl", "PL| TVN")) }
+        for _ in 0..<40 { seen.appeared(channel("it", "IT| RAI 1")) }
+        seen.appeared(channel("fr", "FR| TF1"))
+        await fulfillment(of: [added], timeout: 2)
+        XCTAssertEqual(countries, ["it"])
+        XCTAssertEqual(FreeGuideCountries.saved(in: defaults), ["it"])
     }
 
     func test_stationsAreFoundUnderTheNamesTheGuidesUse() {

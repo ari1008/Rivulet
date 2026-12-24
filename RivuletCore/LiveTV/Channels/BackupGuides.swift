@@ -163,7 +163,7 @@ actor BackupGuideReader {
     /// The names to look a channel up by. `country`, when known, goes on a name that carries none ("us|ESPN").
     private static func candidates(for channel: UnifiedChannel, country: String?) -> [String] {
         let label = ChannelName.resolvingLabel(channel.providerName, folder: channel.groupTitle)
-        guard let country, ChannelName(label).country == nil else { return [channel.tvgId, label].compactMap(\.self) }
-        return [channel.tvgId, "\(country)|\(label)"].compactMap(\.self)
+        let name = country.map { ChannelName.filing(label, under: $0, isKnown: ChannelName.country(of: channel) == $0) }
+        return [channel.tvgId, name ?? label].compactMap(\.self)
     }
 }

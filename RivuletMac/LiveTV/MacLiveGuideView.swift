@@ -196,6 +196,7 @@ struct MacLiveGuideView: View {
                 ForEach(first...last, id: \.self) { row in
                     MacLiveGuideChannelCell(channel: channels[row], nowTitle: currentTitle(channels[row]), actions: actions)
                         .frame(width: channelWidth, height: rowHeight)
+                        .onChange(of: channels[row].id, initial: true) { LiveTVDataStore.shared.channelAppeared(channels[row]) }
                         .offset(y: rulerHeight + CGFloat(row) * rowHeight - viewport.offset.y)
                 }
             }

@@ -20,7 +20,7 @@ struct IOSBackupGuidesSection: View {
                     .onChange(of: freeGuidesFirst) { reload() }
             }
         } footer: {
-            Text("Fill what your provider's guide is missing on French, British, American, Spanish and Portuguese channels. Prefer them if your provider's guide is wrong. They come from xmltvfr.fr and epgshare01.online.")
+            Text("Fill what your provider's guide is missing. French, British, American, Spanish and Portuguese channels come first; another country's guide is fetched when you look at its channels. Prefer them if your provider's guide is wrong. They come from xmltvfr.fr and epgshare01.online.")
         }
 
         Section {

@@ -389,6 +389,7 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
         switch view {
         case let view as IOSLiveGuideChannelView:
             if let channel = channels[safe: indexPath.section] {
+                LiveTVDataStore.shared.channelAppeared(channel)
                 view.configure(channel: channel, nowTitle: currentTitle(for: indexPath.section)) { [weak self] in
                     self?.guide?.actions.play(channel)
                 }
