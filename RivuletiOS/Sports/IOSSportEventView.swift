@@ -83,7 +83,8 @@ struct IOSSportEventView: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(24)
+        .padding(.vertical, 24)
+        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity)
         .background(IOSClubGradient(event: event), in: .rect(cornerRadius: 24))
     }
@@ -92,13 +93,14 @@ struct IOSSportEventView: View {
         NavigationLink(value: IOSSportRoute.team(side.team)) {
             VStack(spacing: 8) {
                 IOSTeamLogo(team: side.team, size: 72)
-                Text(side.team.name).font(.headline).multilineTextAlignment(.center)
+                Text(side.team.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
             }
         }
         .buttonStyle(.plain)
         .navigationLinkIndicatorVisibility(.hidden)
         .disabled(event.competition?.sport == .tennis)
-        .frame(minWidth: 88, maxWidth: .infinity)
+        // Room for the longest words, like "Timberwolves".
+        .frame(minWidth: 100, maxWidth: .infinity)
     }
 
     // MARK: Watch
