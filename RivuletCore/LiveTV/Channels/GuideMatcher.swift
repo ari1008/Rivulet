@@ -13,6 +13,8 @@ nonisolated struct GuideMatcher: Sendable {
     private let idsIgnoringCase: [String: String]
     private let idsByName: [String: String]
     private let idsByStation: [String: [String]]
+    /// By country and `CountryChannelOrder.key`, for stations two feeds name differently.
+    private let idsByPlace: [String: [String]]
 
     init(channels: [String: XMLTVParser.ParsedXMLTVChannel], programmeIds: Set<String> = []) {
         let ids = Set(channels.keys).union(programmeIds)
@@ -21,9 +23,9 @@ nonisolated struct GuideMatcher: Sendable {
 
         // The first display name wins a clash with a later one, then the lower id.
         let named = channels.values.flatMap { channel in
-            channel.allNames.enumerated().map { (name: $0.element, rank: $0.offset, id: channel.id) }
+            channel.allNames.enumerated().map { Entry(name: $0.element, rank: $0.offset, id: channel.id) }
         }
-        func best(_ entries: [(name: String, rank: Int, id: String)]) -> [String] {
+        func best(_ entries: [Entry]) -> [String] {
             var seen = Set<String>()
             return entries.sorted { ($0.rank, $0.id) < ($1.rank, $1.id) }.map(\.id).filter { seen.insert($0).inserted }
         }
@@ -32,10 +34,37 @@ nonisolated struct GuideMatcher: Sendable {
             .compactMapValues { best($0).first }
 
         // Ids carry a station too ("LEquipe21.fr"), read after every display name.
-        let stems = ids.map { id in (name: Self.stem(of: id), rank: Int.max, id: id) }
-        idsByStation = Dictionary(grouping: named + stems) { ChannelName($0.name).station }
-            .filter { !$0.key.isEmpty }
-            .mapValues(best)
+        let stems = ids.map { Entry(name: Self.stem(of: $0), rank: .max, id: $0) }
+        let plain = named.flatMap { entry in
+            let country = ChannelName.country(ofGuideId: entry.id)
+            let names = country.map { GuideName.plainNames(of: entry.name, in: $0) } ?? []
+            return names.enumerated().map { Entry(name: $0.element, rank: Self.plainRank + $0.offset, id: entry.id) }
+        }
+        let stations = Dictionary(grouping: named + plain + stems) { ChannelName($0.name).station }.filter { !$0.key.isEmpty }
+        idsByStation = stations.mapValues(best)
+
+        var places: [String: [Entry]] = [:]
+        for (station, entries) in stations {
+            for entry in entries {
+                guard let country = ChannelName.country(ofGuideId: entry.id) else { continue }
+                places[Self.place(station, in: country), default: []].append(entry)
+            }
+        }
+        idsByPlace = places.mapValues(best)
+    }
+
+    /// After the names as the guide writes them.
+    private static let plainRank = 1_000
+
+    /// One of a guide channel's names.
+    private struct Entry {
+        let name: String
+        let rank: Int
+        let id: String
+    }
+
+    private static func place(_ station: String, in country: String) -> String {
+        "\(country)|\(CountryChannelOrder(country: country).key(of: station))"
     }
 
     /// Every guide id that could be this channel's, best first, without repeats.
@@ -59,7 +88,8 @@ nonisolated struct GuideMatcher: Sendable {
                 return Set(found.map(ChannelName.country(ofGuideId:))).count > 1 ? [] : found
             }
             let sameCountry = found.filter { ChannelName.country(ofGuideId: $0) == country }
-            return sameCountry + found.filter { ChannelName.country(ofGuideId: $0) == nil }
+            let samePlace = name.station.isEmpty ? [] : idsByPlace[Self.place(name.station, in: country)] ?? []
+            return sameCountry + found.filter { ChannelName.country(ofGuideId: $0) == nil } + samePlace
         }
     }
 

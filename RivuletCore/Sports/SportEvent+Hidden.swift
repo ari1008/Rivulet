@@ -8,6 +8,6 @@ extension SportEvent {
     nonisolated var withoutResult: SportEvent {
         let sides = isRace ? [] : sides.map { Side(team: $0.team) }
         return SportEvent(id: id, competitionId: competitionId, title: title, stage: stage, start: start, hasTime: hasTime,
-                          state: state, clock: nil, sides: sides, isRace: isRace)
+                          state: state, clock: nil, sides: sides, isRace: isRace, networks: networks)
     }
 }

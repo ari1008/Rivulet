@@ -51,7 +51,7 @@ private struct GuideMetrics {
     init(traits: UITraitCollection) {
         let regular = traits.horizontalSizeClass == .regular
         let scale = min(UIFontMetrics.default.scaledValue(for: 1, compatibleWith: traits), 1.6)
-        rowHeight = ((regular ? 76 : 62) * scale).rounded()
+        rowHeight = ((regular ? 84 : 66) * scale).rounded()
         channelWidth = ((regular ? 112 : 84) * min(scale, 1.3)).rounded()
         rulerHeight = (30 * min(scale, 1.4)).rounded()
         headingHeight = (44 * min(scale, 1.4)).rounded()
@@ -151,8 +151,8 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
     /// The newest data a build has not started on, and whether one runs.
     private var wanted: IOSGuideSnapshot?
     private var isBuilding = false
-    /// A jump (animated or not) asked for while rows are pending; it lands with them.
-    private var pendingJump: Bool?
+    /// A jump asked for while rows are pending; it lands with them.
+    private var pendingJump: (date: Date, animated: Bool)?
     private(set) var installCount = 0
     private var isPending: Bool { isBuilding || wanted != nil }
 
@@ -269,10 +269,10 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
         layout.now = Date()
         layout.invalidateLayout()
         collectionView.reloadData()
-        if let animated = pendingJump {
+        if let jump = pendingJump {
             pendingJump = nil
             collectionView.layoutIfNeeded()
-            setLeftEdge(to: Self.floorToHalfHour(Date()), animated: animated)
+            setLeftEdge(to: jump.date, animated: jump.animated)
         }
     }
 
@@ -294,9 +294,32 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
             rebuild()
             collectionView.layoutIfNeeded()
         }
+        jump(to: Self.floorToHalfHour(Date()), animated: animated)
+    }
+
+    private func jump(to date: Date, animated: Bool) {
         // The rows it would move over are still being built: jump when they land.
-        guard !isPending else { pendingJump = animated; return }
-        setLeftEdge(to: Self.floorToHalfHour(Date()), animated: animated)
+        guard !isPending else { pendingJump = (date, animated); return }
+        setLeftEdge(to: date, animated: animated)
+    }
+
+    /// Now, the coming evening, then each day the guide reaches, from its evening too: that is when people watch.
+    private func dayMenu() -> [UIMenuElement] {
+        let now = UIAction(title: String(localized: "Now"), image: UIImage(systemName: "clock")) { [weak self] _ in self?.jumpToNow(animated: true) }
+        let evenings = Self.evenings(from: Date(), through: windowEnd).map { evening in
+            let title = Calendar.current.isDateInToday(evening) ? String(localized: "Tonight")
+                : evening.formatted(.dateTime.weekday(.wide).day().month(.wide)).localizedCapitalized
+            return UIAction(title: title) { [weak self] _ in self?.jump(to: evening, animated: true) }
+        }
+        return [now, UIMenu(options: .displayInline, children: evenings)]
+    }
+
+    /// 20:30 on each day up to `end`, less the one already gone.
+    static func evenings(from now: Date, through end: Date, calendar: Calendar = .current) -> [Date] {
+        (0...Int(maxHoursAhead / 24)).compactMap { offset in
+            calendar.date(byAdding: .day, value: offset, to: now).flatMap { calendar.date(bySettingHour: 20, minute: 30, second: 0, of: $0) }
+        }
+        .filter { $0 > now && $0 < end }
     }
 
     /// Back after hours: the old window starts in the past, so move to Now.
@@ -366,6 +389,7 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
         switch view {
         case let view as IOSLiveGuideChannelView:
             if let channel = channels[safe: indexPath.section] {
+                LiveTVDataStore.shared.channelAppeared(channel)
                 view.configure(channel: channel, nowTitle: currentTitle(for: indexPath.section)) { [weak self] in
                     self?.guide?.actions.play(channel)
                 }
@@ -376,6 +400,7 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
             view.configure(time: windowStart.addingTimeInterval(TimeInterval(indexPath.item * 30 * 60)))
         case let view as IOSLiveGuideCornerView:
             view.configure(date: dateAtLeftEdge())
+            view.makeMenu = { [weak self] in self?.dayMenu() ?? [] }
         default:
             break
         }
@@ -664,9 +689,15 @@ private final class IOSLiveGuideLayout: UICollectionViewLayout {
 
 private final class IOSLiveGuideProgramCell: UICollectionViewCell {
     static let reuseID = "guide-program"
+    private static let textInset: CGFloat = 11
 
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
+    private let summaryLabel = UILabel()
+    /// The colour of its genre, down the leading edge.
+    private let genreBar = UIView()
+    /// How much of the airing has gone by.
+    private let elapsedView = UIView()
     private let recordingDot = UIView()
     private var textLeading: NSLayoutConstraint!
     private var program: UnifiedProgram?
@@ -677,15 +708,20 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
         super.init(frame: frame)
         contentView.layer.cornerRadius = 8
         contentView.layer.cornerCurve = .continuous
+        contentView.clipsToBounds = true
+        contentView.addSubview(elapsedView)
+        contentView.addSubview(genreBar)
 
         titleLabel.font = GuideFonts.font(.footnote, size: 13, weight: .semibold)
         subtitleLabel.font = GuideFonts.font(.caption1, size: 11.5, weight: .regular)
         subtitleLabel.textColor = .secondaryLabel
-        for label in [titleLabel, subtitleLabel] {
+        summaryLabel.font = GuideFonts.font(.caption1, size: 11.5, weight: .regular)
+        summaryLabel.textColor = .tertiaryLabel
+        for label in [titleLabel, subtitleLabel, summaryLabel] {
             label.adjustsFontForContentSizeCategory = true
             label.lineBreakMode = .byTruncatingTail
         }
-        let stack = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])
+        let stack = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel, summaryLabel])
         stack.axis = .vertical
         stack.spacing = 1
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -696,7 +732,7 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
         recordingDot.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(recordingDot)
 
-        textLeading = stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 8)
+        textLeading = stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Self.textInset)
         NSLayoutConstraint.activate([
             textLeading,
             stack.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -12),
@@ -718,10 +754,15 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
         self.program = program
         self.isRecording = isRecording
         titleLabel.text = program?.displayTitle ?? String(localized: "No guide data")
-        let subtitle = [program?.guideDetail, program?.guideTag].compactMap { $0 }.joined(separator: " · ")
+        let time = program?.startTime.formatted(.dateTime.hour().minute())
+        let subtitle = [time, program?.guideTag, program?.guideDetail].compactMap { $0 }.joined(separator: " · ")
         subtitleLabel.text = subtitle.isEmpty ? nil : subtitle
         subtitleLabel.isHidden = subtitle.isEmpty
         recordingDot.isHidden = !isRecording
+        summaryLabel.text = program?.description
+        genreBar.backgroundColor = LiveGenre.from(program?.category)?.guideColor
+        genreBar.isHidden = genreBar.backgroundColor == nil
+        setNeedsLayout()
 
         let airing = program?.isCurrentlyAiring ?? true
         accessibilityLabel = titleLabel.text
@@ -735,11 +776,19 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
     override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
         super.apply(layoutAttributes)
         guard let attributes = layoutAttributes as? IOSLiveGuideAttributes else { return }
-        textLeading.constant = 8 + min(attributes.hiddenLeading, max(0, bounds.width - 40))
+        textLeading.constant = Self.textInset + min(attributes.hiddenLeading, max(0, bounds.width - 40))
         if attributes.isPast != isPast {
             isPast = attributes.isPast
             updateColors()
         }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        genreBar.frame = CGRect(x: 0, y: 0, width: 3, height: bounds.height)
+        elapsedView.frame = CGRect(x: 0, y: 0, width: bounds.width * (program?.currentProgress ?? 0), height: bounds.height)
+        // A third line only where it does not crowd the first two.
+        summaryLabel.isHidden = program?.description?.isEmpty != false || bounds.height < 78 || bounds.width < 150
     }
 
     override var isHighlighted: Bool { didSet { updateColors() } }
@@ -749,6 +798,22 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
             ? .systemGray4
             : (isPast ? UIColor.secondarySystemBackground.withAlphaComponent(0.45) : .secondarySystemBackground)
         titleLabel.textColor = isPast ? .secondaryLabel : .label
+        elapsedView.backgroundColor = .tintColor.withAlphaComponent(0.16)
+        genreBar.alpha = isPast ? 0.4 : 1
+    }
+}
+
+private extension LiveGenre {
+    var guideColor: UIColor {
+        switch self {
+        case .sports: .systemGreen
+        case .news: .systemRed
+        case .kids: .systemYellow
+        case .movies: .systemPurple
+        case .documentaries: .systemTeal
+        case .music: .systemPink
+        case .entertainment: .systemOrange
+        }
     }
 }
 
@@ -771,8 +836,9 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
 
         logoView.contentMode = .scaleAspectFit
         nameLabel.font = GuideFonts.font(.caption1, size: 11.5, weight: .semibold)
-        nameLabel.numberOfLines = 2
         nameLabel.textAlignment = .center
+        nameLabel.adjustsFontSizeToFitWidth = true
+        nameLabel.minimumScaleFactor = 0.8
         numberLabel.font = GuideFonts.font(.caption2, size: 10.5, weight: .medium)
         numberLabel.textColor = .secondaryLabel
         numberLabel.textAlignment = .center
@@ -817,10 +883,13 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
 
     func configure(channel: UnifiedChannel, nowTitle: String?, onTap: @escaping () -> Void) {
         self.onTap = onTap
-        nameLabel.text = channel.name
+        // The country and quality marks left no room to tell France 2 from France 3. Quality has its own line.
+        nameLabel.text = channel.isRenamed ? channel.name : ChannelName.title(of: channel.name)
         let details = [channel.channelNumber.map(String.init), ChannelName(channel.providerName).quality?.label].compactMap { $0 }
         numberLabel.text = details.joined(separator: " · ")
         numberLabel.isHidden = details.isEmpty
+        // Sky Sport channels differ by their last word: the free line goes to the name.
+        nameLabel.numberOfLines = details.isEmpty ? 3 : 2
         accessibilityLabel = channel.numberAndName
         accessibilityValue = nowTitle
 
@@ -921,28 +990,45 @@ private final class IOSLiveGuideRulerView: UICollectionReusableView {
     }
 }
 
+/// The day shown at the left edge. A tap offers the others.
 private final class IOSLiveGuideCornerView: UICollectionReusableView {
-    private let label = UILabel()
+    var makeMenu: () -> [UIMenuElement] = { [] }
+    private let button = UIButton(configuration: .plain())
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .systemBackground
-        label.font = GuideFonts.font(.footnote, size: 12, weight: .bold)
-        label.adjustsFontForContentSizeCategory = true
-        label.textAlignment = .center
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
+        button.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2)
+        button.configuration?.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 7, weight: .bold))
+        button.configuration?.imagePlacement = .bottom
+        button.configuration?.imagePadding = 1
+        button.configuration?.baseForegroundColor = .label
+        button.configuration?.titleLineBreakMode = .byTruncatingTail
+        button.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = GuideFonts.font(.footnote, size: 12, weight: .bold)
+            return attributes
+        }
+        // Built at each opening: the days change with the clock and with what has loaded.
+        button.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] show in show(self?.makeMenu() ?? []) }])
+        button.showsMenuAsPrimaryAction = true
+        button.accessibilityHint = String(localized: "Goes to another day")
+        button.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(button)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            button.leadingAnchor.constraint(equalTo: leadingAnchor),
+            button.trailingAnchor.constraint(equalTo: trailingAnchor),
+            button.topAnchor.constraint(equalTo: topAnchor),
+            button.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     func configure(date: Date) {
-        label.text = Calendar.current.isDateInToday(date) ? String(localized: "Today") : date.formatted(.dateTime.weekday(.abbreviated))
+        let title = Calendar.current.isDateInToday(date) ? String(localized: "Today") : date.formatted(.dateTime.weekday(.abbreviated).day())
+        // Called on every scroll step.
+        if button.configuration?.title != title { button.configuration?.title = title }
     }
 }
 

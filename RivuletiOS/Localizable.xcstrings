@@ -4866,6 +4866,26 @@
         }
       }
     },
+    "Announced on %@. None of your channels carries that name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annoncé sur %@. Aucune de tes chaînes ne porte ce nom."
+          }
+        }
+      }
+    },
+    "Announced on this channel · %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annoncé sur cette chaîne · %@"
+          }
+        }
+      }
+    },
     "Announced. No date yet." : {
       "localizations" : {
         "fr" : {
@@ -15772,6 +15792,16 @@
         }
       }
     },
+    "Fill what your provider's guide is missing. French, British, American, Spanish and Portuguese channels come first; another country's guide is fetched when you look at its channels. Prefer them if your provider's guide is wrong. They come from xmltvfr.fr and epgshare01.online." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Complètent le guide du fournisseur. Les chaînes françaises, britanniques, américaines, espagnoles et portugaises d’abord ; le guide d’un autre pays est téléchargé quand tu regardes ses chaînes. À préférer si celui du fournisseur est faux. Ils viennent de xmltvfr.fr et epgshare01.online."
+          }
+        }
+      }
+    },
     "Fills in intro and credits markers that Plex is missing, from introdb.app and TheIntroDB. Only the show’s IMDb ID and episode number are sent." : {
       "localizations" : {
         "de" : {
@@ -16716,6 +16746,16 @@
         }
       }
     },
+    "Free Guides" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guides gratuits"
+          }
+        }
+      }
+    },
     "Free Throws" : {
       "localizations" : {
         "fr" : {
@@ -17094,6 +17134,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "But"
+          }
+        }
+      }
+    },
+    "Goes to another day" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Va à un autre jour"
           }
         }
       }
@@ -26639,6 +26689,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Essais libres 3"
+          }
+        }
+      }
+    },
+    "Prefer Free Guides" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préférer les guides gratuits"
           }
         }
       }
@@ -38853,6 +38913,16 @@
         }
       }
     },
+    "Tonight" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce soir"
+          }
+        }
+      }
+    },
     "Tonight for You" : {
       "localizations" : {
         "fr" : {
@@ -40607,16 +40677,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用你的 %@ 電子郵件和密碼。系統會自動找到你的伺服器。"
-          }
-        }
-      }
-    },
-    "Used only for channels whose own guide is empty. Guides are tried from top to bottom." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilisés seulement pour les chaînes dont le guide est vide. Les guides sont essayés de haut en bas."
           }
         }
       }
@@ -42754,6 +42814,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vos matchs"
+          }
+        }
+      }
+    },
+    "Your own guides, read before the free ones to fill what a channel is missing. Guides are tried from top to bottom." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes propres guides, lus avant les gratuits pour compléter une chaîne. Ils sont essayés de haut en bas."
           }
         }
       }

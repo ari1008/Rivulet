@@ -322,6 +322,19 @@ nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
         UnifiedProgram(airing: self, on: channelId)
     }
 
+    /// The part of this airing between two times.
+    func clipped(from start: Date, to end: Date) -> UnifiedProgram {
+        UnifiedProgram(id: "\(channelId):\(Int(start.timeIntervalSince1970))", airing: self, from: start, to: end)
+    }
+
+    private init(id: String, airing: UnifiedProgram, from start: Date, to end: Date) {
+        self.id = id
+        channelId = airing.channelId
+        startTime = start
+        endTime = end
+        details = airing.details
+    }
+
     private init(airing: UnifiedProgram, on channelId: String) {
         id = "\(channelId):\(Int(airing.startTime.timeIntervalSince1970))"
         self.channelId = channelId

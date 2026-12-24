@@ -245,6 +245,7 @@ final class LiveChannelsViewController: SideListPageViewController {
     }
 
     private func configure(_ cell: StationCell, with station: Station) {
+        store.channelAppeared(station.channel)
         cell.configure(station, program: program(on: station), isChecked: filledListId.map { lists.holds(station, in: $0) } ?? false)
     }
 

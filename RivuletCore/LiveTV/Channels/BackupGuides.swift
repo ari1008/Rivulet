@@ -4,17 +4,14 @@
 import Combine
 import Foundation
 
-/// An XMLTV guide the user added on top of their sources. It only fills channels the
-/// sources' own guides leave empty.
+/// An XMLTV guide read on top of the sources', added by the user or one of `FreeGuides`. It fills
+/// what the sources' own guides leave empty.
 nonisolated struct BackupGuide: Codable, Hashable, Identifiable, Sendable {
     let name: String
     let url: URL
+    /// The only country whose channels the guide serves (`FreeGuides`); nil for a guide the user added.
+    var country: String? = nil
     var id: String { url.absoluteString }
-
-    /// Guides offered by name, so nobody has to find an address.
-    static let suggestions = [
-        BackupGuide(name: "XMLTV France", url: URL(string: "https://xmltvfr.fr/xmltv/xmltv_fr.xml.gz")!),
-    ]
 }
 
 /// The user's backup guides, in the order they are tried. Kept in the Keychain: a provider's
@@ -87,20 +84,31 @@ actor BackupGuideReader {
     private let fetch: Fetch
     private var cache: [String: Cached] = [:]
     private var failedAt: [String: Date] = [:]
+    /// Each channel's country, by id: reading a name takes a while, and a lineup can hold 50,000.
+    private var countries: [String: String?] = [:]
 
-    init(fetch: @escaping Fetch = { try await XMLTVParser().parse(from: $0, filter: $1) }) {
+    init(fetch: @escaping Fetch = BackupGuideReader.fetch) {
         self.fetch = fetch
     }
 
-    /// Listings between `start` and `end` for `channels`. Later guides only see what earlier ones left empty.
-    func read(_ guides: [BackupGuide], for channels: [UnifiedChannel], from start: Date, to end: Date,
-              now: Date = Date()) async -> Reading {
+    private static let fetch: Fetch = { url, filter in
+        guard FreeGuides.all.contains(where: { $0.url == url }) else { return try await XMLTVParser().parse(from: url, filter: filter) }
+        return try await XMLTVParser().parse(data: FreeGuideFiles.data(from: url), filter: filter)
+    }
+
+    /// Listings between `start` and `end` for the channels in `needing`. Later guides only see the channels earlier
+    /// ones do not know. A guide is read for all of `channels`, so that needing others later does not fetch it again.
+    func read(_ guides: [BackupGuide], for channels: [UnifiedChannel], needing: Set<String>? = nil,
+              from start: Date, to end: Date, now: Date = Date()) async -> Reading {
         var reading = Reading()
         var remaining = channels
         for guide in guides where !remaining.isEmpty {
+            let served = guide.country.map { country in remaining.filter { self.country(of: $0) == country } } ?? remaining
+            let wanted = served.map(\.id).filter { needing?.contains($0) ?? true }
+            guard !wanted.isEmpty else { continue }
             do {
-                guard let stations = try await stations(of: guide, for: remaining, now: now) else { continue }
-                reading.listings.merge(stations.listings(for: remaining.map(\.id), from: start, to: end)) { own, _ in own }
+                guard let stations = try await stations(of: guide, for: served, now: now) else { continue }
+                reading.listings.merge(stations.listings(for: wanted, from: start, to: end)) { own, _ in own }
                 // A channel this guide knows is settled, even with nothing on in this window.
                 remaining.removeAll { stations.covers($0.id) }
             } catch is CancellationError {
@@ -115,6 +123,15 @@ actor BackupGuideReader {
     func discardCache() {
         cache = [:]
         failedAt = [:]
+        countries = [:]
+    }
+
+    /// A channel nothing files under a country is taken for one of the viewer's own.
+    private func country(of channel: UnifiedChannel) -> String? {
+        if let known = countries[channel.id] { return known }
+        let country = ChannelName.country(of: channel) ?? CountryLineup.homeCountries().first
+        countries[channel.id] = .some(country)
+        return country
     }
 
     /// Nil while a guide that failed waits for its retry, with nothing read before.
@@ -128,7 +145,7 @@ actor BackupGuideReader {
         if let failed = failedAt[guide.id], now.timeIntervalSince(failed) < Self.retryDelay {
             return cache[guide.id]?.guide
         }
-        let candidates = Dictionary(channels.map { ($0.id, [$0.tvgId, ChannelName.resolvingLabel($0.providerName, folder: $0.groupTitle)].compactMap(\.self)) },
+        let candidates = Dictionary(channels.map { ($0.id, Self.candidates(for: $0, country: guide.country)) },
                                     uniquingKeysWith: { first, _ in first })
         let result: XMLTVParser.ParseResult
         do {
@@ -141,5 +158,12 @@ actor BackupGuideReader {
         failedAt[guide.id] = nil
         cache[guide.id] = Cached(fetchedAt: now, channelIds: ids, guide: stations)
         return stations
+    }
+
+    /// The names to look a channel up by. `country`, when known, goes on a name that carries none ("us|ESPN").
+    private static func candidates(for channel: UnifiedChannel, country: String?) -> [String] {
+        let label = ChannelName.resolvingLabel(channel.providerName, folder: channel.groupTitle)
+        let name = country.map { ChannelName.filing(label, under: $0, isKnown: ChannelName.country(of: channel) == $0) }
+        return [channel.tvgId, name ?? label].compactMap(\.self)
     }
 }

@@ -379,7 +379,10 @@ struct EPGGuide: UIViewRepresentable {
             switch kind {
             case EPGLayout.kindChannel:
                 let v = cv.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: ChannelColumnView.reuseID, for: indexPath) as! ChannelColumnView
-                if let channel = sections[safe: indexPath.section] { v.configure(channel, transparent: parent.transparent) }
+                if let channel = sections[safe: indexPath.section] {
+                    LiveTVDataStore.shared.channelAppeared(channel)
+                    v.configure(channel, transparent: parent.transparent)
+                }
                 return v
             case EPGLayout.kindTime:
                 let v = cv.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: TimeRulerView.reuseID, for: indexPath) as! TimeRulerView

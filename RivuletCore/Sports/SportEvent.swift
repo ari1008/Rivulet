@@ -58,6 +58,8 @@ nonisolated struct SportEvent: Hashable, Identifiable, Sendable {
     /// Home first. A race lists its classification.
     let sides: [Side]
     let isRace: Bool
+    /// The broadcasters its source announces ("ESPN2"), American ones for most competitions.
+    var networks: [String] = []
 
     var competition: Competition? { Competition.with(id: competitionId) }
     var home: Side? { isRace ? nil : sides.first }
@@ -66,6 +68,12 @@ nonisolated struct SportEvent: Hashable, Identifiable, Sendable {
     var name: String {
         if let home, let away { return "\(home.team.shortName) – \(away.team.shortName)" }
         return [title, stage].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// What to say when no channel is known to show it.
+    var noChannelText: String {
+        networks.isEmpty ? String(localized: "No channel in your guide names this event yet.")
+            : String(localized: "Announced on \(networks.formatted(.list(type: .and))). None of your channels carries that name.")
     }
 
     func involves(_ teamId: String) -> Bool { !isRace && sides.contains { $0.team.id == teamId } }

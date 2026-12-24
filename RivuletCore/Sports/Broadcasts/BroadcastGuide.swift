@@ -22,6 +22,7 @@ final class BroadcastGuide {
     private let source: @MainActor () -> Source
     private let calendar: Calendar
     private var days: [Date: Task<BroadcastFinder, Never>] = [:]
+    private var eventChannels: Task<EventChannels, Never>?
     private var version: Int?
 
     init(calendar: Calendar = .current, source: @escaping @MainActor () -> Source) {
@@ -37,7 +38,17 @@ final class BroadcastGuide {
             let finder = finder(for: day)
             found.merge(await Task.detached { await finder.value.broadcasts(of: events) }.value) { $1 }
         }
-        return found
+        let others = await unlisted(events.filter { reach.contains($0.start) }, besides: found, now: now)
+        return found.merging(others) { ($0 + $1).bestFirst }
+    }
+
+    /// The channels the guide says nothing of: those of the announced broadcasters, and those named after the event.
+    private func unlisted(_ events: [SportEvent], besides found: [String: [Broadcast]], now: Date) async -> [String: [Broadcast]] {
+        guard !events.isEmpty else { return [:] }
+        let source = currentSource()
+        let channels = eventChannels ?? Task.detached { EventChannels(channels: source.channels) }
+        eventChannels = channels
+        return await Task.detached { await channels.value.broadcasts(of: events, besides: found, now: now) }.value
     }
 
     /// What the guide lists of a competition no source covers, from `start` on for a number of days.
@@ -53,12 +64,19 @@ final class BroadcastGuide {
         return found
     }
 
-    private func finder(for day: Date) -> Task<BroadcastFinder, Never> {
+    /// Forgets what was read from an older guide.
+    private func currentSource() -> Source {
         let source = source()
         if source.version != version {
             version = source.version
             days = [:]
+            eventChannels = nil
         }
+        return source
+    }
+
+    private func finder(for day: Date) -> Task<BroadcastFinder, Never> {
+        let source = currentSource()
         if let known = days[day] { return known }
         // An hour more: a late match can be listed under the next day.
         let span = DateInterval(start: day, duration: 25 * 3600)

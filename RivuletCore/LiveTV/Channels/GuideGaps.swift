@@ -5,11 +5,14 @@ import Foundation
 
 /// Listings for channels their own source left empty, taken from what is already loaded.
 nonisolated enum GuideGaps {
-    /// Playlist channels with no listings. A server's own channels are left alone: Plex, Jellyfin
-    /// and Emby match programmes to channels themselves, and recording relies on it.
+    /// Playlist channels. A server's own are left alone: Plex, Jellyfin and Emby match programmes
+    /// to channels themselves, and recording relies on it.
+    static func fillable(_ channels: [UnifiedChannel]) -> [UnifiedChannel] { channels.filter { !$0.sourceType.followsServer } }
+
+    /// Playlist channels with no listings.
     static func channelsWithoutGuide(_ channels: [UnifiedChannel],
                                      in guide: [String: [UnifiedProgram]]) -> [UnifiedChannel] {
-        channels.filter { !$0.sourceType.followsServer && guide[$0.id]?.isEmpty != false }
+        fillable(channels).filter { guide[$0.id]?.isEmpty != false }
     }
 
     /// `guide` with each empty channel given the listings of the same station elsewhere in the

@@ -86,6 +86,7 @@ private struct IOSStationRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .onAppear { store.channelAppeared(station.channel) }
         .contextMenu { IOSLiveMenuContent(sections: menu(station.channel, program)) }
     }
 }

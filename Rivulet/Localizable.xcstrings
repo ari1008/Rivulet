@@ -5917,6 +5917,16 @@
         }
       }
     },
+    "Announced on %@. None of your channels carries that name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annoncé sur %@. Aucune de tes chaînes ne porte ce nom."
+          }
+        }
+      }
+    },
     "API Key" : {
       "localizations" : {
         "fr" : {

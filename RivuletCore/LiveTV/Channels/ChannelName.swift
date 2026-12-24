@@ -153,7 +153,29 @@ nonisolated struct ChannelName: Hashable, Sendable {
         "pt": "pt", "por": "pt", "br": "br", "nl": "nl", "pl": "pl", "tr": "tr", "ro": "ro",
         "gr": "gr", "se": "se", "no": "no", "dk": "dk", "fi": "fi",
         "bg": "bg", "hr": "hr", "rs": "rs", "hu": "hu", "cz": "cz", "sk": "sk", "al": "al", "ru": "ru", "ua": "ua",
+        "lt": "lt", "lv": "lv", "lu": "lu", "mt": "mt", "cy": "cy", "ba": "ba", "mx": "mx", "pe": "pe", "uy": "uy",
+        "za": "za", "ke": "ke", "ng": "ng", "ae": "ae", "uae": "ae", "ksa": "sa", "il": "il", "in": "in", "jp": "jp",
+        "kr": "kr", "hk": "hk", "sg": "sg", "my": "my", "ph": "ph", "vn": "vn", "nz": "nz",
+        "arg": "ar", "chl": "cl", "col": "co", "ecu": "ec", "cri": "cr", "pan": "pa", "dom": "do", "slv": "sv", "jam": "jm",
+        "idn": "id",
     ]
+
+    /// Codes that end a guide's ids but start a name for another reason: "AR|" is Arabic, "CL|" the Champions League,
+    /// "ID" a channel. A name says these countries with three letters.
+    private static let guideCountries: Set<String> = ["ar", "cl", "co", "ec", "cr", "pa", "do", "sv", "jm", "id", "sa"]
+
+    /// The mark that files a name under `country`, so that `init` reads it back.
+    private static func mark(for country: String) -> String {
+        guard prefixCountries[country] != country else { return country }
+        return prefixCountries.first { $0.value == country }?.key ?? country
+    }
+
+    /// `label` filed under `country` when it names none: "ESPN" is "us|ESPN". `isKnown` tells that the country is the
+    /// channel's own and no guess: what stands where the country goes is then a mark, as in "LAT| TYC SPORTS".
+    static func filing(_ label: String, under country: String, isKnown: Bool) -> String {
+        guard ChannelName(label).country == nil else { return label }
+        return "\(mark(for: country))|\(isKnown ? withoutPrefix(label) : label[...])"
+    }
 
     private static let suffixCountries: [String: String] = [
         "fr": "fr", "france": "fr", "uk": "gb", "usa": "us", "us": "us", "de": "de", "es": "es", "it": "it",
@@ -184,9 +206,18 @@ nonisolated struct ChannelName: Hashable, Sendable {
         return names
     }()
 
-    /// The country an XMLTV id ends with: "TF1.fr" is French, "ESPN.us" American.
+    /// The country an XMLTV id ends with: "TF1.fr" is French, "ESPN.us" American. Some guides number theirs: "ESPN.us2".
     static func country(ofGuideId id: String) -> String? {
         guard let dot = id.lastIndex(of: ".") else { return nil }
-        return prefixCountries[id[id.index(after: dot)...].lowercased()]
+        let code = id[id.index(after: dot)...].lowercased()
+        let letters = String(code.prefix { $0.isLetter })
+        guard code.dropFirst(letters.count).allSatisfy(\.isNumber) else { return nil }
+        return prefixCountries[letters] ?? (guideCountries.contains(letters) ? letters : nil)
+    }
+
+    /// The country a channel is filed under: by its folder, then its name, then its guide id.
+    static func country(of channel: UnifiedChannel) -> String? {
+        channel.groupTitle.flatMap(country(ofFolder:)) ?? ChannelName(channel.providerName).country
+            ?? channel.tvgId.flatMap(country(ofGuideId:))
     }
 }
