@@ -48,7 +48,11 @@ import com.ari1008.tribune.cast.CastBar
 import com.ari1008.tribune.cast.CastPage
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.films.PanelId
+import com.ari1008.tribune.live.CatchUpPage
+import com.ari1008.tribune.live.LiveFoldersPage
 import com.ari1008.tribune.live.LivePage
+import com.ari1008.tribune.live.LiveSettingsPage
+import com.ari1008.tribune.live.ReplayId
 import com.ari1008.tribune.live.WatchPage
 import com.ari1008.tribune.player.PlayerPage
 import com.ari1008.tribune.player.RecordedId
@@ -70,6 +74,12 @@ sealed interface Page {
     @Serializable data object Account : Page
     /** The code of the lock on pornography, and its folders once it is open. */
     @Serializable data object Adults : Page
+    /** The code of the folders shut away. With a folder, the one to shut first. */
+    @Serializable data class FolderCode(val folder: String? = null) : Page
+    /** What a channel showed and can still be seen. */
+    @Serializable data class CatchUp(val channel: String) : Page
+    @Serializable data object LiveSettings : Page
+    @Serializable data object LiveFolders : Page
     /** What is kept on this device. */
     @Serializable data object Downloads : Page
     /** What records, on this device and on Dispatcharr. */
@@ -134,12 +144,12 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
     if (page is Page.Play) {
         key(page) {
             // Decided as the page opens: sending what plays here to a TV must not send it twice.
-            val away = remember { app.cast.isActive && !page.id.startsWith(PanelId.SOURCE) && !RecordedId.isOne(page.id) }
+            val away = remember { app.cast.isActive && !page.id.startsWith(PanelId.SOURCE) && !RecordedId.isOne(page.id) && !ReplayId.isOne(page.id) }
             if (away) CastAway(app, server, page, onDone = remote, onClose = navigator::back)
             else {
                 val player = @Composable { PlayerPage(app, server, page, onClose = navigator::back, onCast = remote, onOther = { navigator.back(); navigator.open(it) }) }
                 // A downloaded film takes no stream.
-                val takesLine = remember { page.id.startsWith(PanelId.SOURCE) && app.downloads.ready(app.films.owner, page.id) == null }
+                val takesLine = remember { ReplayId.isOne(page.id) || page.id.startsWith(PanelId.SOURCE) && app.downloads.ready(app.films.owner, page.id) == null }
                 if (takesLine) LineGuard(app, navigator::back, player) else player()
             }
         }
@@ -148,7 +158,7 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
     if (page is Page.Watch) {
         key(page) {
             val away = remember { app.cast.isActive }
-            if (away) LineGuard(app, navigator::back) { CastAway(app, server, page, onDone = remote, onClose = navigator::back) } else WatchPage(app, page, onCast = remote, onClose = navigator::back)
+            if (away) LineGuard(app, navigator::back) { CastAway(app, server, page, onDone = remote, onClose = navigator::back) } else WatchPage(app, page, onCast = remote, onOpen = navigator::open, onClose = navigator::back)
         }
         return
     }
@@ -174,6 +184,10 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     Page.Recorder -> RecorderPage(app, navigator)
                     Page.Subtitles -> SubtitlesPage(app, navigator)
                     Page.Adults -> AdultPage(app, navigator)
+                    is Page.FolderCode -> FolderCodePage(app, page.folder, navigator)
+                    is Page.CatchUp -> CatchUpPage(app, page.channel, navigator)
+                    Page.LiveSettings -> LiveSettingsPage(app, navigator)
+                    Page.LiveFolders -> LiveFoldersPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)
                     is Page.Play, is Page.Watch, Page.Cast -> Unit

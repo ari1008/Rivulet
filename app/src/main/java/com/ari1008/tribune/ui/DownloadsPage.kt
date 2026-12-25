@@ -186,9 +186,9 @@ private fun qualityName(kbps: Int) = when {
 }
 
 @Composable
-internal fun Switch(name: String, about: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
-    Pressable({ onChange(!isOn) }, Modifier.fillMaxWidth().widthIn(max = 620.dp).semantics { selected = isOn }, grows = false) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+internal fun Switch(name: String, about: String, isOn: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    Pressable({ onChange(!isOn) }, modifier.fillMaxWidth().widthIn(max = 620.dp).semantics { selected = isOn }, grows = false) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = if (LocalMetrics.current.isTv) 10.dp else 0.dp, vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                 Text(name, style = Type.label)
                 Text(about, color = Palette.secondary, style = Type.small)

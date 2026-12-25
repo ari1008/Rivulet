@@ -96,20 +96,26 @@ private fun timeOf(now: Long, days: Int, hour: Int): Long = Calendar.getInstance
  * guide is one stop that moves its own place in it, so that Up and Down keep the hour whatever the programmes' lengths.
  */
 @Composable
-fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channel>, onWatch: (Channel) -> Unit) {
+fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channel>, onReplay: (ReplayId) -> Unit, onWatch: (Channel) -> Unit) {
     val m = LocalMetrics.current
     val density = LocalDensity.current
     val now by rememberNow()
     val opened = rememberSaveable { System.currentTimeMillis() }
-    val first = remember { opened - opened % HALF_HOUR }
-    val last = first + SHOWN_DAYS * 86_400_000L - 6 * 3_600_000L
+    val start = remember { opened - opened % HALF_HOUR }
+    // The past is there for the channels that keep it, as far as the longest of them.
+    val back = remember(channels) { minOf(channels.maxOfOrNull { it.archive?.days ?: 0 } ?: 0, (LiveTv.ARCHIVE_MS / 86_400_000L).toInt()) * 86_400_000L }
+    val first = start - back
+    val last = start + SHOWN_DAYS * 86_400_000L - 6 * 3_600_000L
     val perMinute = with(density) { (if (m.isTv) 4.6.dp else 4.2.dp).toPx() }
     val names = if (m.isPhone) 60.dp else 168.dp
     val rowHeight = if (m.isTv) 50.dp else if (m.isPhone) 64.dp else 56.dp
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
-    var scroll by rememberSaveable { mutableFloatStateOf(0f) }
+    var scroll by rememberSaveable { mutableFloatStateOf(back / MINUTE * perMinute) }
+    var hadBack by rememberSaveable { mutableLongStateOf(back) }
+    // Another folder can begin days earlier: the same hours stay in sight.
+    if (hadBack != back) { scroll = (scroll + (back - hadBack) / MINUTE * perMinute).coerceAtLeast(0f); hadBack = back }
     var width by remember { mutableIntStateOf(0) }
     val end = ((last - first) / MINUTE * perMinute - width).coerceAtLeast(0f)
     var moving by remember { mutableStateOf<Job?>(null) }
@@ -129,7 +135,7 @@ fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channe
     val hereProgrammes = rememberProgrammes(live, here, state.guide)
     val chosen = hereProgrammes.firstOrNull { it.isOn(at) }
 
-    fun press(channel: Channel, programme: Programme?) { if (programme == null || programme.start <= System.currentTimeMillis()) onWatch(channel) else open = channel to programme }
+    fun press(channel: Channel, programme: Programme?) { if (programme == null || programme.isOn(System.currentTimeMillis())) onWatch(channel) else open = channel to programme }
 
     Column(Modifier.fillMaxSize()) {
         Shelf(Modifier.padding(top = 10.dp), gap = 8.dp, vertical = 0.dp) {
@@ -137,7 +143,7 @@ fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channe
             jumps.filter { it.second != 1 || it.first > opened }.forEach { (time, kind) ->
                 item(kind) {
                     val label = when (kind) { 0 -> stringResource(R.string.live_now); 1 -> stringResource(R.string.live_tonight); 2 -> stringResource(R.string.live_tomorrow); else -> dayName(time) }
-                    Chip(label, false, { at = if (kind == 0) System.currentTimeMillis() else time; move(if (kind == 0) first else time - HALF_HOUR) })
+                    Chip(label, false, { at = if (kind == 0) System.currentTimeMillis() else time; move(if (kind == 0) start else time - HALF_HOUR) })
                 }
             }
         }
@@ -158,7 +164,8 @@ fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channe
                         Key.DirectionRight -> at = (chosen?.stop ?: (at + HALF_HOUR)).coerceAtMost(last - 1)
                         Key.DirectionLeft -> {
                             val earlier = (chosen?.start ?: (at - HALF_HOUR + 1)) - 1
-                            if (at <= opened || earlier < first) { if (at > opened) at = opened else return@onKeyEvent false } else at = earlier
+                            if (earlier < first) return@onKeyEvent false
+                            at = if (at > opened && earlier < opened && back == 0L) opened else if (back == 0L && at <= opened) return@onKeyEvent false else earlier
                         }
                         // What is on now is watched at once: these keys give its page, with the button that records it.
                         Key.MediaRecord, Key.Menu, Key.Info -> { if (here != null && chosen != null) open = here to chosen; return@onKeyEvent true }
@@ -197,7 +204,7 @@ fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channe
                                 Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
                             ) {
                                 Logo(channel, programmes.firstOrNull { it.isOn(now) }?.progress(now), 38.dp)
-                                if (!m.isPhone) Text(channel.name, style = Type.small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (!m.isPhone) Text(channel.title, style = Type.small, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Programmes(programmes, first, last, width, perMinute, { scroll }, now, if (focused && i == row) at else null, !m.isTv, marks[channel.id].orEmpty(), { if (it != null) open = channel to it }) { press(channel, it) }
                         }
@@ -210,7 +217,7 @@ fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channe
             }
         }
     }
-    open?.let { (channel, programme) -> Sheet(channel, programme, onClose = { open = null }, onRecord = { open = null; recording = channel to programme }) { open = null; onWatch(channel) } }
+    open?.let { (channel, programme) -> ProgrammeSheet(app, channel, programme, onClose = { open = null }, onRecord = { open = null; recording = channel to programme }, onReplay = { open = null; onReplay(it) }) { open = null; onWatch(channel) } }
     recording?.let { (channel, programme) -> RecordSheet(app, channel, programme, onClose = { recording = null }) }
 }
 
@@ -281,31 +288,12 @@ private fun Details(channel: Channel?, programme: Programme?, now: Long) {
     Column(Modifier.fillMaxWidth().height(82.dp).padding(horizontal = LocalMetrics.current.margin).padding(top = 10.dp), Arrangement.spacedBy(3.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (programme?.isOn(now) == true) LiveBadge()
-            Text(programme?.title ?: channel?.name.orEmpty(), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(programme?.title ?: channel?.title.orEmpty(), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (programme != null) {
             val day = if (programme.start - now > 12 * 3_600_000L) dayName(programme.start) else null
-            Text(listOfNotNull(day, "${hour(programme.start)} – ${hour(programme.stop)}", channel?.name, programme.subtitle, programme.category).joinToString(" · "), color = Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(day, "${hour(programme.start)} – ${hour(programme.stop)}", channel?.title, programme.subtitle, programme.category).joinToString(" · "), color = Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             programme.about?.let { Text(it, Modifier.widthIn(max = 760.dp), style = Type.small, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        }
-    }
-}
-
-/** A programme that is not on yet: what it is, and the channel meanwhile. */
-@Composable
-private fun Sheet(channel: Channel, programme: Programme, onClose: () -> Unit, onRecord: () -> Unit, onWatch: () -> Unit) {
-    val button = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { button.requestFocus() } }
-    Dialog(onClose) {
-        Column(Modifier.widthIn(max = 460.dp).background(Palette.surface, RoundedCornerShape(18.dp)).padding(20.dp), Arrangement.spacedBy(10.dp)) {
-            Text(programme.title, style = Type.page)
-            Text(listOfNotNull(dayName(programme.start), "${hour(programme.start)} – ${hour(programme.stop)}", channel.name, programme.category).joinToString(" · "), color = Palette.secondary, style = Type.label)
-            programme.about?.let { Text(it, maxLines = 8, overflow = TextOverflow.Ellipsis) }
-            Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
-                ActionButton(stringResource(R.string.live_watch_channel), onWatch, Modifier.focusRequester(button), main = true)
-                if (programme.stop > System.currentTimeMillis()) ActionButton(stringResource(R.string.record), onRecord, icon = Icons.record)
-                RoundButton(Icons.back, stringResource(R.string.back), onClose, size = 46.dp, tint = Palette.raised)
-            }
         }
     }
 }

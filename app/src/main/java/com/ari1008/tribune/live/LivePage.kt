@@ -37,6 +37,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -67,6 +68,7 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.locks.LockedFolders
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.Chip
 import com.ari1008.tribune.ui.Field
@@ -94,14 +96,41 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Date
 
-/** A folder of the list, or one of these two. */
+/** What a page of channels shows: a folder of the subscription, or one of these. */
 const val EVERY_CHANNEL = ""
 const val MY_CHANNELS = "\u2605"
+/** Before the id of a list the person made, and before the code of a country. */
+const val LIST_MARK = "\u2605l:"
+const val COUNTRY_MARK = "\u2605c:"
 
 fun LiveState.inGroup(group: String): List<Channel> = when (group) {
     EVERY_CHANNEL -> channels
     MY_CHANNELS -> channels.filter { it.id in favorites }
-    else -> channels.filter { it.group == group }
+    else -> when {
+        group.startsWith(LIST_MARK) -> {
+            val wanted = choices.lists.firstOrNull { it.id == group.removePrefix(LIST_MARK) }?.channels.orEmpty()
+            val ids = wanted.toHashSet()
+            val found = channels.filter { it.id in ids }.associateBy { it.id }
+            wanted.mapNotNull(found::get)
+        }
+        group.startsWith(COUNTRY_MARK) -> lineup?.channels(group.removePrefix(COUNTRY_MARK)).orEmpty()
+        else -> channels.filter { it.group == group }
+    }
+}
+
+/** Whether [group] still exists. A country is not known to be gone before they were read. */
+fun LiveState.has(group: String): Boolean = when {
+    group == EVERY_CHANNEL -> true
+    group == MY_CHANNELS -> favorites.isNotEmpty()
+    group.startsWith(LIST_MARK) -> choices.lists.any { LIST_MARK + it.id == group }
+    group.startsWith(COUNTRY_MARK) -> lineup == null || lineup.countries.any { COUNTRY_MARK + it.key == group }
+    else -> group in groups
+}
+
+@Composable
+private fun Country.label(): String {
+    val name = name(LocalConfiguration.current.locales[0]) ?: return stringResource(R.string.live_no_country)
+    return "$flag $name"
 }
 
 /** The time, moving twice a minute. */
@@ -145,12 +174,19 @@ private fun LiveContent(app: TribuneApp, live: LiveTv, state: LiveState, navigat
     var asGuide by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     // A favourite taken off must not leave an empty page, nor a folder the list no longer has.
-    val shown = if (group == EVERY_CHANNEL || (group == MY_CHANNELS && state.favorites.isNotEmpty()) || group in state.groups) group else EVERY_CHANNEL
-    val channels = remember(state.channels, shown, if (shown == MY_CHANNELS) state.favorites else null) { state.inGroup(shown) }
+    val shown = if (state.has(group)) group else EVERY_CHANNEL
+    val channels = remember(state.channels, shown, if (shown == MY_CHANNELS) state.favorites else null, state.choices.lists, state.lineup) { state.inGroup(shown) }
+    LaunchedEffect(state.channels) { live.readCountries() }
+    LaunchedEffect(channels) { delay(1_500); live.looksAt(channels) }
+    var held by remember { mutableStateOf<Channel?>(null) }
+    var heldScope by remember { mutableStateOf<String?>(null) }
+    val locked by app.folderLock.state.collectAsStateWithLifecycle()
+    held?.let { c -> ChannelSheet(app, navigator, state.channels.firstOrNull { it.id == c.id } ?: c, shown, channels) { held = null } }
+    heldScope?.let { ScopeSheet(app, navigator, it) { heldScope = null } }
 
     if (choosing) {
         BackHandler { choosing = false }
-        Folders(live, state, navigator, onPick = { group = it; choosing = false })
+        Folders(live, state, navigator, locked, onHold = { heldScope = it }, onHoldChannel = { held = it }, onPick = { group = it; choosing = false })
         return
     }
     Column(Modifier.fillMaxSize().underBar()) {
@@ -160,24 +196,35 @@ private fun LiveContent(app: TribuneApp, live: LiveTv, state: LiveState, navigat
             RoundButton(Icons.record, stringResource(R.string.recordings), { navigator.open(Page.Recordings) })
             RoundButton(if (asGuide) Icons.list else Icons.calendar, stringResource(if (asGuide) R.string.live_as_list else R.string.live_guide), { asGuide = !asGuide })
         }
-        Shelf(gap = 8.dp, vertical = 0.dp) {
-            if (m.isTv) {
-                item("guide") { Chip(stringResource(if (asGuide) R.string.live_as_list else R.string.live_guide), false, { asGuide = !asGuide }) }
-                item("recordings") { Chip(stringResource(R.string.recordings), false, { navigator.open(Page.Recordings) }, Modifier.remembersFocus("recordings"), Icons.record) }
-                item("find") { Chip(stringResource(R.string.live_find), false, { choosing = true }) }
+        // A new list or a folder kept at the front comes before what is in sight: back to the start to show it.
+        key(state.choices.lists.size, state.choices.pins.size) {
+            Shelf(gap = 8.dp, vertical = 0.dp) {
+                if (m.isTv) {
+                    item("guide") { Chip(stringResource(if (asGuide) R.string.live_as_list else R.string.live_guide), false, { asGuide = !asGuide }) }
+                    item("recordings") { Chip(stringResource(R.string.recordings), false, { navigator.open(Page.Recordings) }, Modifier.remembersFocus("recordings"), Icons.record) }
+                    item("find") { Chip(stringResource(R.string.live_find), false, { choosing = true }) }
+                }
+                if (state.favorites.isNotEmpty()) item("mine") { Chip(stringResource(R.string.live_mine), shown == MY_CHANNELS, { group = MY_CHANNELS }) }
+                items(state.choices.lists, key = { "l:${it.id}" }) { list -> val scope = LIST_MARK + list.id; Chip(list.name, shown == scope, { group = scope }, onLong = { heldScope = scope }) }
+                val pinned = state.choices.pins.filter { it in state.groups }
+                items(pinned, key = { "p:$it" }) { Chip(it, shown == it, { group = it }, icon = Icons.star, onLong = { heldScope = it }) }
+                item("every") { Chip(stringResource(R.string.live_every), shown == EVERY_CHANNEL, { group = EVERY_CHANNEL }) }
+                // The first countries, and the one chosen: the others are a press away.
+                val countries = state.lineup?.countries.orEmpty().filter { it.code != null }
+                items(countries.filterIndexed { i, c -> i < 4 || COUNTRY_MARK + c.key == shown }, key = { "c:${it.key}" }) { c -> Chip(c.label(), shown == COUNTRY_MARK + c.key, { group = COUNTRY_MARK + c.key }) }
+                if (countries.size > 4) item("countries") { Chip(stringResource(R.string.live_all_countries), false, { choosing = true }) }
+                if (locked.hidden.isNotEmpty()) item("locked") { Chip(stringResource(R.string.live_locked_folders), false, { navigator.open(Page.FolderCode()) }, Modifier.remembersFocus("locked"), Icons.lock) }
+                items(state.groups.filter { it !in pinned }, key = { "g:$it" }) { Chip(it, shown == it, { group = it }, onLong = { heldScope = it }) }
             }
-            if (state.favorites.isNotEmpty()) item("mine") { Chip(stringResource(R.string.live_mine), shown == MY_CHANNELS, { group = MY_CHANNELS }) }
-            item("every") { Chip(stringResource(R.string.live_every), shown == EVERY_CHANNEL, { group = EVERY_CHANNEL }) }
-            items(state.groups, key = { "g:$it" }) { Chip(it, shown == it, { group = it }) }
         }
         Notice(state)
         val watch = { channel: Channel -> navigator.open(Page.Watch(channel.id, shown)) }
-        if (asGuide) Guide(app, live, state, channels, watch)
-        else if (m.isPhone) ChannelList(live, state, channels, shown, Modifier.fillMaxSize(), {}, watch)
+        if (asGuide) Guide(app, live, state, channels, { navigator.open(Page.Play("$it")) }, watch)
+        else if (m.isPhone) ChannelList(live, state, channels, shown, Modifier.fillMaxSize(), {}, { held = it }, watch)
         else {
             var over by remember { mutableStateOf<Channel?>(null) }
             Row(Modifier.fillMaxSize()) {
-                ChannelList(live, state, channels, shown, Modifier.width(380.dp).fillMaxHeight(), { over = it }, watch)
+                ChannelList(live, state, channels, shown, Modifier.width(380.dp).fillMaxHeight(), { over = it }, { held = it }, watch)
                 Preview(live, state, (over?.takeIf { it in channels } ?: channels.firstOrNull()), Modifier.weight(1f).fillMaxHeight())
             }
         }
@@ -198,7 +245,7 @@ private fun Notice(state: LiveState) {
 }
 
 @Composable
-private fun ChannelList(live: LiveTv, state: LiveState, channels: List<Channel>, key: String, modifier: Modifier, onOver: (Channel) -> Unit, onWatch: (Channel) -> Unit) {
+private fun ChannelList(live: LiveTv, state: LiveState, channels: List<Channel>, key: String, modifier: Modifier, onOver: (Channel) -> Unit, onHold: (Channel) -> Unit, onWatch: (Channel) -> Unit) {
     val m = LocalMetrics.current
     val now by rememberNow()
     val list = rememberSaveable(key, saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }
@@ -206,7 +253,7 @@ private fun ChannelList(live: LiveTv, state: LiveState, channels: List<Channel>,
         LazyColumn(modifier, list, PaddingValues(start = m.margin - 8.dp, end = if (m.isPhone) m.margin - 8.dp else 8.dp, top = 10.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             itemsIndexed(channels, key = { _, it -> it.id }) { i, channel ->
                 val spot = Modifier.remembersFocus("channel:${channel.id}", first = i == 0).onFocusChanged { if (it.isFocused) onOver(channel) }
-                ChannelLine(live, state, channel, now, spot, onLong = { live.toggleFavorite(channel) }) { onWatch(channel) }
+                ChannelLine(live, state, channel, now, spot, onLong = { onHold(channel) }) { onWatch(channel) }
             }
         }
     }
@@ -226,7 +273,7 @@ private fun ChannelLine(live: LiveTv, state: LiveState, channel: Channel, now: L
                 Logo(channel, on.progress(now), 36.dp, Modifier.align(Alignment.BottomStart).padding(6.dp))
             } else Logo(channel, on?.progress(now), if (m.isTv) 40.dp else 48.dp)
             Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
-                Text(channel.name, color = if (on != null) soft else ink, style = if (on != null) Type.small else Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(channel.title, color = if (on != null) soft else ink, style = if (on != null) Type.small else Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (on != null) {
                     Text(on.title, color = ink, style = Type.label, maxLines = if (m.isPhone) 2 else 1, overflow = TextOverflow.Ellipsis)
                     if (m.isPhone) Text(stringResource(R.string.live_until, hour(on.stop)), color = soft, style = Type.small)
@@ -285,9 +332,9 @@ private fun Preview(live: LiveTv, state: LiveState, channel: Channel?, modifier:
             if (on?.picture != null) WebPicture(on.picture, Modifier.fillMaxSize().shadeBottom())
             Column(Modifier.align(if (on?.picture != null) Alignment.BottomStart else Alignment.TopStart).padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
                 LiveBadge()
-                Text(on?.title ?: channel.name, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(on?.title ?: channel.title, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (on != null) {
-                    Text(listOfNotNull(on.subtitle, on.category, channel.name, "${hour(on.start)} – ${hour(on.stop)}").joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(on.subtitle, on.category, channel.title, "${hour(on.start)} – ${hour(on.stop)}").joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     ProgressLine(on.progress(now), Modifier.widthIn(max = 380.dp).clip(CircleShape))
                     on.about?.let { Text(it, color = Palette.secondary, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 } else Text(stringResource(R.string.live_no_programme), color = Palette.secondary)
@@ -314,7 +361,7 @@ private fun Preview(live: LiveTv, state: LiveState, channel: Channel?, modifier:
 
 /** Every folder in one list, and any channel by its name. A subscription can have hundreds of the first and 50,000 of the second. */
 @Composable
-private fun Folders(live: LiveTv, state: LiveState, navigator: Navigator, onPick: (String) -> Unit) {
+private fun Folders(live: LiveTv, state: LiveState, navigator: Navigator, locked: LockedFolders, onHold: (String) -> Unit, onHoldChannel: (Channel) -> Unit, onPick: (String) -> Unit) {
     val m = LocalMetrics.current
     var text by rememberSaveable { mutableStateOf("") }
     val names = remember(state.channels) { arrayOfNulls<String>(state.channels.size) }
@@ -325,7 +372,7 @@ private fun Folders(live: LiveTv, state: LiveState, navigator: Navigator, onPick
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val words = asked.split(' ')
             // Kept from one letter to the next.
-            state.channels.filterIndexed { i, c -> val name = names[i] ?: plain(c.name).also { names[i] = it }; words.all(name::contains) }.take(200)
+            state.channels.filterIndexed { i, c -> val name = names[i] ?: plain(if (c.isRenamed) "${c.name} ${c.provided}" else c.name).also { names[i] = it }; words.all(name::contains) }.take(200)
         }
     }
     val now by rememberNow()
@@ -336,12 +383,29 @@ private fun Folders(live: LiveTv, state: LiveState, navigator: Navigator, onPick
                 if (text.trim().length >= 2) {
                     if (found.isEmpty()) item { Text(stringResource(R.string.nothing_found, text.trim()), Modifier.padding(8.dp), Palette.secondary) }
                     items(found, key = { it.id }) { channel ->
-                        ChannelLine(live, state, channel, now, Modifier, { live.toggleFavorite(channel) }) { navigator.open(Page.Watch(channel.id, channel.group ?: EVERY_CHANNEL)) }
+                        ChannelLine(live, state, channel, now, Modifier, { onHoldChannel(channel) }) { navigator.open(Page.Watch(channel.id, channel.group ?: EVERY_CHANNEL)) }
                     }
-                } else items(state.groups, key = { it }) { name ->
-                    Pressable({ onPick(name) }, Modifier.fillMaxWidth(), grows = false) { Text(name, Modifier.padding(horizontal = 8.dp, vertical = 13.dp), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                } else {
+                    val countries = state.lineup?.countries.orEmpty()
+                    if (countries.any { it.code != null }) {
+                        item("countries") { Text(stringResource(R.string.live_countries), Modifier.padding(8.dp), style = Type.section) }
+                        items(countries, key = { "c:${it.key}" }) { c -> FolderLine(c.label(), c.stations.size) { onPick(COUNTRY_MARK + c.key) } }
+                        item("folders") { Text(stringResource(R.string.live_folders), Modifier.padding(horizontal = 8.dp).padding(top = 18.dp, bottom = 8.dp), style = Type.section) }
+                    }
+                    if (locked.hidden.isNotEmpty()) item("locked") { FolderLine(stringResource(R.string.live_locked_folders), null) { navigator.open(Page.FolderCode()) } }
+                    items(state.groups, key = { "f:$it" }) { name -> FolderLine(name, null, { onHold(name) }) { onPick(name) } }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FolderLine(name: String, count: Int?, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    Pressable(onClick, Modifier.fillMaxWidth(), grows = false, onLongClick = onLong) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 13.dp), Arrangement.spacedBy(12.dp)) {
+            Text(name, Modifier.weight(1f), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (count != null) Text("$count", color = Palette.secondary, style = Type.small)
         }
     }
 }

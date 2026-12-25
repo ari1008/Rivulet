@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,16 +90,18 @@ import kotlinx.coroutines.delay
 /** A channel on the whole screen. Up and Down on the remote go to the next one of the folder it was opened from. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: () -> Unit) {
+fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Page) -> Unit, onClose: () -> Unit) {
     val live = app.live
     val state by live.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { live.open() }
     if (state.channels.isEmpty()) { if (state.opened && state.source == null) LaunchedEffect(Unit) { onClose() } else Waiting(); return }
 
+    if (page.group.startsWith(COUNTRY_MARK) && state.lineup == null) { LaunchedEffect(Unit) { live.readCountries() }; Waiting(); return }
+
     val m = LocalMetrics.current
     val tv = m.isTv
     val context = LocalContext.current
-    val playback = remember { LivePlayback(context.applicationContext, state.source, app.http, app.line) { c -> app.recordings.running(c.id)?.let { r -> GrowingFile.Factory(app.recordings.file(r)) { app.recordings.running(c.id)?.id == r.id } } } }
+    val playback = remember { LivePlayback(context.applicationContext, state.source, app.http, app.line, copies = live::copies, switches = { live.state.value.choices.switches }, recorded = { c -> app.recordings.running(c.id)?.let { r -> GrowingFile.Factory(app.recordings.file(r)) { app.recordings.running(c.id)?.id == r.id } } }) }
     // Fixed when the page opens: a star taken off must not move the channels under the remote.
     val channels = remember { state.inGroup(page.group).ifEmpty { state.channels } }
     var place by remember { mutableIntStateOf(channels.indexOfFirst { it.id == page.channel }.coerceAtLeast(0)) }
@@ -107,7 +110,11 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
     var picking by remember { mutableStateOf(false) }
     var uses by remember { mutableIntStateOf(0) }
     var recording by remember { mutableStateOf<Pair<Channel, Programme?>?>(null) }
-    val channel = channels[place]
+    val picked = channels[place]
+    // Another copy of the station may have taken over.
+    val channel = playback.channel?.takeIf { playback.picked?.id == picked.id } ?: picked
+    val copies by produceState(emptyList<Channel>(), picked) { value = emptyList(); value = live.copies(picked) }
+    var qualities by remember { mutableStateOf(false) }
     val recordings by app.recordings.all.collectAsStateWithLifecycle()
     val own = recordings.firstOrNull { it.isRunning && it.channel.id == channel.id }?.id
     val risk = rememberLineRisk(app, channel.id)
@@ -118,7 +125,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
         if (playback.channel != null) { playback.stop(); if (played != place) delay(350) }
         if (risk != null) return@LaunchedEffect
         played = place
-        playback.play(channel)
+        playback.play(picked, channel)
     }
     DisposableEffect(Unit) { onDispose { playback.release() } }
     var left by remember { mutableStateOf(false) }
@@ -128,7 +135,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
     WholeScreen(m.form == Form.PHONE, playback.isPlaying)
     fun step(by: Int) { place = (place + by).mod(channels.size) }
 
-    LaunchedEffect(controls, uses, playback.isPlaying, choosing, picking, recording) { if (controls && playback.isPlaying && !choosing && !picking && recording == null) { delay(4000); controls = false } }
+    LaunchedEffect(controls, uses, playback.isPlaying, choosing, picking, recording, qualities) { if (controls && playback.isPlaying && !choosing && !picking && !qualities && recording == null) { delay(4000); controls = false } }
     BackHandler(choosing || (tv && controls && playback.isPlaying)) { if (choosing) choosing = false else controls = false }
     if (risk != null) { LineQuestion(app, risk, onClose); return }
     val picture = remember { FocusRequester() }
@@ -158,8 +165,9 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
         Box(Modifier.fillMaxSize().focusRequester(picture).onFocusChanged { onPicture = it.isFocused }.focusable(tv).pointerInput(Unit) { detectTapGestures { controls = !controls } })
         if (playback.failed) Message(stringResource(R.string.live_failed), Modifier.background(Palette.background.copy(alpha = 0.7f)), stringResource(R.string.retry), playback::retry)
         else if (playback.isWaiting) CircularProgressIndicator(Modifier.align(Alignment.Center).size(56.dp), Palette.progress, trackColor = Color.Transparent)
-        if (playback.isSilent) Text(
-            stringResource(R.string.live_silent), Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 24.dp).background(Color(0xCC000000), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), style = Type.small,
+        val word = playback.switched?.let { stringResource(R.string.live_switched, it.title) } ?: if (playback.isSilent) stringResource(R.string.live_silent) else null
+        if (word != null && !small.isOpen) Text(
+            word, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 24.dp).background(Color(0xCC000000), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), style = Type.small,
         )
         AnimatedVisibility((controls || playback.failed) && !choosing && !picking && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x80000000), 0.3f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xE6000000)))) {
@@ -170,13 +178,15 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
                     }
                     val starred = channel.id in state.favorites
                     Column(Modifier.align(Alignment.BottomStart), Arrangement.spacedBy(14.dp)) {
-                        Now(live, state, channel, own != null)
+                        Now(live, state, channel, own != null, ChannelName(channel.provided).quality?.label?.takeIf { copies.size > 1 && !channel.title.endsWith(it) })
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             ActionButton(stringResource(R.string.live_channels), { choosing = true }, Modifier.focusRequester(button), Icons.list)
                             ActionButton(stringResource(if (starred) R.string.live_in_mine else R.string.live_add_mine), { live.toggleFavorite(channel) }, icon = if (starred) Icons.star else Icons.starOutline)
                             val on = rememberProgrammes(live, channel, state.guide).firstOrNull { it.isOn(System.currentTimeMillis()) }
                             if (own != null) RoundButton(Icons.stop, stringResource(R.string.recording_stop), { app.recordings.stop(own) })
                             else RoundButton(Icons.record, stringResource(R.string.record), { recording = channel to on })
+                            if (on != null && own == null && channel.keeps(on, System.currentTimeMillis())) RoundButton(Icons.replay, stringResource(R.string.live_from_start), { onOpen(Page.Play("${ReplayId(channel.replayId, on.start, on.stop, on.title)}")) })
+                            if (copies.size > 1 && own == null) RoundButton(Icons.quality, stringResource(R.string.live_quality), { qualities = true })
                             if (!tv) {
                                 RoundButton(Icons.up, stringResource(R.string.live_previous), { step(-1) })
                                 RoundButton(Icons.down, stringResource(R.string.live_following), { step(1) })
@@ -185,6 +195,12 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
                         }
                     }
                 }
+            }
+        }
+        if (qualities) SheetFrame(stringResource(R.string.live_quality), picked.title, { qualities = false }) { first ->
+            copies.forEachIndexed { i, copy ->
+                val isHere = copy.id == channel.id
+                SheetLine(copy.copyLabel(), null, if (isHere || i == 0 && copies.none { it.id == channel.id }) Modifier.focusRequester(first) else Modifier, isOn = isHere) { qualities = false; if (!isHere) { playback.stop(); playback.play(picked, copy) } }
             }
         }
         recording?.let { (channel, programme) -> RecordSheet(app, channel, programme, onClose = { recording = null }) }
@@ -198,9 +214,12 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
     }
 }
 
+/** What tells one copy of a station from another: its quality, and its folder. */
+private fun Channel.copyLabel(): String = listOfNotNull(ChannelName(provided).quality?.label, group ?: provided).joinToString(" · ")
+
 /** The channel and what is on it, with what follows. */
 @Composable
-private fun Now(live: LiveTv, state: LiveState, channel: Channel, isRecorded: Boolean) {
+private fun Now(live: LiveTv, state: LiveState, channel: Channel, isRecorded: Boolean, copy: String?) {
     val now by rememberNow()
     val programmes = rememberProgrammes(live, channel, state.guide)
     val on = programmes.firstOrNull { it.isOn(now) }
@@ -208,7 +227,7 @@ private fun Now(live: LiveTv, state: LiveState, channel: Channel, isRecorded: Bo
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Logo(channel, on?.progress(now), 60.dp)
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { LiveBadge(); if (isRecorded) RecordingDot(); Text(channel.name, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { LiveBadge(); if (isRecorded) RecordingDot(); Text(listOfNotNull(channel.title, copy).joinToString(" · "), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (on != null) {
                 Text(on.title, style = Type.page, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -238,7 +257,7 @@ private fun Channels(live: LiveTv, state: LiveState, channels: List<Channel>, pl
                     Row(Modifier.fillMaxWidth().background(if (lit) Color.White else if (i == place) Palette.raised else Color.Transparent).padding(8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         Logo(channel, on?.progress(now), 40.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(channel.name, color = if (lit) Palette.onWhite else Palette.text, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(channel.title, color = if (lit) Palette.onWhite else Palette.text, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (on != null) Text(on.title, color = if (lit) Color(0xFF55555B) else Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }

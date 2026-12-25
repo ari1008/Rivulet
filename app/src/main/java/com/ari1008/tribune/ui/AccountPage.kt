@@ -108,6 +108,9 @@ private fun LiveSection(app: TribuneApp, navigator: Navigator) {
     Text(stringResource(R.string.tab_live), Modifier.padding(top = 16.dp), style = Type.section)
     ActionButton(stringResource(R.string.recordings), { navigator.open(Page.Recordings) }, Modifier.remembersFocus("recordings"), Icons.record)
     val source = state.source ?: return
+    val locked by app.folderLock.state.collectAsStateWithLifecycle()
+    ActionButton(stringResource(R.string.live_settings), { navigator.open(Page.LiveSettings) }, Modifier.remembersFocus("liveSettings"), Icons.live)
+    if (locked.folders.isNotEmpty()) ActionButton(stringResource(R.string.live_locked_folders), { navigator.open(Page.FolderCode()) }, Modifier.remembersFocus("lockedFolders"), Icons.lock)
     val until = source.expiresAt?.let { stringResource(R.string.live_expires, DateFormat.getDateInstance(DateFormat.LONG).format(Date(it))) }
     Text(listOfNotNull(stringResource(R.string.live_count, state.channels.size), until).joinToString(" · "), style = Type.label)
     if (asking) {

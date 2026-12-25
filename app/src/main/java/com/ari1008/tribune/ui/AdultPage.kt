@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.locks.AdultLock
 import com.ari1008.tribune.locks.AdultShield
 import com.ari1008.tribune.locks.LockCode
 
@@ -49,11 +48,39 @@ fun AdultPage(app: TribuneApp, navigator: Navigator) {
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
         PageHeader(stringResource(R.string.adult), navigator::back)
         when {
-            changing && shield.isOpen -> NewCode(R.string.adult_change, R.string.adult_change_button) { app.adults.changeCode(it); changing = false }
+            changing && shield.isOpen -> NewCode(R.string.adult_change, R.string.adult_create_about, R.string.adult_change_button) { app.adults.changeCode(it); changing = false }
             shield.isOpen -> OpenLock(app, shield, onChange = { changing = true }, onShut = { app.adults.shut(); navigator.back() })
             // Opened from a list or from Account: back there, now that it shows everything.
-            app.adults.needsCode -> NewCode(R.string.adult_create, R.string.adult_create_button) { app.adults.create(it) }
-            else -> TypeCode(app.adults)
+            app.adults.needsCode -> NewCode(R.string.adult_create, R.string.adult_create_about, R.string.adult_create_button) { app.adults.create(it) }
+            else -> TypeCode(R.string.adult_about) { app.adults.open(it) }
+        }
+    }
+}
+
+/** The code of the folders the person shuts away: chosen with the first one, [folder], then typed to see them. */
+@Composable
+fun FolderCodePage(app: TribuneApp, folder: String?, navigator: Navigator) {
+    val lock = app.folderLock
+    val state by lock.state.collectAsStateWithLifecycle()
+    var changing by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
+        PageHeader(folder ?: stringResource(R.string.live_locked_folders), navigator::back)
+        when {
+            folder != null && lock.needsCode -> NewCode(R.string.adult_create, R.string.live_folder_code_about, R.string.live_lock_folder) { if (lock.lock(folder, it)) navigator.back() }
+            state.folders.isEmpty() -> Text(stringResource(R.string.live_no_locked_folder), Modifier.padding(horizontal = LocalMetrics.current.margin).widthIn(max = 480.dp), Palette.secondary)
+            changing && state.isOpen -> NewCode(R.string.adult_change, R.string.live_folder_code_about, R.string.adult_change_button) { lock.changeCode(it); changing = false }
+            !state.isOpen -> TypeCode(R.string.live_folder_code_type) { lock.open(it) }
+            else -> Form {
+                Text(stringResource(R.string.live_locked_folders_about), color = Palette.secondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ActionButton(stringResource(R.string.adult_lock_now), { lock.shut(); navigator.back() }, Modifier.remembersFocus("shut", first = true), Icons.lock, main = true)
+                    ActionButton(stringResource(R.string.adult_change), { changing = true })
+                }
+                for (name in state.folders.sorted()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Text(name, Modifier.weight(1f), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ActionButton(stringResource(R.string.live_unlock_folder), { lock.unlock(name) })
+                }
+            }
         }
     }
 }
@@ -66,13 +93,13 @@ private fun Form(content: @Composable () -> Unit) {
 private fun digits(text: String) = text.filter { it in '0'..'9' }.take(8)
 
 @Composable
-private fun NewCode(heading: Int, button: Int, onChosen: (String) -> Unit) = Form {
+private fun NewCode(heading: Int, about: Int, button: Int, onChosen: (String) -> Unit) = Form {
     var code by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     val differ = again.length >= code.length && again.isNotEmpty() && again != code
     fun submit() { if (LockCode.isValid(code) && code == again) onChosen(code) }
     Text(stringResource(heading), style = Type.section)
-    Text(stringResource(R.string.adult_create_about), color = Palette.secondary)
+    Text(stringResource(about), color = Palette.secondary)
     Field(code, { code = digits(it) }, stringResource(R.string.adult_code), KeyboardType.NumberPassword, modifier = Modifier.remembersFocus("code", first = true))
     Field(again, { again = digits(it) }, stringResource(R.string.adult_code_again), KeyboardType.NumberPassword, last = true, onDone = ::submit)
     ActionButton(stringResource(button), ::submit, Modifier.fillMaxWidth(), main = true, enabled = LockCode.isValid(code) && code == again)
@@ -80,11 +107,11 @@ private fun NewCode(heading: Int, button: Int, onChosen: (String) -> Unit) = For
 }
 
 @Composable
-private fun TypeCode(lock: AdultLock) = Form {
+private fun TypeCode(about: Int, onOpen: (String) -> LockCode.Attempt) = Form {
     var code by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf<LockCode.Attempt?>(null) }
-    fun submit() { if (code.isNotEmpty()) { answer = lock.open(code); code = "" } }
-    Text(stringResource(R.string.adult_about), color = Palette.secondary)
+    fun submit() { if (code.isNotEmpty()) { answer = onOpen(code); code = "" } }
+    Text(stringResource(about), color = Palette.secondary)
     Field(code, { code = digits(it) }, stringResource(R.string.adult_code), KeyboardType.NumberPassword, modifier = Modifier.remembersFocus("code", first = true), last = true, onDone = ::submit)
     ActionButton(stringResource(R.string.adult_open_button), ::submit, Modifier.fillMaxWidth(), main = true, enabled = LockCode.isValid(code))
     when (val a = answer) {

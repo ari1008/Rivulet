@@ -142,8 +142,8 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
-    Pressable(onClick, modifier, CircleShape, grows = false) { focused ->
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, onLong: (() -> Unit)? = null) {
+    Pressable(onClick, modifier, CircleShape, grows = false, onLongClick = onLong) { focused ->
         // On a TV white is where the remote is, so the chosen chip is only lighter.
         val white = if (LocalMetrics.current.isTv) focused else selected
         Box(Modifier.background(if (white) Color.White else if (selected) Palette.raised else Palette.surface).defaultMinSize(minHeight = 44.dp).padding(horizontal = 18.dp), Alignment.Center) {
