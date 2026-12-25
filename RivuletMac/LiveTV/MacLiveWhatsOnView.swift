@@ -324,9 +324,10 @@ struct MacFavoriteChannelsRow: View {
     @State private var pendingPlay: UnifiedChannel?
 
     var body: some View {
-        if !store.homeFavoriteCards.isEmpty {
+        let cards = store.homeFavoriteCards
+        if !cards.isEmpty {
             TimelineView(.everyMinute) { context in
-                MacLiveRail(title: FavoriteChannelsRow.title, items: store.homeFavoriteCards) { item, width in
+                MacLiveRail(title: FavoriteChannelsRow.title, items: cards) { item, width in
                     card(item, width: width, now: context.date)
                 }
             }

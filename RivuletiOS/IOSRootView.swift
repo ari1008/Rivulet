@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
+import Combine
 import SwiftUI
 
 /// Tab bar on iPhone, sidebar on iPad (with each video library listed under Library).
@@ -41,7 +42,8 @@ struct IOSRootView: View {
     @AppStorage(IOSLibrarySettingsView.showPlaylistsKey) private var showPlaylists = true
     /// The iPad sidebar's own tab customization: a library dragged into the top bar stays there.
     @AppStorage("iosTabCustomization") private var tabCustomization = TabViewCustomization()
-    @ObservedObject private var liveTV = LiveTVDataStore.shared
+    /// Not the whole store: it changes many times while a guide loads, and each redrew every tab.
+    @State private var showsLiveTV = !LiveTVDataStore.shared.sources.isEmpty
     @AppStorage("showFavoritesTab") private var showFavorites = false
     private let seerr = SeerrSession.shared
     @State private var backgroundedAt: Date?
@@ -87,6 +89,7 @@ struct IOSRootView: View {
 
     var body: some View {
         libraryObservers(launchChrome)
+            .onReceive(LiveTVDataStore.shared.$sources.map { !$0.isEmpty }.removeDuplicates()) { showsLiveTV = $0 }
     }
 
     private var launchChrome: some View {
@@ -444,8 +447,6 @@ struct IOSRootView: View {
 
     /// TMDB's rows, offered with Plex signed in, as on tvOS.
     private var showsDiscover: Bool { plex.isSignedIn }
-
-    private var showsLiveTV: Bool { !liveTV.sources.isEmpty }
 
     /// iPhone's tab bar holds five tabs and is full: there, the Live TV menu opens Sport.
     private var showsSport: Bool { UIDevice.current.userInterfaceIdiom == .pad }

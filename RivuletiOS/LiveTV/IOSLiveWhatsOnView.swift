@@ -367,9 +367,10 @@ struct IOSFavoriteChannelsRow: View {
     @State private var pendingPlay: UnifiedChannel?
 
     var body: some View {
-        if !store.homeFavoriteCards.isEmpty {
+        let cards = store.homeFavoriteCards
+        if !cards.isEmpty {
             TimelineView(.everyMinute) { context in
-                IOSShelfRow(kind: .landscape, items: store.homeFavoriteCards) {
+                IOSShelfRow(kind: .landscape, items: cards) {
                     IOSPlexShelfHeader(title: FavoriteChannelsRow.title)
                 } tile: { item, width in
                     card(item, width: width, now: context.date)

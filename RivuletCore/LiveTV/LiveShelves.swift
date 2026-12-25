@@ -157,7 +157,9 @@ nonisolated enum LiveShelves {
             return program
         }
 
-        let all = sourceIdFilter.map { id in input.channels.filter { $0.sourceId == id } } ?? input.channels
+        var all = sourceIdFilter.map { id in input.channels.filter { $0.sourceId == id } } ?? input.channels
+        // The other rows need every channel; this one a handful.
+        if favoritesOnly { all = LiveTVDataStore.favorites(in: all, order: input.favoriteIds, unfavorited: input.unfavoritedIds) }
         // An event slot with no game on ("No game scheduled", or a gap in its
         // guide between games) has nothing to show.
         func offAir(_ channel: UnifiedChannel) -> Bool {
