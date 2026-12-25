@@ -131,9 +131,13 @@ class TitleMapper(private val client: EmbyClient) {
             val video = source.mediaStreams.firstOrNull { it.type == "Video" }
             // A wide film is 1920x800: the width says more than the height.
             val height = video?.let { maxOf(it.height ?: 0, (it.width ?: 0) * 9 / 16) }?.takeIf { it > 0 }
-            Version(source.id ?: return@mapNotNull null, source.name.orEmpty(), height, video?.extendedVideoType.orEmpty().lowercase().let { it.isNotEmpty() && it != "none" })
+            Version(source.id ?: return@mapNotNull null, source.name.orEmpty(), height, (video?.extendedVideoType ?: video?.videoRangeType).orEmpty().lowercase() !in setOf("", "none", "sdr", "unknown"))
         },
     )
+
+    /** Jellyfin tells both ends of each. A recap is skipped like an intro. */
+    fun skips(segments: Segments): List<SkipRange> = segments.items.filter { it.type in setOf("Intro", "Recap", "Outro") && it.endTicks > it.startTicks }
+        .map { SkipRange(it.startTicks / TICKS_PER_MS, it.endTicks / TICKS_PER_MS, it.type == "Outro") }.sortedBy { it.startMs }
 
     /** Only marked chapters count. An intro ends at its own end mark; the credits run to the end. */
     fun skips(item: EmbyItem): List<SkipRange> {

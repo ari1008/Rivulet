@@ -72,6 +72,7 @@ import com.ari1008.tribune.data.ConnectError
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Picture
 import com.ari1008.tribune.data.ServerError
+import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.live.LiveError
 import com.ari1008.tribune.recording.DispatcharrError
@@ -300,7 +301,9 @@ fun explain(error: Throwable): String = when (error) {
     is ServerError.Unreachable -> stringResource(R.string.error_unreachable)
     is ServerError.Certificate -> stringResource(R.string.error_certificate)
     is ServerError.NotEmby -> stringResource(R.string.error_not_emby)
-    is ServerError.TooOld -> stringResource(R.string.error_too_old, error.version)
+    is ServerError.TooOld -> stringResource(if (error.kind == ServerKind.JELLYFIN) R.string.error_too_old_jellyfin else R.string.error_too_old, error.version)
+    is ServerError.NoQuickConnect -> stringResource(R.string.error_no_quick_connect)
+    is ServerError.CodeExpired -> stringResource(R.string.error_code_expired)
     is ServerError.WrongPassword -> stringResource(R.string.error_password)
     is ServerError.Refused -> error.reason.ifEmpty { stringResource(R.string.error_password) }
     is ServerError.SignedOut -> stringResource(R.string.error_signed_out)

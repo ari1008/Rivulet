@@ -11,13 +11,12 @@ import android.net.Uri
 import android.util.AtomicFile
 import androidx.core.content.edit
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Picture
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.films.PanelId
-import com.ari1008.tribune.data.TitleMapper
 import com.ari1008.tribune.data.await
 import com.ari1008.tribune.films.WatchRules
 import com.ari1008.tribune.live.LiveTv
@@ -125,7 +124,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
 
     // What the person asks
 
-    fun owner(server: EmbyServer?, id: String): String? = if (id.startsWith(PanelId.SOURCE)) app.films.owner else server?.owner
+    fun owner(server: MediaServer?, id: String): String? = if (id.startsWith(PanelId.SOURCE)) app.films.owner else server?.owner
     fun find(owner: String?, title: String): Download? = _all.value.firstOrNull { it.owner == owner && it.title.id == title }
     /** The finished file of a title, if it is here. */
     fun ready(owner: String?, title: String): Download? = find(owner, title)?.takeIf { it.state == DownloadState.DONE && file(it)?.exists() == true }
@@ -326,22 +325,21 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
     }
 
     /** Everything the title needs to be watched with no server: its version, its subtitles, its marks and its poster. */
-    private suspend fun plan(server: EmbyServer, download: Download) {
+    private suspend fun plan(server: MediaServer, download: Download) {
         val id = download.id
         if (!runCatching { server.downloads.isAllowed() }.getOrDefault(true)) throw Stopped(Trouble.NOT_ALLOWED)
-        val item = server.downloads.item(download.title.id)
-        val map = TitleMapper(server.client)
-        val source = item.mediaSources.orEmpty().let { all -> all.firstOrNull { it.id == download.sourceId } ?: all.firstOrNull() } ?: throw ServerError.NotFound()
+        val plan = server.downloads.plan(download.title.id)
+        val source = plan.sources.let { all -> all.firstOrNull { it.id == download.sourceId } ?: all.firstOrNull() } ?: throw ServerError.NotFound()
         val convert = download.quality > 0 && (source.bitrate ?: Long.MAX_VALUE) > download.quality * 1000L
         val job = if (convert) server.downloads.convert(download.title.id, download.quality) ?: throw Stopped(Trouble.NOT_CONVERTED) else null
         val texts = if (convert) emptyList() else source.mediaStreams.filter { it.type == "Subtitle" && it.isExternal && it.isTextSubtitleStream }
         val files = texts.mapNotNull { stream -> save("$id.${stream.index}.srt", server.downloads.subtitle(download.title.id, source, stream.index))?.let { SideFile(it, stream.language, stream.displayTitle) } }
         val readable = deviceProfile(context).directPlayProfiles.first().audioCodec.split(',')
         val sounds = source.mediaStreams.filter { it.type == "Audio" }
-        val title = map.title(item).let { if (it.kind == Kind.EPISODE) it.copy(seriesName = it.seriesName ?: download.title.seriesName) else it }
+        val title = plan.title.let { if (it.kind == Kind.EPISODE) it.copy(seriesName = it.seriesName ?: download.title.seriesName) else it }
         change(id) {
             it.copy(
-                title = title, sourceId = source.id, total = if (convert) null else source.size, job = job, subtitles = files, skips = map.skips(item),
+                title = title, sourceId = source.id, total = if (convert) null else source.size, job = job, subtitles = files, skips = plan.skips,
                 file = "$id.${if (convert) "mp4" else source.container?.substringBefore(',')?.ifEmpty { null } ?: "mkv"}",
                 isSilent = !convert && sounds.isNotEmpty() && sounds.none { s -> s.codec?.lowercase() in readable },
             )

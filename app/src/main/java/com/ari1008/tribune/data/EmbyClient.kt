@@ -31,11 +31,14 @@ sealed class ServerError(message: String? = null) : Exception(message) {
     class Unreachable : ServerError()
     class Certificate : ServerError()
     class NotEmby : ServerError()
-    class TooOld(val version: String) : ServerError()
+    class TooOld(val version: String, val kind: ServerKind) : ServerError()
     class WrongPassword : ServerError()
     /** The server's own words: a locked or disabled account. */
     class Refused(val reason: String) : ServerError()
     class SignedOut : ServerError()
+    /** The server has no Quick Connect, or its owner turned it off. */
+    class NoQuickConnect : ServerError()
+    class CodeExpired : ServerError()
     class NotFound : ServerError()
     class NotPlayable : ServerError()
     class Http(val status: Int) : ServerError("HTTP $status")
@@ -55,8 +58,8 @@ suspend fun Call.await(): Response = suspendCancellableCoroutine { waiting ->
     })
 }
 
-/** One Emby server: its address, the sign-in header and JSON both ways. What to ask is in [EmbyServer]. */
-class EmbyClient(val base: HttpUrl, val token: String?, private val device: Device, private val http: OkHttpClient) {
+/** One Emby or Jellyfin server: its address, the sign-in header and JSON both ways. What to ask is in [EmbyServer]. */
+class EmbyClient(val base: HttpUrl, val token: String?, private val device: Device, private val http: OkHttpClient, private val kind: ServerKind = ServerKind.EMBY) {
     /** The only sign-in header. `X-Emby-Token` must not be sent too: it wins over this one. */
     private val authorization = buildString {
         append("MediaBrowser Client=\"Tribune\", Device=\"${encoded(device.name)}\", DeviceId=\"${device.id}\", Version=\"${BuildConfig.VERSION_NAME}\"")
@@ -69,7 +72,7 @@ class EmbyClient(val base: HttpUrl, val token: String?, private val device: Devi
 
     /** The player sends no headers, so the token rides in the address. Never log it. */
     fun streamUrl(path: String, query: List<Pair<String, String>>): String =
-        url(path, query + listOfNotNull(token?.let { "api_key" to it })).toString()
+        url(path, query + listOfNotNull(token?.let { (if (kind == ServerKind.JELLYFIN) "ApiKey" else "api_key") to it })).toString()
 
     /** For a file fetched outside of here: the token stays in the header. */
     fun request(path: String, query: List<Pair<String, String>> = emptyList()): Request.Builder =
@@ -128,7 +131,7 @@ class EmbyClient(val base: HttpUrl, val token: String?, private val device: Devi
         }
     }
 
-    /** Checks the address before any password is sent: a Jellyfin server would accept the same request. */
+    /** Checks the address before any password is sent. The make is read here: both would accept the same sign-in. */
     suspend fun checkServer(): PublicSystemInfo {
         val info = try {
             get<PublicSystemInfo>("System/Info/Public")
@@ -136,8 +139,8 @@ class EmbyClient(val base: HttpUrl, val token: String?, private val device: Devi
             throw if (e is ServerError.Unreachable || e is ServerError.Certificate) e else ServerError.NotEmby()
         }
         val version = info.version.orEmpty()
-        if (info.id.isNullOrEmpty() || info.productName == "Jellyfin Server" || !isEmbyVersion(version)) throw ServerError.NotEmby()
-        if (!isSupported(version)) throw ServerError.TooOld(version)
+        if (info.id.isNullOrEmpty() || !(info.kind == ServerKind.JELLYFIN || isEmbyVersion(version))) throw ServerError.NotEmby()
+        if (!isSupported(version, info.kind)) throw ServerError.TooOld(version, info.kind)
         return info
     }
 
@@ -153,10 +156,10 @@ class EmbyClient(val base: HttpUrl, val token: String?, private val device: Devi
             return parts.size == 4 && null !in parts && parts[0] == 4
         }
 
-        /** 4.8.11 is the oldest version Rivulet was measured on. */
-        fun isSupported(version: String): Boolean {
+        /** The oldest versions Rivulet was measured on. */
+        fun isSupported(version: String, kind: ServerKind = ServerKind.EMBY): Boolean {
             val parts = version.split(".").map { it.toIntOrNull() ?: return false }
-            return compareValuesBy(parts, listOf(4, 8, 11, 0), { it.getOrElse(0) { 0 } }, { it.getOrElse(1) { 0 } }, { it.getOrElse(2) { 0 } }) >= 0
+            return compareValuesBy(parts, if (kind == ServerKind.JELLYFIN) listOf(10, 10, 0) else listOf(4, 8, 11, 0), { it.getOrElse(0) { 0 } }, { it.getOrElse(1) { 0 } }, { it.getOrElse(2) { 0 } }) >= 0
         }
 
         /**

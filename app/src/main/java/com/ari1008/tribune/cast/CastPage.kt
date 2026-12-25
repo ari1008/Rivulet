@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Picture
 import com.ari1008.tribune.data.playable
 import com.ari1008.tribune.live.Logo
@@ -109,7 +109,7 @@ fun DevicePicker(app: TribuneApp, onClose: () -> Unit, onPick: (CastDevice) -> U
 
 /** A title or a channel opened while a TV is in use goes to that TV. */
 @Composable
-fun CastAway(app: TribuneApp, server: EmbyServer, page: Page, onDone: () -> Unit, onClose: () -> Unit) {
+fun CastAway(app: TribuneApp, server: MediaServer, page: Page, onDone: () -> Unit, onClose: () -> Unit) {
     var error by remember { mutableStateOf<Throwable?>(null) }
     var tries by remember { mutableIntStateOf(0) }
     LaunchedEffect(tries) {

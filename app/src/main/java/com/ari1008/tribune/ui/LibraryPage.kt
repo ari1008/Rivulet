@@ -53,7 +53,7 @@ import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.catalog.PersonCard
 import com.ari1008.tribune.catalog.SearchHits
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Library
 import com.ari1008.tribune.data.Sort
@@ -107,7 +107,7 @@ private class Listing(private val load: suspend (start: Int) -> TitlePage) {
 private val SORTS = listOf(Sort.TITLE to R.string.sort_title, Sort.ADDED to R.string.sort_added, Sort.RELEASED to R.string.sort_released, Sort.RATING to R.string.sort_rating)
 
 @Composable
-fun LibraryPage(app: TribuneApp, server: EmbyServer, firstId: String?, navigator: Navigator) {
+fun LibraryPage(app: TribuneApp, server: MediaServer, firstId: String?, navigator: Navigator) {
     LaunchedEffect(Unit) { app.live.open(); app.films.read() }
     val libraries = rememberLoaded(server, "libraries") { server.libraries() }
     val list = libraries.value
@@ -126,7 +126,7 @@ const val PANEL_FILMS = "iptv:films"
 const val PANEL_SERIES = "iptv:series"
 
 @Composable
-private fun LibraryContent(app: TribuneApp, server: EmbyServer, libraries: List<Library>, firstId: String?, navigator: Navigator) {
+private fun LibraryContent(app: TribuneApp, server: MediaServer, libraries: List<Library>, firstId: String?, navigator: Navigator) {
     val films by app.films.state.collectAsStateWithLifecycle()
     var chosen by rememberSaveable { mutableStateOf(firstId ?: libraries.first().id) }
     var sort by rememberSaveable { mutableStateOf(Sort.TITLE) }
@@ -214,7 +214,7 @@ private enum class SearchScope(val title: Int, val kind: Kind?) { ALL(R.string.s
 
 /** Answers as fast as it is typed from what the device knows of the libraries; the server's answer adds episodes and what is new. */
 @Composable
-fun SearchPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
+fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     val catalog by app.catalog.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { app.live.open(); app.films.read(); app.catalog.refresh() }
     val shield by app.adults.shield.collectAsStateWithLifecycle()
@@ -321,7 +321,7 @@ private fun FoundGrid(hits: SearchHits, error: Throwable?, server: String, panel
 }
 
 @Composable
-fun PersonPage(server: EmbyServer, page: Page.Person, navigator: Navigator) {
+fun PersonPage(server: MediaServer, page: Page.Person, navigator: Navigator) {
     val titles = rememberLoaded(server, "person:${page.id}") { server.withPerson(page.id) }
     Column(Modifier.fillMaxSize().openedPage(), Arrangement.spacedBy(12.dp)) {
         PageHeader(page.name, navigator::back)

@@ -4,7 +4,6 @@
 package com.ari1008.tribune.data
 
 import com.ari1008.tribune.catalog.CatalogPage
-import com.ari1008.tribune.catalog.CatalogSource
 import android.util.LruCache
 import com.ari1008.tribune.alerts.LikedTitle
 import kotlinx.coroutines.async
@@ -28,26 +27,32 @@ data class Row(val library: Library, val titles: List<Title>)
 data class Home(val featured: Title?, val resume: List<Title>, val rows: List<Row>, val libraries: List<Library>)
 data class TitlePage(val titles: List<Title>, val total: Int)
 
-/** Everything Tribune asks a signed-in Emby server. */
-class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : TitleSource, CatalogSource {
-    val client = EmbyClient(account.serverUrl.asHttpUrl(), account.token, device, http)
+/**
+ * Everything Tribune asks a signed-in Emby server, or Jellyfin, which came from Emby and speaks nearly the same words.
+ * Jellyfin's newer versions no longer put the user in their addresses: the token tells who asks.
+ */
+class EmbyServer(override val account: Account, device: Device, http: OkHttpClient) : MediaServer {
+    private val isJellyfin = account.kind == ServerKind.JELLYFIN
+    val client = EmbyClient(account.serverUrl.asHttpUrl(), account.token, device, http, account.kind)
     val deviceId = device.id
-    val downloads = EmbyDownloads(this)
+    override val downloads = EmbyDownloads(this)
     /** Names the server and the account, on this device only. */
     override val owner get() = "${account.serverId}|${account.userId}"
     private val map = TitleMapper(client)
-    private val userItems = "Users/${account.userId}/Items"
+    private val user = if (isJellyfin) "" else "Users/${account.userId}/"
+    /** Where this user's titles are. */
+    val userItems = "${user}Items"
 
     override val remembered = LruCache<String, Any>(60)
 
     private val _changes = MutableStateFlow(0)
     override val changes: StateFlow<Int> = _changes.asStateFlow()
-    fun changed() = _changes.update { it + 1 }
+    override fun changed() = _changes.update { it + 1 }
 
-    override suspend fun libraries(): List<Library> = client.get<ItemsResult>("Users/${account.userId}/Views").items.mapNotNull(map::library)
+    override suspend fun libraries(): List<Library> = client.get<ItemsResult>(if (isJellyfin) "UserViews" else "${user}Views").items.mapNotNull(map::library)
 
     /** A row that fails is left out; only a server that does not answer at all is an error. */
-    suspend fun home(): Home = coroutineScope {
+    override suspend fun home(): Home = coroutineScope {
         val resume = async { runCatching { resume() }.getOrDefault(emptyList()) }
         val libraries = libraries()
         val rows = libraries.map { async { Row(it, runCatching { latest(it) }.getOrDefault(emptyList())) } }.awaitAll().filter { it.titles.isNotEmpty() }
@@ -56,13 +61,18 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : Tit
         Home(candidates.getOrNull((day % candidates.size.coerceAtLeast(1)).toInt()) ?: resume.await().firstOrNull(), resume.await(), rows, libraries)
     }
 
-    /** Emby's whole Continue Watching, the next episode of each series included. Empty without `MediaTypes`. */
-    private suspend fun resume(): List<Title> =
-        client.get<ItemsResult>("$userItems/Resume", "MediaTypes" to "Video", "Limit" to "24", FIELDS).items.map(map::title)
+    /** Emby's whole Continue Watching holds the next episode of each series; Jellyfin keeps those apart. Empty without `MediaTypes`. */
+    private suspend fun resume(): List<Title> = coroutineScope {
+        val next = if (isJellyfin) async { runCatching { client.get<ItemsResult>("Shows/NextUp", "Limit" to "24", "EnableResumable" to "false", FIELDS).items }.getOrDefault(emptyList()) } else null
+        val begun = client.get<ItemsResult>(if (isJellyfin) "UserItems/Resume" else "$userItems/Resume", "MediaTypes" to "Video", "Limit" to "24", FIELDS).items
+        (begun + next?.await().orEmpty()).distinctBy { it.id }.map(map::title)
+    }
 
-    private suspend fun latest(library: Library): List<Title> = client.get<List<EmbyItem>>(
-        "$userItems/Latest", "ParentId" to library.id, "IncludeItemTypes" to types(library), "Limit" to "24", FIELDS,
-    ).map(map::title)
+    private suspend fun latest(library: Library): List<Title> {
+        // Jellyfin groups the episodes of a series by itself, but only when it is asked for episodes.
+        val kinds = if (!isJellyfin) types(library) else if (library.kind == Kind.VIDEO) "Movie,Episode,Video,MusicVideo" else null
+        return client.get<List<EmbyItem>>("$userItems/Latest", "ParentId" to library.id, "IncludeItemTypes" to kinds, "Limit" to "24", FIELDS).map(map::title)
+    }
 
     override suspend fun titles(library: Library, sort: Sort, unwatchedOnly: Boolean, start: Int, limit: Int): TitlePage {
         val result: ItemsResult = client.get(
@@ -80,19 +90,17 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : Tit
         )
         return CatalogPage(result.items.map(map::entry), result.totalRecordCount, result.items.size)
     }
-    /** The collections the server keeps, such as a saga. */
-    suspend fun sagas(): List<Title> = client.get<ItemsResult>(
+    override suspend fun sagas(): List<Title> = client.get<ItemsResult>(
         userItems, "Recursive" to "true", "IncludeItemTypes" to "BoxSet", "SortBy" to "SortName", "Limit" to "300", FIELDS,
     ).items.map(map::title)
-    suspend fun saga(id: String): List<Title> =
+    override suspend fun saga(id: String): List<Title> =
         client.get<ItemsResult>(userItems, "ParentId" to id, "SortBy" to "PremiereDate,SortName", FIELDS).items.map(map::title)
 
     override suspend fun search(text: String): List<Title> = client.get<ItemsResult>(
         userItems, "SearchTerm" to text, "Recursive" to "true", "IncludeItemTypes" to "Movie,Series,Episode", "Limit" to "60", FIELDS,
     ).items.map(map::title)
 
-    /** The favourite films and series other catalogs also know. */
-    suspend fun liked(): List<LikedTitle> = client.get<ItemsResult>(
+    override suspend fun liked(): List<LikedTitle> = client.get<ItemsResult>(
         userItems, "Filters" to "IsFavorite", "Recursive" to "true", "IncludeItemTypes" to "Movie,Series", "Limit" to "200", "Fields" to "ProviderIds",
     ).items.mapNotNull { item -> Ids.of(item.providerIds).imdb?.let { LikedTitle(item.type == "Series", item.name.orEmpty(), it) } }
 
@@ -121,8 +129,7 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : Tit
         )
     }
 
-    /** The original file, to read a part of. */
-    fun file(titleId: String, version: String?) =
+    override fun file(titleId: String, version: String?) =
         client.request("Videos/$titleId/stream", listOfNotNull("static" to "true", version?.let { "MediaSourceId" to it }))
 
     override suspend fun detail(id: String): TitleDetail = map.detail(client.get("$userItems/$id", "Fields" to "ChildCount"))
@@ -149,45 +156,46 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : Tit
         client.get<ItemsResult>("Items/$id/Similar", "UserId" to account.userId, "Limit" to "20", FIELDS).items.map(map::title)
 
     override suspend fun setPlayed(id: String, played: Boolean) {
-        client.send(if (played) "POST" else "DELETE", "Users/${account.userId}/PlayedItems/$id")
+        client.send(if (played) "POST" else "DELETE", if (isJellyfin) "UserPlayedItems/$id" else "${user}PlayedItems/$id")
         changed()
     }
 
     override suspend fun setFavorite(id: String, favorite: Boolean) {
-        client.send(if (favorite) "POST" else "DELETE", "Users/${account.userId}/FavoriteItems/$id")
+        client.send(if (favorite) "POST" else "DELETE", if (isJellyfin) "UserFavoriteItems/$id" else "${user}FavoriteItems/$id")
         changed()
     }
 
     // Playback
 
-    suspend fun skips(id: String): List<SkipRange> = map.skips(client.get("$userItems/$id"))
+    override suspend fun skips(id: String): List<SkipRange> =
+        if (isJellyfin) map.skips(client.get<Segments>("MediaSegments/$id")) else map.skips(client.get<EmbyItem>("$userItems/$id"))
+    override fun resolve(serverRelative: String) = client.resolve(serverRelative)
 
-    suspend fun playback(id: String, ask: (userId: String) -> PlaybackInfoRequest): PlaybackInfo {
+    override suspend fun playback(id: String, ask: (userId: String) -> PlaybackInfoRequest): PlaybackInfo {
         val info: PlaybackInfo = client.post("Items/$id/PlaybackInfo", EmbyJson.encodeToString(ask(account.userId)))
         // A version the server refuses is a 200 with nothing in it.
         if (info.mediaSources.isEmpty()) throw ServerError.NotPlayable()
         return info
     }
 
-    fun fileUrl(titleId: String, source: EmbySource, session: String?): String = client.streamUrl(
+    override fun fileUrl(titleId: String, source: EmbySource, session: String?): String = client.streamUrl(
         "Videos/${source.itemId ?: titleId}/stream",
         listOfNotNull("static" to "true", source.id?.let { "MediaSourceId" to it }, session?.let { "PlaySessionId" to it }),
     )
 
-    fun subtitleUrl(titleId: String, source: EmbySource, index: Int): String =
+    override fun subtitleUrl(titleId: String, source: EmbySource, index: Int): String =
         client.streamUrl("Videos/${source.itemId ?: titleId}/${source.id}/Subtitles/$index/0/Stream.srt", emptyList())
 
-    /** Emby writes the resume point and the watched mark from these alone. */
-    suspend fun report(event: String, report: PlaybackReport) {
-        client.send("POST", "Sessions/Playing$event", body = EmbyJson.encodeToString(report))
+    override suspend fun report(event: PlaybackEvent, report: PlaybackReport) {
+        val end = when (event) { PlaybackEvent.STARTED -> ""; PlaybackEvent.PROGRESS -> "/Progress"; PlaybackEvent.STOPPED -> "/Stopped" }
+        client.send("POST", "Sessions/Playing$end", body = EmbyJson.encodeToString(report))
     }
 
-    /** Frees the server at once instead of after some minutes. */
-    suspend fun stopConversion(session: String) {
+    override suspend fun stopConversion(session: String) {
         client.send("DELETE", "Videos/ActiveEncodings", listOf("DeviceId" to deviceId, "PlaySessionId" to session))
     }
 
-    suspend fun signOut() { client.send("POST", "Sessions/Logout") }
+    override suspend fun signOut() { client.send("POST", "Sessions/Logout") }
 
     private fun types(library: Library) = when (library.kind) {
         Kind.MOVIE -> "Movie"

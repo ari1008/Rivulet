@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.live.SheetFrame
 import com.ari1008.tribune.live.SheetLine
@@ -180,7 +180,7 @@ private fun WantedCard(center: RequestCenter, listed: SeerrTitle, width: Dp, mod
 
 /** A title Seerr knows, to ask for or to watch when the server has it. */
 @Composable
-fun WantedPage(app: TribuneApp, server: EmbyServer, key: TitleKey, navigator: Navigator) {
+fun WantedPage(app: TribuneApp, server: MediaServer, key: TitleKey, navigator: Navigator) {
     val center = app.requests
     val revision by center.revision.collectAsStateWithLifecycle()
     var title by remember { mutableStateOf<SeerrTitle?>(null) }
@@ -199,7 +199,7 @@ fun WantedPage(app: TribuneApp, server: EmbyServer, key: TitleKey, navigator: Na
 }
 
 @Composable
-private fun WantedContent(app: TribuneApp, server: EmbyServer, title: SeerrTitle, navigator: Navigator) {
+private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitle, navigator: Navigator) {
     val m = LocalMetrics.current
     val screen = LocalConfiguration.current
     val scope = rememberCoroutineScope()

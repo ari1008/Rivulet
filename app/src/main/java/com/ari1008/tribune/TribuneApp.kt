@@ -28,6 +28,7 @@ import com.ari1008.tribune.catalog.StreamingGuide
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.AccountStore
 import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.EmbySignIn
 import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.Kind
@@ -175,13 +176,13 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val widgets by lazy { WidgetFeed(this) }
 
     /** Who a title belongs to, from its id alone. */
-    fun source(server: EmbyServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server
+    fun source(server: MediaServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server
     val signIn by lazy { EmbySignIn(http, device) }
 
     /** A page asked for from outside the app, by a notification. */
     val asked = MutableStateFlow<Page?>(null)
 
-    private val _server = MutableStateFlow<EmbyServer?>(null)
+    private val _server = MutableStateFlow<MediaServer?>(null)
     val server = _server.asStateFlow()
 
     override fun onCreate() {
@@ -197,7 +198,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         widgets.start()
     }
 
-    private fun open(account: Account) = EmbyServer(account, device, http)
+    private fun open(account: Account): MediaServer = EmbyServer(account, device, http)
 
     fun signedIn(account: Account) {
         accounts.save(account)

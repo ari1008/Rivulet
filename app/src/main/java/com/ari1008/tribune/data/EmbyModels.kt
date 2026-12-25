@@ -28,7 +28,14 @@ const val TICKS_PER_MS = 10_000L
 
 @Serializable data class PublicSystemInfo(
     val id: String? = null, val serverName: String? = null, val version: String? = null, val productName: String? = null,
-)
+) { val kind get() = if (productName == "Jellyfin Server") ServerKind.JELLYFIN else ServerKind.EMBY }
+
+/** A code shown here and approved on a device already signed in. Jellyfin only. */
+@Serializable data class QuickConnect(val authenticated: Boolean = false, val secret: String? = null, val code: String? = null)
+@Serializable data class QuickConnectRequest(val secret: String)
+/** Where an intro or the credits are, as Jellyfin tells it. */
+@Serializable data class Segments(val items: List<Segment> = emptyList())
+@Serializable data class Segment(val type: String? = null, val startTicks: Long = 0, val endTicks: Long = 0)
 
 @Serializable data class AuthRequest(val username: String, val pw: String)
 @Serializable data class AuthResult(val accessToken: String? = null, val serverId: String? = null, val user: EmbyUser? = null)
@@ -124,6 +131,8 @@ const val TICKS_PER_MS = 10_000L
     val channels: Int? = null,
     val realFrameRate: Double? = null,
     val extendedVideoType: String? = null,
+    /** Jellyfin's word for the same: SDR, HDR10, HLG, DOVI… */
+    val videoRangeType: String? = null,
 )
 
 @Serializable data class PlaybackInfoRequest(

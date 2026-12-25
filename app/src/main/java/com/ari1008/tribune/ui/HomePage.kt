@@ -37,7 +37,7 @@ import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.catalog.PlatformShelf
 import com.ari1008.tribune.catalog.rememberCollections
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Home
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Library
@@ -45,7 +45,7 @@ import com.ari1008.tribune.data.Sort
 import com.ari1008.tribune.data.Title
 
 @Composable
-fun HomePage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
+fun HomePage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     LaunchedEffect(Unit) { app.live.open(); app.films.read() }
     val films by app.films.state.collectAsStateWithLifecycle()
     val panel = if (films.films > 0) rememberLoaded(app.films, "newest") { app.films.titles(Library(PANEL_FILMS, "", Kind.MOVIE), Sort.ADDED, false, 0, 24).titles }.value.orEmpty() else emptyList()

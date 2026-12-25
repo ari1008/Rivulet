@@ -7,7 +7,7 @@ import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.CodecProfile
 import com.ari1008.tribune.data.DeviceProfile
 import com.ari1008.tribune.data.EmbyReports
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.EmbySource
 import com.ari1008.tribune.data.EmbyStream
 import com.ari1008.tribune.data.Kind
@@ -69,7 +69,7 @@ private const val CAST_BITRATE = 8_000_000L
 
 /** A film or an episode: its server converts it when the TV could not read it, and hears where it is. */
 class EmbyCastSource(
-    private val app: TribuneApp, private val server: EmbyServer, val title: Title, val versionId: String?,
+    private val app: TribuneApp, private val server: MediaServer, val title: Title, val versionId: String?,
     private val startMs: Long, override var audioIndex: Int? = null, override var subtitleIndex: Int? = null,
     /** Without a choice made here, the server's own stands. */
     private var hasChosen: Boolean = false,
@@ -116,7 +116,7 @@ class EmbyCastSource(
             audioIndex = source.defaultAudioStreamIndex ?: audioTracks.firstOrNull()?.index
             subtitleIndex = source.defaultSubtitleStreamIndex?.takeIf { it >= 0 }
         }
-        return CastStream(server.client.resolve(address), from)
+        return CastStream(server.resolve(address), from)
     }
 
     private fun EmbyStream.track() = Track(index, displayTitle ?: title ?: language)

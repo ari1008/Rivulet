@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.ui.Artwork
 import com.ari1008.tribune.ui.LocalMetrics
@@ -69,7 +69,7 @@ fun rememberCollections(app: TribuneApp): State<SmartCollections?> {
 }
 
 @Composable
-fun CollectionsPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
+fun CollectionsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     val state by app.catalog.state.collectAsStateWithLifecycle()
     val found by rememberCollections(app)
     val sagas = rememberLoaded(server, "sagas") { server.sagas() }.value.orEmpty()
@@ -183,7 +183,7 @@ fun CollectionPage(app: TribuneApp, kind: CollectionKind, navigator: Navigator) 
 
 /** A collection the server keeps, such as the films of one saga. */
 @Composable
-fun SagaPage(server: EmbyServer, saga: Page.Saga, navigator: Navigator) {
+fun SagaPage(server: MediaServer, saga: Page.Saga, navigator: Navigator) {
     val titles = rememberLoaded(server, "saga:${saga.id}") { server.saga(saga.id) }
     Column(Modifier.fillMaxSize().openedPage(), Arrangement.spacedBy(12.dp)) {
         PageHeader(saga.name, navigator::back)

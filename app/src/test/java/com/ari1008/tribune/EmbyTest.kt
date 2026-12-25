@@ -90,9 +90,11 @@ class EmbyTest {
         assertNull(asked.last().headers["X-Emby-Token"])
     }
 
-    @Test fun `no password is sent to a Jellyfin server, nor to an old Emby`() {
-        answers["/System/Info/Public"] = 200 to """{"Id":"j","Version":"10.10.3","ProductName":"Jellyfin Server"}"""
+    @Test fun `no password is sent to another server, nor to an old one`() {
+        answers["/System/Info/Public"] = 200 to """{"Id":"j","Version":"12.1"}"""
         refuses<ServerError.NotEmby> { signIn.withPassword(address, "a", "p") }
+        answers["/System/Info/Public"] = 200 to """{"Id":"j","Version":"10.9.11","ProductName":"Jellyfin Server"}"""
+        refuses<ServerError.TooOld> { signIn.withPassword(address, "a", "p") }
         answers["/System/Info/Public"] = 200 to """{"Id":"s1","Version":"4.7.0.0"}"""
         refuses<ServerError.TooOld> { signIn.withPassword(address, "a", "p") }
         assertTrue(asked.none { it.method == "POST" })

@@ -40,7 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Home
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.live.Reading
@@ -85,7 +85,7 @@ private suspend fun matches(app: TribuneApp, follows: Follows): List<SportEvent>
 
 /** The evening on one page: the person's matches, the next episode of their series, and one film. */
 @Composable
-fun TonightPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
+fun TonightPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     val m = LocalMetrics.current
     val scene = rememberSportScene(app, navigator)
     val live by app.live.state.collectAsStateWithLifecycle()
@@ -145,7 +145,7 @@ fun TonightPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
 private val Home.films get() = (resume + rows.flatMap { it.titles })
 
 @Composable
-private fun Film(server: EmbyServer, listed: Title, now: Long, matches: List<SportEvent>, hasOthers: Boolean, onOther: () -> Unit, onOpen: () -> Unit) {
+private fun Film(server: MediaServer, listed: Title, now: Long, matches: List<SportEvent>, hasOthers: Boolean, onOther: () -> Unit, onOpen: () -> Unit) {
     val m = LocalMetrics.current
     // The library is kept without its summaries.
     val film = rememberLoaded(server, "detail:${listed.id}") { server.detail(listed.id) }.value?.title ?: listed

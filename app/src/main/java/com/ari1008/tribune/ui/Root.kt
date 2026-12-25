@@ -52,7 +52,7 @@ import com.ari1008.tribune.catalog.CollectionKind
 import com.ari1008.tribune.catalog.CollectionPage
 import com.ari1008.tribune.catalog.CollectionsPage
 import com.ari1008.tribune.catalog.SagaPage
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.live.CatchUpPage
 import com.ari1008.tribune.live.LiveFoldersPage
@@ -192,7 +192,7 @@ fun TribuneRoot(app: TribuneApp) = TribuneTheme {
 }
 
 @Composable
-private fun SignedIn(app: TribuneApp, server: EmbyServer) {
+private fun SignedIn(app: TribuneApp, server: MediaServer) {
     val navigator = rememberSaveable(server, saver = Navigator.saver) { Navigator(listOf(Page.Home)) }
     val saved = rememberSaveableStateHolder()
     BackHandler(navigator.pages.size > 1) { navigator.back() }

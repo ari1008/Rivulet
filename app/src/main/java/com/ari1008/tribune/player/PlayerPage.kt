@@ -78,7 +78,7 @@ import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.cast.DevicePicker
 import com.ari1008.tribune.cast.EmbyCastSource
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.playable
@@ -102,7 +102,7 @@ private const val STEP_MS = 10_000L
 
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: () -> Unit, onCast: () -> Unit, onOther: (Page.Play) -> Unit) {
+fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: () -> Unit, onCast: () -> Unit, onOther: (Page.Play) -> Unit) {
     val context = LocalContext.current
     val tv = LocalMetrics.current.isTv
     val owner = app.downloads.owner(server, page.id)

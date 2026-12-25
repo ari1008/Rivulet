@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleSource
@@ -77,7 +77,7 @@ private fun grouped(all: List<Download>): List<Group> {
 }
 
 @Composable
-fun DownloadsPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
+fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     LaunchedEffect(Unit) { app.live.open() }
     val m = LocalMetrics.current
     val context = LocalContext.current
@@ -292,7 +292,7 @@ fun DownloadSeveral(app: TribuneApp, source: TitleSource, seriesId: String, seas
 
 /** The server does not answer: what is kept on the device can still be watched. */
 @Composable
-fun NoAnswer(app: TribuneApp, server: EmbyServer, error: Throwable, onRetry: () -> Unit, navigator: Navigator) {
+fun NoAnswer(app: TribuneApp, server: MediaServer, error: Throwable, onRetry: () -> Unit, navigator: Navigator) {
     val all by app.downloads.all.collectAsStateWithLifecycle()
     val shield by app.adults.shield.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {

@@ -9,8 +9,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** What an Emby server is told of what plays, here or on another screen. It writes the resume point and the watched mark from this alone. */
-class EmbyReports(private val scope: CoroutineScope, private val server: EmbyServer) {
+/** What a server is told of what plays, here or on another screen. It writes the resume point and the watched mark from this alone. */
+class EmbyReports(private val scope: CoroutineScope, private val server: MediaServer) {
     private var started: String? = null
     private var last = 0L
     private val turn = Mutex()
@@ -24,14 +24,14 @@ class EmbyReports(private val scope: CoroutineScope, private val server: EmbySer
         if (started == report.playSessionId) return
         started = report.playSessionId
         last = System.currentTimeMillis()
-        send { server.report("", report) }
+        send { server.report(PlaybackEvent.STARTED, report) }
     }
 
     /** Played, paused or moved. */
     fun now(report: PlaybackReport) {
         if (started != report.playSessionId) return
         last = System.currentTimeMillis()
-        send { server.report("/Progress", report) }
+        send { server.report(PlaybackEvent.PROGRESS, report) }
     }
 
     fun tick(report: PlaybackReport) { if (System.currentTimeMillis() - last >= EVERY_MS) now(report) }
@@ -42,7 +42,7 @@ class EmbyReports(private val scope: CoroutineScope, private val server: EmbySer
         if (report != null) started = null
         send {
             if (wasHeard) {
-                runCatching { server.report("/Stopped", report!!) }
+                runCatching { server.report(PlaybackEvent.STOPPED, report!!) }
                 server.changed()
             }
             if (conversion != null) runCatching { server.stopConversion(conversion) }

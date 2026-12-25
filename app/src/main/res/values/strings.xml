@@ -72,7 +72,7 @@
     <string name="position">Position</string>
     <string name="error_unreachable">Couldn\'t reach the server. Check the address, and that the server is on.</string>
     <string name="error_certificate">This server\'s HTTPS certificate isn\'t trusted. Try its http:// address.</string>
-    <string name="error_not_emby">That address isn\'t an Emby server. Check the port.</string>
+    <string name="error_not_emby">That address isn\'t an Emby or Jellyfin server. Check the port.</string>
     <string name="error_too_old">Tribune needs Emby 4.8.11 or newer. This server has %1$s.</string>
     <string name="error_password">Emby didn\'t accept that user name and password.</string>
     <string name="error_signed_out">The server no longer accepts this sign-in. Sign out, then sign in again.</string>
@@ -698,4 +698,9 @@
     <string name="transfer_received">Everything came from %1$s.</string>
     <string name="transfer_restart">Restart Tribune</string>
     <string name="transfer_failed">The other device was lost. Start again on both.</string>
+    <string name="error_too_old_jellyfin">Tribune needs Jellyfin 10.10 or newer. This server runs %1$s.</string>
+    <string name="error_no_quick_connect">Quick Connect is off on this server. Turn it on in the Jellyfin dashboard, or use your password.</string>
+    <string name="error_code_expired">That code expired. Try again.</string>
+    <string name="quick_connect">Jellyfin: Quick Connect</string>
+    <string name="quick_connect_code">On a device already signed in to Jellyfin, open Quick Connect in the user menu and type this code.</string>
 </resources>

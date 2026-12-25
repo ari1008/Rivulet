@@ -63,6 +63,7 @@ import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.ConnectServer
 import com.ari1008.tribune.transfer.ReceiveForm
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Emby Connect first, since nobody has an address to type there, or a server's own address. */
@@ -75,15 +76,17 @@ fun SignInPage(app: TribuneApp) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Throwable?>(null) }
+    var code by remember { mutableStateOf<String?>(null) }
+    var waiting by remember { mutableStateOf<Job?>(null) }
     var choices by remember { mutableStateOf<List<ConnectServer>>(emptyList()) }
     val scope = rememberCoroutineScope()
 
     fun attempt(work: suspend () -> Unit) {
         if (busy) return
         busy = true; error = null
-        scope.launch {
+        waiting = scope.launch {
             try { work() } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e }
-            busy = false
+            busy = false; code = null
         }
     }
     fun submit() = attempt {
@@ -108,7 +111,12 @@ fun SignInPage(app: TribuneApp) {
         Text(stringResource(R.string.sign_in_intro), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
         Spacer(Modifier.height(if (tv) 14.dp else 26.dp))
 
-        if (choices.isNotEmpty()) {
+        val shown = code
+        if (shown != null) {
+            Text(stringResource(R.string.quick_connect_code), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
+            Text(shown, Modifier.padding(vertical = 12.dp), style = Type.hero)
+            ActionButton(stringResource(R.string.cancel), { waiting?.cancel(); busy = false; code = null })
+        } else if (choices.isNotEmpty()) {
             Text(stringResource(R.string.choose_server), style = Type.section)
             Column(Modifier.widthIn(max = 420.dp).padding(top = 16.dp), Arrangement.spacedBy(10.dp)) {
                 choices.forEach { server -> ActionButton(server.name, { attempt { app.signedIn(app.signIn.withConnect(server)) } }, Modifier.fillMaxWidth(), enabled = !busy) }
@@ -125,6 +133,7 @@ fun SignInPage(app: TribuneApp) {
                     if (byAddress) KeyboardType.Text else KeyboardType.Email, ContentType.Username)
                 Field(password, { password = it }, stringResource(R.string.field_password), KeyboardType.Password, ContentType.Password, last = true, onDone = { if (ready) submit() })
                 ActionButton(stringResource(if (busy) R.string.signing_in else R.string.sign_in), ::submit, Modifier.fillMaxWidth(), main = true, enabled = ready)
+                if (byAddress) ActionButton(stringResource(R.string.quick_connect), { attempt { app.signedIn(app.signIn.withQuickConnect(address) { code = it }) } }, Modifier.fillMaxWidth(), enabled = address.isNotBlank() && !busy)
             }
         }
         Spacer(Modifier.height(26.dp))

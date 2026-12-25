@@ -27,7 +27,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.EmbyReports
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.EmbySource
 import com.ari1008.tribune.data.EmbyStream
 import com.ari1008.tribune.data.PlaybackInfoRequest
@@ -55,7 +55,7 @@ private data class Opening(val url: String, val source: EmbySource, val session:
  * asks the server to convert when it cannot, or when reading it turned out to fail.
  */
 @OptIn(UnstableApi::class)
-class EmbyPlayback(context: Context, app: TribuneApp, private val server: EmbyServer) :
+class EmbyPlayback(context: Context, app: TribuneApp, private val server: MediaServer) :
     TitlePlayback(context, app, DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory { app.http.newCall(it) }))) {
     private val profile = deviceProfile(context)
     private var sounds: List<EmbyStream> = emptyList()
@@ -124,7 +124,7 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val server: EmbySe
         val source = info.mediaSources.firstOrNull { it.id == sourceId } ?: info.mediaSources.firstOrNull { it.supportsDirectPlay } ?: info.mediaSources.first()
         if (source.supportsDirectPlay && !convert) return Opening(server.fileUrl(title.id, source, info.playSessionId), source, info.playSessionId, false)
         val url = source.transcodingUrl ?: throw ServerError.NotPlayable()
-        return Opening(server.client.resolve(url), source, info.playSessionId, true)
+        return Opening(server.resolve(url), source, info.playSessionId, true)
     }
 
     private fun EmbyStream.track() = Track(index, displayTitle ?: title ?: language)

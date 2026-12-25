@@ -8,9 +8,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -23,7 +25,10 @@ import java.util.concurrent.TimeUnit
 /** A signed-in server. The token is kept encrypted, see [AccountStore]; the password is never kept. */
 @Serializable data class Account(
     val serverUrl: String, val serverId: String, val serverName: String, val userId: String, val userName: String, val token: String,
+    /** An account kept before there was a choice is Emby's. */
+    val kind: ServerKind = ServerKind.EMBY,
 )
+enum class ServerKind { EMBY, JELLYFIN, PLEX }
 
 /** What Emby Connect can answer besides [ServerError]. */
 sealed class ConnectError : Exception() {
@@ -41,6 +46,7 @@ data class ConnectServer(val systemId: String, val name: String, val accessKey: 
 class EmbySignIn(
     private val http: OkHttpClient, private val device: Device,
     private val connectService: HttpUrl = "https://connect.emby.media/service/".toHttpUrl(),
+    private val quickConnectWaitMs: Long = 3_000,
 ) {
     /** Away from home the local address never answers, so nobody waits long for it. */
     private val quick = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
@@ -48,11 +54,29 @@ class EmbySignIn(
     suspend fun withPassword(address: String, username: String, password: String): Account {
         val tries = EmbyClient.candidates(address)
         val (client, info) = firstAnswer(tries) { true }
-        val auth = client.signIn(username.trim(), password)
+        return account(client, info, client.signIn(username.trim(), password), username)
+    }
+
+    private fun account(client: EmbyClient, info: PublicSystemInfo, auth: AuthResult, username: String): Account {
         val token = auth.accessToken ?: throw ServerError.WrongPassword()
         val userId = auth.user?.id ?: throw ServerError.WrongPassword()
         if (auth.serverId != info.id) throw ServerError.NotEmby()
-        return Account(client.base.toString(), info.id!!, info.serverName ?: "Emby", userId, auth.user.name ?: username, token)
+        return Account(client.base.toString(), info.id!!, info.serverName ?: if (info.kind == ServerKind.JELLYFIN) "Jellyfin" else "Emby", userId, auth.user.name ?: username, token, info.kind)
+    }
+
+    /** Jellyfin's sign-in without a password: hands [show] a code to approve on a device already signed in, then waits for it. */
+    suspend fun withQuickConnect(address: String, show: (String) -> Unit): Account {
+        val (client, info) = firstAnswer(EmbyClient.candidates(address)) { true }
+        if (info.kind != ServerKind.JELLYFIN) throw ServerError.NoQuickConnect()
+        val started = try { client.post<QuickConnect>("QuickConnect/Initiate", "{}") } catch (_: ServerError.SignedOut) { throw ServerError.NoQuickConnect() }
+        val secret = started.secret ?: throw ServerError.NoQuickConnect()
+        show(started.code ?: throw ServerError.NoQuickConnect())
+        do {
+            delay(quickConnectWaitMs)
+            // A code that ran out is a 404.
+            val now = try { client.get<QuickConnect>("QuickConnect/Connect", "Secret" to secret) } catch (_: ServerError.NotFound) { throw ServerError.CodeExpired() }
+        } while (!now.authenticated)
+        return account(client, info, client.post("Users/AuthenticateWithQuickConnect", EmbyJson.encodeToString(QuickConnectRequest(secret))), "")
     }
 
     /** All the addresses at once, in order of preference, so a dead one costs a single wait. */
@@ -121,7 +145,7 @@ class EmbySignIn(
     suspend fun withConnect(server: ConnectServer): Account {
         // Another server can sit at the same private address on another network: it must not get the key.
         val (client, info) = try {
-            firstAnswer(server.addresses) { it.id == server.systemId }
+            firstAnswer(server.addresses) { it.id == server.systemId && it.kind == ServerKind.EMBY }
         } catch (_: ServerError.Unreachable) {
             throw ConnectError.ServerUnreachable()
         }

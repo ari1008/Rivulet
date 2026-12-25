@@ -31,7 +31,7 @@ import com.ari1008.tribune.BuildConfig
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.alerts.isTv
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.live.Reading
 import com.ari1008.tribune.people.ViewerBadge
 import com.ari1008.tribune.widgets.ArrivalsWidget
@@ -41,7 +41,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun AccountPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
+fun AccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     var asking by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().underBar().verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.margin, vertical = 12.dp).widthIn(max = 620.dp),

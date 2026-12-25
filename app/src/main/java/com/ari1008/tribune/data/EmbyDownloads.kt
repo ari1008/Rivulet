@@ -8,30 +8,37 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import okhttp3.Request
 
-/** What an Emby server is asked for a download. */
-class EmbyDownloads(private val server: EmbyServer) {
+/** What an Emby or Jellyfin server is asked for a download. */
+class EmbyDownloads(private val server: EmbyServer) : ServerDownloads {
+    private val isJellyfin get() = server.account.kind == ServerKind.JELLYFIN
     private val client get() = server.client
     private val user get() = server.account.userId
 
-    suspend fun isAllowed(): Boolean {
-        val policy = client.get<EmbyUser>("Users/$user").policy ?: return true
+    override suspend fun isAllowed(): Boolean {
+        val policy = client.get<EmbyUser>(if (isJellyfin) "Users/Me" else "Users/$user").policy ?: return true
         return policy.isAdministrator || policy.enableContentDownloading
     }
 
-    suspend fun item(id: String): EmbyItem = client.get("Users/$user/Items/$id")
+    private suspend fun item(id: String): EmbyItem = client.get("${server.userItems}/$id")
+    override suspend fun plan(id: String): DownloadPlan {
+        val item = item(id)
+        return DownloadPlan(TitleMapper(client).title(item), item.mediaSources.orEmpty(), runCatching { if (isJellyfin) server.skips(id) else TitleMapper(client).skips(item) }.getOrDefault(emptyList()))
+    }
 
     /** The file as it is, in as many pieces as needed. */
-    fun original(titleId: String, sourceId: String?): Request.Builder =
-        client.request("Items/$titleId/Download", listOfNotNull(sourceId?.let { "MediaSourceId" to it }))
+    override fun original(titleId: String, sourceId: String?): Request.Builder =
+        // Jellyfin keeps each version as an item of its own.
+        client.request("Items/${sourceId?.takeIf { isJellyfin } ?: titleId}/Download", if (isJellyfin) emptyList() else listOfNotNull(sourceId?.let { "MediaSourceId" to it }))
 
     /** Always as SRT, which the server makes from any text subtitle. */
-    fun subtitle(titleId: String, source: EmbySource, index: Int): Request.Builder =
+    override fun subtitle(titleId: String, source: EmbySource, index: Int): Request.Builder =
         client.request("Videos/${source.itemId ?: titleId}/${source.id}/Subtitles/$index/0/Stream.srt")
 
     // A smaller copy, made by the server's own conversion jobs. It needs Emby Premiere: without it a job is refused, or stays queued.
 
     /** Takes over the job already asked for. Null when the server converts nothing for this account. */
-    suspend fun convert(titleId: String, kbps: Int): Conversion? {
+    override suspend fun convert(titleId: String, kbps: Int): Conversion? {
+        if (isJellyfin) return null
         client.send("POST", "Sessions/Capabilities/Full", body = EmbyJson.encodeToString(DownloadDevice()))
         jobs().firstOrNull { it.itemId == titleId && it.status in OPEN }?.conversion?.let { return it }
         val options: SyncOptions = client.get("Sync/Options", "UserId" to user, "ItemIds" to titleId, "TargetId" to server.deviceId)
@@ -44,7 +51,7 @@ class EmbyDownloads(private val server: EmbyServer) {
     }
 
     /** From 0 to 100, or null once the file is ready. */
-    suspend fun progress(conversion: Conversion): Int? {
+    override suspend fun progress(conversion: Conversion): Int? {
         val item = jobs().firstOrNull { it.id == conversion.item } ?: throw ServerError.NotFound()
         return when (item.status) {
             "Failed", "Cancelled" -> throw ServerError.NotPlayable()
@@ -55,7 +62,7 @@ class EmbyDownloads(private val server: EmbyServer) {
     }
 
     /** The subtitles the conversion left beside its file. */
-    suspend fun sideFiles(conversion: Conversion): List<Pair<EmbyStream, Request.Builder>> {
+    override suspend fun sideFiles(conversion: Conversion): List<Pair<EmbyStream, Request.Builder>> {
         val item = jobs().firstOrNull { it.id == conversion.item } ?: return emptyList()
         return item.mediaSource?.mediaStreams.orEmpty().filter { it.type == "Subtitle" && it.isExternal }.mapNotNull { stream ->
             val name = item.additionalFiles.firstOrNull { it.type == "Subtitles" && it.index == stream.index }?.name ?: return@mapNotNull null
@@ -63,20 +70,20 @@ class EmbyDownloads(private val server: EmbyServer) {
         }
     }
 
-    fun converted(conversion: Conversion): Request.Builder = client.request("Sync/JobItems/${conversion.item}/File")
+    override fun converted(conversion: Conversion): Request.Builder = client.request("Sync/JobItems/${conversion.item}/File")
 
     /** Removes the job and its copy, never the library's file. */
-    suspend fun forget(conversion: Conversion) { client.send("DELETE", "Sync/Jobs/${conversion.job}") }
+    override suspend fun forget(conversion: Conversion) { client.send("DELETE", "Sync/Jobs/${conversion.job}") }
 
     private suspend fun jobs(): List<SyncItem> = client.get<SyncItems>("Sync/JobItems", "TargetId" to server.deviceId).items
 
     // Where a downloaded title was left
 
-    suspend fun lastSeen(id: String): Long = item(id).userData?.lastPlayedDate?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0
+    override suspend fun lastSeen(id: String): Long = item(id).userData?.lastPlayedDate?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0
 
     /** Emby wants both together, or it changes the one that is missing. */
-    suspend fun tell(id: String, positionMs: Long, isPlayed: Boolean) {
-        client.send("POST", "Users/$user/Items/$id/UserData", body = EmbyJson.encodeToString(SeenUpdate(positionMs * TICKS_PER_MS, isPlayed)))
+    override suspend fun tell(id: String, positionMs: Long, isPlayed: Boolean) {
+        client.send("POST", if (isJellyfin) "UserItems/$id/UserData" else "Users/$user/Items/$id/UserData", body = EmbyJson.encodeToString(SeenUpdate(positionMs * TICKS_PER_MS, isPlayed)))
     }
 
     private companion object { val OPEN = setOf("Queued", "Converting", "ReadyToTransfer", "Transferring") }
