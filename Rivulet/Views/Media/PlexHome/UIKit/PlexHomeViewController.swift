@@ -1197,13 +1197,8 @@ final class PlexHomeViewController: UIViewController {
                 let all = store.libraries.filter { $0.providerID == provider.id }
                 let visible = store.visibleLibraries.filter { $0.providerID == provider.id }.map(\.id)
                 group.addTask {
-                    do {
-                        // Hidden libraries' results stay out, as they do for Plex.
-                        return (index, .success(try await provider.searchHits(
-                            query, inLibraries: visible.count < all.count ? visible : nil)))
-                    } catch {
-                        return (index, .failure(error))
-                    }
+                    // Hidden libraries' results stay out, as they do for Plex.
+                    (index, await Result { try await provider.searchHits(query, inLibraries: visible.count < all.count ? visible : nil) })
                 }
             }
             return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }.sorted { $0.key < $1.key }.map(\.value)

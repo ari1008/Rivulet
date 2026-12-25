@@ -194,11 +194,7 @@ final class HomeFeedLoader {
         let task = Task { [weak self] in
             await withTaskGroup(of: (String, Result<HomeFeed.ServerRows, Error>).self) { group in
                 for provider in secondary {
-                    group.addTask {
-                        do { return (provider.id, .success(try await HomeFeed.fetch(provider, role: .secondary))) } catch {
-                            return (provider.id, .failure(error))
-                        }
-                    }
+                    group.addTask { (provider.id, await Result { try await HomeFeed.fetch(provider, role: .secondary) }) }
                 }
                 for await (id, result) in group {
                     guard let self, self.generation == current else { return group.cancelAll() }

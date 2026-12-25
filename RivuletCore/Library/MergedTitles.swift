@@ -51,9 +51,7 @@ actor MergedTitles {
             for index in empty {
                 let load = sources[index].load
                 let page = Page(offset: sources[index].offset, limit: pageSize)
-                group.addTask {
-                    do { return (index, .success(try await load(page))) } catch { return (index, .failure(error)) }
-                }
+                group.addTask { (index, await Result { try await load(page) }) }
             }
             return await group.reduce(into: []) { $0.append($1) }
         }

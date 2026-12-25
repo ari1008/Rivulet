@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Bain Gurley
 
+import Synchronization
 import XCTest
 @testable import Rivulet
 
@@ -32,6 +33,24 @@ final class MergedTitlesTests: XCTestCase {
         XCTAssertEqual(first, ["p9", "e8", "p7", "e6"])
         XCTAssertEqual(rest, ["p5", "p3", "e2", "p1"])
         XCTAssertTrue(end.isEmpty)
+    }
+
+    /// An optimized build once gave every answer to the first library, and asked the others for ever: the asking stops
+    /// here, so that it fails instead.
+    func test_eachLibraryIsAskedOncePerPage() async throws {
+        let asked = Mutex(0)
+        let libraries = (0..<4).map { number -> MergedTitles.Load in
+            let load = library((0..<30).map { title("\(number)-\($0)", added: TimeInterval(1000 - $0 * 4 - number)) })
+            return { page in
+                let count = asked.withLock { $0 += 1; return $0 }
+                guard count <= 40 else { throw Down() }
+                return try await load(page)
+            }
+        }
+        let shown = try await MergedTitles(libraries, sort: .addedAtDesc, pageSize: 20).next(60)
+        XCTAssertEqual(shown.count, 60)
+        XCTAssertEqual(shown.prefix(5).map(\.title), ["0-0", "1-0", "2-0", "3-0", "0-1"])
+        XCTAssertEqual(asked.withLock { $0 }, 4)
     }
 
     func test_oneCopyOfATitleOnTwoServers() async throws {

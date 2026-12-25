@@ -45,9 +45,7 @@ nonisolated enum SearchResults {
     static func search(_ query: String, providers: [any MediaProvider]) async throws -> SearchHits {
         let answers = await withTaskGroup(of: (Int, Result<SearchHits, Error>).self) { group in
             for (index, provider) in providers.enumerated() {
-                group.addTask {
-                    do { return (index, .success(try await provider.searchHits(query, inLibraries: nil))) } catch { return (index, .failure(error)) }
-                }
+                group.addTask { (index, await Result { try await provider.searchHits(query, inLibraries: nil) }) }
             }
             return await group.reduce(into: [Int: Result<SearchHits, Error>]()) { $0[$1.0] = $1.1 }
         }

@@ -242,11 +242,7 @@ final class ServerDataStore: ObservableObject {
         let recentLibraries = browsable.filter { $0.isPinnedToHome && Self.recentlyAddedKinds.contains($0.kind) }
         // Four at a time; results arrive in completion order, so each carries its index.
         let fetchedRecent = await BoundedFanOut.map(Array(recentLibraries.enumerated())) { index, library in
-            do {
-                return (index, Result<MediaHub?, Error>.success(try await provider.recentlyAddedHub(in: library)))
-            } catch {
-                return (index, .failure(error))
-            }
+            (index, await Result { try await provider.recentlyAddedHub(in: library) })
         }
         var recent: [CachedHomeHub] = []
         for (index, outcome) in fetchedRecent.sorted(by: { $0.0 < $1.0 }) {
@@ -303,11 +299,7 @@ final class ServerDataStore: ObservableObject {
             let libraries = slice.libraries.filter { $0.isPinnedToHome && Self.homeRowKinds.contains($0.kind) }
                 .map { ($0.settingsKey, $0) }
             let found = await BoundedFanOut.map(libraries) { key, library in
-                do {
-                    return (key, Result<[MediaItem], Error>.success(try await provider.trending(in: library, from: titles, limit: 10)))
-                } catch {
-                    return (key, .failure(error))
-                }
+                (key, await Result { try await provider.trending(in: library, from: titles, limit: 10) })
             }
             for (key, outcome) in found {
                 switch outcome {

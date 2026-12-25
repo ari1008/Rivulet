@@ -65,6 +65,14 @@ custom_rules:
     message: "Dead on tvOS 26. Use a long-press plus TileMenuPopupViewController."
     severity: error
 
+  result_awaited_inside_a_tuple:
+    name: "Result awaited inside a returned tuple"
+    # `do { return (id, .success(try await work())) } catch { ... }` loses `id` in an optimized build (Swift 6.4.4):
+    # every answer comes back under the first one's id. Debug builds, and so the tests, are fine.
+    regex: "return \\([^\\n]*\\.success\\(try await"
+    message: "Miscompiled in Release. Return (id, await Result { try await work() }) (Result+Async.swift)."
+    severity: error
+
   unlocalized_ui_text:
     name: "Unlocalized UI text"
     # A literal assigned straight to UIKit text never reaches the string

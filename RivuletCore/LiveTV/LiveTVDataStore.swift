@@ -2035,11 +2035,7 @@ class LiveTVDataStore: ObservableObject {
         var issue: String?
         await withTaskGroup(of: (String, Result<[LiveTVScheduledRecording], any Error>).self) { group in
             for provider in recorders {
-                group.addTask {
-                    do { return (provider.sourceId, .success(try await provider.scheduledRecordings())) } catch {
-                        return (provider.sourceId, .failure(error))
-                    }
-                }
+                group.addTask { (provider.sourceId, await Result { try await provider.scheduledRecordings() }) }
             }
             for await (sourceId, answer) in group {
                 switch answer {
