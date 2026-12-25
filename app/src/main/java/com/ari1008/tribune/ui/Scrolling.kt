@@ -49,18 +49,18 @@ fun PageScroll(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalBringIntoViewSpec provides rest, content = content)
 }
 
-/** A row that scrolls sideways, on the margins of the page. */
+/** A row that scrolls sideways, on the margins of the page unless what holds it has them already. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Shelf(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), gap: Dp = LocalMetrics.current.gap, vertical: Dp = 10.dp, content: LazyListScope.() -> Unit) {
+fun Shelf(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), gap: Dp = LocalMetrics.current.gap, vertical: Dp = 10.dp, inset: Dp = LocalMetrics.current.margin, content: LazyListScope.() -> Unit) {
     val m = LocalMetrics.current
     val density = LocalDensity.current
     // On a TV a row ends at its last card: Compose would look for something on the right anywhere on the screen, and find the top bar.
     val ends = if (!m.isTv) Modifier else Modifier.focusProperties {
         onExit = { if (requestedFocusDirection == FocusDirection.Right || requestedFocusDirection == FocusDirection.Left) cancelFocusChange() }
     }.focusGroup()
-    val row = @Composable { LazyRow(modifier.then(ends), state, PaddingValues(horizontal = m.margin, vertical = vertical), horizontalArrangement = Arrangement.spacedBy(gap), content = content) }
+    val row = @Composable { LazyRow(modifier.then(ends), state, PaddingValues(horizontal = inset, vertical = vertical), horizontalArrangement = Arrangement.spacedBy(gap), content = content) }
     if (!m.isTv) return row()
-    val rest = remember(density) { RowRest(with(density) { m.margin.toPx() }) }
+    val rest = remember(density, inset) { RowRest(with(density) { inset.toPx() }) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides rest, content = row)
 }

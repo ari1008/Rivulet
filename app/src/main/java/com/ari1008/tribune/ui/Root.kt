@@ -69,6 +69,9 @@ import com.ari1008.tribune.music.MusicSearchPage
 import com.ari1008.tribune.music.PlayingPage
 import com.ari1008.tribune.music.PlaylistPage
 import com.ari1008.tribune.people.PeoplePage
+import com.ari1008.tribune.photos.PhotoList
+import com.ari1008.tribune.photos.PhotoViewPage
+import com.ari1008.tribune.photos.PhotosPage
 import com.ari1008.tribune.player.PlayerPage
 import com.ari1008.tribune.player.RecordedId
 import com.ari1008.tribune.recording.LineGuard
@@ -156,6 +159,9 @@ sealed interface Page {
     @Serializable data class MusicList(val id: String, val name: String) : Page
     @Serializable data class MusicGenre(val library: String, val id: String, val name: String) : Page
     @Serializable data object MusicSearch : Page
+    @Serializable data class Photos(val name: String, val list: PhotoList) : Page
+    /** One photo of a list, or all of them in turn. */
+    @Serializable data class PhotoView(val list: PhotoList, val id: String? = null, val slides: Boolean = false) : Page
     /** The song that plays. */
     @Serializable data object Playing : Page
     @Serializable data class Person(val id: String, val name: String) : Page
@@ -248,6 +254,10 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
         CastPage(app, onClose = navigator::back, onHere = { navigator.back(); navigator.open(it) })
         return
     }
+    if (page is Page.PhotoView) {
+        key(page) { PhotoViewPage(server, page, navigator) }
+        return
+    }
     // Never over the player: only once it has closed.
     val toRate by app.tracking.toRate.collectAsStateWithLifecycle()
     toRate?.let { RatingSheet(app.tracking, it) { app.tracking.toRate.value = null } }
@@ -299,7 +309,8 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
                     is Page.MusicGenre -> MusicGenrePage(server, page, navigator)
                     Page.MusicSearch -> MusicSearchPage(app, server, navigator)
                     Page.Playing -> PlayingPage(app, navigator)
-                    is Page.Play, is Page.Watch, is Page.Multiview, Page.Cast -> Unit
+                    is Page.Photos -> PhotosPage(server, page, navigator)
+                    is Page.Play, is Page.Watch, is Page.Multiview, is Page.PhotoView, Page.Cast -> Unit
                 }
             }
         }

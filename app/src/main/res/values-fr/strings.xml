@@ -764,4 +764,22 @@
     </plurals>
     <string name="music_up">Lire plus tôt</string>
     <string name="music_down">Lire plus tard</string>
+    <string name="photos">Photos</string>
+    <string name="photos_clips">Vidéos</string>
+    <string name="photos_slideshow">Diaporama</string>
+    <string name="photos_stop">Arrêter le diaporama</string>
+    <string name="photos_pace">Réglages du diaporama</string>
+    <string name="photos_seconds">%1$d secondes chacune</string>
+    <string name="photos_moves">Zoom lent</string>
+    <string name="photos_by_date">Date</string>
+    <string name="photos_info">Infos sur la photo</string>
+    <string name="photos_map">Voir le lieu sur une carte</string>
+    <string name="photos_this_day">Ce jour-là</string>
+    <string name="photos_year">Photos de %1$s</string>
+    <plurals name="photos_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="many">%1$d photos</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="photos_close">Fermer</string>
 </resources>

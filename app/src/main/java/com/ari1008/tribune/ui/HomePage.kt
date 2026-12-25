@@ -64,7 +64,7 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
     val m = LocalMetrics.current
     val collections by rememberCollections(app)
     val seerr by app.requests.account.collectAsStateWithLifecycle()
-    val music = rememberLoaded(server, "music library") { server.music.libraries() }.value?.firstOrNull()
+    val others = rememberLoaded(server, "every library") { everyLibrary(server) }.value.orEmpty().filter { it.kind == Kind.MUSIC || it.kind == Kind.PHOTOS }
     val open = { title: Title -> navigator.open(Page.Detail(title.id)) }
     PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         if (m.isPhone) item("bar") {
@@ -78,7 +78,7 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
             Shelf(Modifier.padding(top = 14.dp), gap = 8.dp, vertical = 0.dp) {
                 item { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }, Modifier.remembersFocus("tonight"), Icons.calendar) }
                 item { Chip(stringResource(R.string.collections), false, { navigator.open(Page.Collections) }, Modifier.remembersFocus("collections"), Icons.tiles) }
-                if (music != null) item { Chip(music.name, false, { navigator.tab(Page.Library(music.id)) }, Modifier.remembersFocus("music"), Icons.note) }
+                items(others, key = { "library:${it.id}" }) { Chip(it.name, false, { navigator.tab(Page.Library(it.id)) }, Modifier.remembersFocus("library:${it.id}"), if (it.kind == Kind.MUSIC) Icons.note else Icons.photo) }
                 if (seerr != null) item { Chip(stringResource(R.string.requests), false, { navigator.open(Page.Requests()) }, Modifier.remembersFocus("requests"), Icons.plus) }
             }
         }

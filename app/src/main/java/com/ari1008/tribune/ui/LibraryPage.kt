@@ -60,6 +60,7 @@ import com.ari1008.tribune.data.TitlePage
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.live.SheetLine
 import com.ari1008.tribune.music.MusicLibrary
+import com.ari1008.tribune.photos.PhotoLibrary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -80,8 +81,7 @@ private val SORTS = listOf(Sort.TITLE to R.string.sort_title, Sort.ADDED to R.st
 @Composable
 fun LibraryPage(app: TribuneApp, server: MediaServer, firstId: String?, navigator: Navigator) {
     LaunchedEffect(Unit) { app.live.open(); app.films.read() }
-    // The music is asked for apart: a server without any must not lose its films to an error.
-    val libraries = rememberLoaded(server, "every library") { server.libraries() + runCatching { server.music.libraries() }.getOrDefault(emptyList()) }
+    val libraries = rememberLoaded(server, "every library") { everyLibrary(server) }
     val list = libraries.value
     when {
         list != null && list.isEmpty() -> Message(stringResource(R.string.empty_library))
@@ -89,6 +89,13 @@ fun LibraryPage(app: TribuneApp, server: MediaServer, firstId: String?, navigato
         libraries.error != null -> NoAnswer(app, server, libraries.error!!, libraries::retry, navigator)
         else -> Waiting()
     }
+}
+
+/** The music and the photos are asked for apart: a server without any must not lose its films to an error. */
+internal suspend fun everyLibrary(server: MediaServer): List<Library> {
+    val photos = runCatching { server.photos.libraries() }.getOrDefault(emptyList())
+    // On Emby a library of home videos may hold photos, and then shows both.
+    return server.libraries().filter { film -> photos.none { it.id == film.id } } + runCatching { server.music.libraries() }.getOrDefault(emptyList()) + photos
 }
 
 /** "My list" is the server's favourites, shown as one more library. */
@@ -117,6 +124,10 @@ private fun LibraryContent(app: TribuneApp, server: MediaServer, libraries: List
         }
         if (library?.kind == Kind.MUSIC) {
             key(chosen) { MusicLibrary(app, server, library, navigator) }
+            return@Column
+        }
+        if (library?.kind == Kind.PHOTOS) {
+            key(chosen) { PhotoLibrary(server, library, navigator) }
             return@Column
         }
         if (library != null) Shelf(gap = 8.dp, vertical = 0.dp) {

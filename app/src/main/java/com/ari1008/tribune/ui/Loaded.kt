@@ -60,6 +60,8 @@ class Listing<T : Any>(private val name: (T) -> String, private val load: suspen
     private var asked = 0
     private var reading = false
     fun retry() { error = null; tries++ }
+    /** One of them, changed here before the server says so. */
+    fun replace(item: T) { items = items.map { if (name(it) == name(item)) item else it } }
 
     suspend fun more() {
         if (reading || (total >= 0 && asked >= total)) return

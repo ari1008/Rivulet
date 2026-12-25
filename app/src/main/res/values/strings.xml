@@ -762,4 +762,21 @@
     </plurals>
     <string name="music_up">Play sooner</string>
     <string name="music_down">Play later</string>
+    <string name="photos">Photos</string>
+    <string name="photos_clips">Videos</string>
+    <string name="photos_slideshow">Slideshow</string>
+    <string name="photos_stop">Stop the slideshow</string>
+    <string name="photos_pace">Slideshow settings</string>
+    <string name="photos_seconds">%1$d seconds each</string>
+    <string name="photos_moves">Slow zoom</string>
+    <string name="photos_by_date">Date</string>
+    <string name="photos_info">About this photo</string>
+    <string name="photos_map">See the place on a map</string>
+    <string name="photos_this_day">On this day</string>
+    <string name="photos_year">Photos from %1$s</string>
+    <plurals name="photos_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="photos_close">Close</string>
 </resources>
