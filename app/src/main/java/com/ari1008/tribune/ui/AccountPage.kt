@@ -70,6 +70,8 @@ fun AccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
         }
         LiveSection(app, navigator)
         FilmsSection(app, navigator)
+        Text(stringResource(R.string.music), Modifier.padding(top = 16.dp), style = Type.section)
+        Switch(stringResource(R.string.music_level), stringResource(R.string.music_level_about), app.music.isLevelled, onChange = app.music::level)
         Text(stringResource(R.string.subtitles), Modifier.padding(top = 16.dp), style = Type.section)
         Text(stringResource(R.string.online_about), color = Palette.secondary)
         ActionButton(stringResource(R.string.online_services), { navigator.open(Page.Subtitles) }, Modifier.remembersFocus("subtitles"), Icons.subtitles)

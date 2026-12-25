@@ -136,10 +136,10 @@ fun ActionButton(
 }
 
 @Composable
-fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp, tint: Color = Palette.surface) {
+fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp, tint: Color = Palette.surface, ink: Color = Palette.text) {
     Pressable(onClick, modifier, CircleShape, outlined = false, label = label) { focused ->
         Box(Modifier.size(size).background(if (focused) Color.White else tint), Alignment.Center) {
-            Icon(icon, null, Modifier.size(size * 0.5f), if (focused) Palette.onWhite else Palette.text)
+            Icon(icon, null, Modifier.size(size * 0.5f), if (focused) Palette.onWhite else ink)
         }
     }
 }

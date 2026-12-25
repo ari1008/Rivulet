@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
 
     /** A match from its notification, or a title from a widget. */
     private fun asked(intent: Intent) {
+        if (intent.action == OPEN_MUSIC) { (application as TribuneApp).asked.value = Page.Playing; return }
         TribuneLink.page(intent)?.let { (application as TribuneApp).asked.value = it; return }
         val event = intent.getStringExtra(EXTRA_MATCH)?.let { runCatching { SportJson.decodeFromString(SportEvent.serializer(), it) }.getOrNull() } ?: return
         (application as TribuneApp).asked.value = Page.Match(event)
@@ -60,4 +61,6 @@ class MainActivity : ComponentActivity() {
         // Whoever opens the app next may not be the one who knows the code.
         if (!isChangingConfigurations) (application as TribuneApp).run { adults.shut(); folderLock.shut() }
     }
+
+    companion object { const val OPEN_MUSIC = "com.ari1008.tribune.MUSIC" }
 }

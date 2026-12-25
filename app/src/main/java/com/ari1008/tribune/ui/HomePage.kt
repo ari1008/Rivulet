@@ -53,17 +53,18 @@ fun HomePage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     val value = home.value
     when {
         value != null && value.rows.isEmpty() && value.resume.isEmpty() -> Message(stringResource(R.string.empty_home), action = stringResource(R.string.retry), onAction = home::retry)
-        value != null -> HomeContent(app, value, panel, navigator)
+        value != null -> HomeContent(app, server, value, panel, navigator)
         home.error != null -> NoAnswer(app, server, home.error!!, home::retry, navigator)
         else -> Waiting()
     }
 }
 
 @Composable
-private fun HomeContent(app: TribuneApp, home: Home, panel: List<Title>, navigator: Navigator) {
+private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel: List<Title>, navigator: Navigator) {
     val m = LocalMetrics.current
     val collections by rememberCollections(app)
     val seerr by app.requests.account.collectAsStateWithLifecycle()
+    val music = rememberLoaded(server, "music library") { server.music.libraries() }.value?.firstOrNull()
     val open = { title: Title -> navigator.open(Page.Detail(title.id)) }
     PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         if (m.isPhone) item("bar") {
@@ -77,6 +78,7 @@ private fun HomeContent(app: TribuneApp, home: Home, panel: List<Title>, navigat
             Shelf(Modifier.padding(top = 14.dp), gap = 8.dp, vertical = 0.dp) {
                 item { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }, Modifier.remembersFocus("tonight"), Icons.calendar) }
                 item { Chip(stringResource(R.string.collections), false, { navigator.open(Page.Collections) }, Modifier.remembersFocus("collections"), Icons.tiles) }
+                if (music != null) item { Chip(music.name, false, { navigator.tab(Page.Library(music.id)) }, Modifier.remembersFocus("music"), Icons.note) }
                 if (seerr != null) item { Chip(stringResource(R.string.requests), false, { navigator.open(Page.Requests()) }, Modifier.remembersFocus("requests"), Icons.plus) }
             }
         }

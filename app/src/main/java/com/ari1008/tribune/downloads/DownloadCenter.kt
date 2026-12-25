@@ -140,7 +140,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
                 if (known != null) { if (known.state == DownloadState.FAILED) resume(known.id); continue }
                 val panel = title.id.startsWith(PanelId.SOURCE)
                 val (folders, isAdult) = if (panel) app.films.place(title) else emptyList<String>() to false
-                _all.update { it + Download(UUID.randomUUID().toString(), owner, title, if (panel) 0 else _settings.value.quality, version?.ifEmpty { null }, folders = folders, isAdult = isAdult) }
+                _all.update { it + Download(UUID.randomUUID().toString(), owner, title, if (panel || title.song != null) 0 else _settings.value.quality, version?.ifEmpty { null }, folders = folders, isAdult = isAdult) }
             }
             wake()
         }
@@ -336,12 +336,12 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         val files = texts.mapNotNull { stream -> save("$id.${stream.index}.srt", server.downloads.subtitle(download.title.id, source, stream.index))?.let { SideFile(it, stream.language, stream.displayTitle) } }
         val readable = deviceProfile(context).directPlayProfiles.first().audioCodec.split(',')
         val sounds = source.mediaStreams.filter { it.type == "Audio" }
-        val title = plan.title.let { if (it.kind == Kind.EPISODE) it.copy(seriesName = it.seriesName ?: download.title.seriesName) else it }
+        val title = plan.title.let { if (it.kind == Kind.EPISODE) it.copy(seriesName = it.seriesName ?: download.title.seriesName) else if (download.title.song != null) download.title else it }
         change(id) {
             it.copy(
                 title = title, sourceId = source.id, total = if (convert) null else source.size, job = job, subtitles = files, skips = plan.skips,
                 file = "$id.${if (convert) "mp4" else source.container?.substringBefore(',')?.ifEmpty { null } ?: "mkv"}",
-                isSilent = !convert && sounds.isNotEmpty() && sounds.none { s -> s.codec?.lowercase() in readable },
+                isSilent = title.song == null && !convert && sounds.isNotEmpty() && sounds.none { s -> s.codec?.lowercase() in readable },
             )
         }
         val kept = keepPicture(_all.value.firstOrNull { it.id == id } ?: return)

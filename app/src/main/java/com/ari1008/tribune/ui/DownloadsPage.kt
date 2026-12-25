@@ -51,10 +51,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleSource
+import com.ari1008.tribune.data.asSong
 import com.ari1008.tribune.downloads.Download
 import com.ari1008.tribune.downloads.DownloadRules
 import com.ari1008.tribune.downloads.DownloadSettings
@@ -67,13 +68,17 @@ private val QUALITIES = listOf(0, 8000, 4000, 2000, 720)
 
 private class Group(val key: String, val name: String?, val season: Int?, val downloads: List<Download>)
 
-/** Films first, then each season of each series. */
+/** Films first, then each season of each series, then each album. */
 private fun grouped(all: List<Download>): List<Group> {
-    val (episodes, films) = all.partition { it.title.kind == Kind.EPISODE }
+    val (songs, titles) = all.partition { it.title.song != null }
+    val (episodes, films) = titles.partition { it.title.kind == Kind.EPISODE }
     return listOfNotNull(films.sortedBy { it.title.name.lowercase() }.takeIf { it.isNotEmpty() }?.let { Group("films", null, null, it) }) +
         episodes.groupBy { it.title.seriesId to it.title.seasonNumber }.map { (key, list) ->
             Group("$key", list.first().title.seriesName.orEmpty(), key.second, list.sortedBy { it.title.number ?: 0 })
-        }.sortedWith(compareBy({ it.name?.lowercase() }, { it.season ?: 0 }))
+        }.sortedWith(compareBy({ it.name?.lowercase() }, { it.season ?: 0 })) +
+        songs.groupBy { it.title.song?.albumId ?: it.title.song?.album }.map { (key, list) ->
+            Group("album:$key", list.first().title.song?.run { listOfNotNull(artist, album).joinToString(" · ") }.orEmpty(), null, list.sortedWith(compareBy({ it.title.song?.disc ?: 0 }, { it.title.song?.number ?: 0 })))
+        }.sortedBy { it.name?.lowercase() }
 }
 
 @Composable
@@ -103,7 +108,7 @@ fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
                     Text(listOfNotNull(group.name ?: stringResource(R.string.downloads_films), season).joinToString(" · "), Modifier.padding(top = 18.dp, bottom = 6.dp), style = Type.section)
                 }
                 items(group.downloads, key = { it.id }) { download ->
-                    Line(app, download, navigator, asking = removing == download.id, onAsk = { removing = if (it) download.id else null })
+                    Line(app, download, group.downloads, navigator, asking = removing == download.id, onAsk = { removing = if (it) download.id else null })
                 }
             }
             item("settings") { Settings(app, settings) }
@@ -128,12 +133,16 @@ fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
 }
 
 @Composable
-private fun Line(app: TribuneApp, download: Download, navigator: Navigator, asking: Boolean, onAsk: (Boolean) -> Unit) {
+private fun Line(app: TribuneApp, download: Download, group: List<Download>, navigator: Navigator, asking: Boolean, onAsk: (Boolean) -> Unit) {
     val title = download.title
     val isEpisode = title.kind == Kind.EPISODE
     val isDone = download.state == DownloadState.DONE
     fun press() = when (download.state) {
-        DownloadState.DONE -> navigator.open(Page.Play(title.id))
+        DownloadState.DONE -> if (title.song == null) navigator.open(Page.Play(title.id)) else {
+            // The rest of the album follows.
+            val songs = group.filter { it.state == DownloadState.DONE }
+            app.music.play(songs.mapNotNull { it.title.asSong() }, songs.indexOf(download))
+        }
         DownloadState.PAUSED, DownloadState.FAILED -> app.downloads.resume(download.id)
         else -> app.downloads.pause(download.id)
     }
@@ -141,7 +150,7 @@ private fun Line(app: TribuneApp, download: Download, navigator: Navigator, aski
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Pressable(::press, Modifier.weight(1f), grows = false) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                val shape = if (isEpisode) 16f / 9f else 2f / 3f
+                val shape = if (isEpisode) 16f / 9f else if (title.song != null) 1f else 2f / 3f
                 val width = if (isEpisode) 112.dp else 56.dp
                 Box(Modifier.width(width).aspectRatio(shape).clip(RoundedCornerShape(8.dp))) {
                     Artwork(if (isEpisode) title.still else title.poster, width, "", Modifier.fillMaxSize())
@@ -225,7 +234,7 @@ internal fun status(download: Download): String {
 
 /** Adds to the downloads, after asking once for the notification that shows how far they are. They work without it. */
 @Composable
-private fun rememberDownload(app: TribuneApp): (titles: List<Title>, version: String?) -> Unit {
+internal fun rememberDownload(app: TribuneApp): (titles: List<Title>, version: String?) -> Unit {
     val context = LocalContext.current
     val asked = remember { context.getSharedPreferences("asked", Context.MODE_PRIVATE) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }

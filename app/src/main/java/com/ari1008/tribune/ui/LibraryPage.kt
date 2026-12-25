@@ -21,23 +21,20 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items as lines
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items as lines
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -53,17 +50,18 @@ import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.catalog.PersonCard
 import com.ari1008.tribune.catalog.SearchHits
-import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Library
+import com.ari1008.tribune.data.MediaServer
+import com.ari1008.tribune.data.Slice
 import com.ari1008.tribune.data.Sort
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitlePage
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.live.SheetLine
+import com.ari1008.tribune.music.MusicLibrary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Room for the bar that floats over a tablet's pages. */
 @Composable
@@ -77,39 +75,13 @@ fun Modifier.underBar(): Modifier = when (LocalMetrics.current.form) {
 @Composable
 fun Modifier.openedPage(): Modifier = statusBarsPadding().padding(top = if (LocalMetrics.current.isTv) 24.dp else 16.dp)
 
-/** A library read page after page as it scrolls, however large it is. */
-@Stable
-private class Listing(private val load: suspend (start: Int) -> TitlePage) {
-    var titles by mutableStateOf<List<Title>>(emptyList()); private set
-    var total by mutableIntStateOf(-1); private set
-    var error by mutableStateOf<Throwable?>(null)
-    private var reading = false
-
-    suspend fun more() {
-        if (reading || (total >= 0 && titles.size >= total)) return
-        reading = true
-        try {
-            val page = load(titles.size)
-            // A title added meanwhile shifts the pages: the same one could come twice.
-            titles = (titles + page.titles).distinctBy { it.id }
-            total = if (page.titles.isEmpty()) titles.size else page.total
-            error = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = e
-        } finally {
-            reading = false
-        }
-    }
-}
-
 private val SORTS = listOf(Sort.TITLE to R.string.sort_title, Sort.ADDED to R.string.sort_added, Sort.RELEASED to R.string.sort_released, Sort.RATING to R.string.sort_rating)
 
 @Composable
 fun LibraryPage(app: TribuneApp, server: MediaServer, firstId: String?, navigator: Navigator) {
     LaunchedEffect(Unit) { app.live.open(); app.films.read() }
-    val libraries = rememberLoaded(server, "libraries") { server.libraries() }
+    // The music is asked for apart: a server without any must not lose its films to an error.
+    val libraries = rememberLoaded(server, "every library") { server.libraries() + runCatching { server.music.libraries() }.getOrDefault(emptyList()) }
     val list = libraries.value
     when {
         list != null && list.isEmpty() -> Message(stringResource(R.string.empty_library))
@@ -143,6 +115,10 @@ private fun LibraryContent(app: TribuneApp, server: MediaServer, libraries: List
             key(chosen) { PanelLibrary(app, chosen == PANEL_SERIES, navigator) }
             return@Column
         }
+        if (library?.kind == Kind.MUSIC) {
+            key(chosen) { MusicLibrary(app, server, library, navigator) }
+            return@Column
+        }
         if (library != null) Shelf(gap = 8.dp, vertical = 0.dp) {
             items(SORTS.size) { i -> Chip(stringResource(SORTS[i].second), SORTS[i].first == sort, { sort = SORTS[i].first }) }
             item { Chip(stringResource(R.string.unwatched_only), unwatched, { unwatched = !unwatched }) }
@@ -167,23 +143,9 @@ internal fun FavoritesGrid(source: TitleSource, navigator: Navigator) {
 /** Titles read page after page as the grid scrolls, under what [header] puts above them. */
 @Composable
 internal fun ListingGrid(source: TitleSource, key: String, navigator: Navigator, header: (@Composable () -> Unit)? = null, load: suspend (start: Int) -> TitlePage) {
-    @Suppress("UNCHECKED_CAST")
-    val listing = remember(source, key) { (source.remembered[key] as? Listing) ?: Listing(load).also { source.remembered.put(key, it) } }
     val grid = rememberSaveable(key, saver = LazyGridState.Saver) { LazyGridState() }
-    LaunchedEffect(listing) {
-        snapshotFlow { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to listing.titles.size }.distinctUntilChanged()
-            .collect { (last, count) -> if (last >= count - 24 && listing.error == null) listing.more() }
-    }
-    when {
-        listing.titles.isNotEmpty() -> TitleGrid(listing.titles, navigator, grid, header)
-        listing.total == 0 -> Message(stringResource(R.string.empty_library))
-        listing.error != null -> {
-            var tries by remember { mutableIntStateOf(0) }
-            LaunchedEffect(tries) { if (tries > 0) listing.more() }
-            Message(explain(listing.error!!), action = stringResource(R.string.retry), onAction = { tries++ })
-        }
-        else -> Waiting()
-    }
+    val listing = rememberListing(source, key, { it.id }, { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }) { load(it).let { page -> Slice(page.titles, page.total) } }
+    ListingFrame(listing) { TitleGrid(listing.items, navigator, grid, header) }
 }
 
 @Composable

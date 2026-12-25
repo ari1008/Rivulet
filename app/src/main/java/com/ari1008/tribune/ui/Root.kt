@@ -61,6 +61,13 @@ import com.ari1008.tribune.live.LiveSettingsPage
 import com.ari1008.tribune.live.MultiviewPage
 import com.ari1008.tribune.live.ReplayId
 import com.ari1008.tribune.live.WatchPage
+import com.ari1008.tribune.music.AlbumPage
+import com.ari1008.tribune.music.ArtistPage
+import com.ari1008.tribune.music.MusicBar
+import com.ari1008.tribune.music.MusicGenrePage
+import com.ari1008.tribune.music.MusicSearchPage
+import com.ari1008.tribune.music.PlayingPage
+import com.ari1008.tribune.music.PlaylistPage
 import com.ari1008.tribune.people.PeoplePage
 import com.ari1008.tribune.player.PlayerPage
 import com.ari1008.tribune.player.RecordedId
@@ -143,6 +150,14 @@ sealed interface Page {
     /** Trakt, Simkl and Letterboxd. */
     @Serializable data object Tracking : Page
     @Serializable data class Detail(val id: String) : Page
+    /** The songs, albums and artists of a server. */
+    @Serializable data class Album(val id: String) : Page
+    @Serializable data class Artist(val id: String) : Page
+    @Serializable data class MusicList(val id: String, val name: String) : Page
+    @Serializable data class MusicGenre(val library: String, val id: String, val name: String) : Page
+    @Serializable data object MusicSearch : Page
+    /** The song that plays. */
+    @Serializable data object Playing : Page
     @Serializable data class Person(val id: String, val name: String) : Page
     @Serializable data class Play(val id: String, val version: String? = null, val atMs: Long? = null, /** The match whose score may show once this was seen to its end. */ val reveals: String? = null) : Page
 }
@@ -278,25 +293,41 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
                     Page.Tracking -> TrackingPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)
+                    is Page.Album -> AlbumPage(app, server, page.id, navigator)
+                    is Page.Artist -> ArtistPage(app, server, page.id, navigator)
+                    is Page.MusicList -> PlaylistPage(app, server, page, navigator)
+                    is Page.MusicGenre -> MusicGenrePage(server, page, navigator)
+                    Page.MusicSearch -> MusicSearchPage(app, server, navigator)
+                    Page.Playing -> PlayingPage(app, navigator)
                     is Page.Play, is Page.Watch, is Page.Multiview, Page.Cast -> Unit
                 }
             }
         }
     }
+    val bars = @Composable {
+        // On a phone the tabs are below, and keep clear of the system's bar themselves.
+        if (app.music.song != null || app.cast.item != null) Column(if (metrics.isPhone) Modifier else Modifier.background(Palette.raised).navigationBarsPadding()) {
+            CastBar(app) { navigator.open(Page.Cast) }
+            MusicBar(app) { navigator.open(Page.Playing) }
+        }
+    }
     when {
+        // A song has the whole screen, as a film does.
+        page == Page.Playing -> content()
         metrics.isPhone -> Column {
             Box(Modifier.weight(1f)) { content() }
-            CastBar(app) { navigator.open(Page.Cast) }
+            bars()
             BottomBar(tab, navigator)
         }
         // A page opened from another has the whole screen, and Back to leave it.
-        tab == null -> Column { Box(Modifier.weight(1f)) { content() }; CastBar(app) { navigator.open(Page.Cast) } }
+        tab == null -> Column { Box(Modifier.weight(1f)) { content() }; bars() }
         metrics.isTv -> Column {
             TopBar(tab, navigator, Modifier.padding(top = 20.dp, bottom = 10.dp).align(Alignment.CenterHorizontally))
             Box(Modifier.weight(1f)) { content() }
+            bars()
         }
         else -> Box {
-            Column { Box(Modifier.weight(1f)) { content() }; CastBar(app) { navigator.open(Page.Cast) } }
+            Column { Box(Modifier.weight(1f)) { content() }; bars() }
             TopBar(tab, navigator, Modifier.statusBarsPadding().padding(start = metrics.margin, top = 12.dp))
         }
     }
