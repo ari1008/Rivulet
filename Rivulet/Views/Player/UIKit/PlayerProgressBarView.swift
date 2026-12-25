@@ -88,6 +88,8 @@ final class PlayerProgressBarView: UIView {
     private let track = UIView()
     private let ghost = UIView()
     private let fill = UIView()
+    /// Tinted live bar only: what aired before the rewind window, out of reach but gone by.
+    private let aired = UIView()
     private let markersContainer = UIView()
     private let edgeHighlight = TrackEdgeHighlightView()
     private let trackMask = CAShapeLayer()
@@ -176,7 +178,10 @@ final class PlayerProgressBarView: UIView {
 
     /// Colors what was played. A tinted fill stays when focus is elsewhere.
     var tint: UIColor? {
-        didSet { fill.backgroundColor = tint ?? Self.fillColor }
+        didSet {
+            fill.backgroundColor = tint ?? Self.fillColor
+            aired.backgroundColor = tint?.withAlphaComponent(0.5)
+        }
     }
 
     private func setupViews() {
@@ -188,7 +193,7 @@ final class PlayerProgressBarView: UIView {
         fill.backgroundColor = Self.fillColor
         edgeHighlight.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         markersContainer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        [ghost, fill, markersContainer, edgeHighlight].forEach { track.addSubview($0) }
+        [aired, ghost, fill, markersContainer, edgeHighlight].forEach { track.addSubview($0) }
         trackMask.fillRule = .evenOdd
 
         styleNeedle(playheadMarker)
@@ -413,6 +418,7 @@ final class PlayerProgressBarView: UIView {
         let fillX = width * CGFloat(isLive ? liveFillStart : 0)
         fill.frame = CGRect(x: fillX, y: 0, width: max(0, playheadX - fillX), height: height)
         fill.alpha = isFocusDimmed && tint == nil ? 0 : 1
+        aired.frame = CGRect(x: 0, y: 0, width: fillX, height: height)
         ghost.alpha = isFocusDimmed ? 0 : 1
         ghost.isHidden = ghostProgress == nil
         ghost.frame = CGRect(x: fillX, y: 0, width: max(0, width * CGFloat(ghostProgress ?? 0) - fillX), height: height)
@@ -574,7 +580,7 @@ final class PlayerProgressBarView: UIView {
         isSkeleton = on
         if !on { snapNextUpdate = true }
         applyAppearanceColors()
-        [fill, playheadMarker, markersContainer].forEach { $0.isHidden = on }
+        [aired, fill, playheadMarker, markersContainer].forEach { $0.isHidden = on }
         if on {
             currentTime = 0
             ghostProgress = nil

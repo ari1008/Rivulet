@@ -5,8 +5,7 @@ import SwiftUI
 
 /// Edge-to-edge paging hero. Advances every 7 s; a swipe restarts the wait.
 /// Only the artwork pages, with a parallax lag like the tvOS detail carousel; the title
-/// crossfades and the buttons stay put. The artwork fades out at the bottom into the
-/// page's ambient wash, which follows `selection`.
+/// crossfades and the buttons stay put. The artwork fades out at the bottom into the page.
 struct IOSPlexHomeHero: View {
     let items: [MediaItem]
     /// Screen size including the area under the navigation bar.
@@ -26,7 +25,6 @@ struct IOSPlexHomeHero: View {
     /// Share of the page travel the artwork lags behind, as in `PreviewCarouselLayout`.
     private static let parallax: CGFloat = 0.3
 
-    private var isWide: Bool { size.width > size.height }
     private var pageWidth: CGFloat { Self.pageWidth(size.width, bleed: bleed) }
     private var heroHeight: CGFloat { max(Self.height(for: size), 300) }
     private var current: MediaItem? { items.first { $0.id == selection } ?? items.first }
@@ -45,7 +43,7 @@ struct IOSPlexHomeHero: View {
 
     var body: some View {
         if let current {
-            ZStack(alignment: isWide ? .bottomLeading : .bottom) {
+            ZStack(alignment: .bottomLeading) {
                 // Full bleed, so no neighbouring page shows under a side bar.
                 Group {
                     artworkPager
@@ -62,7 +60,7 @@ struct IOSPlexHomeHero: View {
                     .allowsHitTesting(false)
                 }
                 .ignoresSafeArea(edges: .horizontal)
-                // Fades out at the bottom into the page's ambient wash.
+                // Fades out at the bottom into the page.
                 .mask {
                     LinearGradient(
                         stops: [
@@ -73,7 +71,7 @@ struct IOSPlexHomeHero: View {
                         endPoint: .bottom
                     )
                 }
-                IOSPlexHeroControls(item: current, isWide: isWide)
+                IOSPlexHeroControls(item: current)
                 if items.count > 1 {
                     pageDots
                 }
@@ -159,7 +157,6 @@ struct IOSPlexHomeHero: View {
 /// and metadata crossfade when the page changes.
 private struct IOSPlexHeroControls: View {
     let item: MediaItem
-    let isWide: Bool
     @Environment(\.plexActions) private var actions
     @Environment(\.heroCopies) private var copies
 
@@ -167,8 +164,8 @@ private struct IOSPlexHeroControls: View {
     private var target: MediaItem { copies[item.ref] ?? item }
 
     var body: some View {
-        VStack(alignment: isWide ? .leading : .center, spacing: 10) {
-            ZStack(alignment: isWide ? .bottomLeading : .bottom) {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack(alignment: .bottomLeading) {
                 title
                     .id(item.id)
                     .transition(.opacity)
@@ -199,15 +196,15 @@ private struct IOSPlexHeroControls: View {
     }
 
     private var title: some View {
-        VStack(alignment: isWide ? .leading : .center, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             IOSPlexResolvedLogo(
                 item: item,
                 fallbackTitle: item.showTitle,
-                maxWidth: isWide ? 380 : 260,
-                maxHeight: isWide ? 110 : 80,
-                fallbackFont: .largeTitle.bold(),
-                alignment: isWide ? .bottomLeading : .bottom,
-                textAlignment: isWide ? .leading : .center
+                maxWidth: 460,
+                maxHeight: 130,
+                fallbackFont: .system(size: 60, weight: .bold),
+                alignment: .bottomLeading,
+                textAlignment: .leading
             )
             Text(item.featuredLine.isEmpty ? " " : item.featuredLine)
                 .font(.subheadline)

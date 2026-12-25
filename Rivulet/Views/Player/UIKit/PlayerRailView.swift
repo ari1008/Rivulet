@@ -124,6 +124,7 @@ final class PlayerRailView: UIView {
     /// Down from the pills enters the footer where it wants, not on what is nearest.
     private let footerEntryGuide = UIFocusGuide()
     private let toolRow = UIStackView()
+    private lazy var toolTop = toolRow.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.toolTop)
     /// Holds the tool row's room for the host's skip pill while the controls are up (#556).
     /// The pill is the host's view, laid over this; the slot itself draws nothing.
     let skipPillSlot = UIView()
@@ -175,7 +176,7 @@ final class PlayerRailView: UIView {
             titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.titleTop),
             titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: toolRow.leadingAnchor, constant: -Metrics.titleToolGap),
 
-            toolRow.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.toolTop),
+            toolTop,
             toolRow.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.sideInset),
 
             pillRow.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.pillsTop),
@@ -290,6 +291,8 @@ final class PlayerRailView: UIView {
             mark.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.sideInset),
             mark.centerYAnchor.constraint(equalTo: topAnchor, constant: Metrics.titleTop + 8),
         ])
+        // Level with the mark, which leaves the end of the bar to the live badge.
+        toolTop.constant = Metrics.toolTop - 28
         titleLeadings.forEach { $0.constant = Self.sideInset + width + 28 }
     }
 
