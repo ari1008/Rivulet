@@ -279,7 +279,7 @@ struct IOSAccountView: View {
                 Text("Sign in to watch your Plex libraries.")
                     .multilineTextAlignment(.center)
                 Button("Sign In to Plex") { showingSignIn = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.appProminent)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)

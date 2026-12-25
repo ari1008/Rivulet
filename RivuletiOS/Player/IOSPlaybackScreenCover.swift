@@ -34,7 +34,7 @@ struct IOSPlaybackScreenCover: View {
                     .multilineTextAlignment(.center)
                 if canMove {
                     Button("Show Picture on TV", systemImage: "tv", action: showPictureOnReceiver)
-                        .buttonStyle(.glassProminent)
+                        .buttonStyle(.appProminent)
                 }
             }
             .padding(.horizontal, 20)

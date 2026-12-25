@@ -95,8 +95,8 @@ struct IOSScheduleRecordingSheet: View {
                     Text(calendar.veryShortStandaloneWeekdaySymbols[day - 1])
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 40)
-                        .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                        .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .circle)
+                        .foregroundStyle(isOn ? AppTheme.onProminent : AppTheme.text)
+                        .background(isOn ? AppTheme.prominent : AppTheme.raisedSurface, in: .circle)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(calendar.standaloneWeekdaySymbols[day - 1])

@@ -190,7 +190,7 @@ private struct IOSPlexHeroControls: View {
                         Label(target.isInProgress ? "Resume" : "Play", systemImage: "play.fill")
                             .overlay { if actions.preparingID == target.ref.actionKey { ProgressView() } }
                     }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.appProminent)
                 } else if target.isMetadataOnly {
                     IOSHeroWatchlistButton(item: item)
                 }
@@ -245,7 +245,7 @@ private struct IOSHeroWatchlistButton: View {
             Button { actions.setWatchlisted(item, !onList) } label: {
                 Label("Watchlist", systemImage: onList ? "checkmark" : "plus")
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.appProminent)
             .accessibilityLabel(label)
         }
     }

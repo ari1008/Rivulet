@@ -80,7 +80,7 @@ struct IOSRequestTitleView: View {
                     .opacity(isRequesting ? 0 : 1)
                     .overlay { if isRequesting { ProgressView() } }
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.appProminent)
             .controlSize(.large)
             .disabled(isRequesting)
         }

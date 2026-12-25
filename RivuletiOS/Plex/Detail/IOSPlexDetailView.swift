@@ -547,7 +547,7 @@ private struct IOSPlexDetailHeader: View {
             Label("Watchlist", systemImage: onList ? "checkmark" : "plus")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.glassProminent)
+        .buttonStyle(.appProminent)
         .accessibilityLabel(label)
     }
 
@@ -573,7 +573,7 @@ private struct IOSPlexDetailHeader: View {
                 }
                 .lineLimit(1)
         }
-        .buttonStyle(.glassProminent)
+        .buttonStyle(.appProminent)
         .disabled(playTarget == nil)
         .opacity(playTarget == nil && isLoading ? 0.6 : 1)
     }

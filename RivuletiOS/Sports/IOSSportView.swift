@@ -74,8 +74,8 @@ struct IOSSportView: View {
                 .font(.subheadline.weight(.medium))
                 .padding(.horizontal, 12)
                 .frame(minHeight: 36)
-                .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .capsule)
+                .foregroundStyle(isOn ? AppTheme.onProminent : AppTheme.text)
+                .background(isOn ? AppTheme.prominent : AppTheme.surface, in: .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -152,8 +152,8 @@ private struct IOSDayStrip: View {
                                 Text(date, format: .dateTime.day()).font(.headline)
                             }
                             .frame(width: 74, height: 50)
-                            .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                            .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 12))
+                            .foregroundStyle(isOn ? AppTheme.onProminent : AppTheme.text)
+                            .background(isOn ? AppTheme.prominent : .clear, in: .rect(cornerRadius: 12))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(date.formatted(date: .complete, time: .omitted))

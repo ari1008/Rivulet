@@ -79,7 +79,7 @@ struct IOSMultiviewScreen: View {
             } description: {
                 Text("Watch up to four channels at once.")
             } actions: {
-                Button("Add a Channel") { picking = .add }.buttonStyle(.glassProminent)
+                Button("Add a Channel") { picking = .add }.buttonStyle(.appProminent)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

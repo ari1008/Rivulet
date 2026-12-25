@@ -151,7 +151,7 @@ struct IOSPlexPlaylistView: View {
                                 Button { start(shuffled: false) } label: {
                                     Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.appProminent)
                                 Button { start(shuffled: true) } label: {
                                     Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity)
                                 }

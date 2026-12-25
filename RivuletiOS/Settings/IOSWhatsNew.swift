@@ -297,7 +297,7 @@ struct IOSWhatsNewSheet: View {
             } label: {
                 Text("Continue").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.appProminent)
             .controlSize(.large)
             .padding(.horizontal, 28)
             .padding(.vertical, 20)
