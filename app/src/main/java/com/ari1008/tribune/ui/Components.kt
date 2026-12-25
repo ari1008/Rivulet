@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.ui
 
+import com.ari1008.tribune.cast.CastError
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -320,5 +321,9 @@ fun explain(error: Throwable): String = when (error) {
     is SubtitleError.TooMany -> stringResource(R.string.online_too_many)
     is SubtitleError.Http -> stringResource(R.string.online_http, error.status)
     is SubtitleError.Unreadable -> stringResource(R.string.online_unreadable)
+    is CastError.Unreachable -> stringResource(R.string.cast_unreachable)
+    is CastError.CannotOpen -> stringResource(R.string.cast_cannot_open)
+    is CastError.CannotPlay -> stringResource(R.string.cast_cannot_play)
+    is CastError.UnsupportedVideo -> stringResource(R.string.cast_unsupported)
     else -> stringResource(R.string.error_other)
 }

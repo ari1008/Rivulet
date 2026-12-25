@@ -237,4 +237,21 @@
     <string name="online_too_many">Too many requests. Try again in a moment.</string>
     <string name="online_http">The service answered with an error (%1$d).</string>
     <string name="online_unreadable">This file isn’t a subtitle the player can read.</string>
+    <string name="cast_playing">Playing on the TV</string>
+    <string name="cast_pick">Play on a TV</string>
+    <string name="cast_searching">Looking for TVs…</string>
+    <string name="cast_none">No Chromecast found. The TV has to be on, and on the same Wi-Fi as this device.</string>
+    <string name="cast_on">On %1$s</string>
+    <string name="cast_connecting">Connecting to %1$s…</string>
+    <string name="cast_here">Continue on this device</string>
+    <string name="cast_stop">Stop on the TV</string>
+    <string name="cast_unreachable">Couldn’t reach the TV. Check that it is on and on the same Wi-Fi.</string>
+    <string name="cast_cannot_open">The TV didn’t open its player.</string>
+    <string name="cast_cannot_play">The TV couldn’t play this.</string>
+    <string name="cast_unsupported">A Chromecast can’t read this channel’s video format.</string>
+    <string name="back_seconds">Back %1$d seconds</string>
+    <string name="forward_seconds">Forward %1$d seconds</string>
+    <string name="volume">Volume</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
 </resources>

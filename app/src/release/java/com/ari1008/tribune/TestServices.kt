@@ -4,7 +4,10 @@
 package com.ari1008.tribune
 
 import android.content.Context
+import com.ari1008.tribune.cast.CastDevice
 import okhttp3.OkHttpClient
 
 @Suppress("UnusedReceiverParameter")
 fun OkHttpClient.Builder.testServices(@Suppress("UNUSED_PARAMETER") context: Context) = this
+
+fun testCastDevices(@Suppress("UNUSED_PARAMETER") context: Context): List<CastDevice> = emptyList()
