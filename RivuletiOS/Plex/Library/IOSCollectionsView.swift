@@ -50,8 +50,7 @@ struct IOSCollectionsView: View {
                                        description: Text("Collections appear here once your libraries hold a few titles."))
             }
         }
-        .navigationTitle("Collections")
-        .navigationBarTitleDisplayMode(.large)
+        .pageTitle(String(localized: "Collections"))
         .toolbar {
             if showsAccount { IOSAccountToolbarItem() }
         }

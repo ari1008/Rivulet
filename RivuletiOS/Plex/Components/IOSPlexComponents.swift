@@ -207,12 +207,7 @@ extension View {
     func plexWatchState(_ item: MediaItem) -> some View {
         overlay(alignment: .bottom) {
             if let fraction = item.progressBarFraction {
-                ProgressView(value: fraction)
-                    .tint(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.black.opacity(0.35), in: Capsule())
-                    .padding(6)
+                IOSProgressBar(fraction: fraction).padding(8)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -269,6 +264,8 @@ struct IOSPlexPosterCard: View {
     /// The width the image is requested at when `width` is nil (a grid column).
     var imageWidth: CGFloat? = nil
     var showsCaption = true
+    /// The server it is on, named where several servers' titles are mixed.
+    var server: String?
 
     private var ratio: CGFloat { item.isMusicItem ? 1 : 2 / 3 }
 
@@ -283,6 +280,7 @@ struct IOSPlexPosterCard: View {
             .modifier(TileSize(width: width, ratio: ratio))
             .plexWatchState(item)
             .overlay(alignment: .topTrailing) { editionBadge }
+            .overlay(alignment: .topLeading) { serverBadge }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .tileHover(cornerRadius: 10)
             .plexZoomSource(item)
@@ -302,7 +300,7 @@ struct IOSPlexPosterCard: View {
         .frame(width: width, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([item.showTitle, item.kind == .episode ? item.episodeCode : nil, edition]
+        .accessibilityLabel([item.showTitle, item.kind == .episode ? item.episodeCode : nil, edition, server]
             .compactMap { $0 }.joined(separator: ", "))
         .accessibilityValue(item.watchStateDescription)
     }
@@ -311,16 +309,25 @@ struct IOSPlexPosterCard: View {
     private var edition: String? { MediaItem.shortEdition(item.editionTitle) }
 
     @ViewBuilder
+    private var serverBadge: some View {
+        if let server { badge(server) }
+    }
+
+    private func badge(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.caption2.weight(.semibold))
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(.black.opacity(0.55), in: Capsule())
+            .padding(6)
+    }
+
+    @ViewBuilder
     private var editionBadge: some View {
         if let edition {
-            Text(edition)
-                .font(.caption2.weight(.semibold))
-                .lineLimit(1)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(.black.opacity(0.55), in: Capsule())
-                .padding(6)
+            badge(edition)
                 // Below the watched check, which shares this corner.
                 .padding(.top, item.progressBarFraction == nil && item.isWatched ? 22 : 0)
         }
@@ -441,7 +448,7 @@ struct IOSPlexContinueCard: View {
                     .fill(.white.opacity(0.3))
                     .frame(width: 32, height: 4)
                     .overlay(alignment: .leading) {
-                        Capsule().fill(.white).frame(width: 32 * fraction)
+                        Capsule().fill(AppTheme.progress).frame(width: 32 * fraction)
                     }
             }
             Text(info)
@@ -706,6 +713,8 @@ struct IOSPlexRail<Tile: View>: View {
 /// fetched yet and draws as a placeholder; `slotAppeared` reports each index shown.
 struct IOSPlexPosterGrid: View {
     let slots: [MediaItem?]
+    /// Names each title's server, once there are several.
+    var labels: ServerLabels?
     var slotAppeared: ((Int) -> Void)?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @ScaledMetric(relativeTo: .body) private var minimumWidth: CGFloat = 104
@@ -719,8 +728,9 @@ struct IOSPlexPosterGrid: View {
     }
 
     /// A fully loaded list that pages by calling `loadMore` when the last tile appears.
-    init(items: [MediaItem], loadMore: (() -> Void)?) {
+    init(items: [MediaItem], labels: ServerLabels? = nil, loadMore: (() -> Void)?) {
         slots = items
+        self.labels = labels
         slotAppeared = { [count = items.count] index in
             if index == count - 1 { loadMore?() }
         }
@@ -734,7 +744,9 @@ struct IOSPlexPosterGrid: View {
             ForEach(slots.indices, id: \.self) { index in
                 Group {
                     if let item = slots[index] {
-                        NavigationLink(value: item) { IOSPlexPosterCard(item: item, imageWidth: columnWidth) }
+                        NavigationLink(value: item) { 
+                            IOSPlexPosterCard(item: item, imageWidth: columnWidth, server: labels?.badge(providerID: item.ref.providerID))
+                        }
                             .buttonStyle(.plain)
                             .plexContextMenu(item)
                     } else {

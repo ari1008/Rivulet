@@ -250,20 +250,25 @@ private struct IOSLiveCardPreview: View {
     }
 }
 
-/// Home's Favorite Channels row (#623): What's On's Favorites cards, and nothing while there are none.
+/// Home's row of the viewer's channels (#623), and nothing while they have none.
 struct IOSFavoriteChannelsRow: View {
-    @ObservedObject private var store = LiveTVDataStore.shared
+    @StateObject private var model = FavoriteChannelCards()
+    @Environment(\.openLiveTV) private var openLiveTV
 
     var body: some View {
-        let items = store.homeFavoriteCards
-        if !items.isEmpty {
-            IOSLiveActionHost(channels: items.compactMap(\.channel)) { actions in
-                TimelineView(.everyMinute) { context in
-                    IOSShelfRow(kind: .landscape, items: items) {
-                        IOSPlexShelfHeader(title: FavoriteChannelsRow.title)
-                    } tile: { item, width in
-                        IOSLiveCardButton(item: item, now: context.date, width: width, actions: actions)
-                    }
+        VStack(spacing: 0) {
+            if !model.cards.isEmpty { row }
+        }
+        .task { await model.follow() }
+    }
+
+    private var row: some View {
+        IOSLiveActionHost(channels: model.cards.compactMap(\.channel)) { actions in
+            TimelineView(.everyMinute) { context in
+                IOSShelfRow(kind: .landscape, items: model.cards) {
+                    IOSLiveRowHeader(title: FavoriteChannelsRow.title, showAll: openLiveTV)
+                } tile: { item, width in
+                    IOSLiveCardButton(item: item, now: context.date, width: width, actions: actions)
                 }
             }
         }
