@@ -1252,7 +1252,7 @@ enum SettingsContent {
                 HomeRowSettings.showAll()
                 HomeRowOrder.reset()
                 PersonalRows.favoriteKinds.forEach { PersonalRows.setShowsFavorites(false, $0) }
-                FavoriteChannelsRow.setShown(false)
+                FavoriteChannelsRow.reset()
                 HomePlaylistPins.removeAll()
                 (vc as? SettingsPageViewController)?.reloadRows()
             }
@@ -1308,7 +1308,7 @@ enum SettingsContent {
     }
 
     private static func favoriteChannelsRow(onReorder: ((Bool) -> Void)?) -> SettingsRowItem {
-        SettingsRowItem(id: "homeFavoriteChannels", title: "Favorite Channels", kind: .toggle(
+        SettingsRowItem(id: "homeFavoriteChannels", title: "Live on Your Channels", kind: .toggle(
             get: { FavoriteChannelsRow.isShown },
             set: { shown in
                 if shown { HomeRowOrder.placeLast(FavoriteChannelsRow.identifier, among: shownHomeRowKeys()) }

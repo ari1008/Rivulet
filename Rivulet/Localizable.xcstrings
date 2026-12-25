@@ -3767,6 +3767,16 @@
         }
       }
     },
+    "%lld versions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld versions"
+          }
+        }
+      }
+    },
     "%lldh" : {
       "localizations" : {
         "de" : {
@@ -5773,6 +5783,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有調諧器都在使用中。請停止其他串流後重試。"
+          }
+        }
+      }
+    },
+    "Also on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aussi sur %@"
           }
         }
       }
@@ -14646,6 +14666,16 @@
         }
       }
     },
+    "Downloads" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargements"
+          }
+        }
+      }
+    },
     "Downloads need your home network or a direct remote connection" : {
       "localizations" : {
         "de" : {
@@ -17752,46 +17782,6 @@
         }
       }
     },
-    "Favorite Channels" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lieblingssender"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Αγαπημένα κανάλια"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaînes favorites"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Избранные каналы"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "喜爱的频道"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "喜愛的頻道"
-          }
-        }
-      }
-    },
     "Favorite Movies" : {
       "localizations" : {
         "de" : {
@@ -19712,6 +19702,26 @@
         }
       }
     },
+    "Good Evening" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonsoir"
+          }
+        }
+      }
+    },
+    "Good Evening %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonsoir %@"
+          }
+        }
+      }
+    },
     "Goof" : {
       "localizations" : {
         "de" : {
@@ -20160,6 +20170,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "天花板揚聲器"
+          }
+        }
+      }
+    },
+    "Hello" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonjour"
+          }
+        }
+      }
+    },
+    "Hello %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonjour %@"
           }
         }
       }
@@ -22982,6 +23012,16 @@
         }
       }
     },
+    "Libraries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothèques"
+          }
+        }
+      }
+    },
     "Library" : {
       "localizations" : {
         "de" : {
@@ -23223,6 +23263,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "直播"
+          }
+        }
+      }
+    },
+    "Live on Your Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En direct sur vos chaînes"
           }
         }
       }
@@ -25345,6 +25395,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mes chaînes"
+          }
+        }
+      }
+    },
+    "My List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ma liste"
           }
         }
       }
@@ -49904,6 +49964,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影集"
+          }
+        }
+      }
+    },
+    "TV Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries"
           }
         }
       }
