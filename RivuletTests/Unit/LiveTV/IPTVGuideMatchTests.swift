@@ -125,4 +125,39 @@ final class IPTVGuideMatchTests: XCTestCase {
         let gone = try? await next.fetchEPG(for: kept, startDate: .distantPast, endDate: .distantFuture)
         XCTAssertTrue(gone?.isEmpty ?? true, "read again, and its file is gone")
     }
+
+    /// A guide from yesterday shows at once; the new one is read behind it, and the store is told.
+    func test_anOldGuideShowsWhileTheNextIsRead() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let m3u = dir.appendingPathComponent("playlist.m3u"), epg = dir.appendingPathComponent("guide.xml")
+        try "#EXTM3U\n#EXTINF:-1 tvg-id=\"ESPN.us\",ESPN\nhttp://example.invalid/1\n".write(to: m3u, atomically: true, encoding: .utf8)
+        try xmltv.write(to: epg, atomically: true, encoding: .utf8)
+        let saved = SavedStationGuide.file(sourceId: "m3u:old", address: epg)
+        defer { try? FileManager.default.removeItem(at: saved) }
+        func launch() -> IPTVProvider { IPTVProvider(m3uURL: m3u, epgURL: epg, sourceId: "m3u:old", displayName: "Test") }
+        func titles(_ source: IPTVProvider, _ channels: [UnifiedChannel]) async throws -> [String]? {
+            try await source.fetchEPG(for: channels, startDate: .distantPast, endDate: .distantFuture).values.first?.map(\.title)
+        }
+
+        let channels = try await launch().fetchChannels()
+        let guide = StationGuide(try await XMLTVParser().parse(data: Data(xmltv.utf8)), candidates: [channels[0].id: ["ESPN.us"]])
+        func keep(from date: Date) {
+            SavedStationGuide(fetchedAt: date, guide: guide, channelIds: [channels[0].id], logos: [:]).write(to: saved)
+        }
+        try xmltv.replacingOccurrences(of: "SportsCenter", with: "Playoffs").write(to: epg, atomically: true, encoding: .utf8)
+
+        keep(from: Date(timeIntervalSinceNow: -20 * 3600))
+        let source = launch(), told = expectation(forNotification: .liveTVGuideRenewed, object: nil)
+        let shown = try await titles(source, channels)
+        XCTAssertEqual(shown, ["SportsCenter"])
+        await fulfillment(of: [told], timeout: 5)
+        let renewed = try await titles(source, channels)
+        XCTAssertEqual(renewed, ["Playoffs"])
+
+        keep(from: Date(timeIntervalSinceNow: -5 * 86_400))
+        let late = try await titles(launch(), channels)
+        XCTAssertEqual(late, ["Playoffs"], "too old to show")
+    }
 }
