@@ -378,7 +378,7 @@ nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
 
     /// A stand-in that fills a channel until its event starts at `endTime`
     /// ("UPCOMING: Jets @ Bears", EPG & Sports Editor's pregame block).
-    var isPregameBlock: Bool { title.prefixMatch(of: Self.upcomingMarker) != nil }
+    var isPregameBlock: Bool { title.starts(withOneOf: "uU") && title.prefixMatch(of: Self.upcomingMarker) != nil }
 
     /// When the thing this programme is about starts: a pregame block's event
     /// starts as the block ends.
@@ -386,7 +386,7 @@ nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
 
     /// An event slot with nothing in it ("No game scheduled" on an empty NFL
     /// slot), as opposed to a programme.
-    var isEmptySlot: Bool { title.prefixMatch(of: Self.emptySlot) != nil }
+    var isEmptySlot: Bool { title.starts(withOneOf: "nNoO") && title.prefixMatch(of: Self.emptySlot) != nil }
 
     // Anchored with ^, so prefixMatch tries once instead of at every position.
     private static let liveMarker = /^\s*(?:\[live\]|\(live\)|live\s*[:|]|live\s+[-–]\s)\s*/.ignoresCase()
@@ -582,4 +582,12 @@ extension M3UParser.ParsedChannel {
 extension XMLTVParser.ParsedProgram {
     /// Convert to UnifiedProgram
     func toUnifiedProgram(unifiedChannelId: String) -> UnifiedProgram { UnifiedProgram(self, channelId: unifiedChannelId) }
+}
+
+nonisolated private extension String {
+    /// Whether the first character past the spaces is one of `letters`: a million titles are asked, and a regex
+    /// that cannot match costs fifty times this.
+    func starts(withOneOf letters: String) -> Bool {
+        unicodeScalars.first { !$0.properties.isWhitespace }.map(letters.unicodeScalars.contains) ?? false
+    }
 }

@@ -58,6 +58,9 @@ nonisolated enum LiveTVPage {
         return headings
     }
 
+    /// The sections' channels end to end. It walks them all: `LiveTVPageModel.Page` keeps the answer.
+    static func channels(of sections: [ChannelSection]) -> [UnifiedChannel] { sections.flatMap(\.channels) }
+
     private static func section(_ collection: PinnedCollection, _ catalog: ChannelCatalog, _ lists: [ChannelList]) -> ChannelSection {
         switch collection {
         case .list(let id):

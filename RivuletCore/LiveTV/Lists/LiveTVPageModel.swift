@@ -7,18 +7,27 @@ import Foundation
 /// The page of channels on screen. Its sections are laid out off the main thread, as one can hold a whole lineup.
 @MainActor
 final class LiveTVPageModel: ObservableObject {
-    struct Page: Sendable {
+    nonisolated struct Page: Sendable {
         let scope: LiveTVScope
         let sections: [ChannelSection]
         /// Every channel of the sections, in order: what the guide lists and a swipe in the player goes through.
         let channels: [UnifiedChannel]
+        /// Each section's title, by the place of its first channel in `channels`.
+        let headings: [Int: String]
+
+        init(scope: LiveTVScope, sections: [ChannelSection]) {
+            self.scope = scope
+            self.sections = sections
+            channels = LiveTVPage.channels(of: sections)
+            headings = LiveTVPage.headings(of: sections)
+        }
 
         @concurrent static func build(_ scope: LiveTVScope, catalog: ChannelCatalog, lineup: CountryLineup?, favoriteIds: [String],
                                       unfavoritedIds: Set<String>, lists: [ChannelList], pins: [PinnedCollection]) async -> Page {
             let favorites = scope == .mine
                 ? LiveTVDataStore.favorites(in: catalog.channels, order: favoriteIds, unfavorited: unfavoritedIds) : []
             let sections = LiveTVPage.sections(for: scope, catalog: catalog, favorites: favorites, lists: lists, pins: pins, lineup: lineup)
-            return Page(scope: scope, sections: sections, channels: sections.flatMap(\.channels))
+            return Page(scope: scope, sections: sections)
         }
     }
 

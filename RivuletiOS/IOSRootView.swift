@@ -216,6 +216,7 @@ struct IOSRootView: View {
             switch phase {
             case .background:
                 backgroundedAt = .now
+                browse.saveHomeNow()
                 FolderLockStore.shared.lockAgain()
                 AdultLock.shared.lockAgain()
             case .active:

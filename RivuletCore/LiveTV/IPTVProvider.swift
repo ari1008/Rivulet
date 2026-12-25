@@ -40,6 +40,8 @@ actor IPTVProvider: LiveTVProvider {
     let dispatcharrService: DispatcharrService?
     let xtreamService: XtreamService?
     let tvheadendService: TvheadendService?
+    /// Its guide comes as one file, kept here: any hours of it are then read from memory.
+    nonisolated var readsWholeGuide: Bool { tvheadendService == nil }
     /// Whether the Tvheadend login may record, checked when the source was added;
     /// nil when unknown.
     nonisolated let tvheadendCanRecord: Bool?

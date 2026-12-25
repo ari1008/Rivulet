@@ -20,17 +20,13 @@ struct IOSLiveGuidePage: View {
     @State private var isSearching = false
     @State private var query = ""
     /// The channels the query matches; nil without one.
-    @State private var found: Found?
+    @State private var found: LiveTVPageModel.Page?
 
     /// What was searched, so that another page or query makes it stale.
     private struct Search: Equatable {
         let query: String
         let scope: LiveTVScope
         let channels: Int
-    }
-    private struct Found {
-        let scope: LiveTVScope
-        let sections: [ChannelSection]
     }
 
     var body: some View {
@@ -58,12 +54,12 @@ struct IOSLiveGuidePage: View {
     @ViewBuilder
     private func content(_ actions: IOSLiveActions) -> some View {
         if let page = model.current, !page.channels.isEmpty {
-            let sections = found.flatMap { $0.scope == page.scope ? $0.sections : nil } ?? page.sections
-            if sections.isEmpty {
+            let shown = found.flatMap { $0.scope == page.scope ? $0 : nil } ?? page
+            if shown.sections.isEmpty {
                 ContentUnavailableView.search(text: query)
             } else {
                 // Another page starts from its top, at the current time.
-                guide(sections, actions).id(page.scope)
+                guide(shown, actions).id(page.scope)
             }
         } else if model.isCatchingUp {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -75,10 +71,10 @@ struct IOSLiveGuidePage: View {
     }
 
     @ViewBuilder
-    private func guide(_ sections: [ChannelSection], _ actions: IOSLiveActions) -> some View {
+    private func guide(_ page: LiveTVPageModel.Page, _ actions: IOSLiveActions) -> some View {
         switch style {
-        case .columns: IOSGuideColumns(sections: sections, period: period, actions: actions)
-        case .time: IOSTimeGuide(sections: sections, jumpToken: jumpToken, actions: actions)
+        case .columns: IOSGuideColumns(sections: page.sections, period: period, actions: actions)
+        case .time: IOSTimeGuide(page: page, jumpToken: jumpToken, actions: actions)
         }
     }
 
@@ -88,7 +84,7 @@ struct IOSLiveGuidePage: View {
         try? await Task.sleep(for: .milliseconds(200))
         guard !Task.isCancelled else { return }
         let sections = await ChannelSearch.sections(page.sections, matching: query)
-        if !Task.isCancelled { found = Found(scope: page.scope, sections: sections) }
+        if !Task.isCancelled { found = .init(scope: page.scope, sections: sections) }
     }
 
     @ToolbarContentBuilder

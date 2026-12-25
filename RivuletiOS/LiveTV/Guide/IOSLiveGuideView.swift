@@ -16,6 +16,8 @@ struct IOSLiveGuideView: UIViewRepresentable {
 
     let channels: [UnifiedChannel]
     let epg: [String: [UnifiedProgram]]
+    /// Changes with `epg`, which is too big to compare.
+    let epgRevision: Int
     let loadedThrough: Date?
     let recordingIds: Set<String>
     let jumpToken: Int
@@ -84,36 +86,60 @@ nonisolated struct IOSGuideSpan: Sendable {
     let program: UnifiedProgram?
     let startMinute: CGFloat
     let minutes: CGFloat
-    /// Furthest end through this item. Unlike individual end times, this never decreases.
-    let latestEndMinute: CGFloat
+}
+
+/// A channel's spans. The programmes stay in the store's own array: a copy of each took 120 MB on a big lineup.
+nonisolated struct IOSGuideRow: RandomAccessCollection, Sendable {
+    struct Slot: Sendable {
+        /// Its place in `programs`, or -1 for a channel with no guide.
+        let program: Int32
+        let startMinute: Float
+        let minutes: Float
+        /// Furthest end through this item. Unlike individual end times, this never decreases.
+        let latestEndMinute: Float
+    }
+
+    let programs: [UnifiedProgram]
+    let slots: [Slot]
+
+    var startIndex: Int { 0 }
+    var endIndex: Int { slots.count }
+
+    subscript(index: Int) -> IOSGuideSpan {
+        let slot = slots[index]
+        return IOSGuideSpan(program: slot.program < 0 ? nil : programs[Int(slot.program)],
+                            startMinute: CGFloat(slot.startMinute), minutes: CGFloat(slot.minutes))
+    }
 }
 
 nonisolated enum IOSGuideRows {
     /// Spans clipped to the window. The store keeps each channel's guide sorted.
-    static func build(_ snapshot: IOSGuideSnapshot) -> [[IOSGuideSpan]] {
+    static func build(_ snapshot: IOSGuideSnapshot) -> [IOSGuideRow] {
         let start = snapshot.start, end = snapshot.end
-        let totalMinutes = snapshot.totalMinutes
+        let totalMinutes = Float(snapshot.totalMinutes)
+        // No guide data: one block across the window, still tappable.
+        let empty = IOSGuideRow(programs: [], slots: [.init(program: -1, startMinute: 0, minutes: totalMinutes, latestEndMinute: totalMinutes)])
         return snapshot.channels.map { channel in
-            var latestEnd: CGFloat = 0
-            let spans = (snapshot.epg[channel.id] ?? []).compactMap { program -> IOSGuideSpan? in
+            guard let programs = snapshot.epg[channel.id] else { return empty }
+            var latestEnd: Float = 0
+            let slots = programs.indices.compactMap { index -> IOSGuideRow.Slot? in
+                let program = programs[index]
                 guard program.endTime > start, program.startTime < end else { return nil }
                 let from = max(program.startTime, start)
-                let minutes = CGFloat(min(program.endTime, end).timeIntervalSince(from) / 60)
-                let startMinute = CGFloat(from.timeIntervalSince(start) / 60)
+                let minutes = Float(min(program.endTime, end).timeIntervalSince(from) / 60)
+                let startMinute = Float(from.timeIntervalSince(start) / 60)
                 latestEnd = max(latestEnd, startMinute + minutes)
-                return IOSGuideSpan(program: program, startMinute: startMinute, minutes: minutes, latestEndMinute: latestEnd)
+                return IOSGuideRow.Slot(program: Int32(index), startMinute: startMinute, minutes: minutes, latestEndMinute: latestEnd)
             }
-            // No guide data: one block across the window, still tappable.
-            return spans.isEmpty
-                ? [IOSGuideSpan(program: nil, startMinute: 0, minutes: totalMinutes, latestEndMinute: totalMinutes)]
-                : spans
+            return slots.isEmpty ? empty : IOSGuideRow(programs: programs, slots: slots)
         }
     }
 
     /// Listings are ordered by start, but a long programme can outlast several later ones.
     /// Skip a prefix only when every programme in it has ended, then check each candidate.
-    static func forEachVisibleIndex(in spans: [IOSGuideSpan], from start: CGFloat, through end: CGFloat,
+    static func forEachVisibleIndex(in row: IOSGuideRow, from start: CGFloat, through end: CGFloat,
                                     _ visit: (Int) -> Void) {
+        let spans = row.slots, start = Float(start), end = Float(end)
         var low = 0, high = spans.count
         while low < high {
             let mid = (low + high) / 2
@@ -138,11 +164,9 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
     lazy var collectionView: UICollectionView = makeCollectionView()
     private var guide: IOSLiveGuideView?
     private(set) var channels: [UnifiedChannel] = []
-    private(set) var rows: [[IOSGuideSpan]] = []
+    private(set) var rows: [IOSGuideRow] = []
     private var recordingIds: Set<String> = []
     private var headings: [Int: String] = [:]
-    private var signature = 0
-    private var signatureWork = 0
     private var jumpToken = 0
     private var hasPositioned = false
     /// The start of the installed rows. `desiredStart` is what the next build uses.
@@ -182,36 +206,19 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
     // MARK: Data
 
     func update(_ guide: IOSLiveGuideView) {
+        let last = self.guide
         self.guide = guide
-        let (newSignature, work) = Self.signature(of: guide)
-        if newSignature != signature {
-            signature = newSignature
-            signatureWork = work
-            rebuild()
-        }
+        if last.map({ Self.showsOtherRows($0, guide) }) ?? true { rebuild() }
         if guide.jumpToken != jumpToken {
             jumpToken = guide.jumpToken
             jumpToNow(animated: true)
         }
     }
 
-    /// Detects data changes, and counts the programmes a build would walk.
-    static func signature(of guide: IOSLiveGuideView) -> (hash: Int, work: Int) {
-        var hasher = Hasher()
-        var work = 0
-        hasher.combine(guide.loadedThrough)
-        hasher.combine(guide.recordingIds)
-        hasher.combine(guide.headings)
-        for channel in guide.channels {
-            hasher.combine(channel.id)
-            hasher.combine(channel.logoURL)
-            let programs = guide.epg[channel.id]
-            hasher.combine(programs?.count)
-            hasher.combine(programs?.first?.id)
-            hasher.combine(programs?.last?.id)
-            work += max(programs?.count ?? 0, 1)
-        }
-        return (hasher.finalize(), work)
+    /// Asked at each pass of the page around it, so nothing here may walk the guide.
+    private static func showsOtherRows(_ old: IOSLiveGuideView, _ new: IOSLiveGuideView) -> Bool {
+        old.epgRevision != new.epgRevision || old.loadedThrough != new.loadedThrough || old.recordingIds != new.recordingIds
+            || old.headings != new.headings || old.channels != new.channels
     }
 
     private var windowEnd: Date {
@@ -224,13 +231,18 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
     /// Programmes a build may walk and still run on the main actor: a few milliseconds.
     private static let inlineBuildLimit = 4_000
 
+    private static func isSmall(_ guide: IOSLiveGuideView) -> Bool {
+        guard guide.channels.count <= inlineBuildLimit else { return false }
+        return guide.channels.reduce(0) { $0 + max(guide.epg[$1.id]?.count ?? 0, 1) } <= inlineBuildLimit
+    }
+
     /// Rebuilds the rows. A small guide builds in place; a large one builds off
     /// the main actor, one build at a time, and the newest data wins.
     private func rebuild() {
         guard let guide else { return }
         let snapshot = IOSGuideSnapshot(channels: guide.channels, epg: guide.epg, recordingIds: guide.recordingIds,
                                         start: desiredStart, end: windowEnd, headings: guide.headings)
-        if signatureWork <= Self.inlineBuildLimit, !isBuilding {
+        if !isBuilding, Self.isSmall(guide) {
             wanted = nil
             install(IOSGuideRows.build(snapshot), for: snapshot)
         } else {
@@ -253,7 +265,7 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
         }
     }
 
-    private func install(_ built: [[IOSGuideSpan]], for snapshot: IOSGuideSnapshot) {
+    private func install(_ built: [IOSGuideRow], for snapshot: IOSGuideSnapshot) {
         installCount += 1
         channels = snapshot.channels
         recordingIds = snapshot.recordingIds
@@ -285,7 +297,10 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
     func tick() {
         layout.now = Date()
         layout.invalidateLayout()
-        collectionView.reconfigureItems(at: collectionView.indexPathsForVisibleItems)
+        // Not `reconfigureItems`: it goes through every row of the guide, 130 ms on a big lineup.
+        for indexPath in collectionView.indexPathsForVisibleItems {
+            if let cell = collectionView.cellForItem(at: indexPath) { configure(cell, at: indexPath) }
+        }
     }
 
     func jumpToNow(animated: Bool) {
@@ -363,16 +378,19 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
     }
 
     fileprivate func span(at indexPath: IndexPath) -> IOSGuideSpan? {
-        rows[safe: indexPath.section]?[safe: indexPath.item]
+        guard let row = rows[safe: indexPath.section], row.indices.contains(indexPath.item) else { return nil }
+        return row[indexPath.item]
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: IOSLiveGuideProgramCell.reuseID, for: indexPath)
-        if let cell = cell as? IOSLiveGuideProgramCell {
-            let program = span(at: indexPath)?.program
-            cell.configure(program: program, isRecording: program.map { recordingIds.contains($0.id) } ?? false)
-        }
+        configure(cell, at: indexPath)
         return cell
+    }
+
+    private func configure(_ cell: UICollectionViewCell, at indexPath: IndexPath) {
+        let program = span(at: indexPath)?.program
+        (cell as? IOSLiveGuideProgramCell)?.configure(program: program, isRecording: program.map { recordingIds.contains($0.id) } ?? false)
     }
 
     func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String,

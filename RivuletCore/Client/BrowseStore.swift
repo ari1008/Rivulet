@@ -74,7 +74,7 @@ final class BrowseStore: ObservableObject {
     private let loader = HomeFeedLoader()
     private let heroSources = HomeHeroSources()
     private let snapshots = HomeSnapshotStore()
-    private var snapshotSave: Task<Void, Never>?
+    private let snapshotSave = SoonSave(delay: .seconds(1))
     /// Home opened on what the last launch kept, so nothing on it waits for a server.
     private(set) var openedOnSavedHome = false
     private var isRestoring = false
@@ -328,7 +328,7 @@ final class BrowseStore: ObservableObject {
     }
 
     private func resetForNewSession() {
-        snapshotSave?.cancel()
+        snapshotSave.cancel()
         favoriteOverrides = [:]
         loader.reset()
         heroSources.reset()
@@ -435,18 +435,19 @@ final class BrowseStore: ObservableObject {
         lastContentRefresh = .distantPast
     }
 
-    /// Keeps Home for the next launch, once it has stopped changing.
+    /// Keeps Home for the next launch.
     func saveHome() {
-        snapshotSave?.cancel()
-        snapshotSave = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled, let self, !loader.servers.isEmpty else { return }
+        snapshotSave.ask { [weak self] in
+            guard let self, !loader.servers.isEmpty else { return }
             let accounts = snapshotAccounts
             let servers = loader.servers.compactMap { id, rows in accounts[id].map { (id, HomeSnapshot.Server(account: $0, rows: rows)) } }
             await snapshots.save(HomeSnapshot(owner: snapshotOwner, servers: Dictionary(uniqueKeysWithValues: servers),
                                               personalRows: personalRows, trending: heroSources.lastTrending))
         }
     }
+
+    /// The app leaves the screen, and may be closed there.
+    func saveHomeNow() { Task { await snapshotSave.saveNow() } }
 
     // MARK: - Playlists
 
