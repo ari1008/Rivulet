@@ -105,6 +105,7 @@ final class DownloadCenter: ObservableObject {
             }
             .store(in: &cancellables)
         line.giveUp = { [weak self] in await self?.giveUpTheLine() ?? false }
+        line.isLent = { [weak self] in self?.activeTasks.keys.contains { self?.record($0)?.takesTheLine == true } ?? false }
         line.freed = { [weak self] in self?.ensureTicking() }
         pathMonitor.start(queue: DispatchQueue(label: "rivulet.downloads.path"))
     }
@@ -167,13 +168,18 @@ final class DownloadCenter: ObservableObject {
     /// Video and music, for lookups by id.
     var allVisibleRecords: [DownloadRecord] {
         let shield = AdultLock.shared.shield
-        return ownRecords.filter { !$0.isHidden(by: shield) }
+        let age = ViewerStore.shared.childAge
+        return ownRecords.filter { record in
+            guard !record.isHidden(by: shield), !LiveTVDataStore.shared.isWithheld(iptvProvider: record.providerID) else { return false }
+            guard let age else { return true }
+            return record.track == nil && !record.takesTheLine && AgeRating.suits(record.item.contentRating ?? record.metadata.contentRating, age: age)
+        }
     }
 
     /// The visible ones and those behind the adult lock, which go on downloading.
     private var ownRecords: [DownloadRecord] {
         let accounts = Dictionary(uniqueKeysWithValues: registry.secondaryProviders.filter { $0.kind != .plex }
-            .compactMap { provider in provider.accountID.map { (provider.id, $0) } })
+            .compactMap { provider in provider.serverUserID.map { (provider.id, $0) } })
         return DownloadRules.visible(records, profileID: currentProfileID,
                                      restricted: PlexUserProfileManager.shared.isRestrictedProfile, signedInAccounts: accounts)
     }
@@ -318,7 +324,7 @@ final class DownloadCenter: ObservableObject {
             chosen = .step(step)
         }
         records.append(DownloadRecord(
-            providerID: key, profileID: currentProfileID, accountID: key.hasPrefix("plex:") ? nil : provider?.accountID,
+            providerID: key, profileID: currentProfileID, accountID: key.hasPrefix("plex:") ? nil : provider?.serverUserID,
             itemID: item.ref.itemID, quality: chosen.rawValue, state: .waitingForServer,
             item: item.storedForDownload(providerID: key),
             metadata: key.hasPrefix("plex:") ? item.plexStub : ProviderPlaybackMetadata.listing(item: item)))
@@ -801,7 +807,7 @@ final class DownloadCenter: ObservableObject {
             return set(id, .waitingForServer)
         }
         // Another account on the same server is not the one that started this.
-        if let owner = record.accountID, let current = provider.accountID, owner != current {
+        if let owner = record.accountID, let current = provider.serverUserID, owner != current {
             return set(id, .waitingForServer)
         }
         do {

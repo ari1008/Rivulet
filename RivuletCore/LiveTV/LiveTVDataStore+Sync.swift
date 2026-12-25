@@ -16,6 +16,8 @@ nonisolated struct LiveTVSyncBody: Codable, Equatable {
     var m3uURL: String?
     var epgURL: String?
     var showsChannels: Bool?
+    /// The person whose own source it is, nil for the home's.
+    var owner: String?
 }
 
 extension LiveTVDataStore {
@@ -46,7 +48,7 @@ extension LiveTVDataStore {
                 type: config.type, name: config.name, baseURL: config.baseURL, username: config.username,
                 channelProfile: config.channelProfile, canRecord: config.canRecord,
                 secret: got.secret, m3uURL: got.m3uURL, epgURL: got.epgURL,
-                showsChannels: config.showsChannels)
+                showsChannels: config.showsChannels, owner: config.owner)
             return AccountExport(id: Self.syncID(forSource: config.id), kind: "livetv", identity: nil,
                                  body: SyncBodies.encode(body))
         }
@@ -55,6 +57,8 @@ extension LiveTVDataStore {
     /// Adds (or replaces) a source from another device. True when it is in use afterwards.
     func adoptSyncedSource(id: String, _ body: LiveTVSyncBody) async -> AdoptOutcome {
         let url = body.baseURL.flatMap(URL.init(string:))
+        setOwner(body.owner, ofSource: id)
+        defer { withholdOthersSources() }
         switch body.type {
         case "dispatcharr":
             guard let url else { return .refused }
@@ -73,7 +77,7 @@ extension LiveTVDataStore {
         default:
             return .refused
         }
-        return hasSource(id: id) ? .adopted : .refused
+        return hasSource(id: id) || isWithheld(id: id) ? .adopted : .refused
     }
 }
 

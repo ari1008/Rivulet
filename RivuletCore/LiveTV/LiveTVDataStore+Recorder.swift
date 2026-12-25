@@ -62,9 +62,24 @@ extension LiveTVDataStore {
         return recording
     }
 
-    /// Asks before `channel` puts a recording at risk. False when the viewer would rather keep the recording.
+    /// Whether other devices have every stream of `channel`'s subscription. What this one holds does not count:
+    /// a channel it just left, a recording or a download.
+    func isTakenElsewhere(_ channel: UnifiedChannel) async -> Bool {
+        let source = channel.sourceId, line = SubscriptionLine.shared
+        guard !channel.sourceType.followsServer, !isPlayingHere(source), !line.isTaken,
+              let use = await streamsInUse(ofSource: source) else { return false }
+        let ours = DeviceRecorder.shared.runningSources.count { $0 == source } + (line.isLent() ? 1 : 0)
+        return use.open - ours >= use.limit
+    }
+
+    /// Asks before `channel` puts a recording at risk, or cuts someone who is watching the same subscription elsewhere.
+    /// False when the viewer would rather not.
     func mayStart(_ channel: UnifiedChannel, ask: (LiveStartQuestion) async -> Bool) async -> Bool {
-        guard let recording = await recordingAtRisk(watching: channel) else { return true }
+        guard let recording = await recordingAtRisk(watching: channel) else {
+            guard await isTakenElsewhere(channel) else { return true }
+            let name = sources.first { $0.id == channel.sourceId }?.displayName ?? ""
+            return await ask(LiveStartQuestion(cuttingOthersOn: name, watching: channel))
+        }
         guard await ask(LiveStartQuestion(risking: recording, watching: channel)) else { return false }
         recordingsPutAtRisk.insert(recording.id)
         return true

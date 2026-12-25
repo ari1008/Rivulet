@@ -100,7 +100,7 @@ struct IOSLivePlayerScreen: View {
         // Fewer channels are left once a folder is locked.
         .onChange(of: store.channels.count) { session.readStrip() }
         .liveRecorder(recorder) { recordingDraft = IOSRecordingDraft(channel: $0, program: $1) }
-        .alert(LiveStartQuestion.title, isPresented: Binding(
+        .alert(session.startQuestion?.title ?? "", isPresented: Binding(
             get: { session.startQuestion != nil },
             // Dismissed without a choice: no. After a choice this is a no-op.
             set: { if !$0 { session.startQuestion?.answer(false) } }

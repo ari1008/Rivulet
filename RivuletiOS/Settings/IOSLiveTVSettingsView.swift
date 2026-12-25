@@ -3,9 +3,11 @@
 
 import SwiftUI
 
-/// Account > Live TV: sources, backup guides and favorites.
+/// Account > Live TV: sources, backup guides and favorites. Someone who is not the first person has their own sources
+/// here, and nothing of the home's.
 struct IOSLiveTVSettingsView: View {
     @ObservedObject private var store = LiveTVDataStore.shared
+    @ObservedObject private var viewers = ViewerStore.shared
     @State private var showingAddSource = false
     @State private var choosingFolders = false
     @AppStorage(ChannelFailover.enabledKey) private var switchesCopies = true
@@ -13,7 +15,7 @@ struct IOSLiveTVSettingsView: View {
     var body: some View {
         Form {
             Section {
-                ForEach(store.sources) { source in
+                ForEach(store.sources.filter { store.isManagedHere($0.id) }) { source in
                     NavigationLink {
                         IOSLiveSourceDetailView(sourceId: source.id)
                     } label: {
@@ -27,22 +29,11 @@ struct IOSLiveTVSettingsView: View {
                 Button("Add Source…") { showingAddSource = true }
             } header: {
                 Text("Sources")
-            }
-
-            IOSIPTVLibrariesSection()
-
-            if store.sources.contains(where: { !$0.sourceType.followsServer }) {
-                IOSFolderChoiceSection(isChoosing: $choosingFolders)
-                Section { NavigationLink("Adult Content") { IOSAdultContentView() } }
-            }
-
-            IOSBackupGuidesSection()
-
-            Section {
-                Toggle("Switch When a Channel Stops", isOn: $switchesCopies)
             } footer: {
-                Text("Plays the same channel from another folder or source when the one you are watching stops or is too slow, in a lower quality if there is one.")
+                if !viewers.isManager { Text("What you add here is for you only.") }
             }
+
+            if viewers.isManager { homeSections }
 
             Section {
                 NavigationLink {
@@ -55,6 +46,23 @@ struct IOSLiveTVSettingsView: View {
         .navigationTitle("Live TV")
         .sheet(isPresented: $showingAddSource) { IOSLiveAddSourceSheet() }
         .sheet(isPresented: $choosingFolders) { IOSFolderChoiceView() }
+    }
+
+    @ViewBuilder private var homeSections: some View {
+        IOSIPTVLibrariesSection()
+
+        if store.sources.contains(where: { !$0.sourceType.followsServer }) {
+            IOSFolderChoiceSection(isChoosing: $choosingFolders)
+            Section { NavigationLink("Adult Content") { IOSAdultContentView() } }
+        }
+
+        IOSBackupGuidesSection()
+
+        Section {
+            Toggle("Switch When a Channel Stops", isOn: $switchesCopies)
+        } footer: {
+            Text("Plays the same channel from another folder or source when the one you are watching stops or is too slow, in a lower quality if there is one.")
+        }
     }
 }
 

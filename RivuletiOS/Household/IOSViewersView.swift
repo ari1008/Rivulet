@@ -50,6 +50,7 @@ struct IOSViewersView: View {
             IOSViewerBadge(viewer: viewer)
             Text(verbatim: viewer.name)
             Spacer()
+            if let age = viewer.childAge { Text("Child, \(age) and Under").font(.subheadline).foregroundStyle(.secondary) }
             if viewer.code != nil { Image(systemName: "lock.fill").foregroundStyle(.secondary).accessibilityLabel("Has a code") }
         }
     }
@@ -82,8 +83,11 @@ struct IOSViewerPage: View {
         Form {
             if let viewer {
                 identity(viewer)
-                codeSection(viewer)
-                if store.isManager { serverSection(viewer) }
+                if store.childAge == nil { codeSection(viewer) }
+                if store.isManager {
+                    accessSection(viewer)
+                    serverSection(viewer)
+                }
                 if store.isManager, !viewer.isFirst {
                     Section { Button("Delete This Person", role: .destructive) { isDeleting = true } }
                 }
@@ -139,12 +143,36 @@ struct IOSViewerPage: View {
         Section {
             Button(viewer.code == nil ? "Choose a Code" : "Change the Code") { isChoosingCode = true }
             if viewer.code != nil {
-                Button("Remove the Code", role: .destructive) { store.setCode(nil, of: id) }
+                Button("Remove the Code", role: .destructive) { store.setCode(nil, of: id) }.disabled(store.isNeeded(codeOf: viewer))
             }
         } header: {
             Text("Code")
         } footer: {
-            Text("Without a code, anyone who has this device can open this profile.")
+            Text(store.isNeeded(codeOf: viewer) ? "This code also keeps a child in their own profile." : "Without a code, anyone who has this device can open this profile.")
+        }
+    }
+
+    /// What the first person gives someone: a child's films, and Live TV.
+    @ViewBuilder private func accessSection(_ viewer: Viewer) -> some View {
+        if !viewer.isFirst {
+            Section {
+                Picker("Child", selection: Binding(get: { viewer.childAge }, set: { store.setChildAge($0, of: id) })) {
+                    Text("No").tag(Int?.none)
+                    ForEach(AgeRating.choices, id: \.self) { Text("\($0) and Under").tag(Optional($0)) }
+                }
+                .disabled(store.first?.code == nil)
+            } footer: {
+                Text(store.first?.code == nil
+                     ? "Choose a code for your own profile first. It is asked to leave a child’s profile."
+                     : "A child sees only the movies and shows rated for their age, without settings or requests. Titles without a rating are hidden.")
+            }
+            Section {
+                Toggle("Live TV and IPTV", isOn: Binding(get: { viewer.seesLiveTV }, set: { store.setSeesLiveTV($0, of: id) }))
+            } footer: {
+                Text(viewer.isChild
+                     ? "Channels have no age rating: a child sees all of them but the adult ones, and no IPTV movies."
+                     : "Off, Live TV and the IPTV movies are not shown to this person. They can still add a subscription of their own.")
+            }
         }
     }
 

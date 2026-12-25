@@ -224,6 +224,90 @@ final class ViewerStoreTests: XCTestCase {
         XCTAssertEqual(entry, .entered)
     }
 
+    // MARK: Children and Live TV
+
+    private func home(plex: Bool = false) throws -> (store: ViewerStore, child: String, teen: String, adult: String) {
+        let store = ViewerStore(defaults: defaults, switched: { [unowned self] in switches.append($0) }, forget: { _ in },
+                                servers: ViewerServers(servers: []), hasPlex: { plex })
+        let ids = try ["Tom", "Zoé", "Léa"].map { try XCTUnwrap(store.add($0)).id }
+        store.setCode("1234", of: Viewer.firstID)
+        store.setChildAge(8, of: ids[0])
+        store.setChildAge(14, of: ids[1])
+        return (store, ids[0], ids[1], ids[2])
+    }
+
+    func test_aChildNeedsTheFirstPersonsCode() throws {
+        let store = store(), id = try XCTUnwrap(store.add("Tom")).id
+        store.setChildAge(8, of: id)
+        XCTAssertFalse(store.hasChildren)
+        store.setCode("1234", of: Viewer.firstID)
+        store.setChildAge(8, of: id)
+        XCTAssertTrue(store.hasChildren)
+        store.setCode(nil, of: Viewer.firstID)
+        XCTAssertNotNil(store.first?.code, "it keeps the child in")
+        store.setChildAge(nil, of: id)
+        store.setCode(nil, of: Viewer.firstID)
+        XCTAssertNil(store.first?.code)
+    }
+
+    func test_leavingAChildsProfileTakesACode() async throws {
+        let home = try home(), store = home.store
+        func viewer(_ id: String) throws -> Viewer { try XCTUnwrap(store.viewers.first { $0.id == id }) }
+        let entered = await store.enter(try viewer(home.child))
+        XCTAssertEqual(entered, .entered, "going into a child's profile is free")
+        XCTAssertEqual(store.childAge, 8)
+        for id in [home.adult, home.teen, Viewer.firstID] {
+            let entry = await store.enter(try viewer(id), code: "0000", now: Date(timeIntervalSince1970: 0))
+            XCTAssertEqual(entry, .refused(.wrongCode), id)
+        }
+        let out = await store.enter(try viewer(home.adult), code: "1234", now: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(out, .entered)
+        XCTAssertNil(store.childAge)
+        XCTAssertNil(store.codeHolder(for: try viewer(home.teen)))
+    }
+
+    func test_aChildChangesNobodysAccess() throws {
+        let home = try home()
+        home.store.use(home.child)
+        home.store.setChildAge(nil, of: home.child)
+        home.store.setSeesLiveTV(true, of: home.child)
+        XCTAssertEqual(home.store.childAge, 8)
+        XCTAssertFalse(home.store.seesLiveTV)
+    }
+
+    func test_noChildBesideAPlexAccount() async throws {
+        let home = try home(plex: true)
+        guard case .failed = await home.store.enter(try XCTUnwrap(home.store.viewers.first { $0.id == home.child })) else { return XCTFail("entered") }
+        XCTAssertEqual(home.store.activeID, Viewer.firstID)
+    }
+
+    func test_liveTVIsGivenPersonByPerson() throws {
+        let store = store()
+        XCTAssertTrue(store.seesLiveTV)
+        let id = try XCTUnwrap(store.add("Léa")).id
+        XCTAssertFalse(try XCTUnwrap(store.viewers.last).seesLiveTV)
+        store.setSeesLiveTV(false, of: Viewer.firstID)
+        XCTAssertTrue(store.seesLiveTV)
+        store.setSeesLiveTV(true, of: id)
+        store.use(id)
+        XCTAssertTrue(store.seesLiveTV)
+        XCTAssertTrue(Viewer(id: "old", name: "Before the question").seesLiveTV)
+    }
+
+    /// Taken away on another device while they are here.
+    func test_accessChangedElsewhereAppliesAtOnce() throws {
+        let store = store(), id = try XCTUnwrap(store.add("Léa")).id
+        store.use(id)
+        switches = []
+        var viewers = store.viewers
+        viewers[1].watchesLiveTV = true
+        defaults.set(SyncMerge.encode(ViewerStore.Saved(viewers: viewers)), forKey: ViewerStore.storageKey)
+        store.reload()
+        XCTAssertEqual(switches, [id])
+        store.reload()
+        XCTAssertEqual(switches, [id], "nothing changed since")
+    }
+
     func test_languagesAreEachPersons() throws {
         let saved = TrackIntentStore.defaults
         defer { TrackIntentStore.defaults = saved }

@@ -20,11 +20,25 @@ final class MediaProviderRegistry {
     @ObservationIgnored var onSecondaryProvidersChanged: (([any MediaProvider]) -> Void)?
 
     func provider(for id: String) -> (any MediaProvider)? {
-        providers[id]
+        providers[id].flatMap(seen)
     }
 
     func enabledProviders() -> [any MediaProvider] {
-        Array(providers.values)
+        providers.values.compactMap(seen)
+    }
+
+    /// The age of the child using the app. Replaced in tests.
+    @ObservationIgnored var childAge: () -> Int? = { ViewerStore.shared.childAge }
+    @ObservationIgnored private var childSafe: [String: ChildSafeProvider] = [:]
+
+    /// `provider` as the person here sees it: a child gets their films and shows, and none of an IPTV subscription's.
+    private func seen(_ provider: any MediaProvider) -> (any MediaProvider)? {
+        guard let age = childAge() else { return provider }
+        guard provider.kind != .iptv else { return nil }
+        if let known = childSafe[provider.id], known.age == age, known.base as AnyObject === provider as AnyObject { return known }
+        let safe = ChildSafeProvider(provider, age: age)
+        childSafe[provider.id] = safe
+        return safe
     }
 
     /// Each season swapped for its show, read in parallel: a tile opens the show, never the season.
@@ -57,7 +71,7 @@ final class MediaProviderRegistry {
     /// `MediaItem`s mints its refs from this. Never "first provider": with a
     /// second backend registered that could be the Jellyfin one.
     var plexProvider: (any MediaProvider)? {
-        currentPlexID.flatMap { providers[$0] }
+        currentPlexID.flatMap(provider(for:))
     }
 
     /// The account's other Plex servers, by name (`PlexExtraServers`).
@@ -71,7 +85,10 @@ final class MediaProviderRegistry {
     /// Every server Home and the sidebar show beside the selected Plex server:
     /// the extra Plex servers in their given order (by name), then each other
     /// kind in `MediaProviderKind` order, a kind's servers sorted by id.
-    var secondaryProviders: [any MediaProvider] {
+    var secondaryProviders: [any MediaProvider] { signedInSecondaryProviders.compactMap(seen) }
+
+    /// The same servers whoever is here, for what reads the server itself (its Live TV).
+    var signedInSecondaryProviders: [any MediaProvider] {
         extraPlexIDs.compactMap { providers[$0] }
             + MediaProviderKind.otherServerKinds.flatMap { kind in
                 providers.values.filter { $0.kind == kind }.sorted { $0.id < $1.id }
@@ -86,7 +103,7 @@ final class MediaProviderRegistry {
     }
 
     /// Everyone who keeps a resume point beside Plex: the other servers and the IPTV subscriptions.
-    var progressProviders: [any MediaProvider] { secondaryProviders + providers.values.filter { $0.kind == .iptv } }
+    var progressProviders: [any MediaProvider] { secondaryProviders + providers.values.filter { $0.kind == .iptv }.compactMap(seen) }
 
     /// The Plex server an item lives on: an extra server's own address and
     /// token, else the selected server's (live, so a connection upgrade counts).

@@ -52,7 +52,7 @@ enum OfflineProgress {
     /// The signed-in account of a Jellyfin or Emby download key; Plex entries have none.
     private static func account(of providerID: String) -> String? {
         guard !providerID.hasPrefix("plex:") else { return nil }
-        return MediaProviderRegistry.shared.provider(for: providerID)?.accountID
+        return MediaProviderRegistry.shared.provider(for: providerID)?.serverUserID
     }
 
     /// Sends what is queued for the signed-in Jellyfin and Emby servers. True when anything was sent.
@@ -62,7 +62,7 @@ enum OfflineProgress {
         defer { isFlushingProviders = false }
         var sent = false
         for provider in MediaProviderRegistry.shared.progressProviders where provider.kind != .plex {
-            let due = ProviderProgressReplay.due(log.entries, providerID: provider.id, accountID: provider.accountID,
+            let due = ProviderProgressReplay.due(log.entries, providerID: provider.id, accountID: provider.serverUserID,
                                                  profileID: ClientHost.offline.currentProfileID)
             guard !due.isEmpty else { continue }
             if await ProviderProgressReplay.replay(due, provider: provider, remove: { remove($0) }) { sent = true }

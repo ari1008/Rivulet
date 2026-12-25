@@ -87,7 +87,7 @@ final class IOSAlertCenter: ObservableObject {
         guard wantsReleases else { return await replace(Self.releasePrefix, with: []) }
         let watch = ReleaseWatch.shared
         if watch.isDue() {
-            let liked = await FavoritesFeed.load(from: Array(MediaProviderRegistry.shared.providers.values))
+            let liked = await FavoritesFeed.load(from: MediaProviderRegistry.shared.enabledProviders())
             guard !Task.isCancelled else { return }
             let titles = liked.compactMap(LikedTitle.init)
             if !titles.isEmpty {

@@ -60,7 +60,11 @@ private final class StubSubscription: LiveTVProvider, @unchecked Sendable {
     let sourceId = "xtream:test"
     let displayName = "IPTV"
     let limit: Int?
-    init(limit: Int?) { self.limit = limit }
+    var inUse: Int?
+    init(limit: Int?, inUse: Int? = nil) {
+        self.limit = limit
+        self.inUse = inUse
+    }
     var isConnected: Bool { true }
     func fetchChannels() async throws -> [UnifiedChannel] { [] }
     func refreshChannels() async throws -> [UnifiedChannel] { [] }
@@ -68,6 +72,7 @@ private final class StubSubscription: LiveTVProvider, @unchecked Sendable {
     func getCurrentProgram(for channel: UnifiedChannel) async -> UnifiedProgram? { nil }
     func buildStreamURL(for channel: UnifiedChannel) -> URL? { nil }
     func streamLimit() async -> Int? { limit }
+    func streamsInUse() async -> (open: Int, limit: Int)? { inUse.flatMap { open in limit.map { (open, $0) } } }
 }
 
 @MainActor
@@ -445,6 +450,31 @@ final class DispatcharrRecorderTests: XCTestCase {
         XCTAssertTrue(mayStart, "asked once per recording")
         XCTAssertEqual(asked, 2)
         store.recordingsPutAtRisk = []
+    }
+
+    /// Someone else watches the subscription on another device.
+    func test_aTakenLine_isSaidBeforeCuttingThem() async {
+        let channel = channel(), subscription = StubSubscription(limit: 1, inUse: 1)
+        store.setServerSource(subscription, of: .xtream)
+        var asked: [LiveStartQuestion] = []
+        let refused = await store.mayStart(channel) { asked.append($0); return false }
+        XCTAssertFalse(refused)
+        let insists = await store.mayStart(channel) { asked.append($0); return true }
+        XCTAssertTrue(insists)
+        XCTAssertEqual(asked.count, 2)
+        XCTAssertTrue(asked[0].message.contains("IPTV"))
+
+        for (open, limit) in [(0, 1), (1, 2), (nil, 1)] as [(Int?, Int)] {
+            store.setServerSource(StubSubscription(limit: limit, inUse: open), of: .xtream)
+            let starts = await store.mayStart(channel) { asked.append($0); return false }
+            XCTAssertTrue(starts, "free, or nothing said")
+        }
+        // Changing channel here: what the panel counts is this device's own.
+        store.setServerSource(subscription, of: .xtream)
+        store.beganWatching(channel).cancel()
+        let zaps = await store.mayStart(channel) { asked.append($0); return false }
+        XCTAssertTrue(zaps)
+        XCTAssertEqual(asked.count, 2)
     }
 
     func test_severalStreams_warnOfNothing() async {

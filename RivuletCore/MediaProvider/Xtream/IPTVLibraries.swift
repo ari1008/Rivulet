@@ -69,6 +69,11 @@ final class IPTVLibraries: ObservableObject {
             .store(in: &following)
     }
 
+    /// A child has no IPTV films, even with the same sources.
+    func personChanged() {
+        if !following.isEmpty { use(LiveTVDataStore.shared.xtreamLogins) }
+    }
+
     private func reloadSetting() {
         let saved = Self.savedSetting(defaults)
         if saved != isShown { isShown = saved }
@@ -122,6 +127,8 @@ final class IPTVLibraries: ObservableObject {
             await read(provider)
         }
     }
+
+    static func providerID(ofSource id: String) -> String { "\(MediaProviderKind.iptv.rawValue):\(name(id))" }
 
     /// The part of a source's id that tells its login from another's.
     private static func name(_ sourceID: String) -> String { sourceID.split(separator: ":").last.map(String.init) ?? sourceID }

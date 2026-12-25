@@ -50,7 +50,7 @@ actor JellyfinLiveTVProvider: LiveTVProvider {
     static func setHidden(_ hide: Bool) -> Task<Void, Never>? {
         UserDefaults.standard.set(hide, forKey: hiddenKey)
         let id = JellyfinSession.account?.providerID
-        return sync(MediaProviderRegistry.shared.secondaryProviders.first { $0.id == id } as? JellyfinProvider)
+        return sync(MediaProviderRegistry.shared.signedInSecondaryProviders.first { $0.id == id } as? JellyfinProvider)
     }
 
     /// Adds the server's Live TV when it has channels for this user, removes

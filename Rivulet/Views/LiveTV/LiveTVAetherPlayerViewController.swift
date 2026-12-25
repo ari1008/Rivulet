@@ -1946,7 +1946,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private func ask(_ question: LiveStartQuestion) async -> Bool {
         isAskingForStart = true
         defer { isAskingForStart = false }
-        let alert = UIAlertController(title: LiveStartQuestion.title, message: question.message, preferredStyle: .alert)
+        let alert = UIAlertController(title: question.title, message: question.message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: question.yes, style: .default) { _ in question.answer(true) })
         alert.addAction(UIAlertAction(title: question.no, style: .cancel) { _ in question.answer(false) })
         let answer = await question.ask { present(alert, animated: true) }

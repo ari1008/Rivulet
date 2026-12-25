@@ -418,6 +418,14 @@ sidebar.
   `enter` is the only way in: it checks the code (`codeHolder`), then moves each server to the person's own user.
   The first person can always come in, server reachable or not. Both apps ask who is watching after
   `PlexUserProfileManager.asksAfter`; a Plex Home with several profiles keeps its own picker on tvOS.
+- **A child's profile** (`Viewer.childAge`): `MediaProviderRegistry` hands out each server inside a `ChildSafeProvider`,
+  which keeps the titles whose rating suits (`AgeRating`, unrated ones hidden). Get providers from the registry's
+  functions, never from `providers`; a server's Live TV reads `signedInSecondaryProviders`. No IPTV films, music,
+  requests or settings, and `AdultLock` never opens. Leaving takes a code (`codeHolder`), so the first person needs one.
+- **Whose Live TV** (`LiveTVDataStore.applyProfileRestrictions`): the home's sources are for people with
+  `Viewer.watchesLiveTV`; a source added by anyone but the first person is theirs alone (`sourceOwners`, saved and synced
+  with it). A source not for who is here is withheld, never deleted. `mayStart` asks before a channel takes a stream
+  the panel says is in use on another device (`isTakenElsewhere`).
 - **Apple TV users: one Rivulet, a profile each** (`AppleTVUsers`, `HouseholdDefaults`).
   The app runs as each Apple TV user (`runs-as-current-user-with-user-independent-keychain`),
   which splits UserDefaults and the Keychain per user. `HouseholdDefaults` mirrors the

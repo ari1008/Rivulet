@@ -31,6 +31,8 @@ final class AdultLock: ObservableObject {
 
     private let defaults: UserDefaults
     private let code: LockCode
+    /// A child never opens it, code or not. Replaced in tests.
+    var isForChild: () -> Bool = { ViewerStore.shared.childAge != nil }
 
     init(defaults: UserDefaults = .standard, vault: LockCode.Vault = .keychain("iptvAdultCode"), isActive: Bool = false) {
         self.defaults = defaults
@@ -51,7 +53,7 @@ final class AdultLock: ObservableObject {
         Set(found.values.flatMap(\.mixed)).subtracting(choices.cleared)
     }
 
-    var locksSomething: Bool { isActive && !(folders.isEmpty && mixed.isEmpty) }
+    var locksSomething: Bool { isActive && !isForChild() && !(folders.isEmpty && mixed.isEmpty) }
     func isAdult(_ folder: ChannelFolder) -> Bool { folders.contains(folder) }
     /// Before the viewer had a say.
     func looksAdult(_ folder: ChannelFolder) -> Bool { found.values.contains { $0.folders.contains(folder) } }
@@ -87,7 +89,7 @@ final class AdultLock: ObservableObject {
 
     /// Chooses the first code, and opens the lock to whoever did.
     func create(code new: String) -> Bool {
-        guard needsCode, code.choose(new) else { return false }
+        guard !isForChild(), needsCode, code.choose(new) else { return false }
         choices.hasCode = true
         isOpen = true
         save()
@@ -95,7 +97,7 @@ final class AdultLock: ObservableObject {
     }
 
     func open(with typed: String, now: Date = Date()) -> LockCode.Attempt {
-        guard !needsCode else { return .wrongCode }
+        guard !needsCode, !isForChild() else { return .wrongCode }
         let attempt = code.attempt(typed, now: now)
         if attempt == .opened {
             isOpen = true

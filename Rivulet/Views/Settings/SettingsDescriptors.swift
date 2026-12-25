@@ -615,6 +615,18 @@ enum SettingsDescriptorStore {
             icon: "lock",
             description: "Four digits, asked before this profile opens."
         ),
+        "personChild": SettingDescriptor(
+            icon: "figure.child",
+            description: "Shows only movies and shows rated for this age, without settings. Your own profile needs a code first."
+        ),
+        "personLiveTV": SettingDescriptor(
+            icon: "tv",
+            description: "Off, Live TV and IPTV movies are not shown to this person. They can still add their own subscription."
+        ),
+        "adultContent": SettingDescriptor(
+            icon: "lock",
+            description: "Adult channels, movies and shows stay hidden until you type your code, and again once you leave Rivulet."
+        ),
         "deletePerson": SettingDescriptor(
             icon: "person.crop.circle.badge.minus",
             description: "Removes this person and all they had in Rivulet."

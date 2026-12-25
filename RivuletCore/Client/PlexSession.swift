@@ -68,7 +68,7 @@ final class PlexSession: ObservableObject {
         secondaryServers = MediaProviderRegistry.shared.secondaryProviders.map(\.id)
         MediaProviderRegistry.shared.onSecondaryProvidersChanged = { [weak self] providers in
             // The servers' Live TV follows every sign-in, sign-out and profile change (shared with tvOS).
-            OtherServerKind.configureLiveTV(secondary: providers, restricted: PlexUserProfileManager.shared.isRestrictedProfile)
+            OtherServerKind.configureLiveTV(restricted: PlexUserProfileManager.shared.isRestrictedProfile)
             guard let self else { return }
             let ids = providers.map(\.sessionKey)
             let servers = providers.map(\.id)

@@ -72,7 +72,7 @@ extension DownloadCenter {
                 continue
             }
             records.append(DownloadRecord(
-                providerID: key, profileID: currentProfileID, accountID: isPlex ? nil : provider?.accountID,
+                providerID: key, profileID: currentProfileID, accountID: isPlex ? nil : provider?.serverUserID,
                 itemID: track.ref.itemID, quality: StreamingQuality.original.rawValue, state: .waitingForServer,
                 item: Self.musicItem(track, providerID: key), metadata: PlexMetadata(ratingKey: track.ref.itemID, type: "track", title: track.title),
                 track: track.storedForDownload))

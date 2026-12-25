@@ -185,9 +185,13 @@ enum SettingsContent {
                                                "profilePickerOnLaunch", "people", "iCloudSync", HouseholdDefaults.matchKey]
 
     static func rows(for page: SettingsPage) -> [SettingsRowItem] {
+        let viewers = ViewerStore.shared, isRestricted = PlexUserProfileManager.shared.isRestrictedProfile
+        // A child has no settings, only the way out of their profile.
+        if viewers.childAge != nil { return viewerRows }
         let rows = allRows(for: page)
-        guard PlexUserProfileManager.shared.isRestrictedProfile || !ViewerStore.shared.isManager else { return rows }
-        return rows.filter { !ownerOnlyRowIDs.contains($0.id) }
+        guard isRestricted || !viewers.isManager else { return rows }
+        // Everyone else can add Live TV sources of their own.
+        return rows.filter { !ownerOnlyRowIDs.contains($0.id) || !isRestricted && $0.id == "liveTVSources" }
     }
 
     private static func allRows(for page: SettingsPage) -> [SettingsRowItem] {
@@ -802,7 +806,7 @@ enum SettingsContent {
         [
             SettingsRowItem(id: "liveTVSources", title: "Live TV Sources", kind: .navigation(.iptv)),
             SettingsRowItem(id: "liveTVFavorites", title: "Favorites", kind: .navigation(.liveTVFavorites)),
-        ] + liveTVLookRows + [
+        ] + adultLockRows + liveTVLookRows + [
             toggle("combineSources", "Combine Sources", key: "combineLiveTVSources", default: true),
             toggle("switchCopies", "Switch When a Channel Stops", key: ChannelFailover.enabledKey, default: true),
         ]
@@ -1576,7 +1580,8 @@ enum SettingsContent {
         let ds = LiveTVDataStore.shared
         let hiddenSources = ds.hiddenPlexSources + [JellyfinLiveTVProvider.hiddenSource, EmbyLiveTVProvider.hiddenSource].compactMap { $0 }
         let hidden = Set(hiddenSources.map(\.id))
-        var rows: [SettingsRowItem] = (ds.sources + hiddenSources).sorted { $0.displayName < $1.displayName }.map { source in
+        // The first person has the home's sources here, the others their own.
+        var rows: [SettingsRowItem] = (ds.sources + hiddenSources).filter { ds.isManagedHere($0.id) }.sorted { $0.displayName < $1.displayName }.map { source in
             SettingsRowItem(id: "src_\(source.id)", verbatim: source.displayName,
                             kind: .navigationAction(.liveTVSourceDetail,
                                                     value: { hidden.contains(source.id) ? String(localized: "Off") : !source.isConnected ? String(localized: "Offline") : source.isRecorderOnly ? String(localized: "Recorder") : String(localized: "\(source.channelCount) ch") },

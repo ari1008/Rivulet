@@ -169,8 +169,13 @@ class LiveTVDataStore: ObservableObject {
     /// Servers and tokens the Plex sources were checked under.
     private var plexSourceKeys: Set<String> = []
     private var plexSync: Task<Void, Never>?
-    /// IPTV sources kept from a restricted profile; still saved, back on an unrestricted one.
+    /// IPTV sources kept from who is here; still saved, back for the people who have them.
     private var withheldIPTVProviders: [String: any LiveTVProvider] = [:]
+    /// The person who added each source for themself alone. The home's sources are not in it.
+    private(set) var sourceOwners: [String: String] = [:]
+    /// The sources playing on this device, and when each last stopped (`isPlayingHere`).
+    private var playingHere: [String: Int] = [:]
+    private var stoppedHere: [String: Date] = [:]
     private var channelLoad: (task: Task<Void, Never>, generation: Int)?
     private var epgLoad: (task: Task<Void, Never>, generation: Int, channelCount: Int, window: DateInterval)?
     private var backgroundPreloadTask: Task<Void, Never>?
@@ -231,6 +236,8 @@ class LiveTVDataStore: ObservableObject {
         var canRecord: Bool?
         /// Dispatcharr: whether to list its own channels; nil leaves it to `IPTVProvider.isRecorderOnly`.
         var showsChannels: Bool?
+        /// The person whose own source it is (`Viewer.id`), nil for the home's.
+        var owner: String?
 
         init(id: String, type: String, name: String, baseURL: String?, m3uURL: String?,
              epgURL: String?, apiToken: String?, channelProfile: String? = nil, username: String? = nil,
@@ -594,10 +601,12 @@ class LiveTVDataStore: ObservableObject {
 
     // MARK: - Source Management
 
+    static func dispatcharrSourceId(for baseURL: URL) -> String { "dispatcharr:\(baseURL.absoluteString)" }
+
     /// Add a Dispatcharr source
     func addDispatcharrSource(baseURL: URL, name: String, apiToken: String? = nil,
                               channelProfile: String? = nil, showsChannels: Bool? = nil) async {
-        let sourceId = "dispatcharr:\(baseURL.absoluteString)"
+        let sourceId = Self.dispatcharrSourceId(for: baseURL)
         let provider = IPTVProvider(
             dispatcharrURL: baseURL,
             sourceId: sourceId,
@@ -687,6 +696,14 @@ class LiveTVDataStore: ObservableObject {
 
     /// Whether a source with this id is in use.
     func hasSource(id: String) -> Bool { providers[id] != nil }
+    /// Whether it is in the app, and not for who is here.
+    func isWithheld(id: String) -> Bool { withheldIPTVProviders[id] != nil }
+    /// The same for the provider of its films and series.
+    func isWithheld(iptvProvider id: String) -> Bool {
+        withheldIPTVProviders.values.contains {
+            ($0 as? IPTVProvider)?.xtreamLogin.map { IPTVLibraries.providerID(ofSource: Self.xtreamSourceId(for: $0)) } == id
+        }
+    }
 
     /// A source's login to an Xtream panel, for its films and series (`IPTVLibraries`).
     struct XtreamLogin: Equatable {
@@ -697,6 +714,8 @@ class LiveTVDataStore: ObservableObject {
 
     /// Each panel once: a playlist address often holds the same login as an Xtream source.
     var xtreamLogins: [XtreamLogin] {
+        // Their films rarely say what age they are for.
+        guard ViewerStore.shared.childAge == nil else { return [] }
         let logins = providers.values.compactMap { $0 as? IPTVProvider }.compactMap { provider in
             provider.xtreamLogin.map { XtreamLogin(id: Self.xtreamSourceId(for: $0), name: provider.displayName, account: $0) }
         }
@@ -706,6 +725,7 @@ class LiveTVDataStore: ObservableObject {
 
     /// How many streams a source's subscription allows at a time; nil when it does not say.
     func streamLimit(ofSource id: String) async -> Int? { await providers[id]?.streamLimit() }
+    func streamsInUse(ofSource id: String) async -> (open: Int, limit: Int)? { await providers[id]?.streamsInUse() }
 
     /// Installs the source that follows a signed-in server (Plex DVR, another
     /// kind's Live TV) in place of any of `type`, or just removes them. Never saved.
@@ -777,6 +797,7 @@ class LiveTVDataStore: ObservableObject {
             userDefaults.set(data, forKey: sourcesKey)
         }
 
+        sourceOwners = Dictionary(configs.compactMap { config in config.owner.map { (config.id, $0) } }, uniquingKeysWith: { $1 })
         for config in configs {
             switch config.type {
             case "dispatcharr":
@@ -836,21 +857,75 @@ class LiveTVDataStore: ObservableObject {
         if configs.contains(where: { $0.type == "plex" }) { saveSources() }
     }
 
-    /// Moves IPTV sources out of a content-limited profile's reach, and back. True when that changed anything.
+    /// Moves the IPTV sources that are not for who is here out of reach, and brings theirs back. A content-limited
+    /// profile has none, a person their own and, if they were given Live TV, the home's. True when that changed anything.
     @discardableResult
     private func applyProfileRestrictions() -> Bool {
-        if PlexUserProfileManager.shared.isContentLimitedProfile {
-            // A server's source leaves with the server, which such a profile does not see.
-            let iptv = providers.filter { !$0.value.sourceType.followsServer }
-            guard !iptv.isEmpty else { return false }
-            withheldIPTVProviders.merge(iptv) { _, new in new }
-            dropSources(Set(iptv.keys))
-            return true
+        let isLimited = PlexUserProfileManager.shared.isContentLimitedProfile
+        func isTheirs(_ id: String) -> Bool {
+            guard !isLimited else { return false }
+            return sourceOwners[id].map { $0 == ViewerStore.shared.activeID } ?? ViewerStore.shared.seesLiveTV
         }
-        guard !withheldIPTVProviders.isEmpty else { return false }
-        providers.merge(withheldIPTVProviders) { current, _ in current }
-        withheldIPTVProviders = [:]
+        // A server's source leaves with the server (`OtherServerKind.configureLiveTV`).
+        let leaving = providers.filter { !$0.value.sourceType.followsServer && !isTheirs($0.key) }
+        let coming = withheldIPTVProviders.filter { isTheirs($0.key) }
+        guard !leaving.isEmpty || !coming.isEmpty else { return false }
+        withheldIPTVProviders = withheldIPTVProviders.filter { coming[$0.key] == nil }.merging(leaving) { $1 }
+        dropSources(Set(leaving.keys))
+        providers.merge(coming) { current, _ in current }
         return true
+    }
+
+    // MARK: - Whose source
+
+    private var savedSourceIDs: Set<String> {
+        Set(providers.filter { !$0.value.sourceType.followsServer }.keys).union(withheldIPTVProviders.keys)
+    }
+
+    /// Whether who is here may change or remove this source: the first person the home's, the others their own.
+    func isManagedHere(_ id: String) -> Bool {
+        sourceOwners[id].map { $0 == ViewerStore.shared.activeID } ?? ViewerStore.shared.isManager
+    }
+
+    /// Runs `add`; what it adds is for the person here alone, unless that is the first one. Throws when the home
+    /// already has that source, and leaves it as it was.
+    func addingForWhoIsHere(id: String, _ add: () async -> Void) async throws {
+        let viewers = ViewerStore.shared
+        guard !viewers.isManager else {
+            // The first person takes a source someone had for themself into the home's.
+            sourceOwners[id] = nil
+            withheldIPTVProviders[id] = nil
+            return await add()
+        }
+        guard !savedSourceIDs.contains(id) || sourceOwners[id] == viewers.activeID else {
+            throw LiveTVConnectError.source(String(localized: "This source is already in the app. Ask \(viewers.first?.name ?? "") to give you Live TV."))
+        }
+        sourceOwners[id] = viewers.activeID
+        await add()
+    }
+
+    /// Another device says whose source this is.
+    func setOwner(_ owner: String?, ofSource id: String) { sourceOwners[id] = owner }
+
+    /// Whether what was just added is not for who is here.
+    func withholdOthersSources() { if applyProfileRestrictions() { reloadSources() } }
+
+    /// A person is gone, and their own sources with them.
+    func removeSources(of viewer: String) {
+        let theirs = sourceOwners.filter { $0.value == viewer }.keys
+        Task { for id in theirs { await removeSource(id: id, scope: .everywhere) } }
+    }
+
+    // MARK: - Played on this device
+
+    /// Whether this source plays here, or stopped so little ago that the panel may still count it.
+    func isPlayingHere(_ sourceID: String, at date: Date = Date()) -> Bool {
+        playingHere[sourceID, default: 0] > 0 || stoppedHere[sourceID].map { date.timeIntervalSince($0) < 45 } ?? false
+    }
+
+    private func stoppedPlaying(_ sourceID: String) {
+        playingHere[sourceID, default: 1] -= 1
+        stoppedHere[sourceID] = Date()
     }
 
     /// Lists the sources now, so the sidebar's Live TV tab exists at once; the
@@ -876,12 +951,13 @@ class LiveTVDataStore: ObservableObject {
     func plexContentTokenChanged() {
         let restrictionsChanged = applyProfileRestrictions()
         let auth = PlexAuthManager.shared
+        let sees = ViewerStore.shared.seesLiveTV
         var servers: [(key: String, url: String, token: String, name: String, machineID: String?)] = []
-        if let key = Self.plexSourceKey(serverURL: auth.selectedServerURL, token: auth.selectedServerToken),
+        if sees, let key = Self.plexSourceKey(serverURL: auth.selectedServerURL, token: auth.selectedServerToken),
            let url = auth.selectedServerURL, let token = auth.selectedServerToken {
             servers.append((key, url, token, auth.savedServerName ?? "Plex", auth.selectedServerMachineID))
         }
-        for extra in PlexExtraServers.shared.current {
+        for extra in PlexExtraServers.shared.current where sees {
             guard let token = PlexExtraServers.shared.token(for: extra),
                   let key = Self.plexSourceKey(serverURL: extra.url, token: token) else { continue }
             servers.append((key, extra.url, token, extra.name, extra.machineID))
@@ -965,6 +1041,7 @@ class LiveTVDataStore: ObservableObject {
     /// Save current source configurations to UserDefaults
     private func saveSources() {
         var configs: [SourceConfiguration] = []
+        defer { sourceOwners = sourceOwners.filter { savedSourceIDs.contains($0.key) } }
 
         for (id, provider) in providers.merging(withheldIPTVProviders, uniquingKeysWith: { current, _ in current }) {
             switch provider.sourceType {
@@ -1032,6 +1109,7 @@ class LiveTVDataStore: ObservableObject {
             }
         }
 
+        for index in configs.indices { configs[index].owner = sourceOwners[configs[index].id] }
         if let data = try? JSONEncoder().encode(configs) {
             userDefaults.set(data, forKey: sourcesKey)
         }
@@ -2215,6 +2293,13 @@ class LiveTVDataStore: ObservableObject {
         }
     }
 
+    /// Someone else is here: the sources that are theirs, and what they keep of them.
+    func personChanged() {
+        plexContentTokenChanged()
+        IPTVLibraries.shared.personChanged()
+        loadPersonal()
+    }
+
     /// What the person now here keeps of Live TV.
     func loadPersonal() {
         loadFavorites()
@@ -2248,10 +2333,13 @@ class LiveTVDataStore: ObservableObject {
     /// when it stops playing.
     func beganWatching(_ channel: UnifiedChannel) -> Task<Void, Never> {
         noteWatched(channel)
+        playingHere[channel.sourceId, default: 0] += 1
         return Task { [weak self] in
+            defer { self?.stoppedPlaying(channel.sourceId) }
             try? await Task.sleep(for: .seconds(60))
             guard !Task.isCancelled else { return }
             self?.recordViewing(channel)
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
         }
     }
 

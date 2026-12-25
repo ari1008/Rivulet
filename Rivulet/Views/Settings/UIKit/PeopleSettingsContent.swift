@@ -49,6 +49,16 @@ extension SettingsContent {
                 }),
         ]
         guard !viewer.isFirst else { return rows }
+        rows += [
+            SettingsRowItem(id: "personChild", title: "Child", kind: .cycle(
+                value: { current()?.childAge.map { String(localized: "\($0) and Under") } ?? String(localized: "No") },
+                next: {
+                    let ages = [nil] + AgeRating.choices.map(Optional.some)
+                    store.setChildAge(ages[((ages.firstIndex(of: current()?.childAge) ?? 0) + 1) % ages.count], of: id)
+                })),
+            SettingsRowItem(id: "personLiveTV", title: "Live TV and IPTV", kind: .toggle(
+                get: { current()?.seesLiveTV ?? true }, set: { store.setSeesLiveTV($0, of: id) })),
+        ]
         rows += OtherServerKind.all.filter { $0.account() != nil }.map { server in
             let mine = { current()?.serverUsers?[server.kind.rawValue] }
             return SettingsRowItem(id: "personUser_\(server.kind.rawValue)", title: "\(server.kind.displayName) User", kind: .cycle(

@@ -30,15 +30,18 @@ final class ViewerStore: ObservableObject {
     private let switched: @MainActor (_ suffix: String?) -> Void
     private let forget: @MainActor (_ suffix: String) -> Void
     private let servers: ViewerServers
+    private let hasPlex: @MainActor () -> Bool
     /// Wrong codes, by person.
     private var tries: [String: CodeTries] = [:]
 
     init(defaults: UserDefaults = .standard, switched: @escaping @MainActor (String?) -> Void = ViewerStore.reloadStores,
-         forget: @escaping @MainActor (String) -> Void = TrackingHub.forget, servers: ViewerServers = .signedIn) {
+         forget: @escaping @MainActor (String) -> Void = ViewerStore.forgetStores, servers: ViewerServers = .signedIn,
+         hasPlex: @escaping @MainActor () -> Bool = { PlexAuthManager.shared.hasCredentials }) {
         self.defaults = defaults
         self.switched = switched
         self.forget = forget
         self.servers = servers
+        self.hasPlex = hasPlex
         viewers = Self.load(defaults)
         activeID = defaults.string(forKey: ViewerKeys.activeKey) ?? Viewer.firstID
     }
@@ -48,6 +51,11 @@ final class ViewerStore: ObservableObject {
     var first: Viewer? { viewers.first(where: \.isFirst) }
     /// Whether the person here sets up the servers, the sources and the other people.
     var isManager: Bool { activeID == Viewer.firstID }
+    /// The age of the child here, nil when it is an adult.
+    var childAge: Int? { active.flatMap { $0.isChild ? $0.childAge : nil } }
+    var hasChildren: Bool { viewers.contains(where: \.isChild) }
+    /// Whether the person here watches the home's Live TV and IPTV.
+    var seesLiveTV: Bool { active?.seesLiveTV ?? true }
 
     private static func load(_ defaults: UserDefaults) -> [Viewer] {
         SyncMerge.decode(Saved.self, defaults.data(forKey: storageKey))?.viewers ?? []
@@ -64,7 +72,8 @@ final class ViewerStore: ObservableObject {
     @discardableResult
     func add(_ name: String) -> Viewer? {
         guard let name = Self.cleaned(name) else { return nil }
-        let viewer = Viewer(id: String(UUID().uuidString.prefix(8)), name: name)
+        // Live TV is given person by person: an IPTV subscription often plays on one screen at a time.
+        let viewer = Viewer(id: String(UUID().uuidString.prefix(8)), name: name, watchesLiveTV: false)
         let before = viewers.isEmpty ? [Viewer(id: Viewer.firstID, name: String(localized: "Me"))] : viewers
         save(before + [viewer])
         return viewer
@@ -77,11 +86,28 @@ final class ViewerStore: ObservableObject {
 
     func setPhoto(_ photo: Data?, of id: String) { change(id) { $0.photo = photo } }
 
-    /// Nil takes the code away.
+    /// Whether a child's profile would open on everyone else's without this code.
+    func isNeeded(codeOf viewer: Viewer) -> Bool { viewer.isFirst && hasChildren }
+
+    /// Nil takes the code away, unless a child's profile relies on it.
     func setCode(_ digits: String?, of id: String) {
-        guard let digits else { return change(id) { $0.code = nil } }
+        guard let digits else {
+            guard let viewer = viewers.first(where: { $0.id == id }), !isNeeded(codeOf: viewer) else { return }
+            return change(id) { $0.code = nil }
+        }
         guard let code = ViewerCode(digits) else { return }
         change(id) { $0.code = code }
+    }
+
+    /// Nil makes them an adult again. The first person needs a code first: it is what keeps a child in their profile.
+    func setChildAge(_ age: Int?, of id: String) {
+        guard isManager, id != Viewer.firstID, age == nil || first?.code != nil else { return }
+        change(id) { $0.childAge = age }
+    }
+
+    func setSeesLiveTV(_ sees: Bool, of id: String) {
+        guard isManager, id != Viewer.firstID else { return }
+        change(id) { $0.watchesLiveTV = sees }
     }
 
     /// Gives a person their own user on a server; nil shares the first person's.
@@ -129,8 +155,14 @@ final class ViewerStore: ObservableObject {
         case failed(String)
     }
 
-    /// Whose code has to be typed to enter `viewer`'s profile.
-    func codeHolder(for viewer: Viewer) -> Viewer? { viewer.code == nil ? nil : viewer }
+    /// Whose code has to be typed to enter `viewer`'s profile. With a child at home, one that has no code of its own
+    /// takes the first person's, unless it is a child's no older than the one here.
+    func codeHolder(for viewer: Viewer) -> Viewer? {
+        if viewer.code != nil { return viewer }
+        guard hasChildren, let first, first.code != nil else { return nil }
+        if viewer.isChild, let age = viewer.childAge, age <= childAge ?? .max { return nil }
+        return first
+    }
 
     /// The server account that can replace the first person's forgotten code. Nobody else could give them a new one.
     var recoveryAccount: (kind: MediaProviderKind, userName: String)? {
@@ -142,7 +174,7 @@ final class ViewerStore: ObservableObject {
     func forgetFirstCode(password: String) async throws {
         guard let first, let account = servers.account(of: first), !password.isEmpty else { throw MediaProviderError.unauthorized }
         try await account.server.checkPassword(account.name, password)
-        setCode(nil, of: first.id)
+        change(first.id) { $0.code = nil }
         tries[first.id] = nil
     }
 
@@ -152,6 +184,8 @@ final class ViewerStore: ObservableObject {
             let attempt = tries[holder.id, default: CodeTries()].attempt(now: now) { typed.map(code.matches) ?? false }
             guard attempt == .opened else { return .refused(attempt) }
         }
+        // Plex pages read the account itself, and Plex has its own profiles for children.
+        if viewer.isChild, hasPlex() { return .failed(String(localized: "Plex is signed in on this device. For a child, use a Plex Home profile, or sign out of Plex.")) }
         if let problem = await servers.follow(viewer, first: first) { return .failed(problem) }
         use(viewer.id)
         return .entered
@@ -167,8 +201,13 @@ final class ViewerStore: ObservableObject {
 
     /// iCloud changed the people under us. Someone deleted elsewhere is no longer using this device.
     func reload() {
+        let before = active
         viewers = Self.load(defaults)
-        if active == nil { use(Viewer.firstID) }
+        if active == nil {
+            use(Viewer.firstID)
+        } else if active?.childAge != before?.childAge || active?.watchesLiveTV != before?.watchesLiveTV {
+            switched(active?.suffix)
+        }
     }
 
     private static func cleaned(_ name: String) -> String? {
@@ -180,7 +219,16 @@ final class ViewerStore: ObservableObject {
         SportFollowStore.shared.reload()
         ChannelListStore.shared.reload()
         ScoreGuard.shared.reload()
-        LiveTVDataStore.shared.loadPersonal()
+        AdultLock.shared.lockAgain()
+        // What each person may see: the servers through a child's eyes, and Live TV for who has it.
+        MediaProviderRegistry.shared.populateFromCurrentAuth()
+        LiveTVDataStore.shared.personChanged()
         TrackingHub.use(viewer: suffix)
+        NotificationCenter.default.post(name: .plexDataNeedsRefresh, object: nil)
+    }
+
+    static func forgetStores(_ suffix: String) {
+        TrackingHub.forget(viewer: suffix)
+        LiveTVDataStore.shared.removeSources(of: suffix)
     }
 }

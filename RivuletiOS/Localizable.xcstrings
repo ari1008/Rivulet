@@ -12,6 +12,16 @@
         }
       }
     },
+    "%@ is already playing on another device, and that is all it allows. Starting %@ may stop it there." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est déjà utilisé sur un autre appareil, et n’en permet pas plus. Lancer %2$@ risque d’y couper la lecture."
+          }
+        }
+      }
+    },
     "%@ is also set to record, from %@ to %@. They can't both record at the same time." : {
       "localizations" : {
         "fr" : {
@@ -1210,6 +1220,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 張專輯"
+          }
+        }
+      }
+    },
+    "%lld and Under" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ans et moins"
           }
         }
       }
@@ -3384,6 +3404,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "頻道設定檔只顯示該設定檔中的頻道。名稱是此來源在電視直播中的顯示方式。"
+          }
+        }
+      }
+    },
+    "A child sees only the movies and shows rated for their age, without settings or requests. Titles without a rating are hidden." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un enfant ne voit que les films et séries classés pour son âge, sans réglages ni demandes. Les titres sans classification sont masqués."
           }
         }
       }
@@ -7384,6 +7414,16 @@
         }
       }
     },
+    "Channels have no age rating: a child sees all of them but the adult ones, and no IPTV movies." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les chaînes n’ont pas de classification par âge : un enfant les voit toutes sauf celles pour adultes, et aucun film IPTV."
+          }
+        }
+      }
+    },
     "Channels Read" : {
       "localizations" : {
         "fr" : {
@@ -7604,12 +7644,42 @@
         }
       }
     },
+    "Child" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enfant"
+          }
+        }
+      }
+    },
+    "Child, %lld and Under" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enfant, %lld ans et moins"
+          }
+        }
+      }
+    },
     "Choose a Code" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisir un code"
+          }
+        }
+      }
+    },
+    "Choose a code for your own profile first. It is asked to leave a child’s profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez d’abord un code pour votre propre profil. Il est demandé pour quitter le profil d’un enfant."
           }
         }
       }
@@ -20221,6 +20291,16 @@
         }
       }
     },
+    "Live TV and IPTV" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV en direct et IPTV"
+          }
+        }
+      }
+    },
     "livetv.title" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -22236,6 +22316,16 @@
         }
       }
     },
+    "No" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non"
+          }
+        }
+      }
+    },
     "No answer for %@. Pull down to try again." : {
       "localizations" : {
         "fr" : {
@@ -23420,6 +23510,16 @@
         }
       }
     },
+    "Not started, so what is already playing or recording can go on." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non lancé, pour laisser continuer la lecture ou l’enregistrement en cours."
+          }
+        }
+      }
+    },
     "Nothing Here" : {
       "localizations" : {
         "de" : {
@@ -23852,6 +23952,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉"
+          }
+        }
+      }
+    },
+    "Off, Live TV and the IPTV movies are not shown to this person. They can still add a subscription of their own." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé, la TV en direct et les films IPTV ne sont pas montrés à cette personne. Elle peut toujours ajouter son propre abonnement."
           }
         }
       }
@@ -26838,6 +26948,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plex HTTP %lld"
+          }
+        }
+      }
+    },
+    "Plex is signed in on this device. For a child, use a Plex Home profile, or sign out of Plex." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plex est connecté sur cet appareil. Pour un enfant, utilisez un profil Plex Home, ou déconnectez Plex."
           }
         }
       }
@@ -36741,6 +36861,16 @@
         }
       }
     },
+    "The Line Is Taken" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne est occupée"
+          }
+        }
+      }
+    },
     "The M3U link from your provider." : {
       "localizations" : {
         "de" : {
@@ -38525,6 +38655,16 @@
         }
       }
     },
+    "This code also keeps a child in their own profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce code empêche aussi un enfant de quitter son profil."
+          }
+        }
+      }
+    },
     "This Device Only" : {
       "localizations" : {
         "de" : {
@@ -38923,6 +39063,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此來源無法錄影。"
+          }
+        }
+      }
+    },
+    "This source is already in the app. Ask %@ to give you Live TV." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette source est déjà dans l’app. Demandez à %@ de vous donner la TV en direct."
           }
         }
       }
@@ -42443,6 +42593,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "週末"
+          }
+        }
+      }
+    },
+    "What you add here is for you only." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous ajoutez ici n’est que pour vous."
           }
         }
       }

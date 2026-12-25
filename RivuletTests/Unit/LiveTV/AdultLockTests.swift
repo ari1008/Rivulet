@@ -115,6 +115,16 @@ final class AdultLockTests: XCTestCase {
         XCTAssertTrue(lock.shield.isUp)
     }
 
+    func testAChildNeverOpensIt() {
+        let lock = lock()
+        XCTAssertTrue(lock.create(code: "1234"))
+        lock.lockAgain()
+        lock.isForChild = { true }
+        XCTAssertNotEqual(lock.open(with: "1234"), .opened)
+        XCTAssertFalse(lock.locksSomething, "nothing says it is there")
+        XCTAssertTrue(lock.shield.hides([porn], isAdult: true))
+    }
+
     func testAnAppThatCannotOpenItHidesNothing() {
         XCTAssertFalse(lock(isActive: false).shield.hides([porn], isAdult: true))
         XCTAssertFalse(lock(isActive: false).locksSomething)

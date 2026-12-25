@@ -83,7 +83,7 @@ struct MacLivePlayerView: View {
         }
         .sheet(item: $info) { MacLiveProgrammeSheet(selection: $0, onWatch: nil) }
         .liveRecorder(recorder)
-        .alert(LiveStartQuestion.title, isPresented: Binding(
+        .alert(session.startQuestion?.title ?? "", isPresented: Binding(
             get: { session.startQuestion != nil },
             // Dismissed without a choice: no. After a choice this is a no-op.
             set: { if !$0 { session.startQuestion?.answer(false) } }

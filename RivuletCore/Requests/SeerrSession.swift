@@ -51,7 +51,8 @@ final class SeerrSession {
         self.credential = credential
     }
 
-    var isSignedIn: Bool { account != nil }
+    /// Not for a child: it lists films of every kind.
+    var isSignedIn: Bool { account != nil && ViewerStore.shared.childAge == nil }
 
     /// The client for the signed-in server, nil when signed out.
     var client: SeerrClient? {

@@ -102,20 +102,21 @@ extension LiveTVDataStore {
     }
 }
 
-/// One question about a recording before a channel starts: Start from Beginning or Watch Live, or Watch Anyway or
-/// Cancel. Answered once: by the viewer, or no when the join waiting on it is cancelled.
+/// One question before a channel starts: Start from Beginning or Watch Live for a recording, or Watch Anyway or
+/// Cancel when that would stop a recording or someone else's screen. Answered once: by the viewer, or no when the join waiting on it is cancelled.
 @MainActor
 final class LiveStartQuestion: Identifiable {
+    let title: String
     let message: String
     let yes: String
     let no: String
     private var continuation: CheckedContinuation<Bool, Never>?
     private var answer: Bool?
 
-    static var title: String { String(localized: "Recording in Progress") }
 
     /// Yes starts from the beginning of `recording`.
     init(recording: LiveTVScheduledRecording) {
+        title = String(localized: "Recording in Progress")
         message = recording.title
         yes = String(localized: "Start from Beginning")
         no = String(localized: "Watch Live")
@@ -123,14 +124,23 @@ final class LiveStartQuestion: Identifiable {
 
     /// Yes watches `channel` even if that stops `recording`.
     init(risking recording: LiveTVScheduledRecording, watching channel: UnifiedChannel) {
+        title = String(localized: "Recording in Progress")
         let end = recording.endTime.formatted(.dateTime.hour().minute())
         message = String(localized: "Dispatcharr is recording \(recording.title) until \(end). Watching \(channel.name) may stop it.")
         yes = String(localized: "Watch Anyway")
         no = String(localized: "Cancel")
     }
 
-    /// Shown in place of the picture after a no to the second one.
-    static var declined: String { String(localized: "Not started, so Dispatcharr can finish its recording.") }
+    /// Yes watches `channel` even if that stops someone else's.
+    init(cuttingOthersOn sourceName: String, watching channel: UnifiedChannel) {
+        title = String(localized: "The Line Is Taken")
+        message = String(localized: "\(sourceName) is already playing on another device, and that is all it allows. Starting \(channel.name) may stop it there.")
+        yes = String(localized: "Watch Anyway")
+        no = String(localized: "Cancel")
+    }
+
+    /// Shown in place of the picture after a no to Watch Anyway.
+    static var declined: String { String(localized: "Not started, so what is already playing or recording can go on.") }
 
     func answer(_ isYes: Bool) {
         guard answer == nil else { return }

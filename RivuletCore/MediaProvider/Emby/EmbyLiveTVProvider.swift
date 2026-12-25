@@ -49,7 +49,7 @@ actor EmbyLiveTVProvider: LiveTVProvider {
     static func setHidden(_ hide: Bool) -> Task<Void, Never>? {
         UserDefaults.standard.set(hide, forKey: hiddenKey)
         let id = EmbySession.account?.providerID
-        return sync(MediaProviderRegistry.shared.secondaryProviders.first { $0.id == id } as? EmbyProvider)
+        return sync(MediaProviderRegistry.shared.signedInSecondaryProviders.first { $0.id == id } as? EmbyProvider)
     }
 
     /// Adds the server's Live TV only when it lists a channel: a free server answers every read

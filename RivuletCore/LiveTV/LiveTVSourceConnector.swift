@@ -102,8 +102,10 @@ struct LiveTVSourceConnector {
         let name = name.isEmpty ? Self.defaultServerName : name
         // Signed in, the server is a recorder: its playlist, often tens of thousands of channels, is not read.
         if !request.username.isEmpty {
-            await store.addDispatcharrSource(baseURL: request.baseURL, name: name, apiToken: try await recorderKey(request),
-                                             channelProfile: request.channelProfile)
+            let key = try await recorderKey(request)
+            try await store.addingForWhoIsHere(id: LiveTVDataStore.dispatcharrSourceId(for: request.baseURL)) {
+                await store.addDispatcharrSource(baseURL: request.baseURL, name: name, apiToken: key, channelProfile: request.channelProfile)
+            }
             await store.refreshScheduledRecordings()
             return
         }
@@ -120,7 +122,9 @@ struct LiveTVSourceConnector {
                 ? String(localized: "Connected, but found no channels.")
                 : String(localized: "Connected, but that channel profile has no channels. Check the name."))
         }
-        await store.addDispatcharrSource(baseURL: request.baseURL, name: name, channelProfile: request.channelProfile)
+        try await store.addingForWhoIsHere(id: LiveTVDataStore.dispatcharrSourceId(for: request.baseURL)) {
+            await store.addDispatcharrSource(baseURL: request.baseURL, name: name, channelProfile: request.channelProfile)
+        }
         await Self.load(store)
     }
 
@@ -173,8 +177,10 @@ struct LiveTVSourceConnector {
             throw LiveTVConnectError.source(Self.failureCopy(for: error))
         }
         let store = LiveTVDataStore.shared
-        await store.addM3USource(m3uURL: request.m3uURL, epgURL: request.epgURL,
-                                 name: name.isEmpty ? Self.defaultPlaylistName : name)
+        try await store.addingForWhoIsHere(id: LiveTVDataStore.m3uSourceId(for: request.m3uURL)) {
+            await store.addM3USource(m3uURL: request.m3uURL, epgURL: request.epgURL,
+                                     name: name.isEmpty ? Self.defaultPlaylistName : name)
+        }
         await Self.load(store)
     }
 
@@ -240,7 +246,9 @@ struct LiveTVSourceConnector {
             throw LiveTVConnectError.source(Self.xtreamFailureCopy(for: error))
         }
         let store = LiveTVDataStore.shared
-        await store.addXtreamSource(account: request.account, name: name.isEmpty ? Self.defaultPlaylistName : name)
+        try await store.addingForWhoIsHere(id: LiveTVDataStore.xtreamSourceId(for: request.account)) {
+            await store.addXtreamSource(account: request.account, name: name.isEmpty ? Self.defaultPlaylistName : name)
+        }
         await Self.load(store)
     }
 
@@ -306,8 +314,10 @@ struct LiveTVSourceConnector {
         }
         let canRecord = request.account.isSignedIn ? await request.service.canRecord() : nil
         let store = LiveTVDataStore.shared
-        await store.addTvheadendSource(account: request.account, name: name.isEmpty ? Self.defaultTvheadendName : name,
-                                       canRecord: canRecord)
+        try await store.addingForWhoIsHere(id: LiveTVDataStore.tvheadendSourceId(for: request.account)) {
+            await store.addTvheadendSource(account: request.account, name: name.isEmpty ? Self.defaultTvheadendName : name,
+                                           canRecord: canRecord)
+        }
         await Self.load(store)
     }
 

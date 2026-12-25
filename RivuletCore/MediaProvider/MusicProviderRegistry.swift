@@ -54,6 +54,8 @@ final class MusicProviderRegistry {
     /// Every signed-in server's music libraries, in `signedInProviders` order. A server that does
     /// not answer is skipped; ask again after `generation` changes.
     func allMusicLibraries() async -> [MediaLibrary] {
+        // Songs carry no age rating.
+        guard ViewerStore.shared.childAge == nil else { return [] }
         var libraries: [MediaLibrary] = []
         for provider in signedInProviders {
             libraries += (try? await provider.musicLibraries()) ?? []

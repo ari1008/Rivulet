@@ -108,6 +108,11 @@ struct RivuletApp: App {
             ServerDataStore.shared.reload()
         }
         Self.startCloudSync()
+        // Shown until the app is left, as on iPhone and iPad.
+        AdultLock.shared.isActive = true
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { _ = AdultLock.shared.lockAgain() }
+        }
 
         #if !DEBUG
         // Sentry starts 3 s after launch: in init() its uploads beat the network

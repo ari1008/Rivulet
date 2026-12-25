@@ -23,117 +23,7 @@ struct IOSAccountView: View {
         NavigationStack {
             Form {
                 peopleSection
-                if plex.isSignedIn {
-                    accountSections
-                } else if managesApp {
-                    signedOutSection
-                }
-
-                if managesApp { serversSection }
-                if !profiles.isRestrictedProfile { servicesSection }
-
-                if plex.isSignedIn {
-                    IOSWatchTogetherJoinSection()
-                }
-
-                Section("Settings") {
-                    NavigationLink {
-                        IOSHomeSettingsView()
-                    } label: {
-                        Label("Home", systemImage: "house")
-                    }
-                    NavigationLink {
-                        IOSLibrarySettingsView()
-                    } label: {
-                        Label("Library", systemImage: "rectangle.stack")
-                    }
-                    NavigationLink {
-                        IOSPlaybackSettingsView()
-                    } label: {
-                        Label("Playback", systemImage: "play.rectangle")
-                    }
-                    NavigationLink {
-                        IOSMusicSettingsView()
-                    } label: {
-                        Label("Music", systemImage: "music.note")
-                    }
-                    NavigationLink {
-                        IOSPhotoSettingsView()
-                    } label: {
-                        Label("Photos", systemImage: "photo.on.rectangle")
-                    }
-                    NavigationLink {
-                        IOSAlertSettingsView()
-                    } label: {
-                        Label("Alerts", systemImage: "bell")
-                    }
-                    NavigationLink {
-                        IOSDownloadSettingsView()
-                    } label: {
-                        Label("Downloads", systemImage: "arrow.down.circle")
-                    }
-                    Picker(selection: Binding(get: { appIcon }, set: { appIcon = $0; $0.apply() })) {
-                        ForEach(AppIcon.allCases) { Text($0.title).tag($0) }
-                    } label: {
-                        Label("App Icon", systemImage: "app.badge")
-                    }
-                    .pickerStyle(.navigationLink)
-                    if managesApp {
-                        NavigationLink {
-                            IOSLiveTVSettingsView()
-                        } label: {
-                            Label("Live TV", systemImage: "play.tv")
-                        }
-                    }
-                }
-
-                // A build signed without iCloud (a free Apple ID) cannot sync.
-                if managesApp && SyncCatalog.cloudAvailable {
-                    Section {
-                        Toggle("iCloud Sync", isOn: Binding(get: { sync.isEnabled }, set: { sync.setEnabled($0) }))
-                        if sync.isEnabled {
-                            Toggle("Include Sign-Ins", isOn: Binding(get: { sync.sharesAccounts }, set: { sync.setSharesAccounts($0) }))
-                        }
-                    } footer: {
-                        Text(sync.status == .noAccount
-                             ? "Sign in to iCloud in the Settings app to sync."
-                             : sync.status == .on && sync.blockedAccountIDs.contains(PlexAuthManager.syncID)
-                             ? "iCloud has a different Plex account."
-                             : sync.isEnabled && !sync.sharesAccounts
-                             ? "Keeps your settings, favorites, channel lists and teams the same on all your devices. Sign in to your servers and Live TV sources on each one."
-                             : "Keeps your settings, servers and Live TV sources the same on your Apple TV, iPhone and iPad. Sign-ins are stored encrypted in iCloud. Watch progress comes from your servers and is not part of this.")
-                    }
-                }
-
-                Section("About") {
-                    LabeledContent("Version", value: IOSChangelog.currentVersion)
-                    NavigationLink("Changelog") { IOSChangelogView() }
-                    // Home's Year in Review, also after it was removed from Home.
-                    if easterEggs, let latest = YearInReviewStore.latest {
-                        Button("Year in Review") { yearInReview = latest }
-                    }
-                    NavigationLink("Licenses") { IOSLicensesView() }
-                    NavigationLink("Leave a Tip") { IOSTipJarView() }
-                    IOSSendDiagnosticsRow()
-                }
-
-                if plex.isSignedIn, managesApp {
-                    Section {
-                        Button("Sign Out", role: .destructive) { confirmingSignOut = true }
-                            .confirmationDialog("Sign out of Plex?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
-                                if sync.isSynced(accountID: PlexAuthManager.syncID) {
-                                    Button("This Device Only") { plex.signOut(scope: .thisDevice) }
-                                    Button("All Devices", role: .destructive) { plex.signOut(scope: .everywhere) }
-                                } else {
-                                    Button("Sign Out", role: .destructive) { plex.signOut() }
-                                }
-                            } message: {
-                                Text(sync.isSynced(accountID: PlexAuthManager.syncID)
-                                     ? "Your Plex sign-in is shared through iCloud. Sign out of this device only, or of every device?"
-                                     : "You can sign back in at any time.")
-                            }
-                    }
-                }
+                if viewers.childAge == nil { everythingElse }
             }
             .onAppear { serverRevision += 1 }
             .navigationTitle("Account")
@@ -150,6 +40,121 @@ struct IOSAccountView: View {
         }
     }
 
+    /// What a child does not get.
+    @ViewBuilder private var everythingElse: some View {
+        if plex.isSignedIn {
+            accountSections
+        } else if managesApp {
+            signedOutSection
+        }
+
+        if managesApp { serversSection }
+        if !profiles.isRestrictedProfile { servicesSection }
+
+        if plex.isSignedIn {
+            IOSWatchTogetherJoinSection()
+        }
+
+        Section("Settings") {
+            NavigationLink {
+                IOSHomeSettingsView()
+            } label: {
+                Label("Home", systemImage: "house")
+            }
+            NavigationLink {
+                IOSLibrarySettingsView()
+            } label: {
+                Label("Library", systemImage: "rectangle.stack")
+            }
+            NavigationLink {
+                IOSPlaybackSettingsView()
+            } label: {
+                Label("Playback", systemImage: "play.rectangle")
+            }
+            NavigationLink {
+                IOSMusicSettingsView()
+            } label: {
+                Label("Music", systemImage: "music.note")
+            }
+            NavigationLink {
+                IOSPhotoSettingsView()
+            } label: {
+                Label("Photos", systemImage: "photo.on.rectangle")
+            }
+            NavigationLink {
+                IOSAlertSettingsView()
+            } label: {
+                Label("Alerts", systemImage: "bell")
+            }
+            NavigationLink {
+                IOSDownloadSettingsView()
+            } label: {
+                Label("Downloads", systemImage: "arrow.down.circle")
+            }
+            Picker(selection: Binding(get: { appIcon }, set: { appIcon = $0; $0.apply() })) {
+                ForEach(AppIcon.allCases) { Text($0.title).tag($0) }
+            } label: {
+                Label("App Icon", systemImage: "app.badge")
+            }
+            .pickerStyle(.navigationLink)
+            if !profiles.isRestrictedProfile {
+                NavigationLink {
+                    IOSLiveTVSettingsView()
+                } label: {
+                    Label("Live TV", systemImage: "play.tv")
+                }
+            }
+        }
+
+        // A build signed without iCloud (a free Apple ID) cannot sync.
+        if managesApp && SyncCatalog.cloudAvailable {
+            Section {
+                Toggle("iCloud Sync", isOn: Binding(get: { sync.isEnabled }, set: { sync.setEnabled($0) }))
+                if sync.isEnabled {
+                    Toggle("Include Sign-Ins", isOn: Binding(get: { sync.sharesAccounts }, set: { sync.setSharesAccounts($0) }))
+                }
+            } footer: {
+                Text(sync.status == .noAccount
+                     ? "Sign in to iCloud in the Settings app to sync."
+                     : sync.status == .on && sync.blockedAccountIDs.contains(PlexAuthManager.syncID)
+                     ? "iCloud has a different Plex account."
+                     : sync.isEnabled && !sync.sharesAccounts
+                     ? "Keeps your settings, favorites, channel lists and teams the same on all your devices. Sign in to your servers and Live TV sources on each one."
+                     : "Keeps your settings, servers and Live TV sources the same on your Apple TV, iPhone and iPad. Sign-ins are stored encrypted in iCloud. Watch progress comes from your servers and is not part of this.")
+            }
+        }
+
+        Section("About") {
+            LabeledContent("Version", value: IOSChangelog.currentVersion)
+            NavigationLink("Changelog") { IOSChangelogView() }
+            // Home's Year in Review, also after it was removed from Home.
+            if easterEggs, let latest = YearInReviewStore.latest {
+                Button("Year in Review") { yearInReview = latest }
+            }
+            NavigationLink("Licenses") { IOSLicensesView() }
+            NavigationLink("Leave a Tip") { IOSTipJarView() }
+            IOSSendDiagnosticsRow()
+        }
+
+        if plex.isSignedIn, managesApp {
+            Section {
+                Button("Sign Out", role: .destructive) { confirmingSignOut = true }
+                    .confirmationDialog("Sign out of Plex?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+                        if sync.isSynced(accountID: PlexAuthManager.syncID) {
+                            Button("This Device Only") { plex.signOut(scope: .thisDevice) }
+                            Button("All Devices", role: .destructive) { plex.signOut(scope: .everywhere) }
+                        } else {
+                            Button("Sign Out", role: .destructive) { plex.signOut() }
+                        }
+                    } message: {
+                        Text(sync.isSynced(accountID: PlexAuthManager.syncID)
+                             ? "Your Plex sign-in is shared through iCloud. Sign out of this device only, or of every device?"
+                             : "You can sign back in at any time.")
+                    }
+            }
+        }
+    }
+
     /// Servers, sources and sign-outs are the first person's, and the owner's on a Plex Home.
     private var managesApp: Bool { viewers.isManager && !profiles.isRestrictedProfile }
 
@@ -157,15 +162,12 @@ struct IOSAccountView: View {
     private var peopleSection: some View {
         Section {
             if viewers.isShared, let viewer = viewers.active {
-                NavigationLink {
-                    IOSViewerPage(id: viewer.id)
-                } label: {
-                    HStack(spacing: 14) {
-                        IOSViewerBadge(viewer: viewer, size: 60)
-                        Text(verbatim: viewer.name).font(.title3.weight(.semibold))
-                    }
-                    .padding(.vertical, 4)
+                let badge = HStack(spacing: 14) {
+                    IOSViewerBadge(viewer: viewer, size: 60)
+                    Text(verbatim: viewer.name).font(.title3.weight(.semibold))
                 }
+                .padding(.vertical, 4)
+                if viewer.isChild { badge } else { NavigationLink { IOSViewerPage(id: viewer.id) } label: { badge } }
                 Button("Switch Person", systemImage: "arrow.left.arrow.right") { IOSProfileGate.shared.ask() }
             }
             if managesApp {

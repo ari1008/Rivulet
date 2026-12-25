@@ -485,6 +485,8 @@ protocol LiveTVProvider: Sendable {
 
     /// How many streams the subscription allows at a time; nil when the source does not say.
     func streamLimit() async -> Int?
+    /// The streams the subscription has open now, on every device, and how many it allows; nil when it does not say.
+    func streamsInUse() async -> (open: Int, limit: Int)?
 }
 
 extension LiveTVProvider {
@@ -494,6 +496,7 @@ extension LiveTVProvider {
 
     /// Default: unknown.
     func streamLimit() async -> Int? { nil }
+    func streamsInUse() async -> (open: Int, limit: Int)? { nil }
 
     /// Default: no XMLTV channel logos available.
     func channelLogosFromEPG() async -> [String: URL] { [:] }

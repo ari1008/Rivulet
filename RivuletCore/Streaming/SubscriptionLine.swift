@@ -14,6 +14,8 @@ final class SubscriptionLine {
     /// Stops the downloads. True when one was running.
     var giveUp: () async -> Bool = { false }
     var freed: () -> Void = {}
+    /// Whether a download has it now.
+    var isLent: () -> Bool = { false }
     /// How long a panel still counts a stream that was just closed.
     private let settling: Duration
 
