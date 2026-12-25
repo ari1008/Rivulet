@@ -3,6 +3,8 @@
 
 package com.ari1008.tribune.live
 
+import com.ari1008.tribune.cast.LiveCastSource
+import com.ari1008.tribune.cast.DevicePicker
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -82,7 +84,7 @@ import kotlinx.coroutines.delay
 /** A channel on the whole screen. Up and Down on the remote go to the next one of the folder it was opened from. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-fun WatchPage(app: TribuneApp, page: Page.Watch, onClose: () -> Unit) {
+fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: () -> Unit) {
     val live = app.live
     val state by live.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { live.open() }
@@ -97,6 +99,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onClose: () -> Unit) {
     var place by remember { mutableIntStateOf(channels.indexOfFirst { it.id == page.channel }.coerceAtLeast(0)) }
     var controls by remember { mutableStateOf(true) }
     var choosing by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
     var uses by remember { mutableIntStateOf(0) }
     val channel = channels[place]
     LaunchedEffect(place) {
@@ -113,7 +116,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onClose: () -> Unit) {
     WholeScreen(m.form == Form.PHONE, playback.isPlaying)
     fun step(by: Int) { place = (place + by).mod(channels.size) }
 
-    LaunchedEffect(controls, uses, playback.isPlaying, choosing) { if (controls && playback.isPlaying && !choosing) { delay(4000); controls = false } }
+    LaunchedEffect(controls, uses, playback.isPlaying, choosing, picking) { if (controls && playback.isPlaying && !choosing && !picking) { delay(4000); controls = false } }
     BackHandler(choosing || (tv && controls && playback.isPlaying)) { if (choosing) choosing = false else controls = false }
     val picture = remember { FocusRequester() }
     val button = remember { FocusRequester() }
@@ -145,10 +148,13 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onClose: () -> Unit) {
         if (playback.isSilent) Text(
             stringResource(R.string.live_silent), Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 24.dp).background(Color(0xCC000000), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), style = Type.small,
         )
-        AnimatedVisibility((controls || playback.failed) && !choosing && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility((controls || playback.failed) && !choosing && !picking && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x80000000), 0.3f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xE6000000)))) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = m.margin, vertical = if (tv) 32.dp else 12.dp)) {
-                    if (!tv) RoundButton(Icons.back, stringResource(R.string.back), onClose, tint = Color(0x66000000))
+                    if (!tv) {
+                        RoundButton(Icons.back, stringResource(R.string.back), onClose, tint = Color(0x66000000))
+                        RoundButton(Icons.cast, stringResource(R.string.cast_pick), { picking = true }, Modifier.align(Alignment.TopEnd), tint = Color(0x66000000))
+                    }
                     val starred = channel.id in state.favorites
                     Column(Modifier.align(Alignment.BottomStart), Arrangement.spacedBy(14.dp)) {
                         Now(live, state, channel)
@@ -164,6 +170,12 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onClose: () -> Unit) {
                     }
                 }
             }
+        }
+        if (picking && !small.isOpen) DevicePicker(app, onClose = { picking = false }) { device ->
+            // Its stream first: a subscription often allows one.
+            playback.stop()
+            app.cast.start(LiveCastSource(app, channel, page.group), device)
+            onCast()
         }
         if (choosing && !small.isOpen) Channels(live, state, channels, place, onClose = { choosing = false }) { place = it; choosing = false }
     }

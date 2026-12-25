@@ -257,7 +257,7 @@ private fun LanguageList(search: SubtitleSearch, onDone: () -> Unit) {
 }
 
 @Composable
-private fun name(track: Track) = track.name ?: stringResource(R.string.track_unknown, track.index + 1)
+internal fun name(track: Track) = track.name ?: stringResource(R.string.track_unknown, track.index + 1)
 
 @Composable
 private fun Problem(text: String) = Text(text, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), Palette.secondary, style = Type.small)
@@ -273,7 +273,7 @@ private fun Entry(icon: ImageVector, text: String, onPick: () -> Unit) {
 }
 
 @Composable
-private fun Choice(text: String, isChosen: Boolean, modifier: Modifier = Modifier, about: String? = null, isBusy: Boolean = false, onPick: () -> Unit) {
+internal fun Choice(text: String, isChosen: Boolean, modifier: Modifier = Modifier, about: String? = null, isBusy: Boolean = false, onPick: () -> Unit) {
     Pressable(onPick, modifier.fillMaxWidth().semantics { selected = isChosen }, grows = false) {
         Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Box(Modifier.size(20.dp)) {

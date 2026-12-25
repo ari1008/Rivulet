@@ -3,6 +3,9 @@
 
 package com.ari1008.tribune.player
 
+import com.ari1008.tribune.cast.EmbyCastSource
+import com.ari1008.tribune.cast.DevicePicker
+import androidx.compose.runtime.rememberUpdatedState
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.view.WindowManager
@@ -76,6 +79,7 @@ import androidx.media3.ui.SubtitleView
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.playable
 import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.ui.ActionButton
@@ -96,7 +100,7 @@ private const val STEP_MS = 10_000L
 
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: () -> Unit, onOther: (Page.Play) -> Unit) {
+fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: () -> Unit, onCast: () -> Unit, onOther: (Page.Play) -> Unit) {
     val context = LocalContext.current
     val tv = LocalMetrics.current.isTv
     val owner = app.downloads.owner(server, page.id)
@@ -109,16 +113,16 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
     LaunchedEffect(tries) {
         // Asked again rather than taken from the page: another device may have moved the resume point.
         runCatching {
-            if (kept == null) app.source(server, page.id).detail(page.id).title
+            if (kept == null) app.source(server, page.id).playable(page.id)
             // With no network, or a server that is slow to say so, what is known here is enough.
             else app.downloads.title(kept, withTimeoutOrNull(2_500) { runCatching { app.source(server, page.id).detail(page.id).title }.getOrNull() })
         }
-            .onSuccess { title -> opened = true; openError = null; playback.open(title, page.version, page.fromStart) }
+            .onSuccess { title -> opened = true; openError = null; playback.open(title, page.version, page.atMs) }
             .onFailure { openError = it }
     }
     DisposableEffect(Unit) { onDispose { playback.release() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playback.leave() }
-    LaunchedEffect(playback.handOver) { playback.handOver?.let { onOther(Page.Play(it.id, fromStart = true)) } }
+    LaunchedEffect(playback.handOver) { playback.handOver?.let { onOther(Page.Play(it.id, atMs = 0)) } }
     LaunchedEffect(playback.finished) { if (playback.finished) onClose() }
     WholeScreen(!tv && !LocalMetrics.current.form.let { it == com.ari1008.tribune.ui.Form.TABLET }, playback.isPlaying)
 
@@ -126,10 +130,11 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
 
     var controls by remember { mutableStateOf(true) }
     var choosing by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
     // Counts touches and key presses, so that the controls stay while they are used.
     var uses by remember { mutableIntStateOf(0) }
-    LaunchedEffect(controls, uses, playback.isPlaying, choosing) {
-        if (controls && playback.isPlaying && !choosing) { delay(4000); controls = false }
+    LaunchedEffect(controls, uses, playback.isPlaying, choosing, picking) {
+        if (controls && playback.isPlaying && !choosing && !picking) { delay(4000); controls = false }
     }
     BackHandler(!choosing && (tv && controls && playback.isPlaying)) { controls = false }
 
@@ -174,11 +179,20 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
         if (playback.isSilent) Text(
             stringResource(R.string.title_silent), Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 24.dp).background(Color(0xCC000000), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), style = Type.small,
         )
-        AnimatedVisibility(controls && !choosing && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
-            Controls(playback, playButton, onClose, onTracks = { choosing = true }, small.open)
+        AnimatedVisibility(controls && !choosing && !picking && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
+            // A panel converts nothing, and few of its files are what a Chromecast reads.
+            Controls(playback, playButton, onClose, onTracks = { choosing = true }, small.open, onCast = { picking = true }.takeIf { !tv && playback !is PanelPlayback && !page.id.startsWith(PanelId.SOURCE) })
         }
         if (playback.skip != null && !controls && !small.isOpen) SkipButton(playback, Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(32.dp))
         if (choosing && !small.isOpen) TrackPanel(app, playback) { choosing = false }
+        if (picking && !small.isOpen) DevicePicker(app, onClose = { picking = false }) { device ->
+            val title = playback.title ?: return@DevicePicker
+            playback.leave()
+            // The tracks of a file kept here are not numbered as the server's.
+            val own = playback as? EmbyPlayback
+            app.cast.start(EmbyCastSource(app, server, title, playback.versionId, playback.positionMs, own?.audioIndex, own?.subtitleIndex, hasChosen = own != null), device)
+            onCast()
+        }
     }
 }
 
@@ -195,12 +209,13 @@ private fun SkipButton(playback: TitlePlayback, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Controls(playback: TitlePlayback, playButton: FocusRequester, onClose: () -> Unit, onTracks: () -> Unit, onSmall: (() -> Unit)?) {
+private fun Controls(playback: TitlePlayback, playButton: FocusRequester, onClose: () -> Unit, onTracks: () -> Unit, onSmall: (() -> Unit)?, onCast: (() -> Unit)?) {
     val m = LocalMetrics.current
     val title = playback.title
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), 0.3f to Color(0x33000000), 0.6f to Color(0x33000000), 1f to Color(0xE6000000)))) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = m.margin, vertical = if (m.isTv) 32.dp else 12.dp)) {
             if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), onClose, tint = Color(0x66000000))
+            if (onCast != null) RoundButton(Icons.cast, stringResource(R.string.cast_pick), onCast, Modifier.align(Alignment.TopEnd), tint = Color(0x66000000))
             val toggle = stringResource(if (playback.isPlaying) R.string.pause else R.string.play)
             val toggleIcon = if (playback.isPlaying) Icons.pause else Icons.play
             if (!m.isTv && !playback.isWaiting) RoundButton(toggleIcon, toggle, playback::toggle, Modifier.align(Alignment.Center), 72.dp, Color(0x66000000))
@@ -212,8 +227,8 @@ private fun Controls(playback: TitlePlayback, playButton: FocusRequester, onClos
                     }
                     SkipButton(playback)
                 }
-                if (m.isTv) { ScrubBar(playback); Buttons(playback, onTracks, Modifier.focusRequester(playButton), toggleIcon, toggle, null) }
-                else { ScrubBar(playback); Buttons(playback, onTracks, null, toggleIcon, toggle, onSmall) }
+                if (m.isTv) { ScrubBar(playback.positionMs, playback.durationMs, playback.bufferedMs, playback::seekTo); Buttons(playback, onTracks, Modifier.focusRequester(playButton), toggleIcon, toggle, null) }
+                else { ScrubBar(playback.positionMs, playback.durationMs, playback.bufferedMs, playback::seekTo); Buttons(playback, onTracks, null, toggleIcon, toggle, onSmall) }
             }
         }
     }
@@ -231,33 +246,35 @@ private fun Buttons(playback: TitlePlayback, onTracks: () -> Unit, tvPlay: Modif
 
 /** Where the film is, dragged with a finger or moved with the remote's left and right. */
 @Composable
-private fun ScrubBar(playback: TitlePlayback) {
-    val duration = playback.durationMs.coerceAtLeast(1)
+internal fun ScrubBar(positionMs: Long, durationMs: Long, bufferedMs: Long, onSeek: (Long) -> Unit) {
+    val duration = durationMs.coerceAtLeast(1)
+    // The gestures outlive what they were given.
+    val seek by rememberUpdatedState(onSeek)
     var dragged by remember { mutableStateOf<Float?>(null) }
     var focused by remember { mutableStateOf(false) }
     // A held key goes faster and faster.
     var streak by remember { mutableIntStateOf(0) }
-    val shown = dragged ?: (playback.positionMs.toFloat() / duration).coerceIn(0f, 1f)
+    val shown = dragged ?: (positionMs.toFloat() / duration).coerceIn(0f, 1f)
     val label = stringResource(R.string.position)
     val tv = LocalMetrics.current.isTv
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(clock((shown * duration).toLong()), style = Type.label)
         BoxWithConstraints(
             Modifier.weight(1f).height(36.dp)
-                .semantics { contentDescription = label; progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f); setProgress { playback.seekTo((it * duration).toLong()); true } }
+                .semantics { contentDescription = label; progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f); setProgress { seek((it * duration).toLong()); true } }
                 .onFocusChanged { focused = it.isFocused }
                 .onKeyEvent { event ->
                     val way = when (event.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> return@onKeyEvent false }
-                    if (event.type == KeyEventType.KeyUp) streak = 0 else { streak++; playback.seekTo(playback.positionMs + way * STEP_MS * (1 + streak / 8)) }
+                    if (event.type == KeyEventType.KeyUp) streak = 0 else { streak++; seek(positionMs + way * STEP_MS * (1 + streak / 8)) }
                     true
                 }
                 .focusable(tv)
-                .pointerInput(duration) { detectTapGestures { playback.seekTo((it.x / size.width * duration).toLong()) } }
+                .pointerInput(duration) { detectTapGestures { seek((it.x / size.width * duration).toLong()) } }
                 .pointerInput(duration) {
                     var x = 0f
                     detectHorizontalDragGestures(
                         onDragStart = { x = it.x; dragged = (x / size.width).coerceIn(0f, 1f) },
-                        onDragEnd = { dragged?.let { playback.seekTo((it * duration).toLong()) }; dragged = null },
+                        onDragEnd = { dragged?.let { seek((it * duration).toLong()) }; dragged = null },
                         onDragCancel = { dragged = null },
                     ) { _, by -> x += by; dragged = (x / size.width).coerceIn(0f, 1f) }
                 },
@@ -265,7 +282,7 @@ private fun ScrubBar(playback: TitlePlayback) {
         ) {
             val thick = if (focused || dragged != null) 8.dp else 5.dp
             Box(Modifier.fillMaxWidth().height(thick).background(Color(0x59FFFFFF), CircleShape))
-            Box(Modifier.fillMaxWidth((playback.bufferedMs.toFloat() / duration).coerceIn(0f, 1f)).height(thick).background(Color(0x59FFFFFF), CircleShape))
+            Box(Modifier.fillMaxWidth((bufferedMs.toFloat() / duration).coerceIn(0f, 1f)).height(thick).background(Color(0x59FFFFFF), CircleShape))
             Box(Modifier.fillMaxWidth(shown).height(thick).background(Palette.progress, CircleShape))
             if (!tv || focused) Box(Modifier.offset(x = (maxWidth - 16.dp) * shown).size(16.dp).background(Color.White, CircleShape))
         }

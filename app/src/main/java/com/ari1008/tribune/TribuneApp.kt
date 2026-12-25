@@ -13,6 +13,9 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.ari1008.tribune.cast.CastBrowser
+import com.ari1008.tribune.cast.CastController
+import com.ari1008.tribune.cast.CastService
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.downloads.DownloadCenter
@@ -56,6 +59,10 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** The one stream a subscription often allows, and who has it. */
     val line = SubscriptionLine()
     val downloads by lazy { DownloadCenter(this, this, background) }
+
+    val castDevices by lazy { CastBrowser(this) }
+    /** What plays on a Chromecast, for as long as it does. */
+    val cast by lazy { CastController(http, background) { CastService.follow(this, it) } }
 
     private val services by lazy {
         // A key rides in some addresses, so nothing is kept, and a redirection must stay encrypted.

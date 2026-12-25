@@ -4,6 +4,7 @@
 package com.ari1008.tribune
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -18,6 +19,19 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(bars, bars)
         setContent { TribuneRoot(application as TribuneApp) }
     }
+
+    /** While a TV plays, the keys on the side of the phone are its volume. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val by = volumeKey(keyCode) ?: return super.onKeyDown(keyCode, event)
+        (application as TribuneApp).cast.stepVolume(by)
+        return true
+    }
+
+    /** Swallowed too, or the phone would show its own volume. */
+    override fun onKeyUp(keyCode: Int, event: KeyEvent) = volumeKey(keyCode) != null || super.onKeyUp(keyCode, event)
+
+    private fun volumeKey(code: Int): Int? = when (code) { KeyEvent.KEYCODE_VOLUME_UP -> 1; KeyEvent.KEYCODE_VOLUME_DOWN -> -1; else -> null }
+        ?.takeIf { (application as TribuneApp).cast.volume?.canChange == true }
 
     override fun onStop() {
         super.onStop()

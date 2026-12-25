@@ -3,6 +3,10 @@
 
 package com.ari1008.tribune.ui
 
+import com.ari1008.tribune.cast.CastPage
+import com.ari1008.tribune.cast.CastBar
+import com.ari1008.tribune.cast.CastAway
+import com.ari1008.tribune.films.PanelId
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -66,9 +70,11 @@ sealed interface Page {
     @Serializable data object Downloads : Page
     /** The accounts with the subtitle services. */
     @Serializable data object Subtitles : Page
+    /** The remote control of what plays on a Chromecast. */
+    @Serializable data object Cast : Page
     @Serializable data class Detail(val id: String) : Page
     @Serializable data class Person(val id: String, val name: String) : Page
-    @Serializable data class Play(val id: String, val version: String? = null, val fromStart: Boolean = false) : Page
+    @Serializable data class Play(val id: String, val version: String? = null, val atMs: Long? = null) : Page
 }
 
 /** The pages opened one over the other. Survives the system closing the app behind another one. */
@@ -115,12 +121,26 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
     BackHandler(navigator.pages.size > 1) { navigator.back() }
 
     val page = navigator.top
+    // The remote control takes the place of the player.
+    val remote = { navigator.back(); navigator.open(Page.Cast) }
     if (page is Page.Play) {
-        key(page) { PlayerPage(app, server, page, onClose = navigator::back, onOther = { navigator.back(); navigator.open(it) }) }
+        key(page) {
+            // Decided as the page opens: sending what plays here to a TV must not send it twice.
+            val away = remember { app.cast.isActive && !page.id.startsWith(PanelId.SOURCE) }
+            if (away) CastAway(app, server, page, onDone = remote, onClose = navigator::back)
+            else PlayerPage(app, server, page, onClose = navigator::back, onCast = remote, onOther = { navigator.back(); navigator.open(it) })
+        }
         return
     }
     if (page is Page.Watch) {
-        WatchPage(app, page, onClose = navigator::back)
+        key(page) {
+            val away = remember { app.cast.isActive }
+            if (away) CastAway(app, server, page, onDone = remote, onClose = navigator::back) else WatchPage(app, page, onCast = remote, onClose = navigator::back)
+        }
+        return
+    }
+    if (page is Page.Cast) {
+        CastPage(app, onClose = navigator::back, onHere = { navigator.back(); navigator.open(it) })
         return
     }
     val tab = TABS.firstOrNull { it.page::class == page::class }
@@ -141,7 +161,7 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     Page.Adults -> AdultPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)
-                    is Page.Play, is Page.Watch -> Unit
+                    is Page.Play, is Page.Watch, Page.Cast -> Unit
                 }
             }
         }
@@ -149,16 +169,17 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
     when {
         metrics.isPhone -> Column {
             Box(Modifier.weight(1f)) { content() }
+            CastBar(app) { navigator.open(Page.Cast) }
             BottomBar(tab, navigator)
         }
         // A page opened from another has the whole screen, and Back to leave it.
-        tab == null -> content()
+        tab == null -> Column { Box(Modifier.weight(1f)) { content() }; CastBar(app) { navigator.open(Page.Cast) } }
         metrics.isTv -> Column {
             TopBar(tab, navigator, Modifier.padding(top = 20.dp, bottom = 10.dp).align(Alignment.CenterHorizontally))
             Box(Modifier.weight(1f)) { content() }
         }
         else -> Box {
-            content()
+            Column { Box(Modifier.weight(1f)) { content() }; CastBar(app) { navigator.open(Page.Cast) } }
             TopBar(tab, navigator, Modifier.statusBarsPadding().padding(start = metrics.margin, top = 12.dp))
         }
     }
