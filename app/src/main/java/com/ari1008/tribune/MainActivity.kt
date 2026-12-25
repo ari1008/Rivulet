@@ -18,4 +18,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(bars, bars)
         setContent { TribuneRoot(application as TribuneApp) }
     }
+
+    override fun onStop() {
+        super.onStop()
+        // Whoever opens the app next may not be the one who knows the code.
+        if (!isChangingConfigurations) (application as TribuneApp).adults.shut()
+    }
 }

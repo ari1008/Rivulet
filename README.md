@@ -4,6 +4,8 @@ Une seule application pour les smartphones, les tablettes et Android TV, à part
 
 - **Films et séries** depuis ton serveur Emby (4.8.11 ou plus récent), par son adresse ou par Emby Connect : accueil, bibliothèques, recherche, fiches, lecture avec reprise, choix du son et des sous-titres.
 - **Télé en direct** depuis un abonnement Xtream ou une liste M3U que tu as déjà, avec un guide où l'heure avance de gauche à droite. Une seule chaîne est ouverte à la fois, car beaucoup d'abonnements n'en permettent pas plus.
+- **Films et séries de l'abonnement Xtream**, dans une catégorie à part de ton serveur : dossiers, tris, reprise, favoris et recherche. Ce qui a été vu reste sur l'appareil. On peut tout masquer dans Compte.
+- **Contenus pornographiques masqués dès le départ**, dans les chaînes, les films, les séries et la recherche, derrière un code qui ne sert qu'à eux.
 
 Tribune ne fournit aucun film, aucune chaîne et aucun abonnement.
 

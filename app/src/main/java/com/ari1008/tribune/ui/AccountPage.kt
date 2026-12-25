@@ -32,7 +32,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun AccountPage(app: TribuneApp, server: EmbyServer) {
+fun AccountPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
     var asking by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().underBar().verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.margin, vertical = 12.dp).widthIn(max = 620.dp),
@@ -50,9 +50,41 @@ fun AccountPage(app: TribuneApp, server: EmbyServer) {
             ActionButton(stringResource(R.string.sign_out), { asking = true })
         }
         LiveSection(app.live)
+        FilmsSection(app, navigator)
         Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)
         Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)
         Text(stringResource(R.string.open_source), color = Palette.secondary, style = Type.small)
+    }
+}
+
+/** The subscription's films and series, and the lock on its pornography. */
+@Composable
+private fun FilmsSection(app: TribuneApp, navigator: Navigator) {
+    val live by app.live.state.collectAsStateWithLifecycle()
+    val films by app.films.state.collectAsStateWithLifecycle()
+    val locks by app.adults.locksSomething.collectAsStateWithLifecycle()
+    if (live.source == null) return
+    LaunchedEffect(Unit) { app.films.read() }
+    if (live.source?.isXtream == true) {
+        Text(stringResource(R.string.iptv_section), Modifier.padding(top = 16.dp), style = Type.section)
+        Text(
+            when {
+                !films.isOn -> stringResource(R.string.iptv_hidden)
+                films.isEmpty && films.isReading -> stringResource(R.string.iptv_reading)
+                films.isEmpty && films.error != null -> stringResource(R.string.iptv_failed)
+                films.isEmpty -> stringResource(R.string.iptv_none)
+                else -> stringResource(R.string.iptv_count, films.films, films.series)
+            }, style = Type.label,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionButton(stringResource(if (films.isOn) R.string.iptv_hide else R.string.iptv_show), { app.films.show(!films.isOn) })
+            if (films.isOn) ActionButton(stringResource(if (films.isReading) R.string.live_refreshing else R.string.iptv_refresh), { app.films.read(force = true) }, enabled = !films.isReading)
+        }
+    }
+    if (locks) {
+        Text(stringResource(R.string.adult), Modifier.padding(top = 16.dp), style = Type.section)
+        Text(stringResource(R.string.adult_about), color = Palette.secondary)
+        ActionButton(stringResource(R.string.adult_manage), { navigator.open(Page.Adults) }, Modifier.remembersFocus("adults"), Icons.lock)
     }
 }
 

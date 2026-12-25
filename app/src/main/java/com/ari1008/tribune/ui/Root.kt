@@ -59,6 +59,8 @@ sealed interface Page {
     @Serializable data class Library(val id: String? = null) : Page
     @Serializable data object Search : Page
     @Serializable data object Account : Page
+    /** The code of the lock on pornography, and its folders once it is open. */
+    @Serializable data object Adults : Page
     @Serializable data class Detail(val id: String) : Page
     @Serializable data class Person(val id: String, val name: String) : Page
     @Serializable data class Play(val id: String, val version: String? = null, val fromStart: Boolean = false) : Page
@@ -124,12 +126,13 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
             val memory = rememberSaveable { mutableStateOf<String?>(null) }
             CompositionLocalProvider(LocalFocusMemory provides memory) {
                 when (page) {
-                    Page.Home -> HomePage(server, navigator)
+                    Page.Home -> HomePage(app, server, navigator)
                     Page.Live -> LivePage(app, navigator)
-                    is Page.Library -> LibraryPage(server, page.id, navigator)
-                    Page.Search -> SearchPage(server, navigator)
-                    Page.Account -> AccountPage(app, server)
-                    is Page.Detail -> DetailPage(server, page.id, navigator)
+                    is Page.Library -> LibraryPage(app, server, page.id, navigator)
+                    Page.Search -> SearchPage(app, server, navigator)
+                    Page.Account -> AccountPage(app, server, navigator)
+                    Page.Adults -> AdultPage(app, navigator)
+                    is Page.Detail -> DetailPage(app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)
                     is Page.Play, is Page.Watch -> Unit
                 }

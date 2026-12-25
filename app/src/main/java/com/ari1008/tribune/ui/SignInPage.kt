@@ -151,7 +151,7 @@ fun Field(
             .background(Palette.surface, shape).border(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         textStyle = Type.body.copy(color = Palette.text), singleLine = true, cursorBrush = SolidColor(Palette.progress),
-        visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = if (type == KeyboardType.Password || type == KeyboardType.NumberPassword) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = type, imeAction = if (last) ImeAction.Done else ImeAction.Next),
         keyboardActions = KeyboardActions(onDone = { onDone() }, onSearch = { onDone() }),
         decorationBox = { field ->

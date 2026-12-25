@@ -14,6 +14,11 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.ari1008.tribune.data.Account
+import com.ari1008.tribune.data.TitleSource
+import com.ari1008.tribune.films.IptvFilms
+import com.ari1008.tribune.films.PanelId
+import com.ari1008.tribune.locks.AdultLock
+import com.ari1008.tribune.locks.LockCode
 import com.ari1008.tribune.data.AccountStore
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.data.EmbySignIn
@@ -38,7 +43,13 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private val device by lazy { thisDevice(this) }
     private val vault by lazy { Vault(this) }
     private val accounts by lazy { AccountStore(vault) }
-    val live by lazy { LiveTv(this, vault, http, background) }
+    val adults by lazy { AdultLock(getSharedPreferences("adult", Context.MODE_PRIVATE), LockCode(vault, "adultCode")) }
+    val live by lazy { LiveTv(this, vault, http, background, adults) }
+    /** The films and series of the subscription, which are never mixed with the server's. */
+    val films by lazy { IptvFilms(this, live, adults, background) }
+
+    /** Who a title belongs to, from its id alone. */
+    fun source(server: EmbyServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server
     val signIn by lazy { EmbySignIn(http, device) }
 
     private val _server = MutableStateFlow<EmbyServer?>(null)

@@ -30,25 +30,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
+import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.Library
+import com.ari1008.tribune.data.Sort
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.data.Home
 import com.ari1008.tribune.data.Title
 
 @Composable
-fun HomePage(server: EmbyServer, navigator: Navigator) {
+fun HomePage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
+    LaunchedEffect(Unit) { app.live.open(); app.films.read() }
+    val films by app.films.state.collectAsStateWithLifecycle()
+    val panel = if (films.films > 0) rememberLoaded(app.films, "newest") { app.films.titles(Library(PANEL_FILMS, "", Kind.MOVIE), Sort.ADDED, false, 0, 24).titles }.value.orEmpty() else emptyList()
     val home = rememberLoaded(server, "home") { server.home() }
     val value = home.value
     when {
         value != null && value.rows.isEmpty() && value.resume.isEmpty() -> Message(stringResource(R.string.empty_home), action = stringResource(R.string.retry), onAction = home::retry)
-        value != null -> HomeContent(value, navigator)
+        value != null -> HomeContent(value, panel, navigator)
         home.error != null -> Message(explain(home.error!!), action = stringResource(R.string.retry), onAction = home::retry)
         else -> Waiting()
     }
 }
 
 @Composable
-private fun HomeContent(home: Home, navigator: Navigator) {
+private fun HomeContent(home: Home, panel: List<Title>, navigator: Navigator) {
     val m = LocalMetrics.current
     val open = { title: Title -> navigator.open(Page.Detail(title.id)) }
     PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -66,6 +76,8 @@ private fun HomeContent(home: Home, navigator: Navigator) {
         items(home.rows, key = { it.library.id }) { row ->
             TitleRow(row.library.id, stringResource(R.string.recently_added, row.library.name), row.titles, wide = false, onOpen = open)
         }
+        // Apart from the server's rows, and named for what it is.
+        if (panel.isNotEmpty()) item(PANEL_FILMS) { TitleRow(PANEL_FILMS, stringResource(R.string.iptv_newest), panel, wide = false, onOpen = open) }
     } }
 }
 
