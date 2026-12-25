@@ -63,14 +63,15 @@ class LiveTest {
         assertThrows(LiveError.NotAList::class.java) { XtreamReply.account(source, "<html>secret</html>", 0) }
     }
 
-    @Test fun `channels follow the folders and lose radios, headers and adults`() {
+    @Test fun `channels follow the folders and lose radios and headers`() {
         val folders = XtreamReply.categories("""[{"category_id":"2","category_name":"FR"},{"category_id":1,"category_name":"UK"}]""".byteInputStream())
         val list = XtreamReply.channels(
             """[{"num":1,"name":"BBC","stream_id":10,"category_id":"1"},{"num":"2","name":"##### FR #####","stream_id":11,"category_id":"2"},
             {"num":3,"name":"TF1","stream_id":"12","category_id":2,"epg_channel_id":"TF1.fr","stream_icon":""},{"name":"R","stream_id":13,"stream_type":"radio_streams"},
             {"name":"A","stream_id":14,"is_adult":"1"},{"name":"Lost","stream_id":15,"category_id":null}]""".byteInputStream(), folders,
         )
-        assertEquals(listOf("TF1", "BBC", "Lost"), list.map { it.name })
+        assertEquals(listOf("TF1", "BBC", "A", "Lost"), list.map { it.name })
+        assertEquals(listOf("A"), list.filter { it.isAdult }.map { it.name })
         assertEquals(listOf("TF1.fr", "TF1"), list[0].guideNames)
         assertEquals("FR", list[0].group); assertNull(list[0].logo); assertNull(list[0].url)
     }
