@@ -24,6 +24,7 @@ struct IOSChipBar<Value: Hashable>: View {
             .scrollIndicators(.hidden)
             .contentMargins(.horizontal, IOSShelfGeometry.leading, for: .scrollContent)
             .onChange(of: selection) { withAnimation { proxy.scrollTo(selection) } }
+            .onAppear { proxy.scrollTo(selection) }
         }
     }
 }
@@ -34,17 +35,29 @@ struct IOSChip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button(action: action) { IOSChipLabel(title: title, isSelected: isSelected) }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// A chip as drawn, for a link or a menu to wear.
+struct IOSChipLabel: View {
+    let title: String
+    var isSelected = false
+    var icon: String?
+
+    var body: some View {
+        HStack(spacing: 6) {
             Text(verbatim: title)
-                .lineLimit(1)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isSelected ? AppTheme.onProminent : AppTheme.text)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 44)
-                .background(isSelected ? AppTheme.prominent : AppTheme.surface, in: .capsule)
-                .contentShape(.capsule)
+            if let icon { Image(systemName: icon).imageScale(.small) }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .lineLimit(1)
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(isSelected ? AppTheme.onProminent : AppTheme.text)
+        .padding(.horizontal, 18)
+        .frame(minHeight: 44)
+        .background(isSelected ? AppTheme.prominent : AppTheme.surface, in: .capsule)
+        .contentShape(.capsule)
     }
 }

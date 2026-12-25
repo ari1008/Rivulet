@@ -11,8 +11,9 @@ struct IOSPlexEpisodeCell: View {
     let episode: MediaItem
     let isNextUp: Bool
     let layout: Layout
+    @EnvironmentObject private var browse: BrowseStore
     @Environment(\.plexActions) private var actions
-    @ScaledMetric(relativeTo: .body) private var rowStillWidth: CGFloat = 150
+    @ScaledMetric(relativeTo: .body) private var rowStillWidth: CGFloat = 132
 
     private var title: String {
         episode.episodeNumber.map { "\($0). \(episode.displayTitle)" } ?? episode.displayTitle
@@ -23,20 +24,22 @@ struct IOSPlexEpisodeCell: View {
     }
 
     var body: some View {
-        // A server the gate refuses opens the episode's page instead (`IOSPlaybackGate`).
-        Button { IOSPlaybackGate.canPlay(episode.ref) ? actions.play(episode) : actions.open(episode) } label: {
-            switch layout {
-            case .row: row
-            case .card(let width): card(width: width)
-            }
+        switch layout {
+        case .row: row
+        case .card(let width): card(width: width)
         }
-        .buttonStyle(.plain)
-        .plexContextMenu(episode, showsDetails: true)
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel([isNextUp ? String(localized: "Up Next") : nil, title, detail].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityValue(episode.watchStateDescription)
-        .accessibilityHint(IOSPlaybackGate.canPlay(episode.ref) ? LocalizedStringKey("Plays the episode") : LocalizedStringKey("Opens the episode"))
+    }
+
+    /// Plays the episode. A server the gate refuses opens the episode's page instead (`IOSPlaybackGate`).
+    private func playButton(@ViewBuilder label: () -> some View) -> some View {
+        Button { IOSPlaybackGate.canPlay(episode.ref) ? actions.play(episode) : actions.open(episode) } label: { label().contentShape(.rect) }
+            .buttonStyle(.plain)
+            .plexContextMenu(episode, showsDetails: true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel([isNextUp ? String(localized: "Up Next") : nil, title, detail].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityValue(episode.watchStateDescription)
+            .accessibilityHint(IOSPlaybackGate.canPlay(episode.ref) ? LocalizedStringKey("Plays the episode") : LocalizedStringKey("Opens the episode"))
     }
 
     private func still(width: CGFloat) -> some View {
@@ -64,34 +67,35 @@ struct IOSPlexEpisodeCell: View {
 
     private var row: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 12) {
-                still(width: min(rowStillWidth, 220))
-                heading
-                Spacer(minLength: 0)
+            HStack(spacing: 4) {
+                playButton {
+                    HStack(spacing: 12) {
+                        still(width: min(rowStillWidth, 220))
+                        heading.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                if browse.canDownload(episode) { IOSDownloadButton(item: episode) }
             }
-            if let summary = episode.overview, !summary.isEmpty {
-                Text(summary)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-            }
+            summary
         }
-        .contentShape(Rectangle())
     }
 
     private func card(width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            still(width: width)
-            heading
-            if let summary = episode.overview, !summary.isEmpty {
-                Text(summary)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
+        playButton {
+            VStack(alignment: .leading, spacing: 8) {
+                still(width: width)
+                heading
+                summary
             }
         }
         .frame(width: width, alignment: .leading)
-        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var summary: some View {
+        if let text = episode.overview, !text.isEmpty {
+            Text(text).font(.footnote).foregroundStyle(AppTheme.secondaryText).lineLimit(2)
+        }
     }
 }
 
