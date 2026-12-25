@@ -120,6 +120,11 @@ fun SignInPage(app: TribuneApp) {
         Text(stringResource(R.string.sign_in_intro), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
         Spacer(Modifier.height(if (tv) 14.dp else 26.dp))
 
+        // On a TV the remote starts here. Below the fields, each one passed on the way up would bring the keyboard.
+        if (tv) {
+            Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
+            Spacer(Modifier.height(18.dp))
+        }
         val shown = code
         if (shown != null) {
             Text(stringResource(R.string.quick_connect_code), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
@@ -147,8 +152,10 @@ fun SignInPage(app: TribuneApp) {
                 if (byAddress) ActionButton(stringResource(R.string.quick_connect), { attempt { app.signedIn(app.signIn.withQuickConnect(address) { code = it }) } }, Modifier.fillMaxWidth(), enabled = address.isNotBlank() && !busy)
             }
         }
-        Spacer(Modifier.height(26.dp))
-        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
+        if (!tv) {
+            Spacer(Modifier.height(26.dp))
+            Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
+        }
         error?.let { Text(explain(it), Modifier.widthIn(max = 420.dp).padding(top = 14.dp), Palette.progress, textAlign = TextAlign.Center) }
     }
 }

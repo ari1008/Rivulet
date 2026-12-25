@@ -49,14 +49,15 @@ fun AccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     ) {
         Text(stringResource(R.string.tab_account), style = Type.page)
         Text(stringResource(R.string.signed_in_as, server.account.userName, server.account.serverName), style = Type.label)
+        // The question takes the remote from the button it replaces, by its name: with nothing focused, it would leap to the top of the page.
         if (asking) {
             Text(stringResource(R.string.sign_out_question))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(stringResource(R.string.cancel), { asking = false })
+                ActionButton(stringResource(R.string.cancel), { asking = false }, Modifier.remembersFocus("signOut"))
                 ActionButton(stringResource(R.string.sign_out), app::signOut, main = true)
             }
         } else {
-            ActionButton(stringResource(R.string.sign_out), { asking = true })
+            ActionButton(stringResource(R.string.sign_out), { asking = true }, Modifier.remembersFocus("signOut"))
         }
         val people by app.people.state.collectAsStateWithLifecycle()
         Text(stringResource(R.string.people), Modifier.padding(top = 16.dp), style = Type.section)
@@ -146,12 +147,12 @@ private fun LiveSection(app: TribuneApp, navigator: Navigator) {
     if (asking) {
         Text(stringResource(R.string.live_remove_question))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionButton(stringResource(R.string.cancel), { asking = false })
+            ActionButton(stringResource(R.string.cancel), { asking = false }, Modifier.remembersFocus("removeLive"))
             ActionButton(stringResource(R.string.live_remove), { asking = false; app.downloads.removeAdults(); app.recordings.removeAdults(); live.disconnect() }, main = true)
         }
     } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton(stringResource(if (state.reading == Reading.NOTHING) R.string.live_refresh else R.string.live_refreshing), live::refresh, enabled = state.reading == Reading.NOTHING)
-        ActionButton(stringResource(R.string.live_remove), { asking = true })
+        ActionButton(stringResource(R.string.live_remove), { asking = true }, Modifier.remembersFocus("removeLive"))
     }
 }
 
