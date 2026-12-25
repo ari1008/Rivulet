@@ -20,7 +20,7 @@ struct IOSFolderChoiceSection: View {
             .tint(.primary)
             .disabled(store.isLoadingChannels || store.sourceFolders.isEmpty)
         } footer: {
-            Text("Reads only the channels you choose, so Live TV opens faster and takes less memory.")
+            Text("Reads only the channels you choose, so Live TV takes less memory. A match is not offered on the channels left out either.")
         }
     }
 }

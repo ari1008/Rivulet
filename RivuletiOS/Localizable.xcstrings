@@ -27453,12 +27453,12 @@
         }
       }
     },
-    "Reads only the channels you choose, so Live TV opens faster and takes less memory." : {
+    "Reads only the channels you choose, so Live TV takes less memory. A match is not offered on the channels left out either." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ne lit que les chaînes que vous choisissez : la TV en direct s’ouvre plus vite et prend moins de mémoire."
+            "value" : "Ne lit que les chaînes que vous choisissez : la TV en direct prend moins de mémoire. Les matchs ne sont pas non plus proposés sur les chaînes laissées de côté."
           }
         }
       }
