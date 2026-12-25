@@ -88,6 +88,8 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
     private val lanes = listOf(Lane(), Lane())
     private val notBefore = HashMap<String, Long>()
     private val waits = HashMap<String, Int>()
+    /** A subscription that refuses one film would refuse the next: the whole queue waits, or each of them would ask in turn. */
+    private var lineRefusedUntil = 0L
     private val network = context.getSystemService(ConnectivityManager::class.java)
 
     /** Once, when the app starts: goes on with what was cut short. */
@@ -153,6 +155,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
 
     fun resume(id: String) {
         notBefore.remove(id); waits.remove(id)
+        lineRefusedUntil = 0
         change(id) { if (it.state == DownloadState.DONE) it else it.copy(state = DownloadState.WAITING, trouble = null, refusals = 0) }
         wake()
     }
@@ -245,9 +248,10 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
             if (panel && app.line.isTaken.value) return giveUpTheLine()
             mine.filter { it.state == DownloadState.NO_WIFI || it.state == DownloadState.LINE_BUSY }.forEach { d -> change(d.id) { it.copy(state = DownloadState.WAITING) } }
             val now = System.currentTimeMillis()
-            val next = mine.firstOrNull { (notBefore[it.id] ?: 0) <= now }
+            val held = if (panel) lineRefusedUntil else 0
+            val next = if (now < held) null else mine.firstOrNull { (notBefore[it.id] ?: 0) <= now }
             if (next == null) {
-                withTimeoutOrNull(mine.minOf { notBefore.getValue(it.id) } - now) { lane.bell.receive() }
+                withTimeoutOrNull(maxOf(held, mine.minOf { notBefore[it.id] ?: 0 }) - now) { lane.bell.receive() }
                 continue
             }
             lane.current = next.id
@@ -271,6 +275,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
             is ServerError.NotPlayable -> Trouble.NOT_CONVERTED
             else -> null
         }
+        if (error is Refused) lineRefusedUntil = System.currentTimeMillis() + DownloadRules.refusalWaitMs((_all.value.firstOrNull { it.id == id }?.refusals ?: 0) + 1)
         change(id) { d ->
             when {
                 trouble != null -> d.copy(state = DownloadState.FAILED, trouble = trouble)
