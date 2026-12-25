@@ -36,6 +36,7 @@ import com.ari1008.tribune.data.Song
 import com.ari1008.tribune.data.SongStream
 import com.ari1008.tribune.data.SoundFormats
 import com.ari1008.tribune.data.TICKS_PER_MS
+import com.ari1008.tribune.player.SoundDecoders
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.pow
@@ -81,7 +82,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
     private var told: Queued? = null
 
     private val formats by lazy {
-        fun reads(mime: String) = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info -> !info.isEncoder && info.supportedTypes.any { it.equals(mime, true) } }
+        fun reads(mime: String) = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info -> !info.isEncoder && info.supportedTypes.any { it.equals(mime, true) } } || SoundDecoders.decodes(mime)
         SoundFormats(
             listOf("mp3", "aac", "m4a", "mp4", "flac", "wav", "ogg", "oga", "opus", "mka", "webma"),
             listOfNotNull("mp3", "aac", "flac", "vorbis", "opus", "pcm", "alac".takeIf { reads("audio/alac") }, "ac3".takeIf { reads("audio/ac3") }, "eac3".takeIf { reads("audio/eac3") }),
@@ -173,7 +174,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
         val net = DefaultDataSource.Factory(app, OkHttpDataSource.Factory { app.http.newCall(it) })
         val hls = HlsMediaSource.Factory(net)
         val files = ProgressiveMediaSource.Factory(net)
-        return ExoPlayer.Builder(app).setMediaSourceFactory(SongSource.Factory { item ->
+        return ExoPlayer.Builder(app, SoundDecoders.renderers(app)).setMediaSourceFactory(SongSource.Factory { item ->
             val stream = open(item)
             val real = item.buildUpon().setUri(stream.url).build()
             if (stream.isConverted) hls.createMediaSource(real) else files.createMediaSource(real)

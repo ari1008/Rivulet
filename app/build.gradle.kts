@@ -13,8 +13,9 @@ android {
         minSdk = 24
         // Not 37: Android 17 would then close the home network, where the server is, until a permission is given. 36 keeps it open.
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.8"
+        versionCode = 11
+        versionName = "0.9"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
         release {
@@ -57,4 +58,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.coroutines.test)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.test.runner)
 }

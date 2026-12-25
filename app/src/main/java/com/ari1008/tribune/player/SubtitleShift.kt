@@ -18,6 +18,8 @@ class SubtitleShift { @Volatile var ms = 0L }
 /** The usual renderers, but for the subtitles, which can be told another time than the picture's. */
 @OptIn(UnstableApi::class)
 class ShiftedRenderers(context: Context, private val shift: SubtitleShift) : DefaultRenderersFactory(context) {
+    init { setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON) }
+
     override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper, extensionRendererMode: Int, out: ArrayList<Renderer>) {
         val own = ArrayList<Renderer>()
         super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, own)

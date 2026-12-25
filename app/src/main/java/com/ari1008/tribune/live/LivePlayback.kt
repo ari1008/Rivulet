@@ -37,6 +37,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.ari1008.tribune.player.PictureWatch
+import com.ari1008.tribune.player.SoundDecoders
 import com.ari1008.tribune.player.picturesSoFar
 import okhttp3.OkHttpClient
 
@@ -54,7 +55,7 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     isTile: Boolean = false,
 ) : Player.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val player: ExoPlayer = ExoPlayer.Builder(context)
+    val player: ExoPlayer = ExoPlayer.Builder(context, SoundDecoders.renderers(context))
         .setAudioAttributes(SOUND, !isTile)
         .setHandleAudioBecomingNoisy(true)
         .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 30_000, 1_000, 2_500).build())

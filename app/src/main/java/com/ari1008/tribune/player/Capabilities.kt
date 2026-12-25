@@ -20,7 +20,7 @@ import com.ari1008.tribune.data.TranscodingProfile
 
 /**
  * What this device can really play, told to the server so that it converts only what is needed: often the sound
- * alone (DTS, Dolby TrueHD), with the picture left as it is.
+ * alone, with the picture left as it is.
  */
 @OptIn(UnstableApi::class)
 fun deviceProfile(context: Context): DeviceProfile {
@@ -30,7 +30,7 @@ fun deviceProfile(context: Context): DeviceProfile {
 
     // A TV can also pass the sound untouched to an amplifier.
     val output = AudioCapabilities.getCapabilities(context, AudioAttributes.DEFAULT, null)
-    fun plays(mime: String, encoding: Int? = null) = decoder(mime) != null || (encoding != null && output.supportsEncoding(encoding))
+    fun plays(mime: String, encoding: Int? = null) = decoder(mime) != null || SoundDecoders.decodes(mime) || (encoding != null && output.supportsEncoding(encoding))
 
     val video = buildList {
         add("h264")
@@ -46,7 +46,7 @@ fun deviceProfile(context: Context): DeviceProfile {
         if (plays("audio/eac3", C.ENCODING_E_AC3)) add("eac3")
     }
     val audio = listOf("aac", "mp3", "flac", "opus", "vorbis", "pcm_s16le", "pcm_s24le") + surround + buildList {
-        if (decoder("audio/mpeg-L2") != null) add("mp2")
+        if (plays("audio/mpeg-L2")) add("mp2")
         if (plays("audio/vnd.dts", C.ENCODING_DTS)) { add("dca"); add("dts") }
         if (plays("audio/true-hd", C.ENCODING_DOLBY_TRUEHD)) add("truehd")
     }
