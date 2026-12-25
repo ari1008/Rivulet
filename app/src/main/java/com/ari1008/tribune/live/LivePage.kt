@@ -251,7 +251,7 @@ fun Logo(channel: Channel, progress: Float?, size: Dp, modifier: Modifier = Modi
         }.padding(4.dp).background(Color.White, CircleShape),
         Alignment.Center,
     ) {
-        val initials = @Composable { Text(StationName.withoutCountry(channel.name).filter { it.isLetterOrDigit() || it == '+' }.take(3).uppercase(), color = Palette.onWhite, style = Type.small, fontSize = 11.sp, maxLines = 1, softWrap = false) }
+        val initials = @Composable { Text(channel.title.filter { it.isLetterOrDigit() || it == '+' }.take(3).uppercase(), color = Palette.onWhite, style = Type.small, fontSize = 11.sp, maxLines = 1, softWrap = false) }
         if (channel.logo == null) initials()
         else SubcomposeAsyncImage(
             ImageRequest.Builder(LocalContext.current).data(channel.logo).size(160).build(), null, Modifier.fillMaxSize().padding(size / 9),

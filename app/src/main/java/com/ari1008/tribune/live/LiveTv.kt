@@ -15,8 +15,14 @@ import com.ari1008.tribune.locks.AdultFound
 import com.ari1008.tribune.locks.AdultLock
 import com.ari1008.tribune.locks.AdultShield
 import com.ari1008.tribune.locks.FolderCount
+import com.ari1008.tribune.locks.FolderLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +52,14 @@ data class LiveState(
     val reading: Reading = Reading.NOTHING,
     val error: Throwable? = null,
     val guideError: Throwable? = null,
+    val choices: LiveChoices = LiveChoices(),
+    /** Null until a page asked for the countries. */
+    val lineup: CountryLineup? = null,
+    /** Every folder the subscription gave, those left out included. */
+    val tallies: List<FolderTally> = emptyList(),
+    val backups: List<BackupGuide> = emptyList(),
+    /** The guides that could not be read, by key. */
+    val failedGuides: Set<String> = emptySet(),
     /** Moves with each new guide, so that a page asks for its programmes again. */
     val guide: Int = 0,
     /** False until the device was looked at. */
@@ -53,7 +67,9 @@ data class LiveState(
 )
 
 /** The one live TV store: the source, its channels and its guide. Nothing here ever opens a channel. */
-class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, private val scope: CoroutineScope, private val adults: AdultLock) {
+class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, private val scope: CoroutineScope, private val adults: AdultLock,
+    private val locks: FolderLock, private val isMetered: () -> Boolean = { false }, /** Channels planned to be recorded: always read. */ private val inUse: () -> Set<String> = { emptySet() },
+) {
     private val database by lazy { LiveDatabase(context) }
     private val saved = context.getSharedPreferences("live", Context.MODE_PRIVATE)
     // A panel can take a minute to write its guide.
@@ -63,11 +79,15 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     private var job: Job? = null
     /** Every channel, those the adult lock hides included. */
     private var every: List<Channel> = emptyList()
-    private var shownThrough: AdultShield? = null
+    private var shownThrough: Pair<AdultShield, Set<String>>? = null
 
-    init { scope.launch { adults.shield.collect { if (every.isNotEmpty() && it != shownThrough) show(every) } } }
+    init { scope.launch { combine(adults.shield, locks.state) { shield, locked -> shield to locked.hidden }.collect { if (every.isNotEmpty() && it != shownThrough) show(every) } } }
 
-    private val recent = LruCache<Int, List<Programme>>(120)
+    private val recent = LruCache<String, List<Programme>>(120)
+    /** Which programmes are a channel's, in each guide kept, and the guides from the first to ask to the last. */
+    @Volatile private var links: Map<Int, Map<String, Int>> = emptyMap()
+    @Volatile private var order: List<Int> = listOf(OWN)
+    private var index: Deferred<Index>? = null
 
     /** Shows what the device has, then reads again what is old. */
     fun open() {
@@ -75,35 +95,111 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         job = scope.launch {
             if (!_state.value.opened) {
                 val source = withContext(Dispatchers.IO) { vault.read("live")?.let { runCatching { EmbyJson.decodeFromString<LiveSource>(it) }.getOrNull() } }
+                val choices = saved.getString("choices", null)?.let { runCatching { EmbyJson.decodeFromString<LiveChoices>(it) }.getOrNull() } ?: LiveChoices()
+                val backups = withContext(Dispatchers.IO) { vault.read("guides")?.let { runCatching { EmbyJson.decodeFromString<List<BackupGuide>>(it) }.getOrNull() }.orEmpty() }
+                val tallies = saved.getString("folders", null)?.let { runCatching { EmbyJson.decodeFromString<List<FolderTally>>(it) }.getOrNull() }.orEmpty()
+                links = withContext(Dispatchers.IO) { runCatching { database.links() }.getOrDefault(emptyMap()) }
                 val channels = if (source == null) emptyList() else withContext(Dispatchers.IO) { runCatching { database.channels() }.getOrDefault(emptyList()) }
-                _state.update { it.copy(source = source, favorites = saved.getStringSet("favorites", null).orEmpty().toSet(), opened = true) }
+                _state.update { it.copy(source = source, favorites = saved.getStringSet("favorites", null).orEmpty().toSet(), choices = choices, backups = backups, tallies = tallies, opened = true) }
+                arrange()
                 show(channels)
             }
             val source = _state.value.source ?: return@launch
             val old = System.currentTimeMillis() - FRESH_MS
-            if (every.isEmpty() || saved.getLong("listRead", 0) < old) read(source) { list(source) }
-            else if (saved.getLong("guideRead", 0) < old) guide(source)
+            if (every.isEmpty() || saved.getLong("listRead", 0) < old) read(source) { list(renewed(source)) }
+            else guides(source, force = false)
         }
     }
 
     fun refresh() {
         val source = _state.value.source ?: return
         if (job?.isActive == true) return
-        job = scope.launch { read(source) { list(source) } }
+        job = scope.launch { read(source) { list(renewed(source)) } }
     }
 
     private suspend fun show(channels: List<Channel>) {
         every = channels
-        val (visible, groups) = withContext(Dispatchers.Default) {
-            val counts = HashMap<String, IntArray>()
-            for (c in channels) counts.getOrPut(c.group ?: continue) { IntArray(2) }.let { it[0]++; if (c.isAdult) it[1]++ }
-            adults.note(AdultFound.of(counts.mapValues { FolderCount(it.value[0], it.value[1]) }), "channels")
-            val shield = adults.shield.value.also { shownThrough = it }
-            val seen = channels.filterNot { shield.hides(listOfNotNull(it.group), it.isAdult) }
-            seen to seen.mapNotNullTo(LinkedHashSet()) { it.group }.toList()
+        index?.cancel(); index = null
+        val names = _state.value.choices.names
+        val given = _state.value.tallies
+        val hasLineup = _state.value.lineup != null
+        val (visible, groups, lineup) = withContext(Dispatchers.Default) {
+            val tallies = given.ifEmpty { FolderTally.of(channels) }
+            adults.note(AdultFound.of(tallies.associate { it.name to FolderCount(it.channels, it.adult) }), "channels")
+            val shield = adults.shield.value
+            val locked = locks.state.value.hidden
+            shownThrough = shield to locked
+            val seen = channels.mapNotNull { c -> if (shield.hides(listOfNotNull(c.group), c.isAdult) || c.group in locked) null else names[c.id]?.let(c::renamed) ?: c }
+            Triple(seen, seen.mapNotNullTo(LinkedHashSet()) { it.group }.toList(), if (hasLineup) CountryLineup(seen) else null)
         }
         recent.evictAll()
-        _state.update { it.copy(channels = visible, groups = groups, guide = it.guide + 1) }
+        _state.update { it.copy(channels = visible, groups = groups, lineup = lineup, guide = it.guide + 1) }
+    }
+
+    /** Reads the countries of the channels, for the pages that list them. */
+    fun readCountries() {
+        if (_state.value.lineup != null || _state.value.channels.isEmpty()) return
+        scope.launch {
+            val channels = _state.value.channels
+            val lineup = withContext(Dispatchers.Default) { CountryLineup(channels) }
+            _state.update { if (it.channels === channels) it.copy(lineup = lineup) else it }
+        }
+    }
+
+    /** What the names of the channels in sight say, read once for each list. */
+    private class Index(channels: List<Channel>) {
+        val countries = HashMap<String, String?>()
+        val stations = HashMap<String, MutableList<Channel>>()
+        init {
+            val folders = HashMap<String, String?>()
+            for (c in channels) {
+                countries[c.id] = ChannelName.countryOf(c, c.group?.let { folders.getOrPut(it) { ChannelName.countryOfFolder(it) } })
+                stations.getOrPut(ChannelName.of(c).station) { ArrayList(2) } += c
+            }
+        }
+    }
+    private suspend fun index(): Index {
+        val channels = _state.value.channels
+        return (index ?: scope.async(Dispatchers.Default) { Index(channels) }.also { index = it }).await()
+    }
+
+    /** The other copies of a station, in any folder, best picture first; [channel] is one of them. Two countries can use one name, so those that are known must agree. */
+    suspend fun copies(channel: Channel): List<Channel> {
+        val index = try { index() } catch (e: CancellationException) { currentCoroutineContext().ensureActive(); return listOf(channel) }
+        val station = ChannelName.of(channel).station
+        val country = index.countries[channel.id]
+        if (station.isEmpty()) return listOf(channel)
+        return index.stations[station].orEmpty().filter { val other = index.countries[it.id]; country == null || other == null || other == country }.sortedByDescending { ChannelName(it.provided).quality?.ordinal ?: -1 }.ifEmpty { listOf(channel) }
+    }
+
+    /** Keeps what the person arranged. Folders chosen anew are read at the next [refresh]. */
+    fun choose(how: (LiveChoices) -> LiveChoices) {
+        val before = _state.value.choices
+        val after = how(before)
+        if (after == before) return
+        _state.update { it.copy(choices = after) }
+        saved.edit { putString("choices", EmbyJson.encodeToString(after)) }
+        if (after.names != before.names && every.isNotEmpty()) scope.launch { show(every) }
+        if (after.freeFirst != before.freeFirst || after.freeGuides != before.freeGuides) { arrange(); reread() }
+        else if (after.countries != before.countries) reread()
+    }
+
+    fun changeBackups(guides: List<BackupGuide>) {
+        val gone = _state.value.backups - guides.toSet()
+        vault.write("guides", if (guides.isEmpty()) null else EmbyJson.encodeToString(guides))
+        _state.update { it.copy(backups = guides, failedGuides = it.failedGuides - gone.mapTo(HashSet()) { g -> g.key }) }
+        saved.edit { gone.forEach { remove("read:${it.key}") } }
+        arrange(); reread()
+    }
+
+    /** Someone looks at these channels: the guide of their country is worth reading. */
+    fun looksAt(channels: List<Channel>) {
+        if (!_state.value.choices.freeGuides || channels.isEmpty()) return
+        scope.launch {
+            val index = try { index() } catch (_: CancellationException) { currentCoroutineContext().ensureActive(); return@launch }
+            val seen = channels.take(40).mapNotNullTo(HashSet()) { index.countries[it.id] }.filterTo(HashSet()) { it in FreeGuides.worldCountries }
+            if (seen.isNotEmpty()) choose { it.looking(seen) }
+        }
     }
 
     /** Checks a source before keeping it. Throws what the form explains; the source in use is not touched then. */
@@ -115,19 +211,19 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         } else source to list(source)
         job?.cancel()
         withContext(Dispatchers.IO) { database.clear(); vault.write("live", EmbyJson.encodeToString(checked)) }
-        saved.edit { remove("guideRead") }
-        every = emptyList()
-        _state.update { LiveState(checked, favorites = it.favorites, opened = true) }
+        forgetReadings()
+        every = emptyList(); links = emptyMap()
+        _state.update { LiveState(checked, favorites = it.favorites, choices = it.choices, backups = it.backups, opened = true) }
         job = scope.launch { read(checked) { channels } }
     }
 
     fun disconnect() {
         job?.cancel()
-        vault.write("live", null)
+        vault.write("live", null); vault.write("guides", null); vault.write("listGuide", null)
         saved.edit { clear() }
         recent.evictAll()
-        every = emptyList()
-        adults.forget()
+        every = emptyList(); links = emptyMap(); index = null
+        adults.forget(); locks.forget()
         _state.value = LiveState(opened = true)
         scope.launch(Dispatchers.IO) { runCatching { database.clear() } }
     }
@@ -140,12 +236,11 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     private suspend fun read(source: LiveSource, load: suspend () -> List<Channel>) {
         _state.update { it.copy(reading = Reading.CHANNELS, error = null) }
         try {
-            val channels = load()
-            // The links to the guide in use still hold for the channels that stay.
-            val before = every.associate { it.id to it.guideId }
-            channels.forEach { it.guideId = before[it.id] ?: 0 }
+            val all = load()
+            val (channels, tallies) = withContext(Dispatchers.Default) { chosen(all) to FolderTally.of(all) }
             withContext(Dispatchers.IO) { database.save(channels) }
-            saved.edit { putLong("listRead", System.currentTimeMillis()) }
+            saved.edit { putLong("listRead", System.currentTimeMillis()); putString("folders", EmbyJson.encodeToString(tallies)) }
+            _state.update { it.copy(tallies = tallies) }
             show(channels)
         } catch (e: CancellationException) {
             throw e
@@ -153,7 +248,27 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
             _state.update { it.copy(reading = Reading.NOTHING, error = e) }
             return
         }
-        guide(source)
+        guides(_state.value.source ?: source, force = true)
+    }
+
+    /** What the choice of folders leaves, with the channels in use whatever it says. */
+    private fun chosen(all: List<Channel>): List<Channel> {
+        val state = _state.value
+        val choice = state.choices.folders.effective
+        if (choice.readsAll) return all
+        val kept = state.favorites + state.choices.lists.flatMap { it.channels } + inUse()
+        val folders = HashMap<String, Boolean>()
+        return all.filter { c -> c.group == null || folders.getOrPut(c.group) { choice.reads(c.group) } || c.id in kept }
+            // A choice that leaves nothing would look like a broken subscription.
+            .ifEmpty { all }
+    }
+
+    /** The account as the panel sees it today: its end, and the clock its past is named by. A panel that does not say costs nothing. */
+    private suspend fun renewed(source: LiveSource): LiveSource {
+        if (!source.isXtream) return source
+        val now = try { XtreamReply.account(source, ask(source.api(null)?.toString()) { it.readBytes().decodeToString() }, System.currentTimeMillis()) } catch (_: LiveError) { return source }
+        if (now != source) { withContext(Dispatchers.IO) { vault.write("live", EmbyJson.encodeToString(now)) }; _state.update { it.copy(source = now) } }
+        return now
     }
 
     private suspend fun list(source: LiveSource): List<Channel> {
@@ -169,38 +284,127 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         return channels.ifEmpty { throw LiveError.NotAList() }
     }
 
-    private suspend fun guide(source: LiveSource) {
-        val address = source.guideUrl ?: withContext(Dispatchers.IO) { vault.read("listGuide") }
-        if (address == null) { _state.update { it.copy(reading = Reading.NOTHING) }; return }
-        _state.update { it.copy(reading = Reading.GUIDE, guideError = null) }
-        try {
+    // Guides
+
+    private var readAgain = false
+    /** Reads what is missing after a change, once what runs is done. */
+    private fun reread() {
+        if (job?.isActive == true) { readAgain = true; return }
+        val source = _state.value.source ?: return
+        job = scope.launch { guides(source, force = false) }
+    }
+
+    private fun forgetReadings() = saved.edit { saved.all.keys.filter { it == "guideRead" || it.startsWith("read:") }.forEach(::remove) }
+
+    /** Each guide keeps its place in the database, whatever comes before it. */
+    private fun slot(guide: BackupGuide): Int {
+        val name = "slot:${guide.key}"
+        saved.getInt(name, 0).let { if (it > 0) return it }
+        val next = saved.getInt("slots", 0) + 1
+        saved.edit { putInt("slots", next); putInt(name, next) }
+        return next
+    }
+
+    /** Every guide in use, first to ask first. The public ones wait for the countries of the channels. */
+    private fun arrange(free: List<BackupGuide> = this.free) {
+        this.free = free
+        val state = _state.value
+        val public = if (state.choices.freeGuides) free.filter { f -> state.backups.none { it.key == f.key } }.map(::slot) else emptyList()
+        order = if (state.choices.freeFirst) public + OWN + state.backups.map(::slot) else listOf(OWN) + state.backups.map(::slot) + public
+        recent.evictAll()
+        _state.update { it.copy(guide = it.guide + 1) }
+    }
+    private var free: List<BackupGuide> = emptyList()
+
+    private suspend fun guides(source: LiveSource, force: Boolean) {
+        do {
+            readAgain = false
             val now = System.currentTimeMillis()
+            val old = now - FRESH_MS
+            val address = source.guideUrl ?: withContext(Dispatchers.IO) { vault.read("listGuide") }
             val channels = every
-            val links = ask(address) { input ->
-                val numbers = HashMap<String, Int>()
-                val filled = HashSet<Int>()
-                var candidates: List<List<String>> = emptyList()
-                var links = IntArray(0)
-                database.replaceGuide({ channels.forEachIndexed { i, c -> c.guideId = links.getOrElse(i) { 0 } }; channels }) { add ->
-                    GuideReader(now - KEPT_BEFORE_MS, now + KEPT_AFTER_MS, wanted = { names ->
-                        val matcher = GuideMatcher(names)
-                        candidates = channels.map { matcher.ids(it.guideNames) }
-                        candidates.flatMapTo(HashSet()) { it }.also { wanted -> wanted.forEach { numbers[it] = numbers.size + 1 } }
-                    }) { id, programme -> val n = numbers.getValue(id); filled += n; add(n, programme) }.read(input)
-                    // Guides name channels they have nothing for: the best match that has programmes wins.
-                    links = IntArray(channels.size) { i -> candidates.getOrNull(i)?.firstNotNullOfOrNull { id -> numbers[id]?.takeIf { it in filled } } ?: 0 }
-                }
-                links
+            val folders = HashMap<String, String?>()
+            val home = CountryLineup.homeCountries().firstOrNull()
+            val countries = withContext(Dispatchers.Default) { channels.map { c -> ChannelName.countryOf(c, c.group?.let { folders.getOrPut(it) { ChannelName.countryOfFolder(it) } }) } }
+            if (address != null && (force || saved.getLong("guideRead", 0) < old)) {
+                _state.update { it.copy(reading = Reading.GUIDE, guideError = null) }
+                try {
+                    keep(OWN, address, channels, countries, null)
+                    saved.edit { putLong("guideRead", now) }
+                } catch (e: CancellationException) { throw e } catch (e: Exception) { _state.update { it.copy(guideError = e) } }
             }
-            check(links.size == channels.size || links.isEmpty())
-            saved.edit { putLong("guideRead", now) }
-            recent.evictAll()
-            _state.update { it.copy(reading = Reading.NOTHING, guide = it.guide + 1) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _state.update { it.copy(reading = Reading.NOTHING, guideError = e) }
+            val state = _state.value
+            // A channel nothing files under a country is taken for one of the person's own.
+            val present = countries.mapNotNullTo(HashSet()) { it ?: home }
+            val public = if (state.choices.freeGuides) FreeGuides.of(present, state.choices.countries).filter { f -> state.backups.none { it.key == f.key } } else emptyList()
+            arrange(public)
+            val fine = withContext(Dispatchers.IO) { runCatching { database.complete(OWN, now, now + 86_400_000L) }.getOrDefault(emptySet()) }
+            val settled = HashSet<String>()
+            for (guide in state.backups + public) {
+                val slot = slot(guide)
+                val read = saved.getLong("read:${guide.key}", 0)
+                val isPublic = guide.country != null
+                // Several megabytes that everyone could wait for: not over a phone's own plan.
+                if (read < old && !(isPublic && isMetered())) {
+                    val needs = channels.indices.filter { i ->
+                        val c = channels[i]
+                        (!isPublic || (countries[i] ?: home) == guide.country) && c.id !in settled && (isPublic && state.choices.freeFirst || links[OWN]?.get(c.id).let { it == null || it !in fine })
+                    }
+                    if (needs.isNotEmpty()) {
+                        _state.update { it.copy(reading = Reading.GUIDE) }
+                        try {
+                            keep(slot, guide.address, needs.map { channels[it] }, needs.map { countries[it] ?: guide.country }, guide.country)
+                            saved.edit { putLong("read:${guide.key}", now) }
+                            _state.update { it.copy(failedGuides = it.failedGuides - guide.key) }
+                        } catch (e: CancellationException) { throw e } catch (_: Exception) { _state.update { it.copy(failedGuides = it.failedGuides + guide.key) } }
+                    } else saved.edit { putLong("read:${guide.key}", now) }
+                }
+                // What this guide knows, the next ones need not say.
+                links[slot]?.keys?.let(settled::addAll)
+            }
+        } while (readAgain)
+        _state.update { it.copy(reading = Reading.NOTHING) }
+    }
+
+    /** Reads one guide for [channels]: only their programmes are kept. */
+    private suspend fun keep(slot: Int, address: String, channels: List<Channel>, countries: List<String?>, only: String?) {
+        val now = System.currentTimeMillis()
+        val base = slot * LiveDatabase.SLOT
+        val found = ask(address) { input ->
+            val numbers = HashMap<String, Int>()
+            val filled = HashSet<Int>()
+            // What can be seen again is worth knowing for days.
+            val kept = HashSet<Int>()
+            var candidates: List<List<String>> = emptyList()
+            database.replaceGuide(slot) { add ->
+                GuideReader(now - ARCHIVE_MS, now + KEPT_AFTER_MS, wanted = { names ->
+                    val matcher = GuideMatcher(names)
+                    candidates = channels.mapIndexed { i, c -> matcher.ids(if (c.provided in c.guideNames) c.guideNames.map { if (it == c.provided) ChannelName.filed(it, c.group) else it } else c.guideNames, countries[i] ?: only) }
+                    candidates.flatMapTo(LinkedHashSet()) { it }.also { wanted -> wanted.forEach { numbers[it] = base + numbers.size + 1 } }
+                        .also { channels.forEachIndexed { i, c -> if (c.archive != null) candidates[i].forEach { id -> kept += numbers.getValue(id) } } }
+                }) { id, programme ->
+                    val n = numbers.getValue(id)
+                    if (programme.stop > now - KEPT_BEFORE_MS || n in kept) { filled += n; add(n, programme) }
+                }.read(input)
+                // Guides name channels they have nothing for: the best match that has programmes wins.
+                val own = HashMap<String, Int>()
+                channels.forEachIndexed { i, c -> candidates.getOrNull(i)?.firstNotNullOfOrNull { id -> numbers[id]?.takeIf { it in filled } }?.let { own[c.id] = it } }
+                share(own, channels, countries)
+                own
+            }
         }
+        links = links + (slot to found)
+        recent.evictAll()
+        _state.update { it.copy(guide = it.guide + 1) }
+    }
+
+    /** "FR: TF1 4K" that the guide does not know shows what "FR: TF1 HD" has. */
+    private fun share(links: HashMap<String, Int>, channels: List<Channel>, countries: List<String?>) {
+        if (links.isEmpty() || links.size == channels.size) return
+        val names = channels.mapIndexed { i, c -> ChannelName.of(c).station.ifEmpty { null }?.let { "${countries[i]}|$it" } }
+        val donors = HashMap<String, Int>()
+        channels.forEachIndexed { i, c -> links[c.id]?.let { guide -> names[i]?.let { donors.putIfAbsent(it, guide) } } }
+        channels.forEachIndexed { i, c -> if (c.id !in links) names[i]?.let(donors::get)?.let { links[c.id] = it } }
     }
 
     /** A channel by its id, hidden or not, once the device's list is read: a recording may be what woke the app. */
@@ -212,14 +416,22 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     }
 
     /** What was already read of a channel, for a first drawing with no wait. */
-    fun known(channel: Channel): List<Programme>? = recent[channel.guideId]
+    fun known(channel: Channel): List<Programme>? = recent[channel.id]
 
-    /** What a channel shows from two hours ago to four days ahead. */
+    /** What a channel shows, from hours ago, or days when it can be seen again, to four days ahead. */
     suspend fun programmes(channel: Channel): List<Programme> {
-        val id = channel.guideId
-        if (id == 0) return emptyList()
-        recent[id]?.let { return it }
-        return withContext(Dispatchers.IO) { database.programmes(id, System.currentTimeMillis() - KEPT_BEFORE_MS) }.also { recent.put(id, it) }
+        recent[channel.id]?.let { return it }
+        val guides = order.mapNotNull { links[it]?.get(channel.id) }
+        if (guides.isEmpty()) return emptyList()
+        val from = System.currentTimeMillis() - if (channel.archive == null) KEPT_BEFORE_MS else minOf(ARCHIVE_MS, channel.archive.days * 86_400_000L)
+        return withContext(Dispatchers.IO) { guides.map { database.programmes(it, from) }.reduce { first, second -> GuideBlend.blend(first, second, channel) } }.also { recent.put(channel.id, it) }
+    }
+
+    /** A programme that is over or began, to see from its start. Null when the channel no longer keeps it, or is out of sight. */
+    suspend fun replay(id: ReplayId): Replay? {
+        val channel = find(id.channel)?.takeIf { c -> _state.value.channels.any { it.id == c.id } && c.archive?.covers(id.start, System.currentTimeMillis()) == true } ?: return null
+        val source = _state.value.source
+        return Replay(channel, id.title, id.start, id.stop, channel.url ?: source?.stream(channel.id.removePrefix("xc")) ?: return null, source?.zone)
     }
 
     internal suspend fun <T> ask(address: String?, read: (InputStream) -> T): T {
@@ -243,7 +455,10 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         /** Names the app and nobody: some panels refuse a request that names nothing. */
         const val USER_AGENT = "Tribune/${BuildConfig.VERSION_NAME}"
         private const val FRESH_MS = 12 * 3_600_000L
-        const val KEPT_BEFORE_MS = 2 * 3_600_000L
+        private const val OWN = 0
+        const val KEPT_BEFORE_MS = 4 * 3_600_000L
+        /** Days of the past take room: those of the channels that can be seen again only. */
+        const val ARCHIVE_MS = 3 * 86_400_000L
         const val KEPT_AFTER_MS = 4 * 86_400_000L
     }
 }

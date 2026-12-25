@@ -31,7 +31,7 @@ object Playlist {
                         // Two entries with one id are two channels.
                         var id = made.id; var n = 2
                         while (!seen.add(id)) id = "${made.id}#${n++}"
-                        channels += if (id == made.id) made else Channel(id, made.name, made.logo, made.group, made.number, made.guideNames, made.url, made.headers)
+                        channels += if (id == made.id) made else made.numbered(id)
                     }
                     info = null; group = null
                 }
@@ -56,6 +56,7 @@ object Playlist {
             "${guideId.orEmpty()}|$name|${group.orEmpty()}", name, attribute(attributes, "tvg-logo"), group,
             (attribute(attributes, "tvg-chno") ?: attribute(attributes, "channel-number"))?.toIntOrNull(),
             listOfNotNull(guideId, attribute(attributes, "tvg-name"), name).distinct(), url, headers,
+            archive = ChannelArchive.of(attribute(attributes, "catchup") ?: attribute(attributes, "catchup-type"), attribute(attributes, "catchup-days") ?: attribute(attributes, "timeshift"), attribute(attributes, "catchup-source")),
         )
     }
 

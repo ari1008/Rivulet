@@ -76,8 +76,8 @@ class ServerRecorder(private val vault: Vault, private val http: OkHttpClient, p
     private suspend fun channel(channel: Channel, creating: Boolean): ServerChannel? {
         channels[channel.id]?.let { return it }
         // The guide's own id comes first when the list gives one.
-        val tvgId = channel.guideNames.firstOrNull { it != channel.name }
-        return need().channel(Dispatcharr.streamNumber(channel) ?: throw DispatcharrError.NoStream(), channel.name, tvgId, creating)?.also { channels[channel.id] = it }
+        val tvgId = channel.guideNames.firstOrNull { it != channel.provided }
+        return need().channel(Dispatcharr.streamNumber(channel) ?: throw DispatcharrError.NoStream(), channel.provided, tvgId, creating)?.also { channels[channel.id] = it }
     }
 
     /** Which of "every episode" and "new ones" it can follow. Asking changes nothing on the server. */

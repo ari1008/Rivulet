@@ -20,6 +20,8 @@ data class LiveSource(
     val format: String = "ts",
     val connections: Int? = null,
     val expiresAt: Long? = null,
+    /** The panel's own clock, which names the past of its channels. */
+    val zone: String? = null,
 ) {
     private val panel: HttpUrl? get() = address.toHttpUrlOrNull()
 
@@ -75,9 +77,22 @@ class Channel(
     val headers: Map<String, String> = emptyMap(),
     /** The panel's own mark for pornography. */
     val isAdult: Boolean = false,
+    /** Null when nothing it showed can be seen again. */
+    val archive: ChannelArchive? = null,
+    /** The provider's own name, whatever the person calls it: what finds its guide, its country and its copies. */
+    val provided: String = name,
+    /** The name was chosen by hand. */
+    val isRenamed: Boolean = false,
 ) {
-    /** The guide's own channel, once the two were matched. */
-    var guideId: Int = 0
+    /** The name without what a panel adds, but its quality, as a list may hold several copies: "FR| TF1 FHD" is "TF1 FHD". */
+    val title: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        if (isRenamed || name != provided) name else listOfNotNull(ChannelName.title(name), ChannelName(name).quality?.label).joinToString(" ")
+    }
+
+    fun renamed(to: String) = Channel(id, to, logo, group, number, guideNames, url, headers, isAdult, archive, provided, isRenamed = true)
+    /** A station under its own name, on the page that gathers its copies. */
+    fun shownAs(name: String, logo: String?) = if (isRenamed) this else Channel(id, name, logo ?: this.logo, group, number, guideNames, url, headers, isAdult, archive, provided)
+    fun numbered(id: String) = Channel(id, name, logo, group, number, guideNames, url, headers, isAdult, archive, provided, isRenamed)
 }
 
 data class Programme(

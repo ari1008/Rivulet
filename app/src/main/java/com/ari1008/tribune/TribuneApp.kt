@@ -5,6 +5,7 @@ package com.ari1008.tribune
 
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
 import coil3.ImageLoader
@@ -22,6 +23,7 @@ import com.ari1008.tribune.downloads.DownloadCenter
 import com.ari1008.tribune.films.IptvFilms
 import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.locks.AdultLock
+import com.ari1008.tribune.locks.FolderLock
 import com.ari1008.tribune.locks.LockCode
 import com.ari1008.tribune.data.AccountStore
 import com.ari1008.tribune.data.EmbyServer
@@ -54,7 +56,11 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private val vault by lazy { Vault(this) }
     private val accounts by lazy { AccountStore(vault) }
     val adults by lazy { AdultLock(getSharedPreferences("adult", Context.MODE_PRIVATE), LockCode(vault, "adultCode")) }
-    val live by lazy { LiveTv(this, vault, http, background, adults) }
+    /** The folders the person shut away, behind a code of their own. */
+    val folderLock by lazy { FolderLock(getSharedPreferences("folderLock", Context.MODE_PRIVATE), LockCode(vault, "folderCode")) }
+    val live by lazy {
+        LiveTv(this, vault, http, background, adults, folderLock, isMetered = { getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false }, inUse = { recordings.plans.value.mapTo(HashSet()) { it.channel.id } })
+    }
     /** The films and series of the subscription, which are never mixed with the server's. */
     val films by lazy { IptvFilms(this, live, adults, background) }
 

@@ -36,6 +36,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // Whoever opens the app next may not be the one who knows the code.
-        if (!isChangingConfigurations) (application as TribuneApp).adults.shut()
+        if (!isChangingConfigurations) (application as TribuneApp).run { adults.shut(); folderLock.shut() }
     }
 }

@@ -34,7 +34,8 @@ object XtreamReply {
 
     /** The source with what the panel says of the account, or why it is refused. */
     fun account(source: LiveSource, reply: String, now: Long): LiveSource {
-        val user = root(reply)?.get("user_info") as? JsonObject ?: throw LiveError.NotAList()
+        val root = root(reply)
+        val user = root?.get("user_info") as? JsonObject ?: throw LiveError.NotAList()
         if (user.number("auth") != 1L) throw LiveError.WrongLogin()
         when (user.text("status")?.lowercase()) {
             "banned", "disabled" -> throw LiveError.Blocked()
@@ -47,6 +48,7 @@ object XtreamReply {
         return source.copy(
             format = if (formats.isNotEmpty() && "ts" !in formats && "m3u8" in formats) "m3u8" else "ts",
             connections = user.number("max_connections")?.toInt()?.takeIf { it > 0 }, expiresAt = ends,
+            zone = (root["server_info"] as? JsonObject)?.text("timezone"),
         )
     }
 
@@ -82,6 +84,7 @@ object XtreamReply {
                 list += (ranks[folder] ?: Int.MAX_VALUE) to Channel(
                     "xc$id", name, entry.text("stream_icon"), categories[folder], entry.number("num")?.toInt(), listOfNotNull(entry.text("epg_channel_id"), name),
                     isAdult = entry.number("is_adult") == 1L,
+                    archive = if (entry.number("tv_archive") == 1L) ChannelArchive((entry.number("tv_archive_duration") ?: 1).toInt().coerceIn(1, 60)) else null,
                 )
             }
         } catch (_: SerializationException) {
