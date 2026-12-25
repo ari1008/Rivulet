@@ -45,6 +45,22 @@ final class ChannelSurfTests: XCTestCase {
         XCTAssertNil(gone.step(forward: false))
     }
 
+    func testCopiesSideBySideAreOneStationToPickFrom() {
+        let stations = ChannelSurf(from: lineup[0], in: lineup).stations()
+        XCTAssertEqual(stations.map(\.name), ["TF1 HD", "France 2", "M6"])
+        XCTAssertEqual(stations[0].copies.map(\.name), ["TF1 HD", "TF1 4K"])
+    }
+
+    func testOnlyTheChannelsNearbyAreToPickFrom() {
+        XCTAssertEqual(ChannelSurf(from: lineup[2], in: lineup).stations(within: 1).map(\.name), ["TF1 4K", "France 2", "M6"])
+        XCTAssertEqual(ChannelSurf(from: lineup[2], in: []).stations(), [])
+    }
+
+    func testALockedChannelIsNotToPickFrom() {
+        let stations = ChannelSurf(from: lineup[0], in: lineup).stations { $0.name == "France 2" || $0.name == "TF1 HD" }
+        XCTAssertEqual(stations.map(\.name), ["TF1 4K", "M6"])
+    }
+
     func testAPickInTheListMovesThePlace() {
         var surf = ChannelSurf(from: lineup[0], in: lineup)
         XCTAssertTrue(surf.move(to: lineup[2]))

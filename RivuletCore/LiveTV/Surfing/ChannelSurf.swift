@@ -40,4 +40,21 @@ nonisolated struct ChannelSurf: Sendable {
         index = place
         return true
     }
+
+    /// The stations on either side of the viewer's place, to pick from: copies that follow each other are one.
+    /// `reach` channels each way at most, as a page can hold a whole lineup. `isPassed` are channels to leave out.
+    func stations(within reach: Int = 100, passing isPassed: (UnifiedChannel) -> Bool = { _ in false }) -> [Station] {
+        var groups: [(station: String, copies: [UnifiedChannel])] = []
+        for channel in channels[max(0, index - reach)..<min(channels.count, index + reach + 1)] where !isPassed(channel) {
+            let station = ChannelName(channel).station
+            if !station.isEmpty, groups.last?.station == station {
+                groups[groups.count - 1].copies.append(channel)
+            } else {
+                groups.append((station, [channel]))
+            }
+        }
+        return groups.map { group in
+            Station(id: group.copies[0].id, name: group.copies[0].name, copies: group.copies, logos: group.copies.compactMap(\.logoURL))
+        }
+    }
 }
