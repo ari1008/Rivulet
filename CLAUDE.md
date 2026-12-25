@@ -1352,6 +1352,10 @@ A picker's description says how its options differ.
 
 ### Image Loading
 
+On iOS every picture goes through `IOSArtworkCache`, which decodes it straight to the size it is shown at. A server sizes
+its own; a picture no server can size carries its tile's box in the URL's fragment (`ArtworkSizing.boxed`, IPTV posters):
+three swipes through 2000x3000 posters took 2.5 GB before that.
+
 UIKit surfaces load remote images through `ImageCacheManager` (Music: `MusicChrome.loadArtwork`).
 `.thumb`, the default tier, asks the server for a copy fitted inside 900 px (`ArtworkSizing` in
 RivuletCore: the Plex photo transcoder at quality 95, `MaxWidth`/`MaxHeight` on Jellyfin and Emby)
