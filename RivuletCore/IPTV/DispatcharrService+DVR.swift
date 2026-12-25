@@ -111,6 +111,12 @@ nonisolated struct DispatcharrRecording: Decodable, Sendable {
         var posterLogoId: Int?
         /// The channel of another source this was asked for on. The app's own key, which the server hands back.
         var requestedChannel: String?
+        /// Whether the file was put together. Nil until the server has tried, a little after the end.
+        var isAssembled: Bool?
+        /// Where the server would play it from: the finished file, or the pieces of one still being made.
+        var fileURL: String?
+        var bytes: Int?
+        var stoppedAt: Date?
 
         init() {}
 
@@ -122,6 +128,11 @@ nonisolated struct DispatcharrRecording: Decodable, Sendable {
             posterURL = try? c.decodeIfPresent(String.self, forKey: .posterURL)
             posterLogoId = try? c.decodeIfPresent(Int.self, forKey: .posterLogoId)
             requestedChannel = try? c.decodeIfPresent(String.self, forKey: .requestedChannel)
+            isAssembled = try? c.decodeIfPresent(Bool.self, forKey: .isAssembled)
+            fileURL = try? c.decodeIfPresent(String.self, forKey: .fileURL)
+            bytes = DispatcharrLenient.int(c, .bytes)
+            stoppedAt = DispatcharrDates.parse((try? c.decodeIfPresent(String.self, forKey: .stoppedAt))?
+                .replacingOccurrences(of: " ", with: "T"))
         }
 
         enum CodingKeys: String, CodingKey {
@@ -129,6 +140,10 @@ nonisolated struct DispatcharrRecording: Decodable, Sendable {
             case posterURL = "poster_url"
             case posterLogoId = "poster_logo_id"
             case requestedChannel = "tribune_channel"
+            case isAssembled = "remux_success"
+            case fileURL = "file_url"
+            case bytes = "bytes_written"
+            case stoppedAt = "stopped_at"
         }
     }
 
@@ -366,6 +381,23 @@ extension DispatcharrService {
 
     func deleteRecording(id: Int) async throws {
         _ = try await send("api/channels/recordings/\(id)/", method: "DELETE")
+    }
+
+    /// The finished file, a Matroska one read in any order. The key is in a header, never in the address.
+    func recordingFile(id: Int) -> URLRequest {
+        authenticatedRequest(for: baseURL.appendingPathComponent("api/channels/recordings/\(id)/file", isDirectory: true))
+    }
+
+    /// How long a finished recording plays, read from the start of its file: the server doesn't say.
+    func recordingLength(id: Int) async throws -> TimeInterval? {
+        var request = recordingFile(id: id)
+        request.timeoutInterval = Self.timeout
+        request.setValue("bytes=0-\(MatroskaHeader.headLength - 1)", forHTTPHeaderField: "Range")
+        let (bytes, response) = try await session.bytes(for: request)
+        // A server that sends the whole file is cut there.
+        defer { bytes.task.cancel() }
+        try validateResponse(response)
+        return MatroskaHeader.duration(in: try await bytes.prefix(MatroskaHeader.headLength).reduce(into: [UInt8]()) { $0.append($1) })
     }
 
     /// End a recording in progress, keeping what has been recorded.

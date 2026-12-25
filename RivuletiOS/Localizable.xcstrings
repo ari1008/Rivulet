@@ -11062,6 +11062,16 @@
         }
       }
     },
+    "Cut short" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écourté"
+          }
+        }
+      }
+    },
     "Cut short when Rivulet closed" : {
       "localizations" : {
         "fr" : {
@@ -11520,6 +11530,16 @@
         }
       }
     },
+    "Delete from the Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer du Mac"
+          }
+        }
+      }
+    },
     "Delete List" : {
       "localizations" : {
         "fr" : {
@@ -11566,6 +11586,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刪除播放列表"
+          }
+        }
+      }
+    },
+    "Delete Recording from the Mac?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer l’enregistrement du Mac ?"
           }
         }
       }
@@ -12522,6 +12552,16 @@
         }
       }
     },
+    "Dispatcharr is preparing the file" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr prépare le fichier"
+          }
+        }
+      }
+    },
     "Dispatcharr is recording %@ until %@. Watching %@ may stop it." : {
       "localizations" : {
         "fr" : {
@@ -12538,6 +12578,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dispatcharr ne répond pas. Vérifiez que le Mac est allumé et réveillé, que Docker est ouvert et que vous êtes sur le même Wi-Fi."
+          }
+        }
+      }
+    },
+    "Dispatcharr no longer has this recording." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr n’a plus cet enregistrement."
+          }
+        }
+      }
+    },
+    "Dispatcharr refused the download (error %lld)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr a refusé le téléchargement (erreur %lld)."
           }
         }
       }
@@ -13030,6 +13090,16 @@
         }
       }
     },
+    "Download to This Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger sur cet appareil"
+          }
+        }
+      }
+    },
     "Downloaded" : {
       "localizations" : {
         "de" : {
@@ -13212,6 +13282,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在下載字幕…"
+          }
+        }
+      }
+    },
+    "Downloading, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement, %@"
           }
         }
       }
@@ -28296,6 +28376,16 @@
         }
       }
     },
+    "Recorded on Dispatcharr" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré sur Dispatcharr"
+          }
+        }
+      }
+    },
     "Recorded on This Device" : {
       "localizations" : {
         "fr" : {
@@ -36441,6 +36531,16 @@
         }
       }
     },
+    "The recording failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement a échoué"
+          }
+        }
+      }
+    },
     "The report is saved and will be sent with your next attempt." : {
       "localizations" : {
         "de" : {
@@ -38355,6 +38455,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此節目已經結束。"
+          }
+        }
+      }
+    },
+    "This recording's Dispatcharr is no longer in your sources." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Dispatcharr de cet enregistrement n’est plus dans vos sources."
           }
         }
       }
@@ -44089,6 +44199,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Z-A"
+          }
+        }
+      }
+    },
+    "“%@” is erased from the Mac for good. A copy downloaded to this device stays." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » sera effacé du Mac définitivement. Une copie téléchargée sur cet appareil reste."
           }
         }
       }

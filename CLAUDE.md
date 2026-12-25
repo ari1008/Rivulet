@@ -168,6 +168,8 @@ Standing exceptions:
   iPad only, and stays on its device. `IPTVProvider` drops the other channels as it parses, so nothing after it knows
   them; favorites, lists, recents and planned recordings are always kept. `LiveTVDataStore.sourceFolders` counts every
   folder, read or not: `AdultContent` judges those, or a favorite of a folder that is not read would show.
+- Playing, copying and deleting what Dispatcharr has finished recording is on iPhone and iPad only so far: tvOS and the Mac
+  app list what is to come.
 - The adult lock (`AdultLock`) is on iPhone and iPad only: tvOS and the Mac app have no page to open it, so they hide
   nothing (`isActive` stays false there).
 - Online subtitle search and picking a subtitle file are iOS only for now (see "Added subtitles").
@@ -721,6 +723,10 @@ Channels on the source's page brings its own channels back.
   whatever starts a channel goes through `mayStart(_:ask:)` first. Multiview, casting, films and series do not ask yet.
 - Recordings carry the channel asked for as `tribune_channel`; one made on Dispatcharr's page is tied back by stream id.
 - Record on This Device is iOS only and stays offered beside it, as the fallback when the server is off.
+- **What it has finished** (`LiveTVScheduledRecording.finished`) is played from its disk or copied to the device: neither takes
+  the subscription's stream, so neither calls `SubscriptionLine`. The key goes in the request's header, never in the address or
+  in `DeviceRecording`. Its length is read from the file's first bytes (`MatroskaHeader`): the server doesn't say, and what it
+  lost midway shows only there. The file comes a little after the end (`remux_success`), so a missing one is "being prepared" first.
 
 ### Content Filter (VOD)
 

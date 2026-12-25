@@ -62,6 +62,25 @@ nonisolated struct LiveTVScheduledRecording: Identifiable, Hashable, Sendable {
     /// airing and cancelling the series are different actions.
     var ruleIsSeries: Bool = false
     let posterURL: URL?
+    /// Set once it is over, by a server whose files can be played.
+    var finished: Finished?
+
+    /// What a recording left on the server.
+    struct Finished: Hashable, Sendable {
+        enum State: Hashable, Sendable {
+            case ready
+            /// Over, and the server is still putting its file together.
+            case preparing
+            case failed
+        }
+
+        var state: State
+        /// It ended before its time, by itself.
+        var isCutShort = false
+        /// How long it was meant to be.
+        var plannedLength: TimeInterval
+        var bytes: Int64?
+    }
 
     var isActive: Bool { status == .scheduled || status == .recording }
 

@@ -4,7 +4,8 @@
 import Combine
 import SwiftUI
 
-/// One plain video on the iOS player: a recording made on this device, or a replay from a channel's archive.
+/// One plain video on the iOS player: a recording on this device or on the server that made it, or a replay from a
+/// channel's archive.
 @MainActor
 final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
     let player = AetherPlayer()
@@ -19,6 +20,7 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
 
     private enum Source {
         case file(URL)
+        case remote(URLRequest)
         case replay(ChannelReplay)
     }
 
@@ -26,6 +28,13 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
         self.title = title
         self.subtitle = subtitle
         source = .file(file)
+    }
+
+    /// A finished file on a server. It takes no stream of the subscription.
+    init(title: String, subtitle: String, request: URLRequest) {
+        self.title = title
+        self.subtitle = subtitle
+        source = .remote(request)
     }
 
     init(_ replay: ChannelReplay, onSeen: (() -> Void)? = nil) {
@@ -47,6 +56,9 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
         loadTask = Task {
             switch source {
             case .file(let url): try? await player.load(url: url)
+            case .remote(let request):
+                guard let url = request.url else { return }
+                try? await player.load(url: url, headers: request.allHTTPHeaderFields)
             case .replay(let replay):
                 await SubscriptionLine.shared.take(for: self)
                 if !Task.isCancelled { try? await player.load(replay) }

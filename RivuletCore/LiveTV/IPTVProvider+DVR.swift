@@ -194,7 +194,7 @@ extension IPTVProvider: LiveTVRecordingProvider {
         let index = isRecorderOnly ? nil : try? await channelIndex(using: service)
         let now = Date()
         let streams = isRecorderOnly
-            ? await recordedStreams(ofChannels: recordings.filter { $0.endTime > now }.map(\.channel), using: service) : [:]
+            ? await recordedStreams(ofChannels: recordings.map(\.channel), using: service) : [:]
 
         return recordings.map { recording in
             let program = recording.properties.program
@@ -230,6 +230,7 @@ extension IPTVProvider: LiveTVRecordingProvider {
             )
             result.ruleIsSeries = ruleId != nil
             result.xtreamStreamId = streams[recording.channel]?.providerId
+            result.finished = Self.finished(recording, now: now)
             return result
         }
         .sorted { $0.startTime < $1.startTime }
@@ -391,6 +392,50 @@ extension IPTVProvider: LiveTVRecordingProvider {
             if recording.startTime <= now { return .recording }
             return .scheduled
         }
+    }
+
+    /// How long after the end a file can still be on its way. The server puts one together in seconds, or after a restart.
+    private static let assemblyLimit: TimeInterval = 3600
+
+    /// What a recording left, nil while it is to come or running.
+    static func finished(_ recording: DispatcharrRecording, now: Date) -> LiveTVScheduledRecording.Finished? {
+        let properties = recording.properties
+        var result = LiveTVScheduledRecording.Finished(
+            state: .ready, isCutShort: properties.status == "interrupted",
+            plannedLength: recording.endTime.timeIntervalSince(recording.startTime), bytes: properties.bytes.map(Int64.init))
+        switch properties.status {
+        case "completed", "stopped", "interrupted":
+            if let isAssembled = properties.isAssembled {
+                result.state = isAssembled ? .ready : .failed
+            } else if properties.fileURL?.hasSuffix("/file/") == true {
+                result.state = .ready
+            } else {
+                let end = min(properties.stoppedAt ?? recording.endTime, recording.endTime)
+                result.state = now.timeIntervalSince(end) < assemblyLimit ? .preparing : .failed
+            }
+        case "recording": return nil
+        case "failed": result.state = .failed
+        default:
+            // Its time went by and the server never began it.
+            guard recording.endTime <= now else { return nil }
+            result.state = .failed
+        }
+        return result
+    }
+
+    /// The file of a finished recording.
+    func recordedFile(_ id: String) async -> URLRequest? {
+        guard supportsRecording, let id = Int(id) else { return nil }
+        return await dispatcharrService?.recordingFile(id: id)
+    }
+
+    /// How long a finished recording plays, asked once each.
+    func recordedLength(of recording: LiveTVScheduledRecording) async -> TimeInterval? {
+        if let known = recordedLengths[recording] { return known }
+        guard supportsRecording, let id = Int(recording.id),
+              let length = try? await dispatcharrService?.recordingLength(id: id) else { return nil }
+        recordedLengths[recording] = length
+        return length
     }
 
     /// Dispatcharr numbers days from Monday (0) to Sunday (6).
