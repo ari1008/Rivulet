@@ -239,6 +239,7 @@ final class BrowseStore: ObservableObject {
     func watchStateDidChange() async {
         PlexNetworkManager.shared.forgetRecentReads()
         TitleCopies.Cache.shared.removeAll()
+        TitleMemory.shared.forget()
         watchStateRevision += 1
         // Continue Watching answers alone, ahead of the full refresh beside it. Not awaited:
         // a server that is down must not hold the refresh.

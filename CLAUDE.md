@@ -1009,6 +1009,9 @@ which never names a backend.
   `MediaItemRef.isPlex` means the SELECTED server only, so an extra server's
   item takes the provider path; never test `hasPrefix("plex:")` to mean
   "the Plex server".
+- **A title page must not wait twice for what is known.** `TitleMemory` (RivuletCore/Client) keeps the last 30 pages, so
+  one opened again is whole at once while the server is asked behind; it is forgotten with the profile, the adult lock and
+  every watch state change. `KnownShows` spares Jellyfin and Emby the request that only told a show from a season.
 - **A new feature is a protocol requirement plus one implementation per provider.**
   When a decision point names Jellyfin, generalize it onto the seam.
 - Server floor is 10.10 (`JellyfinSession.minimumVersion`), tested on 12.1. No

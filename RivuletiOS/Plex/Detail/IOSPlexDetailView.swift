@@ -28,11 +28,23 @@ struct IOSPlexDetailView: View {
     @State private var error: String?
     @State private var loadedRevision: Int?
     @State private var summaryExpanded = false
+    /// `TitleMemory`'s generation when the page was read; nil until it is.
+    @State private var readIn: Int?
 
     private var shown: MediaItem { detail?.item ?? item }
 
     /// A season opens its show: only the season picker shows one season.
-    init(item: MediaItem) { self.item = item.seasonShow ?? item }
+    init(item: MediaItem) {
+        self.item = item.seasonShow ?? item
+        guard let page = TitleMemory.shared.page(self.item.ref) else { return }
+        _detail = State(initialValue: page.detail)
+        _seasons = State(initialValue: page.seasons)
+        _seasonKey = State(initialValue: page.seasonKey)
+        _listing = State(initialValue: page.listing)
+        _episodes = State(initialValue: page.listing?.episodes ?? [])
+        _episodesSeasonKey = State(initialValue: page.listing == nil ? nil : page.seasonKey)
+        _related = State(initialValue: page.related)
+    }
     private var isSeries: Bool { shown.kind == .show || shown.kind == .season }
     private var regular: Bool { sizeClass == .regular }
 
@@ -71,6 +83,7 @@ struct IOSPlexDetailView: View {
             guard loadedRevision != browse.watchStateRevision else { return }
             await load()
         }
+        .onDisappear(perform: remember)
         .task(id: seasonKey) { await loadEpisodes() }
         .task(id: seasonKey) { await loadSeasonExtras() }
         .task(id: detail?.item.ref) {
@@ -210,7 +223,15 @@ struct IOSPlexDetailView: View {
 
     // MARK: - Loading
 
+    private func remember() {
+        guard let detail, let readIn else { return }
+        TitleMemory.shared.keep(.init(detail: detail, seasons: seasons, seasonKey: seasonKey,
+                                      listing: episodesSeasonKey == seasonKey ? listing : nil, related: related),
+                                for: item.ref, readIn: readIn)
+    }
+
     private func load() async {
+        let generation = TitleMemory.shared.generation
         do {
             // A title on no server, from a catalog (TMDB), is that catalog's detail alone, as on tvOS.
             if browse.provider(for: item.ref.providerID) == nil,
@@ -226,13 +247,15 @@ struct IOSPlexDetailView: View {
                 return
             }
             let provider = try browse.provider(for: item.ref)
+            // A show's seasons are asked for beside it, not after.
+            async let children = item.kind == .show ? provider.children(of: item.ref) : []
             let loaded = try await provider.fullDetail(for: item.ref)
             detail = loaded
             browse.catalog.replace(loaded.item)
             error = nil
             switch loaded.item.kind {
             case .show:
-                seasons = try await provider.children(of: loaded.item.ref).filter { $0.kind == .season }.sortedByNumber()
+                seasons = try await children.filter { $0.kind == .season }.sortedByNumber()
                 let keep = seasons.contains { $0.ref == seasonKey }
                 await selectSeason(keep ? seasonKey : initialSeasonKey(show: loaded))
             case .season:
@@ -242,6 +265,7 @@ struct IOSPlexDetailView: View {
                 break
             }
             loadedRevision = browse.watchStateRevision
+            readIn = generation
             if related.isEmpty, loaded.item.kind == .movie || loaded.item.kind == .show {
                 related = (try? await provider.moreLikeThis(for: loaded.item.ref, kind: loaded.item.kind)) ?? []
             }
