@@ -1,0 +1,32 @@
+# Tribune pour Android
+
+Une seule application pour les smartphones, les tablettes et Android TV, à partir d'Android 7.
+
+- **Films et séries** depuis ton serveur Emby (4.8.11 ou plus récent), par son adresse ou par Emby Connect : accueil, bibliothèques, recherche, fiches, lecture avec reprise, choix du son et des sous-titres.
+- **Télé en direct** depuis un abonnement Xtream ou une liste M3U que tu as déjà, avec un guide où l'heure avance de gauche à droite. Une seule chaîne est ouverte à la fois, car beaucoup d'abonnements n'en permettent pas plus.
+
+Tribune ne fournit aucun film, aucune chaîne et aucun abonnement.
+
+## Construire
+
+Il faut le SDK Android (plateforme 37.2) et un JDK 17 ou plus récent.
+
+```bash
+./gradlew assembleDebug
+```
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+## Tes identifiants
+
+Ils restent sur l'appareil, chiffrés avec une clé du système. Aucun identifiant, aucune clé et aucune adresse de serveur ne se trouve dans ce dépôt, et l'application ne les écrit pas dans ses journaux.
+
+## Licence
+
+Tribune est une application non officielle et non commerciale, tirée de [Rivulet](https://github.com/l984-451/Rivulet) de Bain Gurley, sous licence [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) (voir `LICENSE`).
+
+Required Notice: Copyright (C) 2025-2026 Bain Gurley
+
+Bibliothèques : Jetpack Compose, Media3, OkHttp, Coil, kotlinx et les icônes Material de Google, sous licence Apache 2.0.
