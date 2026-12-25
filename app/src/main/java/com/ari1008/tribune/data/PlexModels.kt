@@ -30,9 +30,16 @@ object PlexYes : KSerializer<Boolean> {
     val totalSize: Int? = null, val size: Int? = null, val machineIdentifier: String? = null, val friendlyName: String? = null,
     val generalDecisionCode: Int? = null, val transcodeDecisionCode: Int? = null,
     @SerialName("Metadata") val items: List<PlexItem> = emptyList(),
+    @SerialName("DownloadQueue") val queues: List<PlexQueue> = emptyList(),
+    @SerialName("AddedQueueItems") val added: List<PlexQueue> = emptyList(),
+    @SerialName("DownloadQueueItem") val queued: List<PlexQueued> = emptyList(),
     @SerialName("Hub") val hubs: List<PlexHub> = emptyList(),
     @SerialName("Directory") val folders: List<PlexFolder> = emptyList(),
 )
+@Serializable data class PlexQueue(val id: Long)
+/** A title the server makes smaller for a download. */
+@Serializable data class PlexQueued(val id: Long, val key: String? = null, val status: String = "", @SerialName("TranscodeSession") val work: PlexWork? = null)
+@Serializable data class PlexWork(val progress: Double = 0.0)
 /** A library, or a person a search found. */
 @Serializable data class PlexFolder(val key: String? = null, val type: String? = null, val title: String? = null, val agent: String? = null, val id: String? = null, val tag: String? = null)
 @Serializable data class PlexHub(

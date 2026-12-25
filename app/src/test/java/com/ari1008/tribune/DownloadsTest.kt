@@ -1,5 +1,6 @@
 package com.ari1008.tribune
 
+import com.ari1008.tribune.downloads.Pieces
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.downloads.Conversion
@@ -85,5 +86,13 @@ class DownloadsTest {
         assertEquals("text/x-ssa", BesideText.mime("[Script Info]\nTitle: x"))
         assertEquals("application/x-subrip", BesideText.mime("1\n00:00:01,000 --> 00:00:02,000\nx"))
         assertNull(BesideText.mime("<html>"))
+    }
+
+    @Test fun aFilmInPiecesCountsThem() {
+        val file = kept(episode(1, 1), DownloadState.RUNNING).copy(pieces = Pieces(5, 20, 1000), received = 1000)
+        assertEquals(0.25f, file.overall, 0.001f)
+        assertEquals(4000L, file.pieces!!.expected)
+        assertEquals(null, Pieces(2, 20, 400).expected)
+        assertEquals(0f, file.copy(pieces = Pieces()).overall, 0.001f)
     }
 }

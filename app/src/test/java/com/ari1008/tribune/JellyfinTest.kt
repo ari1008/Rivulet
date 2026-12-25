@@ -9,6 +9,7 @@ import com.ari1008.tribune.data.EmbyJson
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.data.EmbySignIn
 import com.ari1008.tribune.data.EmbySource
+import com.ari1008.tribune.data.EmbyStream
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.SkipRange
@@ -91,5 +92,25 @@ class JellyfinTest {
         val url = server.fileUrl("m", EmbySource(id = "m"), "p1")
         assertTrue(url.contains("ApiKey=secret")); assertFalse(url.contains("api_key"))
         assertEquals("$address/Items/v2/Download", server.downloads.original("m", "v2").build().url.toString())
+    }
+    @Test fun `a smaller file comes in pieces`() = runBlocking {
+        assertTrue(server.downloads.convertsInPieces)
+        answer("/Items/m/PlaybackInfo", """{"MediaSources":[{"Id":"v2","TranscodingUrl":"/videos/m/master.m3u8?ApiKey=t&PlaySessionId=s"}],"PlaySessionId":"s"}""")
+        answer("/videos/m/master.m3u8", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8?ApiKey=t\n")
+        answer("/videos/m/main.m3u8", "#EXTM3U\n#EXTINF:6, nodesc\nhls1/main/0.ts?ApiKey=t&runtimeTicks=0\n#EXTINF:2, nodesc\nhls1/main/1.ts?ApiKey=t&runtimeTicks=60000000\n#EXT-X-ENDLIST\n")
+        val pieces = server.downloads.pieces("m", "v2", 4000)!!
+        val body = asked.first { it.url.encodedPath.endsWith("PlaybackInfo") }.body!!.utf8()
+        for (wanted in listOf(""""MaxStreamingBitrate":4000000""", """"EnableDirectPlay":false""", """"AllowVideoStreamCopy":false""", """"MediaSourceId":"v2"""")) assertTrue(wanted, wanted in body)
+        assertEquals(listOf("/videos/m/hls1/main/0.ts", "/videos/m/hls1/main/1.ts"), pieces.all.map { it.build().url.encodedPath })
+        answer("/Videos/ActiveEncodings", ""); pieces.close()
+        assertEquals("s", asked.last().url.queryParameter("PlaySessionId"))
+        // An account that may not convert is given no address.
+        answer("/Items/m/PlaybackInfo", """{"MediaSources":[{"Id":"v2"}],"PlaySessionId":"s"}""")
+        assertEquals(null, server.downloads.pieces("m", "v2", 4000))
+    }
+    @Test fun `the texts inside a film are kept beside its smaller copy`() {
+        val source = EmbySource(id = "v2", mediaStreams = listOf(EmbyStream(2, "Subtitle", isTextSubtitleStream = true), EmbyStream(3, "Subtitle"), EmbyStream(4, "Subtitle", isExternal = true, isTextSubtitleStream = true)))
+        assertEquals(listOf(2, 4), server.downloads.besides(source, true).map { it.index })
+        assertEquals(listOf(4), server.downloads.besides(source, false).map { it.index })
     }
 }

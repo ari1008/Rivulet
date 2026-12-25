@@ -27,6 +27,7 @@ import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.SkipRange
 import com.ari1008.tribune.data.SubtitleProfile
 import com.ari1008.tribune.data.TranscodingProfile
+import com.ari1008.tribune.downloads.Conversion
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -234,6 +235,43 @@ class PlexTest {
         val downloads = server().downloads
         downloads.ready("7", "72")
         assertEquals("http://plex.invalid/library/parts/720/1/file.mkv?download=1", downloads.original("7", "72").build().url.toString())
+    }
+
+    @Test fun aSmallerFileGoesThroughPlexsOwnQueue() = runBlocking {
+        val downloads = server().downloads
+        answer("/downloadQueue", box(""""DownloadQueue":[{"id":3}]"""))
+        answer("/downloadQueue/3/items", box(""""DownloadQueueItem":[{"id":8,"key":"/library/metadata/7","status":"error"},{"id":9,"key":"/library/metadata/70","status":"waiting"}]"""))
+        answer("/downloadQueue/3/add", box(""""AddedQueueItems":[{"id":10}]"""))
+        assertEquals(Conversion("3", "10"), downloads.convert("7", "72", 4000))
+        val add = asked.last()
+        assertEquals("POST", add.method)
+        assertEquals("/library/metadata/7", add.url.queryParameter("keys"))
+        assertEquals("4000", add.url.queryParameter("maxVideoBitrate"))
+        assertEquals("1", add.url.queryParameter("mediaIndex"))
+        assertTrue("hevc" in add.headers["X-Plex-Client-Profile-Extra"]!!)
+        // An answer that got lost must not make the server work twice.
+        answer("/downloadQueue/3/items", box(""""DownloadQueueItem":[{"id":10,"key":"/library/metadata/7","status":"processing"}]"""))
+        assertEquals(Conversion("3", "10"), downloads.convert("7", "72", 4000))
+        assertEquals("/downloadQueue/3/items", asked.last().url.encodedPath)
+    }
+
+    @Test fun plexSaysHowFarAConversionIs() = runBlocking {
+        val downloads = server().downloads
+        val conversion = Conversion("3", "10")
+        fun now(status: String, more: String = "") = answer("/downloadQueue/3/items/10", box(""""DownloadQueueItem":[{"id":10,"status":"$status"$more}]"""))
+        now("deciding"); assertEquals(0, downloads.progress(conversion))
+        now("processing", ""","TranscodeSession":{"progress":41.7}"""); assertEquals(41, downloads.progress(conversion))
+        now("available"); assertNull(downloads.progress(conversion))
+        now("error"); assertThrows(ServerError.NotPlayable::class.java) { runBlocking { downloads.progress(conversion) } }
+        assertEquals("http://plex.invalid/downloadQueue/3/item/10/media", downloads.converted(conversion).build().url.toString())
+        answer("/downloadQueue/3/items/10", ""); downloads.forget(conversion)
+        assertEquals("DELETE", asked.last().method)
+    }
+
+    @Test fun withoutAPlexPassNothingIsConverted() = runBlocking {
+        answer("/downloadQueue", box(""""DownloadQueue":[{"id":3}]""")); answer("/downloadQueue/3/items", box(""))
+        answer("/downloadQueue/3/add", "", code = 403)
+        assertNull(server().downloads.convert("7", "72", 4000))
     }
 
     private companion object {

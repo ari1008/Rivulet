@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.data
 
+import com.ari1008.tribune.downloads.Conversion
 import android.util.LruCache
 import com.ari1008.tribune.alerts.LikedTitle
 import com.ari1008.tribune.catalog.CatalogPage
@@ -54,20 +55,21 @@ class PlexServer(
 
     // Requests
 
-    internal suspend fun send(method: String, path: String, vararg query: Pair<String, String?>): String {
+    internal suspend fun send(method: String, path: String, vararg query: Pair<String, String?>, profile: String? = null): String {
         val before = account
-        return try { once(method, path, query) } catch (e: ServerError) {
+        return try { once(method, path, query, profile) } catch (e: ServerError) {
             // Its address or its token changed, such as when leaving home.
             if (e !is ServerError.Unreachable && e !is ServerError.Certificate && e !is ServerError.SignedOut || !moved(before)) throw e
-            once(method, path, query)
+            once(method, path, query, profile)
         }
     }
 
-    private suspend fun once(method: String, path: String, query: Array<out Pair<String, String?>>): String = withContext(Dispatchers.IO) {
+    private suspend fun once(method: String, path: String, query: Array<out Pair<String, String?>>, profile: String?): String = withContext(Dispatchers.IO) {
         val url = address(path).toHttpUrl().newBuilder().apply { query.forEach { (n, v) -> if (v != null) addQueryParameter(n, v) } }.build()
         val request = Request.Builder().url(PlexRoute.real(url, PlexRoute.Way(PlexRoute.base(account.serverUrl), account.token)).newBuilder().removeAllQueryParameters("X-Plex-Token").build())
             .method(method, if (method == "PUT" || method == "POST") okhttp3.RequestBody.EMPTY else null).header("Accept", "application/json").header("X-Plex-Token", account.token)
         names.forEach { (n, v) -> request.header(n, v) }
+        if (profile != null) request.header("X-Plex-Client-Profile-Extra", profile)
         http.newCall(request.build()).await().use {
             when (it.code) {
                 in 200..299 -> try { it.body.string() } catch (_: IOException) { throw ServerError.Unreachable() }
@@ -94,7 +96,8 @@ class PlexServer(
     suspend fun settle() { moved(account) }
 
     internal suspend fun get(path: String, vararg query: Pair<String, String?>): PlexBox =
-        try { PlexJson.decodeFromString<PlexAnswer>(send("GET", path, *query)).box } catch (_: SerializationException) { throw ServerError.NotFound() }
+        read(send("GET", path, *query))
+    internal fun read(answer: String): PlexBox = try { PlexJson.decodeFromString<PlexAnswer>(answer).box } catch (_: SerializationException) { throw ServerError.NotFound() }
 
     private fun List<PlexItem>.titles() = mapNotNull(PlexMapper::title)
     private fun type(library: Library) = if (library.kind == Kind.SERIES) "2" else "1"
@@ -307,6 +310,44 @@ class PlexDownloads(private val server: PlexServer) : ServerDownloads {
     override suspend fun ready(titleId: String, sourceId: String?) { if (server.address(titleId, sourceId) == null) server.itemForPlaying(titleId) }
     override fun original(titleId: String, sourceId: String?): Request.Builder = server.file(titleId, sourceId).let { it.url(it.build().url.newBuilder().setQueryParameter("download", "1").build()) }
     override fun subtitle(titleId: String, source: EmbySource, index: Int): Request.Builder = Request.Builder().url(server.subtitleUrl(titleId, source, index))
+
+    // Plex keeps one queue of conversions for each device.
+
+    /** Takes over the one already asked for. Null when the server refuses, which it does without a Plex Pass. */
+    override suspend fun convert(titleId: String, sourceId: String?, kbps: Int): Conversion? = try {
+        val queue = server.read(server.send("POST", "downloadQueue")).queues.firstOrNull()?.id ?: throw ServerError.NotPlayable()
+        val key = "/library/metadata/$titleId"
+        val known = server.get("downloadQueue/$queue/items").queued.firstOrNull { it.key == key && it.status !in OVER }?.id
+        val versions = if (known == null) server.item(titleId).media.map { it.id } else emptyList()
+        val item = known ?: server.read(server.send(
+            "POST", "downloadQueue/$queue/add", "keys" to key, "mediaIndex" to versions.indexOf(sourceId).takeIf { it >= 0 && versions.size > 1 }?.toString(), "maxVideoBitrate" to "$kbps", profile = PROFILE,
+        )).added.firstOrNull()?.id
+        item?.let { Conversion("$queue", "$it") } ?: throw ServerError.NotPlayable()
+    } catch (e: ServerError) {
+        // The title was read a moment ago with the same token: what is refused is the conversion.
+        if (e is ServerError.SignedOut || e is ServerError.NotFound || e is ServerError.Http && e.status in 400..499) null else throw e
+    }
+
+    override suspend fun progress(conversion: Conversion): Int? {
+        val item = server.get("downloadQueue/${conversion.job}/items/${conversion.item}").queued.firstOrNull { "${it.id}" == conversion.item } ?: throw ServerError.NotFound()
+        return when (item.status) {
+            "available" -> null
+            in OVER -> throw ServerError.NotPlayable()
+            else -> (item.work?.progress ?: 0.0).toInt().coerceIn(0, 100)
+        }
+    }
+
+    override fun converted(conversion: Conversion): Request.Builder = Request.Builder().url(server.address("downloadQueue/${conversion.job}/item/${conversion.item}/media"))
+        .apply { server.names.forEach { (n, v) -> header(n, v) } }
+
+    /** Removes the copy and stops its making, never the library's file. */
+    override suspend fun forget(conversion: Conversion) { server.send("DELETE", "downloadQueue/${conversion.job}/items/${conversion.item}") }
+
+    private companion object {
+        val OVER = setOf("error", "expired")
+        /** Lets a small HEVC film be put in its new file as it is. */
+        const val PROFILE = "append-transcode-target-codec(type=videoProfile&context=static&protocol=http&videoCodec=hevc)"
+    }
 
     override suspend fun lastSeen(id: String): Long = (server.item(id).lastViewedAt ?: 0) * 1000
     override suspend fun tell(id: String, positionMs: Long, isPlayed: Boolean) { if (isPlayed) server.setPlayed(id, true) else server.timeline(id, positionMs, "stopped") }

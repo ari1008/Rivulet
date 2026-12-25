@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.encodeToString
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 
 enum class Sort(val by: String, val order: String) {
@@ -193,6 +194,9 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
         val end = when (event) { PlaybackEvent.STARTED -> ""; PlaybackEvent.PROGRESS -> "/Progress"; PlaybackEvent.STOPPED -> "/Stopped" }
         client.send("POST", "Sessions/Playing$end", body = EmbyJson.encodeToString(report))
     }
+
+    /** The lines of a list of pieces. Its address holds the token, so no error may repeat it. */
+    internal suspend fun text(url: HttpUrl): List<String> = client.lines(url)
 
     override suspend fun stopConversion(session: String) {
         client.send("DELETE", "Videos/ActiveEncodings", listOf("DeviceId" to deviceId, "PlaySessionId" to session))

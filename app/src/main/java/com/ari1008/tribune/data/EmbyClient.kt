@@ -107,6 +107,14 @@ class EmbyClient(val base: HttpUrl, val token: String?, private val device: Devi
         }
     }
 
+    suspend fun lines(url: HttpUrl): List<String> = withContext(Dispatchers.IO) {
+        http.newCall(Request.Builder().url(url).build()).await().use {
+            if (it.code == 404) throw ServerError.NotFound()
+            if (!it.isSuccessful) throw ServerError.Http(it.code)
+            try { it.body.string().lines().map(String::trim).filter(String::isNotEmpty) } catch (_: IOException) { throw ServerError.Unreachable() }
+        }
+    }
+
     private suspend fun exchange(
         method: String, path: String, query: List<Pair<String, String>>, body: String?, headers: Map<String, String> = emptyMap(),
     ): Pair<Int, String> = withContext(Dispatchers.IO) {

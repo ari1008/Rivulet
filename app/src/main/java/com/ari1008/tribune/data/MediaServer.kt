@@ -64,6 +64,9 @@ enum class PlaybackEvent { STARTED, PROGRESS, STOPPED }
 class DownloadPlan(val title: Title, val sources: List<EmbySource>, val skips: List<SkipRange>)
 
 /** What a server is asked for a download. */
+/** A smaller copy sent as it is made. Put end to end, the pieces are the film. Their addresses hold the token: never kept. */
+class FilePieces(val all: List<Request.Builder>, val close: suspend () -> Unit)
+
 interface ServerDownloads {
     suspend fun isAllowed(): Boolean
     suspend fun plan(id: String): DownloadPlan
@@ -73,10 +76,16 @@ interface ServerDownloads {
     fun original(titleId: String, sourceId: String?): Request.Builder
     fun subtitle(titleId: String, source: EmbySource, index: Int): Request.Builder
 
-    // A smaller copy made by the server. Only Emby has that.
+    /** The subtitles worth saving beside the file, when it is the original or when the server made it smaller. */
+    fun besides(source: EmbySource, isSmaller: Boolean): List<EmbyStream> = source.mediaStreams.filter { it.type == "Subtitle" && it.isExternal && it.isTextSubtitleStream }
 
+    // A smaller copy made by the server: whole before it is sent (Emby, Plex), or piece after piece (Jellyfin).
+
+    val convertsInPieces: Boolean get() = false
     /** Null when the server converts nothing for this account. */
-    suspend fun convert(titleId: String, kbps: Int): Conversion? = null
+    suspend fun pieces(titleId: String, sourceId: String?, kbps: Int): FilePieces? = null
+    /** Null when the server converts nothing for this account. */
+    suspend fun convert(titleId: String, sourceId: String?, kbps: Int): Conversion? = null
     /** From 0 to 100, or null once the file is ready. */
     suspend fun progress(conversion: Conversion): Int? = throw ServerError.NotFound()
     suspend fun sideFiles(conversion: Conversion): List<Pair<EmbyStream, Request.Builder>> = emptyList()

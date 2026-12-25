@@ -39,6 +39,8 @@ enum class Trouble { NO_SPACE, NOT_ALLOWED, SIGNED_OUT, GONE, NOT_CONVERTED, REF
     val subtitles: List<SideFile> = emptyList(),
     val skips: List<SkipRange> = emptyList(),
     val job: Conversion? = null,
+    /** Set when the smaller copy comes in pieces instead. */
+    val pieces: Pieces? = null,
     val refusals: Int = 0,
     /** The subscription's folders it is in, so that it stays behind the lock with no list at hand. */
     val folders: List<String> = emptyList(),
@@ -48,7 +50,7 @@ enum class Trouble { NO_SPACE, NOT_ALLOWED, SIGNED_OUT, GONE, NOT_CONVERTED, REF
 ) {
     val isPanel get() = title.id.startsWith(PanelId.SOURCE)
     val isOver get() = state == DownloadState.DONE || state == DownloadState.FAILED || state == DownloadState.PAUSED
-    val progress: Float? get() = total?.takeIf { it > 0 }?.let { (received.toFloat() / it).coerceIn(0f, 1f) }
+    val progress: Float? get() = if (pieces != null) pieces.done.toFloat() / pieces.of.coerceAtLeast(1) else total?.takeIf { it > 0 }?.let { (received.toFloat() / it).coerceIn(0f, 1f) }
     /** The server's half first, then the transfer. */
     val overall: Float get() = when {
         state == DownloadState.DONE -> 1f
@@ -62,6 +64,11 @@ enum class Trouble { NO_SPACE, NOT_ALLOWED, SIGNED_OUT, GONE, NOT_CONVERTED, REF
 
 /** A smaller copy the server makes first: the job, and its one item, which carries the file. */
 @Serializable data class Conversion(val job: String, val item: String)
+/** How many pieces are here whole, and the size they make: what follows them in the file was cut short. */
+@Serializable data class Pieces(val done: Int = 0, val of: Int = 0, val bytes: Long = 0) {
+    /** What the whole film should weigh, once there is enough to tell. */
+    val expected: Long? get() = if (done < 5) null else bytes / done * of
+}
 
 /** Where someone stopped in a downloaded title, until the server has been told. */
 @Serializable data class Seen(val owner: String, val title: String, val positionMs: Long, val durationMs: Long, val isPlayed: Boolean, val at: Long)

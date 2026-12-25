@@ -87,7 +87,8 @@ class TaggedServer(val inner: MediaServer, val tag: ServerTag) : MediaServer by 
         override suspend fun ready(titleId: String, sourceId: String?) = its.ready(tag.off(titleId), sourceId)
         override fun original(titleId: String, sourceId: String?) = its.original(tag.off(titleId), sourceId)
         override fun subtitle(titleId: String, source: EmbySource, index: Int) = its.subtitle(tag.off(titleId), source, index)
-        override suspend fun convert(titleId: String, kbps: Int) = its.convert(tag.off(titleId), kbps)
+        override suspend fun convert(titleId: String, sourceId: String?, kbps: Int) = its.convert(tag.off(titleId), sourceId, kbps)
+        override suspend fun pieces(titleId: String, sourceId: String?, kbps: Int) = its.pieces(tag.off(titleId), sourceId, kbps)
         override suspend fun lastSeen(id: String) = its.lastSeen(tag.off(id))
         override suspend fun tell(id: String, positionMs: Long, isPlayed: Boolean) = its.tell(tag.off(id), positionMs, isPlayed)
     }

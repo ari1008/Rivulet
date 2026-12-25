@@ -6,6 +6,7 @@ package com.ari1008.tribune.data
 import com.ari1008.tribune.downloads.Conversion
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 
 /** What an Emby or Jellyfin server is asked for a download. */
@@ -36,8 +37,38 @@ class EmbyDownloads(private val server: EmbyServer) : ServerDownloads {
 
     // A smaller copy, made by the server's own conversion jobs. It needs Emby Premiere: without it a job is refused, or stays queued.
 
+    /** Jellyfin takes the texts out of the film too. Emby leaves them beside the copy it makes: see [sideFiles]. */
+    override fun besides(source: EmbySource, isSmaller: Boolean): List<EmbyStream> = when {
+        !isSmaller -> super.besides(source, false)
+        isJellyfin -> source.mediaStreams.filter { it.type == "Subtitle" && it.isTextSubtitleStream }
+        else -> emptyList()
+    }
+
+    override val convertsInPieces get() = isJellyfin
+
+    /**
+     * Jellyfin has no conversions for downloads, but it cuts a film it converts into pieces of the same length and makes any of them
+     * when asked. The picture is always made again: a copied one would be cut elsewhere, and the pieces of two tries would not fit.
+     */
+    override suspend fun pieces(titleId: String, sourceId: String?, kbps: Int): FilePieces? {
+        val info = server.playback(titleId) { user ->
+            PlaybackInfoRequest(user, sourceId, kbps * 1000L, subtitleStreamIndex = -1, enableDirectPlay = false, allowVideoStreamCopy = false, deviceProfile = SMALLER)
+        }
+        val address = info.mediaSources.firstOrNull()?.transcodingUrl ?: return null
+        var list = client.resolve(address).toHttpUrl()
+        var lines = server.text(list)
+        // The first list only names the second.
+        if (lines.any { it.startsWith("#EXT-X-STREAM-INF") }) {
+            list = lines.firstOrNull { !it.startsWith("#") }?.let(list::resolve) ?: throw ServerError.NotPlayable()
+            lines = server.text(list)
+        }
+        val pieces = lines.filter { !it.startsWith("#") }.mapNotNull(list::resolve)
+        if (pieces.isEmpty()) throw ServerError.NotPlayable()
+        return FilePieces(pieces.map { Request.Builder().url(it) }) { info.playSessionId?.let { server.stopConversion(it) } }
+    }
+
     /** Takes over the job already asked for. Null when the server converts nothing for this account. */
-    override suspend fun convert(titleId: String, kbps: Int): Conversion? {
+    override suspend fun convert(titleId: String, sourceId: String?, kbps: Int): Conversion? {
         if (isJellyfin) return null
         client.send("POST", "Sessions/Capabilities/Full", body = EmbyJson.encodeToString(DownloadDevice()))
         jobs().firstOrNull { it.itemId == titleId && it.status in OPEN }?.conversion?.let { return it }
@@ -86,7 +117,14 @@ class EmbyDownloads(private val server: EmbyServer) : ServerDownloads {
         client.send("POST", if (isJellyfin) "UserItems/$id/UserData" else "Users/$user/Items/$id/UserData", body = EmbyJson.encodeToString(SeenUpdate(positionMs * TICKS_PER_MS, isPlayed)))
     }
 
-    private companion object { val OPEN = setOf("Queued", "Converting", "ReadyToTransfer", "Transferring") }
+    private companion object {
+        val OPEN = setOf("Queued", "Converting", "ReadyToTransfer", "Transferring")
+        /** Every device plays this one. */
+        val SMALLER = DeviceProfile(
+            directPlayProfiles = emptyList(), transcodingProfiles = listOf(TranscodingProfile(videoCodec = "h264", audioCodec = "aac", breakOnNonKeyFrames = false)),
+            codecProfiles = listOf(CodecProfile(codec = "h264", conditions = listOf(ProfileCondition("LessThanEqual", "VideoBitDepth", "8")))), subtitleProfiles = listOf(SubtitleProfile("srt", "External")),
+        )
+    }
 }
 
 @Serializable private data class SeenUpdate(val playbackPositionTicks: Long, val played: Boolean)

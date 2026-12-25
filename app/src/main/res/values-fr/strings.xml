@@ -177,7 +177,6 @@
     <string name="remove">Supprimer</string>
     <string name="downloads_quality">Qualité</string>
     <string name="quality_original">Originale</string>
-    <string name="downloads_quality_about">Originale garde le fichier tel qu’il est sur le serveur. Un fichier plus léger est d’abord préparé par le serveur, ce qui demande Emby Premiere. Les films de l’IPTV arrivent toujours tels quels.</string>
     <string name="downloads_mobile">Télécharger en données mobiles</string>
     <string name="downloads_mobile_about">Si c’est désactivé, les téléchargements attendent le Wi-Fi.</string>
     <string name="downloads_watched">Supprimer les épisodes vus</string>
@@ -196,7 +195,6 @@
     <string name="download_paused">En pause</string>
     <string name="download_no_space">Pas assez de place sur cet appareil.</string>
     <string name="download_not_allowed">Ce compte n’a pas le droit de télécharger. Le propriétaire du serveur peut l’autoriser.</string>
-    <string name="download_not_converted">Le serveur n’a pas préparé le fichier plus léger. Vérifie Emby Premiere, ou choisis Originale.</string>
     <string name="download_refused">Le fournisseur refuse ce fichier. Réessaie plus tard.</string>
     <string name="download_silent">pas de son sur cet appareil</string>
     <string name="small_window">Petite fenêtre</string>
@@ -787,4 +785,7 @@
     <string name="your_servers">Tes serveurs</string>
     <string name="also_on">Aussi sur</string>
     <string name="server_silent">Pas de réponse de : %1$s. Son contenu ne s’affiche pas pour l’instant.</string>
+    <string name="downloads_quality_about">Originale garde le fichier tel qu’il est sur le serveur. Un fichier plus léger est d’abord préparé par le serveur : Emby demande Emby Premiere, Plex un Plex Pass, et Jellyfin rien. Les films de l’IPTV arrivent toujours tels quels.</string>
+    <string name="download_not_converted">Le serveur n’a pas préparé le fichier plus léger. Vérifie que ce compte peut convertir (Emby Premiere, Plex Pass), ou choisis Originale.</string>
+    <string name="download_failed">Téléchargement impossible</string>
 </resources>

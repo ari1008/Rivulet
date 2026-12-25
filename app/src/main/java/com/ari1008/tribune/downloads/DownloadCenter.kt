@@ -25,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -49,7 +50,9 @@ import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 data class DownloadSettings(val overMobile: Boolean = false, val quality: Int = 0, val removesWatched: Boolean = false)
 
@@ -276,6 +279,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
             else -> null
         }
         if (error is Refused) lineRefusedUntil = System.currentTimeMillis() + DownloadRules.refusalWaitMs((_all.value.firstOrNull { it.id == id }?.refusals ?: 0) + 1)
+        if (trouble == Trouble.NOT_CONVERTED) return startOver(id)
         change(id) { d ->
             when {
                 trouble != null -> d.copy(state = DownloadState.FAILED, trouble = trouble)
@@ -288,6 +292,16 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
                     d.copy(state = DownloadState.NO_ANSWER)
                 }
             }
+        }
+    }
+
+    /** Asked again, it is a new conversion that is wanted: the old one leads nowhere. */
+    private fun startOver(id: String) {
+        val old = _all.value.firstOrNull { it.id == id } ?: return
+        change(id) { it.copy(state = DownloadState.FAILED, trouble = Trouble.NOT_CONVERTED, file = null, job = null, pieces = null, total = null, tag = null, received = 0, prepared = 0) }
+        scope.launch(Dispatchers.IO) {
+            file(old)?.delete()
+            old.job?.let { job -> server(old.owner)?.let { runCatching { it.downloads.forget(job) } } }
         }
     }
 
@@ -307,10 +321,12 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         }
         val server = server(download.owner) ?: throw ServerError.Unreachable()
         if (download.file == null) { plan(server, download); download = _all.value.firstOrNull { it.id == id } ?: return }
+        if (download.pieces != null) { fetchPieces(server, id); return done(id) }
         val conversion = download.job
         if (conversion == null) { server.downloads.ready(download.title.id, download.sourceId); fetch(id, server.downloads.original(download.title.id, download.sourceId)); return done(id) }
 
-        val progress = server.downloads.progress(conversion)
+        // The server forgot it, or gave it up: the title itself is still there.
+        val progress = try { server.downloads.progress(conversion) } catch (_: ServerError.NotFound) { throw ServerError.NotPlayable() }
         if (progress != null) {
             change(id) { if (it.isOver) it else it.copy(state = DownloadState.PREPARING, prepared = progress) }
             notBefore[id] = System.currentTimeMillis() + CONVERSION_ASK_MS
@@ -332,16 +348,17 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         val plan = server.downloads.plan(download.title.id)
         val source = plan.sources.let { all -> all.firstOrNull { it.id == download.sourceId } ?: all.firstOrNull() } ?: throw ServerError.NotFound()
         val convert = download.quality > 0 && (source.bitrate ?: Long.MAX_VALUE) > download.quality * 1000L
-        val job = if (convert) server.downloads.convert(download.title.id, download.quality) ?: throw Stopped(Trouble.NOT_CONVERTED) else null
-        val texts = if (convert) emptyList() else source.mediaStreams.filter { it.type == "Subtitle" && it.isExternal && it.isTextSubtitleStream }
+        val inPieces = convert && server.downloads.convertsInPieces
+        val job = if (convert && !inPieces) server.downloads.convert(download.title.id, source.id, download.quality) ?: throw Stopped(Trouble.NOT_CONVERTED) else null
+        val texts = server.downloads.besides(source, convert)
         val files = texts.mapNotNull { stream -> save("$id.${stream.index}.srt", server.downloads.subtitle(download.title.id, source, stream.index))?.let { SideFile(it, stream.language, stream.displayTitle) } }
         val readable = deviceProfile(context).directPlayProfiles.first().audioCodec.split(',')
         val sounds = source.mediaStreams.filter { it.type == "Audio" }
         val title = plan.title.let { if (it.kind == Kind.EPISODE) it.copy(seriesName = it.seriesName ?: download.title.seriesName) else if (download.title.song != null) download.title else it }
         change(id) {
             it.copy(
-                title = title, sourceId = source.id, total = if (convert) null else source.size, job = job, subtitles = files, skips = plan.skips,
-                file = "$id.${if (convert) "mp4" else source.container?.substringBefore(',')?.ifEmpty { null } ?: "mkv"}",
+                title = title, sourceId = source.id, total = if (convert) null else source.size, job = job, pieces = if (inPieces) Pieces() else null, subtitles = files, skips = plan.skips,
+                file = "$id.${if (inPieces) "ts" else if (convert) "mp4" else source.container?.substringBefore(',')?.ifEmpty { null } ?: "mkv"}",
                 isSilent = title.song == null && !convert && sounds.isNotEmpty() && sounds.none { s -> s.codec?.lowercase() in readable },
             )
         }
@@ -423,6 +440,65 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         }
     }
 
+    /** The server may make a piece while it is waited for, which takes a slow one longer than any other answer. */
+    private val patient by lazy { app.http.newBuilder().readTimeout(2, TimeUnit.MINUTES).build() }
+
+    /** Puts the pieces end to end, from the first that is missing. */
+    private suspend fun fetchPieces(server: MediaServer, id: String) {
+        val start = _all.value.firstOrNull { it.id == id } ?: throw CancellationException()
+        val file = file(start) ?: return
+        change(id) { if (it.isOver) it else it.copy(state = DownloadState.RUNNING) }
+        val pieces = server.downloads.pieces(start.title.id, start.sourceId, start.quality) ?: throw ServerError.NotPlayable()
+        try {
+            // Cut otherwise than last time, they would not follow what is here.
+            var have = start.pieces?.takeIf { it.of == pieces.all.size && it.bytes <= file.length() } ?: Pieces()
+            have = have.copy(of = pieces.all.size)
+            withContext(Dispatchers.IO) {
+                RandomAccessFile(file, "rw").use { out ->
+                    out.setLength(have.bytes)
+                    out.seek(have.bytes)
+                    var shown = 0L
+                    for (i in have.done until have.of) {
+                        if (folder.usableSpace < DownloadRules.MARGIN + ((have.expected ?: have.bytes) - have.bytes)) throw Stopped(Trouble.NO_SPACE)
+                        val size = try { piece(pieces.all[i], out) } catch (e: ServerError.Http) {
+                            // The length of a film is often rounded up, and nothing is left for the last one.
+                            if (i > 0 && i == have.of - 1) 0 else if (i == have.done && (waits[id] ?: 0) >= CONVERSION_TRIES) throw ServerError.NotPlayable() else throw e
+                        }
+                        have = Pieces(i + 1, have.of, have.bytes + size)
+                        waits.remove(id)
+                        val now = System.currentTimeMillis()
+                        if (now - shown > 700 || i == have.of - 1) { shown = now; val there = have; change(id) { it.copy(pieces = there, received = there.bytes, total = there.expected) } }
+                    }
+                }
+            }
+            change(id) { it.copy(received = have.bytes, total = have.bytes) }
+        } finally {
+            withContext(NonCancellable) { withTimeoutOrNull(5_000) { runCatching { pieces.close() } } }
+        }
+    }
+
+    private suspend fun piece(request: Request.Builder, out: RandomAccessFile): Long = coroutineScope {
+        val call = patient.newCall(request.build())
+        val guard = launch { try { awaitCancellation() } finally { call.cancel() } }
+        val size = call.await().use { answer ->
+            if (!answer.isSuccessful) throw ServerError.Http(answer.code)
+            val from = answer.body.byteStream()
+            val some = ByteArray(1 shl 16)
+            var got = 0L
+            while (true) {
+                ensureActive()
+                val read = try { from.read(some) } catch (_: IOException) { ensureActive(); throw ServerError.Unreachable() }
+                if (read < 0) break
+                try { out.write(some, 0, read) } catch (e: IOException) { throw if (folder.usableSpace < DownloadRules.MARGIN) Stopped(Trouble.NO_SPACE) else e }
+                got += read
+            }
+            got
+        }
+        guard.cancel()
+        if (size == 0L) throw ServerError.Http(500)
+        size
+    }
+
     private fun done(id: String) = change(id) { it.copy(state = DownloadState.DONE, trouble = null) }
 
     // What was watched
@@ -477,6 +553,8 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
 
     private companion object {
         const val CONVERSION_ASK_MS = 5_000L
+        /** A server that fails this often at the same piece will not make it. */
+        const val CONVERSION_TRIES = 4
         /** A panel takes a moment to see that a stream is over. */
         const val LINE_REST_MS = 3_000L
     }

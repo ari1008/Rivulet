@@ -265,6 +265,8 @@ fun DownloadButton(app: TribuneApp, title: Title, version: String?, navigator: N
         download == null -> stringResource(R.string.download)
         download.state == DownloadState.DONE -> stringResource(R.string.downloaded)
         download.state == DownloadState.RUNNING || download.state == DownloadState.PREPARING -> "${(download.overall * 100).toInt()} %"
+        // Why is said where the button leads.
+        download.state == DownloadState.FAILED -> stringResource(R.string.download_failed)
         else -> status(download)
     }
     ActionButton(text, { if (download == null) add(listOf(title), version) else navigator.open(Page.Downloads) }, Modifier.remembersFocus("download"), if (download?.state == DownloadState.DONE) Icons.downloaded else Icons.download)
