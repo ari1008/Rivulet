@@ -228,7 +228,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
         if (!m.isPhone) title.overview?.let { Text(it, maxLines = if (m.isTv) 4 else 6, overflow = TextOverflow.Ellipsis) }
         FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
             val wide = if (m.isPhone) Modifier.fillMaxWidth() else Modifier
-            if (copy != null) ActionButton(stringResource(R.string.request_watch, server.account.serverName), { navigator.open(Page.Detail(copy.id)) }, wide.remembersFocus("watch", first = true), Icons.play, main = true)
+            if (copy != null) ActionButton(stringResource(R.string.request_watch, server.label(server.of(copy.id))), { navigator.open(Page.Detail(copy.id)) }, wide.remembersFocus("watch", first = true), Icons.play, main = true)
             if (title.canRequest) ActionButton(stringResource(if (busy) R.string.request_sending else if (title.key.isFilm) R.string.request_film else R.string.request_seasons), {
                 if (title.key.isFilm) ask { center.request(title.key) } else choosing = true
             }, wide.remembersFocus("request", first = copy == null), Icons.plus, main = copy == null, enabled = !busy)

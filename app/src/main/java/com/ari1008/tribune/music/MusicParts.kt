@@ -120,7 +120,7 @@ fun SongLine(app: TribuneApp, song: Song, navigator: Navigator, number: String? 
 @Composable
 private fun Marks(app: TribuneApp, song: Song) {
     val all = app.downloads.all.collectAsStateWithLifecycle()
-    val isHere by remember(song.id) { derivedStateOf { all.value.any { it.title.id == song.id && it.state == DownloadState.DONE && it.owner == app.server.value?.owner } } }
+    val isHere by remember(song.id) { derivedStateOf { all.value.any { it.title.id == song.id && it.state == DownloadState.DONE && it.owner == app.downloads.owner(app.server.value, song.id) } } }
     if (song.favorite) Icon(Icons.heart, stringResource(R.string.music_favorite), Modifier.size(16.dp), Palette.progress)
     if (isHere) Icon(Icons.downloaded, stringResource(R.string.downloaded), Modifier.size(16.dp), Palette.secondary)
 }
@@ -131,12 +131,12 @@ private enum class SongAsk { NOTHING, PLAYLIST, NAME }
 @Composable
 fun SongSheet(app: TribuneApp, song: Song, navigator: Navigator, queued: Int? = null, onClose: () -> Unit) {
     var asking by remember { mutableStateOf(SongAsk.NOTHING) }
-    if (asking != SongAsk.NOTHING) return PlaylistSheet(app, { listOf(song) }, onClose)
+    if (asking != SongAsk.NOTHING) return PlaylistSheet(app, song.id, { listOf(song) }, onClose)
     val music = app.music
     val add = rememberDownload(app)
     val downloads by app.downloads.all.collectAsStateWithLifecycle()
     val server by app.server.collectAsStateWithLifecycle()
-    val kept = downloads.firstOrNull { it.title.id == song.id && it.owner == server?.owner }
+    val kept = downloads.firstOrNull { it.title.id == song.id && it.owner == app.downloads.owner(server, song.id) }
     var favorite by remember(song.id, song.favorite) { mutableStateOf(song.favorite) }
     SheetFrame(song.name, listOfNotNull(song.artist, song.album).joinToString(" · ").ifEmpty { null }, onClose) { first ->
         if (queued == null) {
@@ -162,10 +162,10 @@ fun SongSheet(app: TribuneApp, song: Song, navigator: Navigator, queued: Int? = 
     }
 }
 
-/** Puts songs in a playlist, or in a new one. */
+/** Puts songs in a playlist, or in a new one. A playlist only takes the songs of its own server, which is the one of [near]. */
 @Composable
-fun PlaylistSheet(app: TribuneApp, songs: suspend () -> List<Song>, onClose: () -> Unit) {
-    val server = app.server.collectAsStateWithLifecycle().value ?: return
+fun PlaylistSheet(app: TribuneApp, near: String, songs: suspend () -> List<Song>, onClose: () -> Unit) {
+    val server = app.server.collectAsStateWithLifecycle().value?.of(near) ?: return
     var naming by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     var isBusy by remember { mutableStateOf(false) }

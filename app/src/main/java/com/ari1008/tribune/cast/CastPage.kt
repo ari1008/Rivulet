@@ -117,7 +117,7 @@ fun CastAway(app: TribuneApp, server: MediaServer, page: Page, onDone: () -> Uni
         try {
             if (page is Page.Play) {
                 val title = server.playable(page.id)
-                app.cast.play(EmbyCastSource(app, server, title, page.version?.ifEmpty { null }, page.atMs ?: title.positionMs))
+                app.cast.play(EmbyCastSource(app, server.of(title.id), title, page.version?.ifEmpty { null }, page.atMs ?: title.positionMs))
             } else if (page is Page.Watch) {
                 val channel = app.live.state.value.channels.firstOrNull { it.id == page.channel } ?: return@LaunchedEffect onClose()
                 app.cast.play(LiveCastSource(app, channel, page.group))

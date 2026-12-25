@@ -71,7 +71,9 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
     internal var player: ExoPlayer? = null; private set
     /** Whose songs these are: the person may sign in elsewhere meanwhile. */
     var server: MediaServer? = null; private set
-    private var reports: EmbyReports? = null
+    private val reporters = HashMap<MediaServer, EmbyReports>()
+    /** To the server of the song, as the queue may hold those of several. */
+    private val reports: EmbyReports? get() = (told ?: queue.current)?.let { playing -> server?.of(playing.song.id)?.let { reporters.getOrPut(it) { EmbyReports(app.background, it) } } }
     private var clock: Job? = null
     private var words: Job? = null
     private var wordsOf: String? = null
@@ -96,7 +98,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
         if (songs.isEmpty()) return
         leave(false)
         this.server = server
-        reports = EmbyReports(app.background, server)
+        reporters.clear()
         start(if (shuffled) SongQueue.startShuffled(songs) else SongQueue.start(songs, at))
     }
 
@@ -157,7 +159,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
         clock?.cancel(); clock = null
         MusicService.follow(app, false)
         player?.release()
-        player = null; server = null; reports = null
+        player = null; server = null; reporters.clear()
     }
 
     fun askLyrics() {
@@ -196,7 +198,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
     private suspend fun open(item: MediaItem): SongStream {
         val id = item.localConfiguration!!.uri.lastPathSegment!!
         val server = server ?: throw ServerError.Unreachable()
-        val kept = app.downloads.ready(server.owner, id)?.let { d -> app.downloads.file(d)?.let { SongStream(it.toUri().toString(), false, d.sourceId, UUID.randomUUID().toString()) } }
+        val kept = app.downloads.ready(server.of(id).owner, id)?.let { d -> app.downloads.file(d)?.let { SongStream(it.toUri().toString(), false, d.sourceId, UUID.randomUUID().toString()) } }
         val stream = if (kept != null && id !in converted) kept else server.music.stream(id, formats, convert = id in converted)
         return stream.also { streams[item.mediaId.toInt()] = it; scope.launch { loudness() } }
     }

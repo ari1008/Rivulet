@@ -124,7 +124,8 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
 
     // What the person asks
 
-    fun owner(server: MediaServer?, id: String): String? = if (id.startsWith(PanelId.SOURCE)) app.films.owner else server?.owner
+    fun owner(server: MediaServer?, id: String): String? = if (id.startsWith(PanelId.SOURCE)) app.films.owner else server?.of(id)?.owner
+    private fun server(owner: String): MediaServer? = app.server.value?.parts?.firstOrNull { it.owner == owner }
     fun find(owner: String?, title: String): Download? = _all.value.firstOrNull { it.owner == owner && it.title.id == title }
     /** The finished file of a title, if it is here. */
     fun ready(owner: String?, title: String): Download? = find(owner, title)?.takeIf { it.state == DownloadState.DONE && file(it)?.exists() == true }
@@ -164,7 +165,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         _all.update { it - gone.toSet() }
         lanes.filter { it.current in ids }.forEach { it.job?.cancel() }
         scope.launch(Dispatchers.IO) { folder.listFiles()?.filter { it.name.substringBefore('.') in ids }?.forEach { it.delete() } }
-        gone.forEach { it.job?.let { job -> app.server.value?.takeIf { s -> s.owner == it.owner }?.let { s -> scope.launch { runCatching { s.downloads.forget(job) } } } } }
+        gone.forEach { it.job?.let { job -> server(it.owner)?.let { s -> scope.launch { runCatching { s.downloads.forget(job) } } } } }
         wake()
     }
 
@@ -198,7 +199,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         else if (network.activeNetwork != null) lanes.forEach { it.job?.cancel() }.also { wake() }
     }
 
-    private fun waiting(panel: Boolean) = _all.value.filter { !it.isOver && it.isPanel == panel && it.owner == (if (panel) app.films.owner else app.server.value?.owner) }
+    private fun waiting(panel: Boolean) = _all.value.filter { !it.isOver && it.isPanel == panel && if (panel) it.owner == app.films.owner else server(it.owner) != null }
     private val hasWork get() = waiting(false).isNotEmpty() || waiting(true).isNotEmpty()
 
     /** Goes on with whatever can go on. Harmless when nothing can. */
@@ -304,7 +305,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
             fetch(id, request)
             return done(id)
         }
-        val server = app.server.value ?: throw ServerError.Unreachable()
+        val server = server(download.owner) ?: throw ServerError.Unreachable()
         if (download.file == null) { plan(server, download); download = _all.value.firstOrNull { it.id == id } ?: return }
         val conversion = download.job
         if (conversion == null) { server.downloads.ready(download.title.id, download.sourceId); fetch(id, server.downloads.original(download.title.id, download.sourceId)); return done(id) }
@@ -452,7 +453,10 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
 
     /** Tells the server what was watched without it, unless it saw something later from another device. */
     private suspend fun tell() = telling.withLock {
-        val server = app.server.value ?: return@withLock
+        for (server in app.server.value?.parts.orEmpty()) tell(server)
+    }
+
+    private suspend fun tell(server: MediaServer) {
         var told = false
         for (entry in seen.value.filter { it.owner == server.owner }) {
             try {

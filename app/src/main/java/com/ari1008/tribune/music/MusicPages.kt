@@ -237,14 +237,14 @@ fun PlaylistPage(app: TribuneApp, server: MediaServer, page: Page.MusicList, nav
     val songs = suspend { all { server.music.inPlaylist(page.id, it, 200) } }
     Column(Modifier.fillMaxSize().openedPage(), Arrangement.spacedBy(12.dp)) {
         PageHeader(page.name, navigator::back)
-        Gather(app, songs)
+        Gather(app, page.id, songs)
         SongListing(app, server, "music:list:${page.id}", navigator, whole = { songs() }) { server.music.inPlaylist(page.id, it) }
     }
 }
 
 /** What can be done with many songs at once. */
 @Composable
-private fun Gather(app: TribuneApp, songs: suspend () -> List<Song>) {
+private fun Gather(app: TribuneApp, near: String, songs: suspend () -> List<Song>) {
     val scope = rememberCoroutineScope()
     val add = rememberDownload(app)
     var toList by remember { mutableStateOf(false) }
@@ -256,7 +256,7 @@ private fun Gather(app: TribuneApp, songs: suspend () -> List<Song>) {
         item { Chip(stringResource(R.string.music_to_playlist), false, { toList = true }, icon = Icons.plus) }
         if (!isTv) item { Chip(stringResource(R.string.download), false, { with { all -> add(all.map(Song::asTitle), null) } }, icon = Icons.download) }
     }
-    if (toList) PlaylistSheet(app, songs) { toList = false }
+    if (toList) PlaylistSheet(app, near, songs) { toList = false }
 }
 
 /** The top of an album's or an artist's page: the picture beside the words, or above them on a phone. */
@@ -301,7 +301,7 @@ fun AlbumPage(app: TribuneApp, server: MediaServer, id: String, navigator: Navig
         val songs = detail.songs
         val downloads by app.downloads.all.collectAsStateWithLifecycle()
         val ids = remember(songs) { songs.mapTo(HashSet()) { it.id } }
-        val kept = downloads.filter { it.title.id in ids && it.owner == server.owner }
+        val kept = downloads.filter { it.title.id in ids && it.owner == server.of(id).owner }
         val add = rememberDownload(app)
         var toList by remember { mutableStateOf(false) }
         val discs = songs.mapNotNull { it.disc }.distinct().size
@@ -336,7 +336,7 @@ fun AlbumPage(app: TribuneApp, server: MediaServer, id: String, navigator: Navig
                 }
             }
         } }
-        if (toList) PlaylistSheet(app, { songs }) { toList = false }
+        if (toList) PlaylistSheet(app, id, { songs }) { toList = false }
     }
 }
 
