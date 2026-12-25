@@ -75,8 +75,12 @@ class LiveTVDataStore: ObservableObject {
     nonisolated static func fillHorizonHours(liveTVScreenSeen: Bool) -> Int {
         liveTVScreenSeen ? epgMaxHoursAhead : epgLaunchHoursAhead
     }
-    /// Hours per background fill request.
+    /// Hours per background fill request to a server. A guide already read whole is filled in one go: each step
+    /// is a new guide for every page to draw, and a rebuild of all of it.
     private static let fillChunkHours = 12
+    private var fillStepHours: Int {
+        providers.values.allSatisfy { ($0 as? IPTVProvider)?.readsWholeGuide == true } ? Self.epgMaxHoursAhead : Self.fillChunkHours
+    }
     private var fillTask: Task<Void, Never>?
     private var keepFreshTask: Task<Void, Never>?
     /// Countries whose free guide the one on screen was built without.
@@ -1599,7 +1603,7 @@ class LiveTVDataStore: ObservableObject {
         guard !isLoadingEPG, !showsSavedGuide, let from = epgLoadedThrough else { return false }
         let horizon = Self.fillHorizonHours(liveTVScreenSeen: liveTVScreenSeen)
         let ceiling = Date().addingTimeInterval(Double(horizon) * 3600)
-        let to = min(from.addingTimeInterval(Double(Self.fillChunkHours) * 3600), ceiling)
+        let to = min(from.addingTimeInterval(Double(fillStepHours) * 3600), ceiling)
         // An hour's minimum, so the moving ceiling doesn't buy a request per tick.
         guard to.timeIntervalSince(from) >= 3600, await mergeEPG(from: from, to: to),
               epgLoadedThrough == from, !Task.isCancelled

@@ -49,6 +49,12 @@ nonisolated enum LiveTVPage {
         return headings
     }
 
+    /// The sections' channels end to end. A page of one section hands over the list it holds, so telling that
+    /// nothing changed does not walk 50,000 channels.
+    static func channels(of sections: [ChannelSection]) -> [UnifiedChannel] {
+        sections.count == 1 ? sections[0].channels : sections.flatMap(\.channels)
+    }
+
     private static func section(_ collection: PinnedCollection, _ catalog: ChannelCatalog, _ lists: [ChannelList]) -> ChannelSection {
         switch collection {
         case .list(let id):
