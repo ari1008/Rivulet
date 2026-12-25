@@ -69,8 +69,11 @@ const val TICKS_PER_MS = 10_000L
     val seriesPrimaryImageTag: String? = null,
     val mediaSources: List<EmbySource>? = null,
     val providerIds: Map<String, String?>? = null,
+    val studios: List<EmbyStudio>? = null,
+    val productionLocations: List<String>? = null,
 )
 
+@Serializable data class EmbyStudio(val name: String? = null)
 @Serializable data class EmbyUserData(
     val playbackPositionTicks: Long = 0, val played: Boolean = false, val isFavorite: Boolean = false, val unplayedItemCount: Int? = null,
     val lastPlayedDate: String? = null,

@@ -3,7 +3,10 @@
 
 package com.ari1008.tribune.data
 
+import kotlinx.serialization.Serializable
+
 /** What the big databases call a title. */
+@Serializable
 data class Ids(val imdb: String? = null, val tmdb: Int? = null, val tvdb: Int? = null) {
     val isEmpty get() = this == NONE
 

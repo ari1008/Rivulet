@@ -3,6 +3,8 @@
 
 package com.ari1008.tribune.data
 
+import com.ari1008.tribune.catalog.CatalogPage
+import com.ari1008.tribune.catalog.CatalogSource
 import android.util.LruCache
 import com.ari1008.tribune.alerts.LikedTitle
 import kotlinx.coroutines.async
@@ -27,12 +29,12 @@ data class Home(val featured: Title?, val resume: List<Title>, val rows: List<Ro
 data class TitlePage(val titles: List<Title>, val total: Int)
 
 /** Everything Tribune asks a signed-in Emby server. */
-class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : TitleSource {
+class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : TitleSource, CatalogSource {
     val client = EmbyClient(account.serverUrl.asHttpUrl(), account.token, device, http)
     val deviceId = device.id
     val downloads = EmbyDownloads(this)
     /** Names the server and the account, on this device only. */
-    val owner get() = "${account.serverId}|${account.userId}"
+    override val owner get() = "${account.serverId}|${account.userId}"
     private val map = TitleMapper(client)
     private val userItems = "Users/${account.userId}/Items"
 
@@ -42,7 +44,7 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : Tit
     override val changes: StateFlow<Int> = _changes.asStateFlow()
     fun changed() = _changes.update { it + 1 }
 
-    suspend fun libraries(): List<Library> = client.get<ItemsResult>("Users/${account.userId}/Views").items.mapNotNull(map::library)
+    override suspend fun libraries(): List<Library> = client.get<ItemsResult>("Users/${account.userId}/Views").items.mapNotNull(map::library)
 
     /** A row that fails is left out; only a server that does not answer at all is an error. */
     suspend fun home(): Home = coroutineScope {
@@ -70,6 +72,20 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : Tit
         )
         return TitlePage(result.items.map(map::title), result.totalRecordCount)
     }
+
+    override suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage {
+        val result: ItemsResult = client.get(
+            userItems, "ParentId" to library.id, "Recursive" to "true", "IncludeItemTypes" to types(library), "SortBy" to "SortName", "SortOrder" to "Ascending",
+            "StartIndex" to "$start", "Limit" to "$limit", "Fields" to "ProductionYear,CommunityRating,OfficialRating,Genres,People,Studios,ProductionLocations,ProviderIds",
+        )
+        return CatalogPage(result.items.map(map::entry), result.totalRecordCount, result.items.size)
+    }
+    /** The collections the server keeps, such as a saga. */
+    suspend fun sagas(): List<Title> = client.get<ItemsResult>(
+        userItems, "Recursive" to "true", "IncludeItemTypes" to "BoxSet", "SortBy" to "SortName", "Limit" to "300", FIELDS,
+    ).items.map(map::title)
+    suspend fun saga(id: String): List<Title> =
+        client.get<ItemsResult>(userItems, "ParentId" to id, "SortBy" to "PremiereDate,SortName", FIELDS).items.map(map::title)
 
     override suspend fun search(text: String): List<Title> = client.get<ItemsResult>(
         userItems, "SearchTerm" to text, "Recursive" to "true", "IncludeItemTypes" to "Movie,Series,Episode", "Limit" to "60", FIELDS,

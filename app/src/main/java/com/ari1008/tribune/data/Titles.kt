@@ -3,6 +3,11 @@
 
 package com.ari1008.tribune.data
 
+import com.ari1008.tribune.catalog.CatalogEntry
+import com.ari1008.tribune.catalog.CountryName
+import com.ari1008.tribune.catalog.Credit
+import com.ari1008.tribune.catalog.CreditJob
+import com.ari1008.tribune.catalog.CreditedPerson
 import kotlinx.serialization.Serializable
 
 enum class Kind { MOVIE, SERIES, SEASON, EPISODE, VIDEO }
@@ -107,6 +112,15 @@ class TitleMapper(private val client: EmbyClient) {
             logo = picture(item.id, "Logo", item.imageTags?.get("Logo")) ?: picture(item.parentLogoItemId, "Logo", item.parentLogoImageTag),
         )
     }
+
+    /** A title as the whole library is read: light, since there can be tens of thousands. */
+    fun entry(item: EmbyItem): CatalogEntry = CatalogEntry(
+        title(item).copy(overview = null, still = null, logo = null),
+        CatalogEntry.capped(item.people.orEmpty().mapNotNull { p ->
+            Credit(CreditedPerson(p.id ?: return@mapNotNull null, p.name ?: return@mapNotNull null, picture(p.id, "Primary", p.primaryImageTag)), CreditJob.of(p.type) ?: return@mapNotNull null)
+        }),
+        item.studios.orEmpty().mapNotNull { it.name?.ifBlank { null } }, item.productionLocations.orEmpty().mapNotNull(CountryName::code).distinct(), Ids.of(item.providerIds),
+    )
 
     fun detail(item: EmbyItem) = TitleDetail(
         title(item),
