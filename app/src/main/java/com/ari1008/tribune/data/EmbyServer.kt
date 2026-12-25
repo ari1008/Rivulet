@@ -26,18 +26,16 @@ data class Home(val featured: Title?, val resume: List<Title>, val rows: List<Ro
 data class TitlePage(val titles: List<Title>, val total: Int)
 
 /** Everything Tribune asks a signed-in Emby server. */
-class EmbyServer(val account: Account, device: Device, http: OkHttpClient) {
+class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : TitleSource {
     val client = EmbyClient(account.serverUrl.asHttpUrl(), account.token, device, http)
     private val deviceId = device.id
     private val map = TitleMapper(client)
     private val userItems = "Users/${account.userId}/Items"
 
-    /** Pages already read, shown at once when they are opened again while the server is asked behind. */
-    val remembered = LruCache<String, Any>(60)
+    override val remembered = LruCache<String, Any>(60)
 
     private val _changes = MutableStateFlow(0)
-    /** Moves each time something was watched or marked, so that open pages ask again. */
-    val changes: StateFlow<Int> = _changes.asStateFlow()
+    override val changes: StateFlow<Int> = _changes.asStateFlow()
     fun changed() = _changes.update { it + 1 }
 
     suspend fun libraries(): List<Library> = client.get<ItemsResult>("Users/${account.userId}/Views").items.mapNotNull(map::library)
@@ -60,7 +58,7 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) {
         "$userItems/Latest", "ParentId" to library.id, "IncludeItemTypes" to types(library), "Limit" to "24", FIELDS,
     ).map(map::title)
 
-    suspend fun titles(library: Library, sort: Sort, unwatchedOnly: Boolean, start: Int, limit: Int = 60): TitlePage {
+    override suspend fun titles(library: Library, sort: Sort, unwatchedOnly: Boolean, start: Int, limit: Int): TitlePage {
         val result: ItemsResult = client.get(
             userItems, "ParentId" to library.id, "Recursive" to "true", "IncludeItemTypes" to types(library),
             "SortBy" to sort.by, "SortOrder" to sort.order, "Filters" to "IsUnplayed".takeIf { unwatchedOnly },
@@ -69,23 +67,23 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) {
         return TitlePage(result.items.map(map::title), result.totalRecordCount)
     }
 
-    suspend fun search(text: String): List<Title> = client.get<ItemsResult>(
+    override suspend fun search(text: String): List<Title> = client.get<ItemsResult>(
         userItems, "SearchTerm" to text, "Recursive" to "true", "IncludeItemTypes" to "Movie,Series,Episode", "Limit" to "60", FIELDS,
     ).items.map(map::title)
 
-    suspend fun favorites(): List<Title> = client.get<ItemsResult>(
+    override suspend fun favorites(): List<Title> = client.get<ItemsResult>(
         userItems, "Filters" to "IsFavorite", "Recursive" to "true", "IncludeItemTypes" to "Movie,Series,Video", "SortBy" to "SortName", "Limit" to "200", FIELDS,
     ).items.map(map::title)
 
-    suspend fun withPerson(id: String): List<Title> = client.get<ItemsResult>(
+    override suspend fun withPerson(id: String): List<Title> = client.get<ItemsResult>(
         userItems, "PersonIds" to id, "Recursive" to "true", "IncludeItemTypes" to "Movie,Series",
         "SortBy" to "ProductionYear,SortName", "SortOrder" to "Descending", FIELDS,
     ).items.map(map::title)
 
-    suspend fun detail(id: String): TitleDetail = map.detail(client.get("$userItems/$id", "Fields" to "ChildCount"))
+    override suspend fun detail(id: String): TitleDetail = map.detail(client.get("$userItems/$id", "Fields" to "ChildCount"))
 
     /** Special episodes (season 0) go last. */
-    suspend fun seasons(seriesId: String): List<Title> =
+    override suspend fun seasons(seriesId: String): List<Title> =
         client.get<ItemsResult>("Shows/$seriesId/Seasons", "UserId" to account.userId, FIELDS).items.map(map::title)
             .sortedBy { if (it.seasonNumber == 0) Int.MAX_VALUE else it.seasonNumber ?: Int.MAX_VALUE - 1 }
 
@@ -93,29 +91,24 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) {
      * An episode with no file is left out. Some servers call every episode that until it has been played once,
      * so when nothing else is left they are all kept.
      */
-    suspend fun episodes(seriesId: String, seasonId: String? = null): List<Title> {
+    override suspend fun episodes(seriesId: String, seasonId: String?): List<Title> {
         val listed = client.get<ItemsResult>("Shows/$seriesId/Episodes", "UserId" to account.userId, "SeasonId" to seasonId, FIELDS).items
         return listed.filter { it.locationType != "Virtual" }.ifEmpty { listed }.map(map::title)
     }
 
-    suspend fun nextUp(seriesId: String): Title? = client.get<ItemsResult>(
+    override suspend fun nextUp(seriesId: String): Title? = client.get<ItemsResult>(
         "Shows/NextUp", "UserId" to account.userId, "SeriesId" to seriesId, "Limit" to "1", FIELDS,
     ).items.firstOrNull()?.let(map::title)
 
-    suspend fun after(episode: Title): Title? {
-        val all = episodes(episode.seriesId ?: return null)
-        return all.getOrNull(all.indexOfFirst { it.id == episode.id }.takeIf { it >= 0 }?.plus(1) ?: return null)
-    }
-
-    suspend fun similar(id: String): List<Title> =
+    override suspend fun similar(id: String): List<Title> =
         client.get<ItemsResult>("Items/$id/Similar", "UserId" to account.userId, "Limit" to "20", FIELDS).items.map(map::title)
 
-    suspend fun setPlayed(id: String, played: Boolean) {
+    override suspend fun setPlayed(id: String, played: Boolean) {
         client.send(if (played) "POST" else "DELETE", "Users/${account.userId}/PlayedItems/$id")
         changed()
     }
 
-    suspend fun setFavorite(id: String, favorite: Boolean) {
+    override suspend fun setFavorite(id: String, favorite: Boolean) {
         client.send(if (favorite) "POST" else "DELETE", "Users/${account.userId}/FavoriteItems/$id")
         changed()
     }

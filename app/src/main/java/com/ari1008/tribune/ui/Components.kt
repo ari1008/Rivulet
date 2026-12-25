@@ -139,12 +139,16 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Pressable(onClick, modifier, CircleShape, grows = false) { focused ->
         // On a TV white is where the remote is, so the chosen chip is only lighter.
         val white = if (LocalMetrics.current.isTv) focused else selected
         Box(Modifier.background(if (white) Color.White else if (selected) Palette.raised else Palette.surface).defaultMinSize(minHeight = 44.dp).padding(horizontal = 18.dp), Alignment.Center) {
-            Text(text, color = if (white) Palette.onWhite else Palette.text, style = Type.label, maxLines = 1)
+            val ink = if (white) Palette.onWhite else Palette.text
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) Icon(icon, null, Modifier.size(18.dp), ink)
+                Text(text, color = ink, style = Type.label, maxLines = 1)
+            }
         }
     }
 }
@@ -245,6 +249,10 @@ fun underline(title: Title): String {
     return listOfNotNull(place, left).joinToString(", ").ifEmpty { title.year?.toString().orEmpty() }
 }
 
+/** Its own name, or its number for a source that gives none. */
+@Composable
+fun episodeName(episode: Title): String = episode.name.ifEmpty { episode.number?.let { stringResource(R.string.episode_number, it) }.orEmpty() }
+
 @Composable
 fun episodeCode(title: Title): String? {
     val number = title.number ?: return null
@@ -303,6 +311,7 @@ fun explain(error: Throwable): String = when (error) {
     is LiveError.Expired -> stringResource(R.string.error_live_expired)
     is LiveError.Blocked -> stringResource(R.string.error_live_blocked)
     is LiveError.NotAList -> stringResource(R.string.error_live_list)
+    is LiveError.LineBusy -> stringResource(R.string.error_live_busy)
     is LiveError.Unreachable, is LiveError.Http -> stringResource(R.string.error_live_unreachable)
     else -> stringResource(R.string.error_other)
 }

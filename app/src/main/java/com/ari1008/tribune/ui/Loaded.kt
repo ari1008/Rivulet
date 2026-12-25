@@ -12,7 +12,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.ServerError
+import com.ari1008.tribune.data.TitleSource
 import kotlinx.coroutines.CancellationException
 
 /** What a page asked the server for. A page seen before keeps showing what it had, even if asking again fails. */
@@ -26,16 +27,18 @@ class Loaded<T : Any>(first: T?) {
 
 @Suppress("UNCHECKED_CAST")
 @Composable
-fun <T : Any> rememberLoaded(server: EmbyServer, key: String, load: suspend () -> T): Loaded<T> {
-    val loaded = remember(server, key) { Loaded(server.remembered[key] as T?) }
-    val changes by server.changes.collectAsStateWithLifecycle()
+fun <T : Any> rememberLoaded(source: TitleSource, key: String, load: suspend () -> T): Loaded<T> {
+    val loaded = remember(source, key) { Loaded(source.remembered[key] as T?) }
+    val changes by source.changes.collectAsStateWithLifecycle()
     LaunchedEffect(loaded, loaded.tries, changes) {
         try {
-            loaded.value = load().also { server.remembered.put(key, it) }
+            loaded.value = load().also { source.remembered.put(key, it) }
             loaded.error = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            // Gone, or shut behind the adult lock: what was known of it must go too.
+            if (e is ServerError.NotFound) { loaded.value = null; source.remembered.remove(key) }
             loaded.error = e
         }
     }

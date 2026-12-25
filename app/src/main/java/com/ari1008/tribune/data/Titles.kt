@@ -3,18 +3,20 @@
 
 package com.ari1008.tribune.data
 
-import okhttp3.HttpUrl
+import kotlinx.serialization.Serializable
 
 enum class Kind { MOVIE, SERIES, SEASON, EPISODE, VIDEO }
 
-/** A picture the server draws at the size asked for. It needs no token, and a stale one would break it. */
-data class Picture(private val url: HttpUrl) {
-    fun sized(width: Int): String = url.newBuilder().addQueryParameter("MaxWidth", "$width").addQueryParameter("Quality", "90").build().toString()
+/** A picture. A server draws its own at the size asked for; any other comes as it is. It needs no token, and a stale one would break it. */
+@Serializable
+data class Picture(val address: String, val isSized: Boolean = false) {
+    fun sized(width: Int): String = if (isSized) "$address${if ('?' in address) '&' else '?'}MaxWidth=$width&Quality=90" else address
 }
 
 data class Library(val id: String, val name: String, val kind: Kind)
 
 /** A film, series, season or episode, as every screen shows it. */
+@Serializable
 data class Title(
     val id: String,
     val kind: Kind,
@@ -58,13 +60,17 @@ data class Version(val id: String, val name: String, val height: Int?, val hdr: 
     }
 }
 
-data class TitleDetail(val title: Title, val people: List<Person>, val versions: List<Version>)
+data class TitleDetail(
+    val title: Title, val people: List<Person>, val versions: List<Version>,
+    /** Names alone, when the source has nothing else of these people. */
+    val cast: List<String> = emptyList(), val directors: List<String> = emptyList(),
+)
 data class SkipRange(val startMs: Long, val endMs: Long, val isCredits: Boolean)
 
 class TitleMapper(private val client: EmbyClient) {
     private fun picture(itemId: String?, type: String, tag: String?): Picture? {
         if (itemId == null || tag == null) return null
-        return Picture(client.url("Items/$itemId/Images/$type", listOf("Tag" to tag)))
+        return Picture(client.url("Items/$itemId/Images/$type", listOf("Tag" to tag)).toString(), isSized = true)
     }
 
     fun library(view: EmbyItem): Library? = when (view.collectionType) {
