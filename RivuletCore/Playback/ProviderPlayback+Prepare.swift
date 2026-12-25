@@ -85,10 +85,14 @@ extension ProviderPlayback {
         return (settled, sourceID)
     }
 
-    /// `last` while it is younger than 10 minutes, else a fresh probe of `url`; nil when that fails.
+    /// `last` while it is younger than 10 minutes, else the server's recent reading, else a fresh
+    /// probe of `url`; nil when that fails.
     static func measure(_ url: URL?, reusing last: (kbps: Int, at: Date)?) async -> (kbps: Int, at: Date)? {
-        if let last, Date().timeIntervalSince(last.at) < 600 { return last }
-        guard let url, let kbps = await ThroughputProbe.measure(url: url) else { return nil }
+        if let last, Date().timeIntervalSince(last.at) < RecentLinkSpeed.lifetime { return last }
+        guard let url else { return nil }
+        if let recent = RecentLinkSpeed.shared.reading(for: url) { return recent }
+        guard let kbps = await ThroughputProbe.measure(url: url) else { return nil }
+        RecentLinkSpeed.shared.note(kbps, for: url)
         return (kbps, Date())
     }
 }

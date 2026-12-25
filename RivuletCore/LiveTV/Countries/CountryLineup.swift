@@ -34,11 +34,7 @@ nonisolated struct CountryLineup: Sendable {
         var title: String { code.map { CountryLineup.name(of: $0) } ?? String(localized: "Other Channels") }
 
         /// Two regional indicator letters draw a flag.
-        var flag: String? {
-            guard let code else { return nil }
-            let letters = code.uppercased().unicodeScalars.compactMap { Unicode.Scalar(0x1F1E6 + $0.value - 65) }
-            return String(String.UnicodeScalarView(letters))
-        }
+        var flag: String? { code.map(CountryLineup.flag(of:)) }
     }
 
     let countries: [Country]
@@ -67,6 +63,10 @@ nonisolated struct CountryLineup: Sendable {
         countries = byName.sorted {
             $0.rank != $1.rank ? $0.rank < $1.rank : $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }.map(\.country)
+    }
+
+    static func flag(of country: String) -> String {
+        String(String.UnicodeScalarView(country.uppercased().unicodeScalars.compactMap { Unicode.Scalar(0x1F1E6 + $0.value - 65) }))
     }
 
     static func name(of country: String, in locale: Locale = .current) -> String {

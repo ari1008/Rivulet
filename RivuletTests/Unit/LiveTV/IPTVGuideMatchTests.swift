@@ -104,7 +104,7 @@ final class IPTVGuideMatchTests: XCTestCase {
 
         // Matched by the playlist's tvg-name, which the kept channels do not carry.
         let old = launch()
-        await old.adopt(channels, readAt: Date(timeIntervalSinceNow: -7 * 86_400))
+        await old.adopt(channels, readAt: Date(timeIntervalSinceNow: -7 * 86_400), folders: [], rules: FolderRules())
         await discard(old)
         let again = try await old.fetchEPG(for: channels, startDate: .distantPast, endDate: .distantFuture)
         XCTAssertEqual(again.values.first?.map(\.title), ["SportsCenter"])
@@ -112,7 +112,7 @@ final class IPTVGuideMatchTests: XCTestCase {
         try FileManager.default.removeItem(at: m3u)
         try FileManager.default.removeItem(at: epg)
         let next = launch()
-        await next.adopt(channels, readAt: Date())
+        await next.adopt(channels, readAt: Date(), folders: [], rules: FolderRules())
         let kept = try await next.fetchChannels()
         XCTAssertEqual(kept, channels)
         let guide = try await next.fetchEPG(for: kept, startDate: .distantPast, endDate: .distantFuture)

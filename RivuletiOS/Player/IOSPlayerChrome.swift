@@ -705,35 +705,38 @@ struct IOSPlayerChrome<Video: View, Heading: View, Trailing: View, Footer: View>
         }
     }
 
+    /// Above the bottom bar while it shows, or it would cover its buttons.
     private func contextualCapsule(_ item: IOSPlayerContextualAction) -> some View {
-        VStack {
-            Spacer()
-            HStack(spacing: 8) {
+        GeometryReader { proxy in
+            VStack {
                 Spacer()
-                GlassEffectContainer(spacing: 8) {
-                    HStack(spacing: 8) {
-                        if let cancel = item.cancel {
-                            glassButton("Cancel", systemImage: "xmark", action: cancel)
-                        } else if !chromeVisible {
-                            glassButton("Hide", systemImage: "xmark") { hiddenAction = item.title }
-                        }
-                        Button {
-                            interact(item.action)
-                        } label: {
-                            HStack(spacing: 8) {
-                                Text(item.title)
-                                if let symbol = item.systemImage { Image(systemName: symbol) }
+                HStack(spacing: 8) {
+                    Spacer()
+                    GlassEffectContainer(spacing: 8) {
+                        HStack(spacing: 8) {
+                            if let cancel = item.cancel {
+                                glassButton("Cancel", systemImage: "xmark", action: cancel)
+                            } else if !chromeVisible {
+                                glassButton("Hide", systemImage: "xmark") { hiddenAction = item.title }
                             }
-                            .font(.headline)
-                            .padding(.horizontal, 8)
-                            .frame(minHeight: 36)
+                            Button {
+                                interact(item.action)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Text(item.title)
+                                    if let symbol = item.systemImage { Image(systemName: symbol) }
+                                }
+                                .font(.headline)
+                                .padding(.horizontal, 8)
+                                .frame(minHeight: 36)
+                            }
+                            .buttonStyle(.glass)
                         }
-                        .buttonStyle(.glass)
                     }
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, chromeVisible ? bottomBarTop.map { proxy.frame(in: .named(Self.space)).maxY - $0 + Self.bandClearance } ?? 8 : 8)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
         }
         .transition(.opacity)
     }

@@ -22,14 +22,15 @@ nonisolated struct ChannelCatalog: Sendable {
     let sources: [Source]
     let channels: [UnifiedChannel]
     private let channelsByFolder: [ChannelFolder: [UnifiedChannel]]
-    private let channelsById: [String: UnifiedChannel]
+    /// Where each is in `channels`: a second copy of a subscription's took 37 MB.
+    private let places: [String: Int]
 
     static let empty = ChannelCatalog(channels: [], sourceNames: [])
 
     /// `sourceNames` sets the sources' order.
     init(channels: [UnifiedChannel], sourceNames: [(id: String, name: String)]) {
         self.channels = channels
-        channelsById = Dictionary(channels.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        places = Dictionary(channels.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         let bySource = Dictionary(grouping: channels, by: \.sourceId)
         channelsByFolder = Dictionary(grouping: channels.lazy.compactMap { channel in
             LiveGroupOrder.trimmed(channel.groupTitle).map { (ChannelFolder(sourceId: channel.sourceId, title: $0), channel) }
@@ -44,7 +45,7 @@ nonisolated struct ChannelCatalog: Sendable {
     func channels(in folder: ChannelFolder) -> [UnifiedChannel] { channelsByFolder[folder] ?? [] }
 
     /// The channels still in the lineup, in the order given.
-    func channels(withIds ids: [String]) -> [UnifiedChannel] { ids.compactMap { channelsById[$0] } }
+    func channels(withIds ids: [String]) -> [UnifiedChannel] { ids.compactMap { places[$0].map { channels[$0] } } }
 
     /// Sources with only the folders whose title contains `query`, ignoring case and accents.
     func sources(matching query: String) -> [Source] {

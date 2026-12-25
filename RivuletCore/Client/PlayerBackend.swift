@@ -34,6 +34,8 @@ protocol PlayerBackend: AnyObject {
     /// when its decision says no.
     @discardableResult
     func openPlaySession(_ request: PlexPlaybackRequest) async -> ServerRefusal?
+    /// The skip markers of a title that started before they were read (`markersPending`).
+    func markers(for request: PlexPlaybackRequest) async -> [PlexMarker]
     /// Sets the audio or subtitle stream a new transcode session reads.
     func selectStream(_ picks: TrackPicks, in request: PlexPlaybackRequest) async
     func artworkURL(for item: PlexMetadata, kind: PlexSession.ArtworkKind, width: Int, height: Int) -> URL?
@@ -43,6 +45,8 @@ protocol PlayerBackend: AnyObject {
 }
 
 extension PlayerBackend {
+    func markers(for request: PlexPlaybackRequest) async -> [PlexMarker] { request.markers }
+
     func preparePlayback(replacing previous: PlexPlaybackRequest?,
                          while isCurrent: @MainActor () -> Bool,
                          operation: @MainActor () async throws -> PlexPlaybackRequest) async throws -> PlexPlaybackRequest? {

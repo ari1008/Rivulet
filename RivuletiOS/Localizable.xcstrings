@@ -2324,6 +2324,22 @@
         }
       }
     },
+    "%lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$lld"
+          }
+        }
+      }
+    },
     "%lld percent watched" : {
       "localizations" : {
         "de" : {
@@ -4996,6 +5012,16 @@
         }
       }
     },
+    "Apply" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appliquer"
+          }
+        }
+      }
+    },
     "Artist" : {
       "localizations" : {
         "de" : {
@@ -7228,6 +7254,16 @@
         }
       }
     },
+    "Channels Read" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaînes lues"
+          }
+        }
+      }
+    },
     "Channels, guide and recordings" : {
       "localizations" : {
         "de" : {
@@ -7722,6 +7758,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇橫幅顯示的內容。選擇多個來源可混合顯示。全部關閉則隱藏橫幅。"
+          }
+        }
+      }
+    },
+    "Choose What to Read" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir ce qui est lu"
+          }
+        }
+      }
+    },
+    "Chosen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis"
           }
         }
       }
@@ -10808,6 +10864,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "國家/地區"
+          }
+        }
+      }
+    },
+    "Countries and Folders" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pays et dossiers"
           }
         }
       }
@@ -27564,6 +27630,16 @@
         }
       }
     },
+    "Reads only the channels you choose, so Live TV takes less memory. A match is not offered on the channels left out either." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne lit que les chaînes que vous choisissez : la TV en direct prend moins de mémoire. Les matchs ne sont pas non plus proposés sur les chaînes laissées de côté."
+          }
+        }
+      }
+    },
     "Ready" : {
       "localizations" : {
         "de" : {
@@ -42191,6 +42267,16 @@
         }
       }
     },
+    "With no country chosen, all of them are read. A folder of no known country is read until you turn it off." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si aucun pays n’est choisi, ils sont tous lus. Un dossier dont le pays n’est pas reconnu est lu tant que vous ne le désactivez pas."
+          }
+        }
+      }
+    },
     "With Sound" : {
       "localizations" : {
         "fr" : {
@@ -43001,6 +43087,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你最喜歡的是 %@"
+          }
+        }
+      }
+    },
+    "Your favorites, the channels in your lists, the ones you just watched and planned recordings always stay. Applying a change, or turning this off, downloads the channels and the guide again. This choice stays on this device." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos favoris, les chaînes de vos listes, celles que vous venez de regarder et les enregistrements prévus restent toujours. Appliquer un changement, ou désactiver ce réglage, télécharge à nouveau les chaînes et le guide. Ce choix reste sur cet appareil."
           }
         }
       }

@@ -37,6 +37,8 @@ struct IOSLiveBrowseView: View {
         .onChange(of: lists.lists) { leaveIfGone() }
         .onChange(of: locks.hidden) { leaveIfGone() }
         .onChange(of: adults.shield) { leaveIfGone() }
+        .onChange(of: isEmpty) { leaveIfGone() }
+        .onChange(of: model.catalog.channels.count) { if let chosen, model.catalog.channels(withIds: [chosen.id]).isEmpty { self.chosen = nil } }
     }
 
     // MARK: Layout
@@ -45,6 +47,8 @@ struct IOSLiveBrowseView: View {
     private var showsList: Bool {
         ![.whatsOn, .countries].contains(model.scope) && (model.isCatchingUp || model.current?.sections.isEmpty == false)
     }
+
+    private var isEmpty: Bool { !model.isCatchingUp && model.current?.sections.isEmpty == true }
 
     private func single(_ actions: IOSLiveActions) -> some View {
         VStack(spacing: 0) {
@@ -158,11 +162,12 @@ struct IOSLiveBrowseView: View {
 
     // MARK: Changes
 
-    /// The list was deleted, or the folder locked.
+    /// The list was deleted, the folder locked, or the country or folder is no longer read (`FolderChoice`).
     private func leaveIfGone() {
         switch model.scope {
         case .list(let id) where lists.list(id) == nil: model.scope = .mine
         case .folder(let folder) where locks.hidden.contains(folder) || adults.shield.hides([folder], isAdult: false): model.scope = .mine
+        case .country, .folder: if isEmpty { model.scope = .mine }
         default: break
         }
     }

@@ -51,6 +51,9 @@ actor IPTVProvider: LiveTVProvider {
 
     // Cached data
     private(set) var cachedChannels: [UnifiedChannel] = []
+    /// Every folder of the source, and the choice `cachedChannels` were read under.
+    private(set) var folders: [FolderTally] = []
+    private(set) var readRules = FolderRules()
     /// Each channel's tvg-id, tvg-name and name, for guide matching.
     private var guideCandidates: [String: [String]] = [:]
     private var cachedGuide: StationGuide?
@@ -215,9 +218,12 @@ actor IPTVProvider: LiveTVProvider {
 
     func fetchChannels() async throws -> [UnifiedChannel] {
         // Return cached if still valid
+        let rules = await FolderChoiceStore.shared.rules
         if let lastFetch = lastChannelFetch,
            Date().timeIntervalSince(lastFetch) < channelCacheDuration,
-           !cachedChannels.isEmpty {
+           !cachedChannels.isEmpty,
+           !rules.needsReading(after: readRules, of: cachedChannels,
+                               prefix: UnifiedChannel.makeId(sourceType: sourceType, sourceId: sourceId, channelId: "")) {
             return cachedChannels
         }
 
@@ -226,9 +232,11 @@ actor IPTVProvider: LiveTVProvider {
 
     /// Takes the channels kept from the last run for as fresh as they are, so a launch does not read them again.
     /// A playlist whose first line gives the guide's address is read each time, to have it.
-    func adopt(_ saved: [UnifiedChannel], readAt: Date) {
+    func adopt(_ saved: [UnifiedChannel], readAt: Date, folders: [FolderTally], rules: FolderRules) {
         guard cachedChannels.isEmpty, epgURL != nil, readAt <= Date() else { return }
         cachedChannels = saved
+        self.folders = folders
+        readRules = rules
         lastChannelFetch = readAt
     }
 
@@ -285,10 +293,13 @@ actor IPTVProvider: LiveTVProvider {
 
         var occurrences: [String: Int] = [:]
         var candidates: [String: [String]] = [:]
-        let channels = parsedChannels.map { parsed in
+        let rules = await FolderChoiceStore.shared.rules
+        var reader = FolderReader(rules)
+        let channels = parsedChannels.compactMap { parsed -> UnifiedChannel? in
             let occurrence = occurrences[parsed.channelKey, default: 0]
             occurrences[parsed.channelKey] = occurrence + 1
             let channel = parsed.toUnifiedChannel(sourceType: sourceType, sourceId: sourceId, occurrence: occurrence)
+            guard reader.reads(channel) else { return nil }
             candidates[channel.id] = [parsed.tvgId, parsed.tvgName, parsed.name].compactMap(\.self)
                 .map { ChannelName.resolvingLabel($0, folder: channel.groupTitle) }
             return channel
@@ -296,6 +307,8 @@ actor IPTVProvider: LiveTVProvider {
 
         // Update cache
         cachedChannels = channels
+        folders = reader.folders
+        readRules = rules
         guideCandidates = candidates
         lastChannelFetch = Date()
 
