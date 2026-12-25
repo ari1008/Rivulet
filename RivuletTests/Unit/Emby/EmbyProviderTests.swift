@@ -193,6 +193,19 @@ final class EmbyProviderTests: XCTestCase {
         XCTAssertEqual(members.map(\.title), ["12 Years a Slave", "28 Years Later"])
     }
 
+    /// What a list already told is not asked again: a show's page costs two round trips instead of five.
+    func test_children_ofAListedShowAndSeason_askNoParentFirst() async throws {
+        let provider = provider()
+        server.respond("/Shows/1661/Seasons", body: EmbyBrowseFixtures.seasonsAbbott)
+        server.respond("/Shows/1661/Episodes", body: EmbyBrowseFixtures.episodesAbbott)
+        _ = provider.map([try EmbyJSON.decoder().decode(EmbyItem.self, from: Data(EmbyBrowseFixtures.seriesDetail.utf8))])
+        let seasons = try await provider.children(of: ref("1661"))
+        XCTAssertEqual(seasons.count, 6)
+        let episodes = try await provider.children(of: ref("1665"))
+        XCTAssertEqual(episodes.count, 3)
+        XCTAssertEqual(paths(), ["/Shows/1661/Seasons", "/Shows/1661/Episodes"])
+    }
+
     // MARK: - A season that lists nothing
 
     /// The season's own request answers placeholders only; the show's has the files.
