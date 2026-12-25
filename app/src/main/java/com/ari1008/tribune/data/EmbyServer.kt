@@ -4,6 +4,7 @@
 package com.ari1008.tribune.data
 
 import android.util.LruCache
+import com.ari1008.tribune.alerts.LikedTitle
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -73,6 +74,11 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : Tit
     override suspend fun search(text: String): List<Title> = client.get<ItemsResult>(
         userItems, "SearchTerm" to text, "Recursive" to "true", "IncludeItemTypes" to "Movie,Series,Episode", "Limit" to "60", FIELDS,
     ).items.map(map::title)
+
+    /** The favourite films and series other catalogs also know. */
+    suspend fun liked(): List<LikedTitle> = client.get<ItemsResult>(
+        userItems, "Filters" to "IsFavorite", "Recursive" to "true", "IncludeItemTypes" to "Movie,Series", "Limit" to "200", "Fields" to "ProviderIds",
+    ).items.mapNotNull { item -> Ids.of(item.providerIds).imdb?.let { LikedTitle(item.type == "Series", item.name.orEmpty(), it) } }
 
     override suspend fun favorites(): List<Title> = client.get<ItemsResult>(
         userItems, "Filters" to "IsFavorite", "Recursive" to "true", "IncludeItemTypes" to "Movie,Series,Video", "SortBy" to "SortName", "Limit" to "200", FIELDS,

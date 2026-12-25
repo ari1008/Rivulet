@@ -75,7 +75,7 @@ private const val DAY_MS = 86_400_000L
 
 /** Asks once for the notification that says what records. It works without. */
 @Composable
-private fun rememberNotificationAsk(): () -> Unit {
+internal fun rememberNotificationAsk(): () -> Unit {
     val context = LocalContext.current
     val asked = remember { context.getSharedPreferences("asked", Context.MODE_PRIVATE) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
