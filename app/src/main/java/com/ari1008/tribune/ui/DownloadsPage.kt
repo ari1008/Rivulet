@@ -4,6 +4,7 @@
 package com.ari1008.tribune.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.text.format.Formatter
@@ -226,10 +227,15 @@ internal fun status(download: Download): String {
 @Composable
 private fun rememberDownload(app: TribuneApp): (titles: List<Title>, version: String?) -> Unit {
     val context = LocalContext.current
+    val asked = remember { context.getSharedPreferences("asked", Context.MODE_PRIVATE) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     return { titles, version ->
         app.downloads.add(titles, version)
-        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked.contains("notifications")) {
+            // Once: downloads go on without them, and a refusal is an answer.
+            asked.edit().putBoolean("notifications", true).apply()
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }
 

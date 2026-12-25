@@ -6,6 +6,7 @@ package com.ari1008.tribune.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -125,7 +126,7 @@ private fun Top(app: TribuneApp, source: TitleSource, detail: TitleDetail, episo
     Column {
         Box(Modifier.fillMaxWidth().height(height)) {
             Artwork(title.backdrop ?: title.poster, screen.screenWidthDp.dp, "", Modifier.fillMaxSize().then(if (m.isPhone) Modifier else Modifier.shadeStart()).shadeBottom())
-            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = m.margin).widthIn(max = 520.dp), Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = m.margin).widthIn(max = if (m.isTv) 640.dp else 520.dp), Arrangement.spacedBy(8.dp)) {
                 if (title.kind == Kind.EPISODE) Text(title.seriesName.orEmpty(), color = Palette.secondary, style = Type.label)
                 if (title.kind == Kind.EPISODE) Text(episodeName(title), style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 else if (m.isPhone) Text(title.name, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis) else TitleName(title)
@@ -133,7 +134,7 @@ private fun Top(app: TribuneApp, source: TitleSource, detail: TitleDetail, episo
                 Text(listOfNotNull(if (title.kind == Kind.EPISODE) episodeCode(title) else null, facts(title, quality)).joinToString(" · "), color = Palette.secondary, style = Type.label)
                 if (!m.isPhone) {
                     title.overview?.let { Text(it, maxLines = if (m.isTv) 3 else 5, overflow = TextOverflow.Ellipsis) }
-                    Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) { Actions(app, source, title, episode, version, navigator, Modifier) }
+                    FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) { Actions(app, source, title, episode, version, navigator, Modifier) }
                 }
             }
         }
