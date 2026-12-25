@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-// The page's ambient color wash: one artwork stretched under the home's frosted material, plus a
-// vignette that keeps the lower half dark. It follows the hero with a slow 0.6s crossfade, since a
-// hard cut reads as the whole background flickering.
+// A page's ambient color wash: one artwork stretched under a frosted material, plus a vignette that
+// keeps the lower half dark. It changes with a slow 0.6s crossfade, since a hard cut reads as the
+// whole background flickering.
 
 import UIKit
 
@@ -17,19 +17,12 @@ final class AmbientBackdropView: UIView {
     private var clearPreviousTask: Task<Void, Never>?
     private var currentURL: URL?
 
-    /// True once any artwork has been shown. The no-hero fallback uses this to
-    /// avoid overwriting a wash the hero already established.
-    var hasAmbient: Bool { currentURL != nil }
-
     /// Music's Now Playing shows the wash at full brightness, as Apple Music does,
     /// and reduces the artwork to its colours first.
     var showsVignette = true {
         didSet { vignette.isHidden = !showsVignette }
     }
     var imageTransform: (@Sendable (UIImage) -> UIImage)?
-
-    /// The artwork any page washed last; Settings borrows it for its own background.
-    static private(set) var lastURL: URL?
 
     private let crossfadeDuration: TimeInterval = 0.6
     private let imageAlpha: CGFloat = 0.85
@@ -77,7 +70,6 @@ final class AmbientBackdropView: UIView {
     func setAmbient(url: URL?) {
         guard let url, url != currentURL else { return }
         currentURL = url
-        Self.lastURL = url
         loadTask?.cancel()
         clearPreviousTask?.cancel()
 
