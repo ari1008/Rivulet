@@ -57,7 +57,7 @@ struct IOSLiveTVView: View {
         .deviceRecordingSheet($recordingDraft)
         .sheet(isPresented: $showingAddSource) { IOSLiveAddSourceSheet() }
         .sheet(isPresented: $showingMenuSheet) { menuSheet }
-        .liveRecorder(recorder)
+        .liveRecorder(recorder, recordHere: recordHere)
         .environmentObject(recorder)
         .onChange(of: lists.lists) { leaveDeletedList() }
         .onChange(of: locks.hidden) { leaveLockedFolder() }

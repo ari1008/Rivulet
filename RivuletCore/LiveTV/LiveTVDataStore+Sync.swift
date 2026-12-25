@@ -15,6 +15,7 @@ nonisolated struct LiveTVSyncBody: Codable, Equatable {
     var secret: String?
     var m3uURL: String?
     var epgURL: String?
+    var showsChannels: Bool?
 }
 
 extension LiveTVDataStore {
@@ -44,7 +45,8 @@ extension LiveTVDataStore {
             let body = LiveTVSyncBody(
                 type: config.type, name: config.name, baseURL: config.baseURL, username: config.username,
                 channelProfile: config.channelProfile, canRecord: config.canRecord,
-                secret: got.secret, m3uURL: got.m3uURL, epgURL: got.epgURL)
+                secret: got.secret, m3uURL: got.m3uURL, epgURL: got.epgURL,
+                showsChannels: config.showsChannels)
             return AccountExport(id: Self.syncID(forSource: config.id), kind: "livetv", identity: nil,
                                  body: SyncBodies.encode(body))
         }
@@ -56,7 +58,8 @@ extension LiveTVDataStore {
         switch body.type {
         case "dispatcharr":
             guard let url else { return .refused }
-            await addDispatcharrSource(baseURL: url, name: body.name, apiToken: body.secret, channelProfile: body.channelProfile)
+            await addDispatcharrSource(baseURL: url, name: body.name, apiToken: body.secret,
+                                       channelProfile: body.channelProfile, showsChannels: body.showsChannels)
         case "m3u":
             guard let m3u = body.m3uURL.flatMap(URL.init(string:)) else { return .refused }
             await addM3USource(m3uURL: m3u, epgURL: body.epgURL.flatMap(URL.init(string:)), name: body.name)

@@ -83,15 +83,15 @@ struct MacLivePlayerView: View {
         }
         .sheet(item: $info) { MacLiveProgrammeSheet(selection: $0, onWatch: nil) }
         .liveRecorder(recorder)
-        .alert("Recording in Progress", isPresented: Binding(
+        .alert(LiveStartQuestion.title, isPresented: Binding(
             get: { session.startQuestion != nil },
-            // Dismissed without a choice: Watch Live. After a choice this is a no-op.
-            set: { if !$0 { session.startQuestion?.answer(startsFromBeginning: false) } }
+            // Dismissed without a choice: no. After a choice this is a no-op.
+            set: { if !$0 { session.startQuestion?.answer(false) } }
         ), presenting: session.startQuestion) { question in
-            Button("Start from Beginning") { question.answer(startsFromBeginning: true) }
-            Button("Watch Live", role: .cancel) { question.answer(startsFromBeginning: false) }
+            Button(question.yes) { question.answer(true) }
+            Button(question.no, role: .cancel) { question.answer(false) }
         } message: { question in
-            Text(verbatim: question.recording.title)
+            Text(verbatim: question.message)
         }
     }
 
@@ -288,7 +288,7 @@ struct MacLivePlayerView: View {
                 }
             iconButton(isFavorite ? "Remove from Favorites" : "Add to Favorites",
                        systemImage: isFavorite ? "star.fill" : "star") { store.toggleFavorite(channel) }
-            if let programme, store.canRecord(channel) { recordControl(programme: programme) }
+            if store.canRecord(programme, on: channel) { recordControl(programme: programme) }
             if programme != nil {
                 iconButton("Info", systemImage: "info.circle") {
                     info = LiveProgrammeSelection(channel: channel, program: programme)
@@ -302,8 +302,8 @@ struct MacLivePlayerView: View {
     }
 
     @ViewBuilder
-    private func recordControl(programme: UnifiedProgram) -> some View {
-        if let recording = store.activeRecording(for: programme) {
+    private func recordControl(programme: UnifiedProgram?) -> some View {
+        if let recording = store.activeRecording(for: programme, on: session.channel) {
             Menu {
                 Button(recording.status == .recording ? "Stop Recording" : "Cancel Recording",
                        systemImage: "stop.circle", role: .destructive) { recorder.cancel(recording) }
@@ -321,6 +321,7 @@ struct MacLivePlayerView: View {
             .help("Recording")
         } else {
             iconButton("Record", systemImage: "record.circle") {
+                recorder.isInPlayer = true
                 recorder.offerRecording(programme, on: session.channel)
             }
             .disabled(recorder.isLoadingOptions)

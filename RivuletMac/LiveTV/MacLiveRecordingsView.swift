@@ -12,14 +12,17 @@ struct MacLiveRecordingsView: View {
 
     private var upcoming: [LiveTVScheduledRecording] {
         store.scheduledRecordings
-            .filter { $0.status == .scheduled || $0.status == .recording }
+            .filter(\.isActive)
             .sorted { $0.startTime < $1.startTime }
     }
 
     var body: some View {
         List {
+            if let issue = store.recordingsIssue, !isLoading {
+                Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+            }
             Section("Upcoming") {
-                if upcoming.isEmpty, !isLoading {
+                if upcoming.isEmpty, !isLoading, store.recordingsIssue == nil {
                     Text("Nothing is scheduled. Right-click a programme in the guide to record it.")
                         .foregroundStyle(.secondary)
                 }

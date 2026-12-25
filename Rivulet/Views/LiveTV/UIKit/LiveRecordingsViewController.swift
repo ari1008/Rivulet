@@ -91,14 +91,15 @@ final class LiveRecordingsViewController: UIViewController {
             guard let self else { return }
             self.spinner.stopAnimating()
 
-            let active = store.scheduledRecordings.filter { $0.status == .scheduled || $0.status == .recording }
+            let active = store.scheduledRecordings.filter(\.isActive)
             var sections: [Section] = []
-            sections.append(Section(
-                title: String(localized: "Upcoming"),
-                rows: active.isEmpty
-                    ? [.message(String(localized: "Nothing is scheduled. Long-press a programme in the guide to record it."))]
-                    : active.map { .recording($0) }
-            ))
+            var rows = active.map { Row.recording($0) }
+            if let issue = store.recordingsIssue {
+                rows.insert(.message(issue), at: 0)
+            } else if active.isEmpty {
+                rows = [.message(String(localized: "Nothing is scheduled. Long-press a programme in the guide to record it."))]
+            }
+            sections.append(Section(title: String(localized: "Upcoming"), rows: rows))
             if !rules.isEmpty {
                 sections.append(Section(title: String(localized: "Series and Rules"), rows: rules.map { .rule($0) }))
             }

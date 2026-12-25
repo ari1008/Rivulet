@@ -147,7 +147,7 @@ private struct MacLiveRecorderPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .confirmationDialog(
-                recorder.offer.map { String(localized: "Record \($0.program.displayTitle)") } ?? "",
+                recorder.offer?.title ?? "",
                 isPresented: Binding(get: { recorder.offer != nil }, set: { if !$0 { recorder.offer = nil } }),
                 titleVisibility: .visible,
                 presenting: recorder.offer
@@ -155,6 +155,8 @@ private struct MacLiveRecorderPresenter: ViewModifier {
                 ForEach(offer.options) { option in
                     Button(option.title) { recorder.record(option, offer: offer) }
                 }
+            } message: { offer in
+                if let notice = offer.notice { Text(notice) }
             }
             .alert(
                 recorder.failure?.title ?? "",
@@ -185,16 +187,16 @@ struct MacLiveMenuContent: View {
     }
 }
 
-/// The record button of a programme: Record, or a Recording menu to cancel.
+/// The record button of a programme, or of a channel without one: Record, or a Recording menu to cancel.
 struct MacLiveRecordControl: View {
     let channel: UnifiedChannel
-    let program: UnifiedProgram
+    let program: UnifiedProgram?
     @ObservedObject var recorder: LiveRecorder
     @ObservedObject private var store = LiveTVDataStore.shared
 
     var body: some View {
-        if program.endTime > Date(), store.canRecord(channel) {
-            if let recording = store.activeRecording(for: program) {
+        if store.canRecord(program, on: channel) {
+            if let recording = store.activeRecording(for: program, on: channel) {
                 Menu {
                     Button(recording.status == .recording ? "Stop Recording" : "Cancel Recording",
                            systemImage: "stop.circle", role: .destructive) { recorder.cancel(recording) }
@@ -210,7 +212,7 @@ struct MacLiveRecordControl: View {
                 .tint(.red)
             } else {
                 Button { recorder.offerRecording(program, on: channel) } label: {
-                    Label("Record", systemImage: "record.circle").frame(maxWidth: .infinity)
+                    Label(store.recordTitle(for: channel), systemImage: "record.circle").frame(maxWidth: .infinity)
                 }
                 .disabled(recorder.isLoadingOptions)
             }

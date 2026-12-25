@@ -102,22 +102,40 @@ extension LiveTVDataStore {
     }
 }
 
-/// One Start from Beginning or Watch Live question. Answered once: by the
-/// viewer, or Watch Live when the join waiting on it is cancelled.
+/// One question about a recording before a channel starts: Start from Beginning or Watch Live, or Watch Anyway or
+/// Cancel. Answered once: by the viewer, or no when the join waiting on it is cancelled.
 @MainActor
 final class LiveStartQuestion: Identifiable {
-    let recording: LiveTVScheduledRecording
+    let message: String
+    let yes: String
+    let no: String
     private var continuation: CheckedContinuation<Bool, Never>?
     private var answer: Bool?
 
+    static var title: String { String(localized: "Recording in Progress") }
+
+    /// Yes starts from the beginning of `recording`.
     init(recording: LiveTVScheduledRecording) {
-        self.recording = recording
+        message = recording.title
+        yes = String(localized: "Start from Beginning")
+        no = String(localized: "Watch Live")
     }
 
-    func answer(startsFromBeginning: Bool) {
+    /// Yes watches `channel` even if that stops `recording`.
+    init(risking recording: LiveTVScheduledRecording, watching channel: UnifiedChannel) {
+        let end = recording.endTime.formatted(.dateTime.hour().minute())
+        message = String(localized: "Dispatcharr is recording \(recording.title) until \(end). Watching \(channel.name) may stop it.")
+        yes = String(localized: "Watch Anyway")
+        no = String(localized: "Cancel")
+    }
+
+    /// Shown in place of the picture after a no to the second one.
+    static var declined: String { String(localized: "Not started, so Dispatcharr can finish its recording.") }
+
+    func answer(_ isYes: Bool) {
         guard answer == nil else { return }
-        answer = startsFromBeginning
-        continuation?.resume(returning: startsFromBeginning)
+        answer = isYes
+        continuation?.resume(returning: isYes)
         continuation = nil
     }
 
@@ -133,7 +151,7 @@ final class LiveStartQuestion: Identifiable {
                 present()
             }
         } onCancel: {
-            Task { @MainActor in self.answer(startsFromBeginning: false) }
+            Task { @MainActor in self.answer(false) }
         }
     }
 }

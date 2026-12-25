@@ -13,13 +13,16 @@ struct IOSLiveRecordingsView: View {
 
     private var upcoming: [LiveTVScheduledRecording] {
         store.scheduledRecordings
-            .filter { $0.status == .scheduled || $0.status == .recording }
+            .filter(\.isActive)
             .sorted { $0.startTime < $1.startTime }
     }
 
     var body: some View {
         List {
-            if upcoming.isEmpty, !isLoading, deviceRecorder.plans.isEmpty, deviceRecorder.visibleRecordings.isEmpty {
+            if let issue = store.recordingsIssue, !isLoading {
+                Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+            }
+            if upcoming.isEmpty, !isLoading, store.recordingsIssue == nil, deviceRecorder.plans.isEmpty, deviceRecorder.visibleRecordings.isEmpty {
                 Text("Nothing is scheduled. Long-press a programme in the guide to record it.")
                     .foregroundStyle(.secondary)
             }

@@ -329,6 +329,10 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         keepalive.stop()
         watchTask?.cancel()
         let channel = channel
+        if !isTile, !(await store.mayStart(channel, ask: ask)) {
+            if !Task.isCancelled { notice = LiveStartQuestion.declined }
+            return
+        }
         if channel.sourceType.followsServer {
             SubscriptionLine.shared.release(self)
         } else {
@@ -365,9 +369,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         joinsLiveWithoutAsking = false
         var fromStart: LiveRecordingStart?
         if asksForStart, let recordingStart {
-            let question = LiveStartQuestion(recording: recordingStart.recording)
-            if await question.ask(present: { startQuestion = question }) { fromStart = recordingStart }
-            if startQuestion === question { startQuestion = nil }
+            if await ask(LiveStartQuestion(recording: recordingStart.recording)) { fromStart = recordingStart }
             guard !Task.isCancelled else { return }
         }
         self.recordingStart = fromStart
@@ -395,6 +397,11 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
                 notice = String(localized: "All tuners are busy. Stop another stream and try again.")
             }
         }
+    }
+
+    private func ask(_ question: LiveStartQuestion) async -> Bool {
+        defer { if startQuestion === question { startQuestion = nil } }
+        return await question.ask { startQuestion = question }
     }
 
     /// Now Playing follows the programme across its boundaries.
@@ -501,16 +508,16 @@ private struct IOSLivePlayerScreen: View {
         .overlay(alignment: .top) { switchNotice }
         .overlay(alignment: .top) { surfedChannel }
         .task(id: session.channel.id) { await session.findCopies() }
-        .liveRecorder(recorder)
-        .alert("Recording in Progress", isPresented: Binding(
+        .liveRecorder(recorder) { recordingDraft = IOSRecordingDraft(channel: $0, program: $1) }
+        .alert(LiveStartQuestion.title, isPresented: Binding(
             get: { session.startQuestion != nil },
-            // Dismissed without a choice: Watch Live. After a choice this is a no-op.
-            set: { if !$0 { session.startQuestion?.answer(startsFromBeginning: false) } }
+            // Dismissed without a choice: no. After a choice this is a no-op.
+            set: { if !$0 { session.startQuestion?.answer(false) } }
         ), presenting: session.startQuestion) { question in
-            Button("Start from Beginning") { question.answer(startsFromBeginning: true) }
-            Button("Watch Live", role: .cancel) { question.answer(startsFromBeginning: false) }
+            Button(question.yes) { question.answer(true) }
+            Button(question.no, role: .cancel) { question.answer(false) }
         } message: { question in
-            Text(verbatim: question.recording.title)
+            Text(verbatim: question.message)
         }
         .onReceive(NotificationCenter.default.publisher(for: CaptionAppearance.changedNotification)) { _ in
             captionStyle = CaptionAppearance.current()
@@ -634,8 +641,8 @@ private struct IOSLivePlayerScreen: View {
         }
         .sensoryFeedback(.selection, trigger: isFavorite)
 
-        if let programme, store.canRecord(channel) {
-            if let recording = store.activeRecording(for: programme) {
+        if store.canRecord(programme, on: channel) {
+            if let recording = store.activeRecording(for: programme, on: channel) {
                 Menu {
                     Button(recording.status == .recording ? "Stop Recording" : "Cancel Recording",
                            systemImage: "stop.circle", role: .destructive) { recorder.cancel(recording) }
@@ -650,13 +657,12 @@ private struct IOSLivePlayerScreen: View {
                 .accessibilityLabel("Recording")
             } else {
                 glassButton("Record", systemImage: "record.circle") {
+                    recorder.isInPlayer = true
                     recorder.offerRecording(programme, on: channel)
                 }
                 .disabled(recorder.isLoadingOptions)
             }
-        }
-
-        if !store.canRecord(channel) {
+        } else {
             glassButton("Record", systemImage: "record.circle") {
                 recordingDraft = IOSRecordingDraft(channel: channel, program: programme)
             }

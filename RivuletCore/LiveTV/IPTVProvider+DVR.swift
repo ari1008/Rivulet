@@ -54,9 +54,28 @@ nonisolated struct DispatcharrChannelIndex: Sendable {
 
 nonisolated enum DispatcharrDVRError: LocalizedError {
     case channelNotFound
+    /// A channel of another source that isn't in the playlists Dispatcharr reads.
+    case streamNotFound
+    case unreachable
+    case keyRefused
+    case notAllowed
+    case needsAdministrator
 
     var errorDescription: String? {
-        String(localized: "Dispatcharr doesn't list this channel, so it can't record it. Refresh the channel list and try again.")
+        switch self {
+        case .channelNotFound:
+            String(localized: "Dispatcharr doesn't list this channel, so it can't record it. Refresh the channel list and try again.")
+        case .streamNotFound:
+            String(localized: "Dispatcharr doesn't have this channel. Refresh your subscription's playlist in Dispatcharr, then try again.")
+        case .unreachable:
+            String(localized: "Dispatcharr isn't answering. Check that the Mac is on and awake, that Docker is open, and that you're on the same Wi-Fi.")
+        case .keyRefused:
+            String(localized: "Dispatcharr refused the key. Remove this source in Settings, then add it again with your username and password.")
+        case .notAllowed:
+            String(localized: "Your Dispatcharr account isn't allowed to record. Use an administrator account.")
+        case .needsAdministrator:
+            String(localized: "Dispatcharr has this stream but no channel for it yet, and only an administrator can add one. Use an administrator account.")
+        }
     }
 }
 
@@ -102,25 +121,37 @@ extension IPTVProvider: LiveTVRecordingProvider {
         if tvheadendService != nil { return try tvheadendRecordOptions(for: program, on: channel) }
         let service = try dvrService()
         guard program.endTime > Date() else { throw LiveTVRecordingError.programEnded }
-        guard let target = try await dispatcharrChannel(for: channel, using: service) else {
-            throw DispatcharrDVRError.channelNotFound
-        }
+        let isForeign = channel.sourceId != sourceId
+        // Asking changes nothing on the server: a channel is made there only once the viewer records.
+        let target = isForeign ? try await recorderChannel(for: channel, creating: false, using: service)
+            : try await ownChannel(for: channel, using: service)
         var options = [LiveTVRecordOption(
             id: "\(program.id)#once",
-            title: String(localized: "Record"),
+            title: isForeign ? String(localized: "Record on Dispatcharr") : String(localized: "Record"),
             scope: .single,
             payload: "once"
         )]
         // A series rule matches on the guide's own channel id, so it needs the
         // channel to be mapped to guide data on the server.
-        if !program.isMovie, let guide = await epgData(for: target, using: service),
+        if !program.isMovie, let target, let guide = await epgData(for: target, using: service),
            let tvgId = guide.tvgId, !tvgId.isEmpty {
-            options.append(LiveTVRecordOption(id: "\(program.id)#all", title: String(localized: "Record Series"),
-                                              scope: .series, payload: "all"))
-            options.append(LiveTVRecordOption(id: "\(program.id)#new", title: String(localized: "Record New Episodes"),
-                                              scope: .series, payload: "new"))
+            for (mode, title) in [("all", String(localized: "Record Series")), ("new", String(localized: "Record New Episodes"))] {
+                // The title comes from another guide than the server's, which may write it differently.
+                if isForeign, (try? await service.seriesRuleMatches(tvgId: tvgId, title: program.title, mode: mode,
+                                                                    epgSourceId: guide.epgSource)) != true { continue }
+                options.append(LiveTVRecordOption(id: "\(program.id)#\(mode)", title: title, scope: .series, payload: mode))
+            }
         }
         return options
+    }
+
+    /// Records a channel from now on, for one with nothing in the guide.
+    func record(_ channel: UnifiedChannel, minutes: Int) async throws {
+        let service = try dvrService()
+        let target = try await recordingTarget(for: channel, using: service)
+        let now = Date()
+        try await service.createRecording(channelId: target.id, start: now, end: now.addingTimeInterval(Double(minutes) * 60),
+                                          program: nil, requestedChannel: channel.id)
     }
 
     func record(_ option: LiveTVRecordOption, program: UnifiedProgram, on channel: UnifiedChannel) async throws {
@@ -128,9 +159,7 @@ extension IPTVProvider: LiveTVRecordingProvider {
             return try await tvheadendRecord(option, program: program, on: channel, using: try tvheadendDVR(tvheadendService))
         }
         let service = try dvrService()
-        guard let target = try await dispatcharrChannel(for: channel, using: service) else {
-            throw DispatcharrDVRError.channelNotFound
-        }
+        let target = try await recordingTarget(for: channel, using: service)
         let guide = await epgData(for: target, using: service)
 
         switch option.payload {
@@ -150,7 +179,8 @@ extension IPTVProvider: LiveTVRecordingProvider {
             if let description = program.description { snapshot["description"] = description }
             if let tvgId = guide?.tvgId { snapshot["tvg_id"] = tvgId }
             try await service.createRecording(channelId: target.id, start: program.startTime,
-                                              end: program.endTime, program: snapshot)
+                                              end: program.endTime, program: snapshot,
+                                              requestedChannel: channel.id)
         }
     }
 
@@ -161,12 +191,15 @@ extension IPTVProvider: LiveTVRecordingProvider {
         // Best effort: without rules only the "cancel series" distinction is
         // lost; without the index, the guide cannot mark the programme.
         let rules = (try? await service.fetchSeriesRules()) ?? []
-        let index = try? await channelIndex(using: service)
+        let index = isRecorderOnly ? nil : try? await channelIndex(using: service)
         let now = Date()
+        let streams = isRecorderOnly
+            ? await recordedStreams(ofChannels: recordings.filter { $0.endTime > now }.map(\.channel), using: service) : [:]
 
         return recordings.map { recording in
             let program = recording.properties.program
             let summary = index?.byId[recording.channel]
+            let channelName = summary?.name ?? streams[recording.channel]?.name
 
             // The programme's own times, not the recording's: the server pads
             // both ends and moves the start of a recording made mid-airing to
@@ -184,18 +217,19 @@ extension IPTVProvider: LiveTVRecordingProvider {
             var result = LiveTVScheduledRecording(
                 id: String(recording.id),
                 sourceId: sourceId,
-                title: program?.title ?? summary?.name ?? String(localized: "Recording"),
+                title: program?.title ?? channelName ?? String(localized: "Recording"),
                 subtitle: program?.subtitle,
                 startTime: start,
                 endTime: end,
                 status: Self.status(of: recording, now: now),
-                channelName: summary?.name,
-                channelId: summary.flatMap { unifiedChannelId(for: $0) },
+                channelName: channelName,
+                channelId: recording.properties.requestedChannel ?? summary.flatMap { unifiedChannelId(for: $0) },
                 programGuid: nil,
                 ruleId: ruleId,
                 posterURL: posterURL(recording.properties)
             )
             result.ruleIsSeries = ruleId != nil
+            result.xtreamStreamId = streams[recording.channel]?.providerId
             return result
         }
         .sorted { $0.startTime < $1.startTime }
@@ -229,9 +263,11 @@ extension IPTVProvider: LiveTVRecordingProvider {
             ))
         }
 
-        let index = try? await channelIndex(using: service)
-        for rule in (try? await service.fetchRecurringRules()) ?? [] where rule.enabled {
-            let channelName = index?.byId[rule.channel]?.name
+        let recurring = ((try? await service.fetchRecurringRules()) ?? []).filter(\.enabled)
+        let index = isRecorderOnly ? nil : try? await channelIndex(using: service)
+        let streams = isRecorderOnly ? await recordedStreams(ofChannels: recurring.map(\.channel), using: service) : [:]
+        for rule in recurring {
+            let channelName = index?.byId[rule.channel]?.name ?? streams[rule.channel]?.name
             let days = Self.dayNames(rule.daysOfWeek)
             let time = String(rule.startTime.prefix(5))
             rules.append(LiveTVRecordingRule(
@@ -278,6 +314,24 @@ extension IPTVProvider: LiveTVRecordingProvider {
         let index = DispatcharrChannelIndex(try await service.fetchChannelSummaries())
         dvrChannelIndex = index
         return index
+    }
+
+    /// The Dispatcharr channel to record `channel` on, made there if it has to be.
+    private func recordingTarget(for channel: UnifiedChannel,
+                                 using service: DispatcharrService) async throws -> DispatcharrChannelSummary {
+        guard channel.sourceId != sourceId else { return try await ownChannel(for: channel, using: service) }
+        guard let target = try await recorderChannel(for: channel, creating: true, using: service) else {
+            throw DispatcharrDVRError.streamNotFound
+        }
+        return target
+    }
+
+    private func ownChannel(for channel: UnifiedChannel,
+                            using service: DispatcharrService) async throws -> DispatcharrChannelSummary {
+        guard let target = try await dispatcharrChannel(for: channel, using: service) else {
+            throw DispatcharrDVRError.channelNotFound
+        }
+        return target
     }
 
     private func dispatcharrChannel(for channel: UnifiedChannel,

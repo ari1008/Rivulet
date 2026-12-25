@@ -609,7 +609,7 @@ enum SettingsDescriptorStore {
         ),
         "dispatcharrSource": SettingDescriptor(
             icon: "antenna.radiowaves.left.and.right",
-            description: "Channels from your Dispatcharr server. Select to see details or remove it."
+            description: "Your Dispatcharr server. Select to see details or remove it."
         ),
         "m3uSource": SettingDescriptor(
             icon: "list.bullet.rectangle",
@@ -618,6 +618,10 @@ enum SettingsDescriptorStore {
         "addLiveTVSource": SettingDescriptor(
             icon: "plus.circle.fill",
             description: "Connect a Live TV source you already have access to: your Plex server's tuners, a login or playlist from an IPTV provider, or a server you run yourself."
+        ),
+        "src_showsChannels": SettingDescriptor(
+            icon: "list.bullet",
+            description: "Adds this server's own channels and guide to Live TV. Without them, it records the channels of your IPTV subscription."
         ),
         "refreshChannels": SettingDescriptor(
             icon: "arrow.clockwise",
@@ -649,7 +653,7 @@ enum SettingsDescriptorStore {
         ),
         "addDispatcharr": SettingDescriptor(
             icon: "antenna.radiowaves.left.and.right",
-            description: "Your Dispatcharr server. Rivulet loads its channels and guide, and records through it if you sign in."
+            description: "Your Dispatcharr server. Sign in to record your IPTV channels on it, or leave the sign-in empty to watch its own channels."
         ),
         "addTvheadend": SettingDescriptor(
             icon: "tv",
@@ -689,7 +693,7 @@ enum SettingsDescriptorStore {
         ),
         "usernameField": SettingDescriptor(
             icon: "person",
-            description: "Dispatcharr only. Needed to record from the guide. Leave it empty to just watch."
+            description: "Dispatcharr only. Needed to record. Leave it empty to watch the server's own channels instead."
         ),
         "passwordField": SettingDescriptor(
             icon: "key",

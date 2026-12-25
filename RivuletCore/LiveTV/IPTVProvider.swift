@@ -37,6 +37,9 @@ actor IPTVProvider: LiveTVProvider {
     /// when the profile appears as a path segment. See `DispatcharrService`.
     nonisolated let channelProfile: String?
 
+    /// Dispatcharr: whether its own channels are listed, as the viewer chose. nil follows the rule in `isRecorderOnly`.
+    nonisolated let showsChannels: Bool?
+
     let dispatcharrService: DispatcharrService?
     let xtreamService: XtreamService?
     let tvheadendService: TvheadendService?
@@ -79,6 +82,10 @@ actor IPTVProvider: LiveTVProvider {
     // neither of which the playlist carries.
     var dvrChannelIndex: DispatcharrChannelIndex?
     var dvrEPGData: [Int: DispatcharrEPGData] = [:]
+    /// Dispatcharr channels by the id of the other source's channel they record.
+    var recorderChannels: [String: DispatcharrChannelSummary] = [:]
+    /// What recordings made elsewhere record, by Dispatcharr channel.
+    var recordedStreams: [Int: RecordedStream] = [:]
     /// Tvheadend series links by event id, from the last guide fetch.
     var tvheadendSeriesLinks: [Int: String] = [:]
     /// The span the cached Tvheadend guide was fetched for.
@@ -88,11 +95,12 @@ actor IPTVProvider: LiveTVProvider {
 
     /// Initialize for Dispatcharr source
     init(dispatcharrURL: URL, sourceId: String, displayName: String, apiToken: String? = nil,
-         channelProfile: String? = nil) {
+         channelProfile: String? = nil, showsChannels: Bool? = nil, session: URLSession? = nil) {
         self.sourceType = .dispatcharr
         self.sourceId = sourceId
         self.displayName = displayName
         self.apiToken = apiToken
+        self.showsChannels = showsChannels
 
         // Split off /output/m3u or /output/epg in case the stored URL still
         // carries one. This handles URLs saved before the cleanup was added, and
@@ -108,7 +116,7 @@ actor IPTVProvider: LiveTVProvider {
         self.baseURL = cleanedURL
         self.channelProfile = profile
         self.dispatcharrService = DispatcharrService(baseURL: cleanedURL, apiToken: apiToken,
-                                                     channelProfile: profile)
+                                                     channelProfile: profile, session: session)
         self.xtreamService = nil
         self.tvheadendService = nil
         self.tvheadendCanRecord = nil
@@ -125,6 +133,7 @@ actor IPTVProvider: LiveTVProvider {
         self.displayName = displayName
         self.apiToken = nil
         self.channelProfile = nil
+        self.showsChannels = nil
         self.baseURL = nil
         self.dispatcharrService = nil
         self.xtreamService = nil
@@ -142,6 +151,7 @@ actor IPTVProvider: LiveTVProvider {
         self.displayName = displayName
         self.apiToken = nil
         self.channelProfile = nil
+        self.showsChannels = nil
         self.baseURL = account.server
         self.dispatcharrService = nil
         self.xtreamService = service
@@ -170,6 +180,7 @@ actor IPTVProvider: LiveTVProvider {
         self.displayName = displayName
         self.apiToken = nil
         self.channelProfile = nil
+        self.showsChannels = nil
         self.baseURL = account.server
         self.dispatcharrService = nil
         self.xtreamService = nil
@@ -181,10 +192,19 @@ actor IPTVProvider: LiveTVProvider {
 
     nonisolated var tvheadendAccount: TvheadendAccount? { tvheadendService?.account }
 
+    /// A Dispatcharr server that only records the channels of another source. Its playlist and guide are never
+    /// asked for. That is the rule once it has a key; without one it can't record, so it shows its channels.
+    nonisolated var isRecorderOnly: Bool {
+        sourceType == .dispatcharr && supportsRecording && showsChannels != true
+    }
+
     // MARK: - LiveTVProvider Protocol
 
     var isConnected: Bool {
         get async {
+            if isRecorderOnly, let dispatcharrService {
+                return (try? await dispatcharrService.checkRecording()) != nil
+            }
             if let xtreamService {
                 return (try? await xtreamService.verify()) != nil
             }
@@ -232,6 +252,7 @@ actor IPTVProvider: LiveTVProvider {
     }
 
     func refreshChannels() async throws -> [UnifiedChannel] {
+        if isRecorderOnly { return [] }
         guard let url = m3uURL ?? xtreamService?.account.server ?? tvheadendService?.account.server else {
             throw LiveTVProviderError.sourceNotConfigured
         }
@@ -301,6 +322,7 @@ actor IPTVProvider: LiveTVProvider {
         startDate: Date,
         endDate: Date
     ) async throws -> [String: [UnifiedProgram]] {
+        if isRecorderOnly { return [:] }
         if let tvheadendService {
             return try await tvheadendEPG(tvheadendService, for: channels, startDate: startDate, endDate: endDate, now: Date())
         }

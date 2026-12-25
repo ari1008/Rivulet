@@ -51,7 +51,9 @@ nonisolated struct LiveTVScheduledRecording: Identifiable, Hashable, Sendable {
     let channelName: String?
     /// The unified channel id, when the recording's channel is one the guide
     /// knows.
-    let channelId: String?
+    var channelId: String?
+    /// The subscription's id for the stream recorded, for one made on Dispatcharr's own page.
+    var xtreamStreamId: Int?
     /// The airing's own identifier (Plex guid), for matching guide cells.
     let programGuid: String?
     /// The rule that made it, when there is one.
@@ -60,6 +62,17 @@ nonisolated struct LiveTVScheduledRecording: Identifiable, Hashable, Sendable {
     /// airing and cancelling the series are different actions.
     var ruleIsSeries: Bool = false
     let posterURL: URL?
+
+    var isActive: Bool { status == .scheduled || status == .recording }
+
+    /// Being made at `date`, as far as the last answer says: a server may add a few minutes to the end.
+    func isRunning(at date: Date = Date()) -> Bool {
+        switch status {
+        case .recording: date < endTime.addingTimeInterval(600)
+        case .scheduled: startTime <= date && date < endTime
+        case .completed, .failed, .cancelled: false
+        }
+    }
 
     /// Whether this recording covers `program` on `channelId`: the same
     /// airing by guid, or the same channel at the same start.

@@ -92,7 +92,7 @@ struct MacLiveProgrammeSheet: View {
                 .keyboardShortcut(.defaultAction)
             }
             HStack(spacing: 10) {
-                if let program { MacLiveRecordControl(channel: channel, program: program, recorder: recorder) }
+                MacLiveRecordControl(channel: channel, program: program, recorder: recorder)
                 Button { store.toggleFavorite(channel) } label: {
                     Label(isFavorite ? "Favorite" : "Add to Favorites", systemImage: isFavorite ? "star.fill" : "star")
                         .frame(maxWidth: .infinity)

@@ -1589,7 +1589,7 @@ enum SettingsContent {
         var rows: [SettingsRowItem] = (ds.sources + hiddenSources).sorted { $0.displayName < $1.displayName }.map { source in
             SettingsRowItem(id: "src_\(source.id)", verbatim: source.displayName,
                             kind: .navigationAction(.liveTVSourceDetail,
-                                                    value: { hidden.contains(source.id) ? String(localized: "Off") : source.isConnected ? String(localized: "\(source.channelCount) ch") : String(localized: "Offline") },
+                                                    value: { hidden.contains(source.id) ? String(localized: "Off") : !source.isConnected ? String(localized: "Offline") : source.isRecorderOnly ? String(localized: "Recorder") : String(localized: "\(source.channelCount) ch") },
                                                     prepare: { pendingSourceDetail = source }))
         }
         rows.append(SettingsRowItem(id: "addLiveTVSource", title: "Add Live TV Source",
@@ -1618,6 +1618,45 @@ enum SettingsContent {
         }))
     }
 
+    private static func refreshRows(_ source: LiveTVDataStore.LiveTVSourceInfo) -> [SettingsRowItem] {
+        let guide = refreshRow(id: "refreshGuide", title: String(localized: "Refresh Guide"),
+                               running: String(localized: "Refreshing Guide…"),
+                               sourceID: source.id) {
+            await LiveTVDataStore.shared.refreshGuide(sourceID: source.id)
+        }
+        let refreshing = refreshingSourceID == source.id
+        let channels = SettingsRowItem(id: "refreshChannels", title: refreshing ? "Refreshing Channels…" : "Refresh Channels",
+                                       kind: .action(destructive: false, handler: { vc in
+            guard refreshingSourceID == nil else { return }
+            refreshingSourceID = source.id
+            (vc as? SettingsPageViewController)?.reloadRows()
+            Task {
+                await LiveTVDataStore.shared.refreshChannels()
+                await LiveTVDataStore.shared.loadEPG(force: true)
+                refreshingSourceID = nil
+                (vc as? SettingsPageViewController)?.reloadRows()
+            }
+        }))
+        return [guide, channels]
+    }
+
+    /// Whether a Dispatcharr server that records lists its own channels too.
+    private static func showsChannelsRow(sourceID: String) -> SettingsRowItem {
+        let store = LiveTVDataStore.shared
+        var change: Task<Void, Never>?
+        return SettingsRowItem(id: "src_showsChannels", title: "Show Its Channels", kind: .toggle(
+            get: { store.sources.first { $0.id == sourceID }?.showsChannels == true },
+            set: { change = store.setShowsChannels($0, ofSource: sourceID) },
+            didChange: { _, vc in
+                let page = vc as? SettingsPageViewController
+                page?.reloadRows()
+                Task {
+                    await change?.value
+                    page?.reloadRows()
+                }
+            }))
+    }
+
     private static var liveTVSourceDetail: [SettingsRowItem] {
         guard let pending = pendingSourceDetail else { return [] }
         // Read live: the snapshot taken when the page opened goes stale on a refresh.
@@ -1637,13 +1676,18 @@ enum SettingsContent {
         var rows: [SettingsRowItem] = plexToggle.map { [$0] } ?? serverToggle.map { [$0.row] } ?? []
         rows += [
             SettingsRowItem(id: "src_status", title: "Status",
-                            kind: .info(value: { source.isConnected ? String(localized: "Connected") : String(localized: "Disconnected") })),
-            SettingsRowItem(id: "src_channels", title: "Channels",
-                            kind: .info(value: { "\(source.channelCount)" }))
+                            kind: .info(value: { source.isConnected ? String(localized: "Connected") : String(localized: "Disconnected") }))
         ]
+        if !source.isRecorderOnly {
+            rows.append(SettingsRowItem(id: "src_channels", title: "Channels",
+                                        kind: .info(value: { "\(source.channelCount)" })))
+        }
+        if source.showsChannels != nil {
+            rows.append(showsChannelsRow(sourceID: source.id))
+        }
         // Only shown when a profile is actually set, so the common all-channels
         // source keeps the page as short as it is today.
-        if let profile = source.channelProfile {
+        if let profile = source.channelProfile, !source.isRecorderOnly {
             rows.append(SettingsRowItem(id: "src_channelProfile", title: "Channel Profile",
                                         kind: .info(value: { profile })))
         }
@@ -1651,24 +1695,7 @@ enum SettingsContent {
             rows.append(SettingsRowItem(id: "src_lastSync", title: "Last Synced",
                                         kind: .info(value: { lastSync.formatted(date: .abbreviated, time: .shortened) })))
         }
-        rows.append(refreshRow(id: "refreshGuide", title: String(localized: "Refresh Guide"),
-                               running: String(localized: "Refreshing Guide…"),
-                               sourceID: source.id) {
-            await LiveTVDataStore.shared.refreshGuide(sourceID: source.id)
-        })
-        let refreshing = refreshingSourceID == source.id
-        rows.append(SettingsRowItem(id: "refreshChannels", title: refreshing ? "Refreshing Channels…" : "Refresh Channels",
-                                    kind: .action(destructive: false, handler: { vc in
-            guard refreshingSourceID == nil else { return }
-            refreshingSourceID = source.id
-            (vc as? SettingsPageViewController)?.reloadRows()
-            Task {
-                await LiveTVDataStore.shared.refreshChannels()
-                await LiveTVDataStore.shared.loadEPG(force: true)
-                refreshingSourceID = nil
-                (vc as? SettingsPageViewController)?.reloadRows()
-            }
-        })))
+        if !source.isRecorderOnly { rows += refreshRows(source) }
         // A server's own Live TV leaves with its sign-in; removed here it would come straight back.
         guard !source.sourceType.followsServer else { return rows }
         rows.append(SettingsRowItem(id: "removeSource", title: "Remove Source",

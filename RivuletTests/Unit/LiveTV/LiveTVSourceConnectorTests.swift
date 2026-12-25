@@ -19,7 +19,6 @@ final class LiveTVSourceConnectorTests: XCTestCase {
     private let kidsM3U = URL(string: "http://server.test:9191/output/m3u/Kids")!
     private let tokenURL = URL(string: "http://server.test:9191/api/accounts/token/")!
     private let playlist = URL(string: "http://iptv.test/playlist.m3u")!
-    private let oneChannel = "#EXTM3U\n#EXTINF:-1 tvg-id=\"a\",A\nhttp://iptv.test/a\n"
 
     override func setUp() {
         super.setUp()
@@ -113,14 +112,14 @@ final class LiveTVSourceConnectorTests: XCTestCase {
         }
     }
 
-    func test_server_signInFailure_afterChannelsLoad() async throws {
-        MockURLProtocol.mockString(url: m3u, content: oneChannel)
+    func test_server_signInFailure_readsNoPlaylist() async throws {
         MockURLProtocol.mockHTTPError(url: tokenURL, statusCode: 401)
         let request = try connector.serverRequest(address: "server.test:9191", username: "u", password: "p",
                                                   channelProfile: "")
         await assertThrows(source("Dispatcharr didn't accept that username and password.")) {
             try await connector.connect(request, name: "")
         }
+        XCTAssertEqual(MockURLProtocol.requestHistory.map(\.url), [tokenURL])
     }
 
     func test_signInCopy() {

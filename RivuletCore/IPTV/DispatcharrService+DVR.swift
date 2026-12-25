@@ -26,12 +26,56 @@ nonisolated struct DispatcharrChannelSummary: Decodable, Sendable {
     let name: String?
     let channelNumber: Double?
     let epgDataId: Int?
+    /// The ids of its streams. The summary list leaves them out.
+    var streams: [Int]?
 
     enum CodingKeys: String, CodingKey {
-        case id, uuid, name
+        case id, uuid, name, streams
         case channelNumber = "channel_number"
         case epgDataId = "epg_data_id"
     }
+}
+
+/// A channel of a provider as Dispatcharr keeps it, before it is one of Dispatcharr's own channels.
+nonisolated struct DispatcharrSourceStream: Decodable, Sendable {
+    let id: Int
+    let name: String?
+    /// The provider's own id for it.
+    let providerId: Int?
+    let isStale: Bool
+
+    init(id: Int, name: String?, providerId: Int?, isStale: Bool = false) {
+        self.id = id
+        self.name = name
+        self.providerId = providerId
+        self.isStale = isStale
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, url
+        case providerId = "stream_id"
+        case isStale = "is_stale"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try? c.decodeIfPresent(String.self, forKey: .name)
+        isStale = (try? c.decodeIfPresent(Bool.self, forKey: .isStale)) ?? false
+        // A plain playlist leaves the id out. Its address ends in it but also holds the login, so it is not kept.
+        providerId = DispatcharrLenient.int(c, .providerId)
+            ?? (try? c.decodeIfPresent(String.self, forKey: .url)).flatMap { URL(string: $0) }.flatMap(XtreamService.streamId(in:))
+    }
+
+    /// The stream with the provider's `id`: one still in its playlist first, then one of the same name.
+    static func best(_ streams: [Self], id: Int, name: String) -> Self? {
+        let matches = streams.filter { $0.providerId == id }
+        return matches.first { !$0.isStale && $0.name == name } ?? matches.first { !$0.isStale } ?? matches.first
+    }
+}
+
+nonisolated struct DispatcharrPage<Item: Decodable & Sendable>: Decodable, Sendable {
+    let results: [Item]
 }
 
 /// The guide entry a channel is mapped to. Series rules match on its
@@ -65,6 +109,8 @@ nonisolated struct DispatcharrRecording: Decodable, Sendable {
         var rule: RuleRef?
         var posterURL: String?
         var posterLogoId: Int?
+        /// The channel of another source this was asked for on. The app's own key, which the server hands back.
+        var requestedChannel: String?
 
         init() {}
 
@@ -75,12 +121,14 @@ nonisolated struct DispatcharrRecording: Decodable, Sendable {
             rule = try? c.decodeIfPresent(RuleRef.self, forKey: .rule)
             posterURL = try? c.decodeIfPresent(String.self, forKey: .posterURL)
             posterLogoId = try? c.decodeIfPresent(Int.self, forKey: .posterLogoId)
+            requestedChannel = try? c.decodeIfPresent(String.self, forKey: .requestedChannel)
         }
 
         enum CodingKeys: String, CodingKey {
             case status, program, rule
             case posterURL = "poster_url"
             case posterLogoId = "poster_logo_id"
+            case requestedChannel = "tribune_channel"
         }
     }
 
@@ -252,11 +300,47 @@ nonisolated enum DispatcharrLenient {
 extension DispatcharrService {
 
     func fetchChannelSummaries() async throws -> [DispatcharrChannelSummary] {
-        try await getJSON("api/channels/channels/summary/")
+        try await getJSON("api/channels/channels/summary/", timeout: Self.longTimeout)
+    }
+
+    /// Provider streams whose `field` contains `value`.
+    func findStreams(by field: String, _ value: String) async throws -> [DispatcharrSourceStream] {
+        let page: DispatcharrPage<DispatcharrSourceStream> = try await getJSON(
+            "api/channels/streams/", query: [URLQueryItem(name: field, value: value), Self.pageSize])
+        return page.results
+    }
+
+    func fetchStreams(ofChannel id: Int) async throws -> [DispatcharrSourceStream] {
+        try await getJSON("api/channels/channels/\(id)/streams/")
+    }
+
+    func findChannels(named name: String) async throws -> [DispatcharrChannelSummary] {
+        let page: DispatcharrPage<DispatcharrChannelSummary> = try await getJSON(
+            "api/channels/channels/",
+            query: [URLQueryItem(name: "name", value: name), URLQueryItem(name: "visibility_filter", value: "all"),
+                    URLQueryItem(name: "page", value: "1"), Self.pageSize])
+        return page.results
+    }
+
+    /// Makes a channel of a provider's stream, numbered after the last one and in no profile.
+    func createChannel(fromStream id: Int) async throws -> DispatcharrChannelSummary {
+        do {
+            let data = try await send("api/channels/channels/from-stream/", method: "POST",
+                                      json: ["stream_id": id, "channel_number": -1, "channel_profile_ids": [Int]()])
+            return try JSONDecoder().decode(DispatcharrChannelSummary.self, from: data)
+        } catch DispatcharrDVRError.notAllowed {
+            throw DispatcharrDVRError.needsAdministrator
+        }
     }
 
     func fetchEPGData(id: Int) async throws -> DispatcharrEPGData {
         try await getJSON("api/epg/epgdata/\(id)/")
+    }
+
+    /// A small answer that needs the key and the right to see recordings.
+    func checkRecording() async throws {
+        _ = try await send("api/channels/recordings/", method: "GET",
+                           query: [URLQueryItem(name: "for_guide", value: "true")])
     }
 
     func fetchRecordings() async throws -> [DispatcharrRecording] {
@@ -265,13 +349,17 @@ extension DispatcharrService {
 
     /// Record one airing. The programme goes along so the server applies its
     /// own padding and names the file from the guide, as the web guide does.
+    /// Without one it records the channel for that time.
     func createRecording(channelId: Int, start: Date, end: Date,
-                         program: [String: String]) async throws {
+                         program: [String: String]?, requestedChannel: String? = nil) async throws {
+        var properties: [String: Any] = [:]
+        if let program { properties["program"] = program }
+        if let requestedChannel { properties["tribune_channel"] = requestedChannel }
         let body: [String: Any] = [
             "channel": "\(channelId)",
             "start_time": DispatcharrDates.format(start),
             "end_time": DispatcharrDates.format(end),
-            "custom_properties": ["program": program],
+            "custom_properties": properties,
         ]
         _ = try await send("api/channels/recordings/", method: "POST", json: body)
     }
@@ -290,6 +378,16 @@ extension DispatcharrService {
         return envelope.rules
     }
 
+    /// Whether a series rule would find anything in the server's own guide.
+    func seriesRuleMatches(tvgId: String, title: String, mode: String, epgSourceId: Int?) async throws -> Bool {
+        nonisolated struct Preview: Decodable { let matches: [Match] }
+        nonisolated struct Match: Decodable {}
+        var body: [String: Any] = ["tvg_id": tvgId, "title": title, "mode": mode, "limit": 1]
+        if let epgSourceId { body["epg_source_id"] = epgSourceId }
+        let data = try await send("api/channels/series-rules/preview/", method: "POST", json: body)
+        return try !JSONDecoder().decode(Preview.self, from: data).matches.isEmpty
+    }
+
     /// Save a series rule and have the server schedule what it matches now.
     /// The web guide makes the same two calls, in this order.
     func createSeriesRule(tvgId: String, title: String, mode: String,
@@ -298,7 +396,8 @@ extension DispatcharrService {
         if let epgSourceId { body["epg_source_id"] = epgSourceId }
         if let channelId { body["channel_id"] = channelId }
         _ = try await send("api/channels/series-rules/", method: "POST", json: body)
-        _ = try await send("api/channels/series-rules/evaluate/", method: "POST", json: ["tvg_id": tvgId])
+        _ = try await send("api/channels/series-rules/evaluate/", method: "POST", json: ["tvg_id": tvgId],
+                           timeout: Self.longTimeout)
     }
 
     /// Remove a series rule. The server also drops the future recordings it
@@ -320,13 +419,20 @@ extension DispatcharrService {
 
     // MARK: Plumbing
 
-    private func getJSON<T: Decodable>(_ path: String) async throws -> T {
-        let data = try await send(path, method: "GET")
+    /// The server is on the home network: one that says nothing for this long is off or asleep.
+    private static let timeout: TimeInterval = 8
+    /// For the calls it works on before it answers.
+    private static let longTimeout: TimeInterval = 60
+    private static let pageSize = URLQueryItem(name: "page_size", value: "1000")
+
+    private func getJSON<T: Decodable>(_ path: String, query: [URLQueryItem] = [],
+                                       timeout: TimeInterval = timeout) async throws -> T {
+        let data = try await send(path, method: "GET", query: query, timeout: timeout)
         return try JSONDecoder().decode(T.self, from: data)
     }
 
     private func send(_ path: String, method: String, query: [URLQueryItem] = [],
-                      json: [String: Any]? = nil) async throws -> Data {
+                      json: [String: Any]? = nil, timeout: TimeInterval = timeout) async throws -> Data {
         guard apiToken?.isEmpty == false else { throw DispatcharrError.unauthorized }
         var url = baseURL.appendingPathComponent(path)
         // appendingPathComponent drops a trailing slash; Django routes want it.
@@ -335,16 +441,30 @@ extension DispatcharrService {
         }
         if !query.isEmpty, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
             components.queryItems = query
+            // Left as it is, the server reads the plus of "Canal+" as a space.
+            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
             url = components.url ?? url
         }
         var request = authenticatedRequest(for: url, method: method)
+        request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let json {
             request.httpBody = try JSONSerialization.data(withJSONObject: json)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await session.data(for: request)
-        try validateResponse(response)
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError where error.code != .cancelled {
+            throw DispatcharrDVRError.unreachable
+        }
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 401: throw DispatcharrDVRError.keyRefused
+        case 403: throw DispatcharrDVRError.notAllowed
+        // Its container answers before it has started.
+        case 502, 503, 504: throw DispatcharrDVRError.unreachable
+        default: try validateResponse(response)
+        }
         return data
     }
 }

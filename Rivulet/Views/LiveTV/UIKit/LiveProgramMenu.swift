@@ -111,9 +111,10 @@ enum LiveProgramMenu {
             ChannelListMenu.makeList(with: channel, from: topmost(from: presenter))
         })
 
-        if let program, !program.id.contains(":placeholder:"),
-           program.endTime > Date(), store.canRecord(channel) {
-            if let recording = store.activeRecording(for: program) {
+        // The guide fills a channel it knows nothing about with placeholders.
+        let program = program.flatMap { $0.id.contains(":placeholder:") ? nil : $0 }
+        if store.canRecord(program, on: channel) {
+            if let recording = store.activeRecording(for: program, on: channel) {
                 record.append(TileMenuAction(
                     title: recording.status == .recording ? "Stop Recording" : "Cancel Recording",
                     systemImage: "stop.circle",
@@ -130,7 +131,12 @@ enum LiveProgramMenu {
                         run(on: presenter) { try await store.cancelSeries(of: recording) }
                     })
                 }
-            } else if let options = try? await store.recordOptions(for: program, on: channel) {
+            } else if program == nil || store.recordsElsewhere(channel) {
+                // Asked once picked: the recorder may be off, and the menu does not wait for it.
+                record.append(TileMenuAction(verbatim: store.recordTitle(for: channel) + "…", systemImage: "record.circle") {
+                    offerRecording(program, on: channel, from: presenter)
+                })
+            } else if let program, let options = try? await store.recordOptions(for: program, on: channel) {
                 for option in options {
                     record.append(TileMenuAction(
                         verbatim: option.title,
@@ -173,6 +179,24 @@ enum LiveProgramMenu {
             sections: [rows],
             header: TileMenuHeader(title: String(localized: "Earlier Programs"), detail: ChannelName.title(of: channel.name)))
         topmost(from: presenter).present(popup, animated: false)
+    }
+
+    /// The ways to record, once the recorder has given them, with what the recording gets in the way of.
+    private static func offerRecording(_ program: UnifiedProgram?, on channel: UnifiedChannel, from presenter: UIViewController) {
+        run(on: presenter) {
+            let store = LiveTVDataStore.shared
+            let options = try await store.recordOptions(for: program, on: channel)
+            let notice = await store.recordingNotice(for: program, on: channel, isPlaying: false)
+            let alert = UIAlertController(title: String(localized: "Record \(program?.title ?? channel.name)"),
+                                          message: notice, preferredStyle: .alert)
+            for option in options {
+                alert.addAction(UIAlertAction(title: option.title, style: .default) { _ in
+                    run(on: presenter) { try await store.record(option, program: program, on: channel) }
+                })
+            }
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+            topmost(from: presenter).present(alert, animated: true)
+        }
     }
 
     /// Runs a DVR change after the menu has closed, and says so if it failed.

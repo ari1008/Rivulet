@@ -12,6 +12,16 @@
         }
       }
     },
+    "%@ is also set to record, from %@ to %@. They can't both record at the same time." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ doit aussi être enregistré, de %2$@ à %3$@. Les deux ne peuvent pas s’enregistrer en même temps."
+          }
+        }
+      }
+    },
     "\"%@\" is shared through iCloud. Remove it from this device only, or from every device?" : {
       "localizations" : {
         "de" : {
@@ -3746,6 +3756,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "位址"
+          }
+        }
+      }
+    },
+    "Adds this server's own channels and guide to Live TV. Without them, it records the channels of your IPTV subscription." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoute les chaînes et le guide de ce serveur à la TV en direct. Sans eux, il enregistre les chaînes de votre abonnement IPTV."
           }
         }
       }
@@ -11272,6 +11292,16 @@
         }
       }
     },
+    "Dispatcharr doesn't have this channel. Refresh your subscription's playlist in Dispatcharr, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr n’a pas cette chaîne. Actualisez la liste de votre abonnement dans Dispatcharr, puis réessayez."
+          }
+        }
+      }
+    },
     "Dispatcharr doesn't list this channel, so it can't record it. Refresh the channel list and try again." : {
       "localizations" : {
         "de" : {
@@ -11348,6 +11378,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到 Dispatcharr 端點，請檢查 URL"
+          }
+        }
+      }
+    },
+    "Dispatcharr has this stream but no channel for it yet, and only an administrator can add one. Use an administrator account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr a ce flux mais pas encore de chaîne pour lui, et seul un administrateur peut en ajouter une. Utilisez un compte administrateur."
+          }
+        }
+      }
+    },
+    "Dispatcharr is recording %@ until %@. Watching %@ may stop it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr enregistre %1$@ jusqu’à %2$@. Regarder %3$@ peut l’interrompre."
+          }
+        }
+      }
+    },
+    "Dispatcharr isn't answering. Check that the Mac is on and awake, that Docker is open, and that you're on the same Wi-Fi." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr ne répond pas. Vérifiez que le Mac est allumé et réveillé, que Docker est ouvert et que vous êtes sur le même Wi-Fi."
+          }
+        }
+      }
+    },
+    "Dispatcharr refused the key. Remove this source in Settings, then add it again with your username and password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr a refusé la clé. Supprimez cette source dans les réglages, puis ajoutez-la de nouveau avec votre identifiant et votre mot de passe."
           }
         }
       }
@@ -17340,6 +17410,16 @@
         }
       }
     },
+    "It starts now: what is playing from this subscription will be cut, or has to be stopped." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il commence maintenant : ce qui est lu depuis cet abonnement sera coupé, ou doit être arrêté."
+          }
+        }
+      }
+    },
     "Item not found" : {
       "localizations" : {
         "de" : {
@@ -21077,6 +21157,16 @@
         }
       }
     },
+    "Not started, so Dispatcharr can finish its recording." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture non lancée, pour laisser Dispatcharr finir son enregistrement."
+          }
+        }
+      }
+    },
     "Nothing Here" : {
       "localizations" : {
         "de" : {
@@ -21997,46 +22087,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "僅在伺服器要求登入以及需要錄影時才需要。兩項都留空即可直接觀看。"
-          }
-        }
-      }
-    },
-    "Only needed to record. Leave both empty to just watch." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur zum Aufnehmen nötig. Lass beide Felder leer, um nur fernzusehen."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Απαιτείται μόνο για εγγραφή. Αφήστε και τα δύο κενά για απλή παρακολούθηση."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nécessaire seulement pour enregistrer. Laissez les deux vides pour simplement regarder."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нужно только для записи. Чтобы просто смотреть, оставьте оба поля пустыми."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅录制时需要。如果只是观看，请将两项都留空。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "僅錄影時需要。如果只是觀看，請將兩項都留空。"
           }
         }
       }
@@ -25689,6 +25739,26 @@
         }
       }
     },
+    "Record on Dispatcharr" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer sur Dispatcharr"
+          }
+        }
+      }
+    },
+    "Record on Dispatcharr…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer sur Dispatcharr…"
+          }
+        }
+      }
+    },
     "Record Series" : {
       "localizations" : {
         "de" : {
@@ -25725,6 +25795,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "錄影整部影集"
+          }
+        }
+      }
+    },
+    "Recorder" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistreur"
           }
         }
       }
@@ -25919,6 +25999,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "錄影內容"
+          }
+        }
+      }
+    },
+    "Records your IPTV channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistre vos chaînes IPTV"
           }
         }
       }
@@ -29360,6 +29450,16 @@
         }
       }
     },
+    "Show Its Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher ses chaînes"
+          }
+        }
+      }
+    },
     "Show Now Playing" : {
       "localizations" : {
         "de" : {
@@ -29812,6 +29912,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入 Plex"
+          }
+        }
+      }
+    },
+    "Sign in to record your IPTV channels on this server. Leave both empty to watch its own channels instead." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous pour enregistrer vos chaînes IPTV sur ce serveur. Laissez les deux champs vides pour regarder plutôt ses propres chaînes."
           }
         }
       }
@@ -38194,6 +38304,16 @@
         }
       }
     },
+    "Watch Anyway" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder quand même"
+          }
+        }
+      }
+    },
     "Watch from Beginning" : {
       "localizations" : {
         "de" : {
@@ -38721,6 +38841,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "觀看時間"
+          }
+        }
+      }
+    },
+    "While this records, no other channel, film or series of this subscription can play." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendant cet enregistrement, aucune autre chaîne, aucun film et aucune série de cet abonnement ne pourra être lu."
           }
         }
       }
@@ -39445,6 +39575,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的副本比房間的短 %lld 秒，因此可能無法對齊。"
+          }
+        }
+      }
+    },
+    "Your Dispatcharr account isn't allowed to record. Use an administrator account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte Dispatcharr n’a pas le droit d’enregistrer. Utilisez un compte administrateur."
           }
         }
       }
