@@ -114,7 +114,9 @@ internal fun ChannelSheet(app: TribuneApp, navigator: Navigator, channel: Channe
     val list = state.choices.lists.firstOrNull { scope == LIST_MARK + it.id }
     SheetFrame(channel.title, listOfNotNull(channel.provided.takeIf { it != channel.title }, channel.group).joinToString(" · ").ifEmpty { null }, onClose) { first ->
         SheetLine(stringResource(R.string.live_watch_channel), Icons.play, Modifier.focusRequester(first)) { onClose(); navigator.open(Page.Watch(channel.id, scope)) }
-        if (channel.archive != null) SheetLine(stringResource(R.string.live_catch_up), Icons.replay) { onClose(); navigator.open(Page.CatchUp(channel.replayId)) }
+        // In a country, another copy of the station can be the one that keeps the past.
+        val keeper = channel.takeIf { it.archive != null } ?: shown.firstOrNull { it.id == channel.id && it.archive != null }
+        if (keeper != null) SheetLine(stringResource(R.string.live_catch_up), Icons.replay) { onClose(); navigator.open(Page.CatchUp(keeper.replayId)) }
         SheetLine(stringResource(R.string.record), Icons.record) { asking = Asking.RECORD }
         SheetLine(stringResource(R.string.live_mine), if (channel.id in state.favorites) Icons.star else Icons.starOutline, isOn = channel.id in state.favorites) { live.toggleFavorite(channel) }
         for (l in state.choices.lists) SheetLine(l.name, Icons.list, isOn = channel.id in l.channels) { live.choose { it.toggled(channel.id, l.id) } }
