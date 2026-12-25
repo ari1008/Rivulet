@@ -1069,7 +1069,8 @@ An Xtream subscription's films and series are a fourth backend, `XtreamMediaProv
 - **A download's address holds the login**: it is built at each start, never kept in the record or logged. The record keeps
   the title's `AdultMark`, so a file stays behind the adult lock, and hidden until its place is known.
 - **The lists are whole or nothing** (tens of thousands of titles): `XtreamCatalog` keeps them in Caches, reads them
-  again after a day, and sorts and searches on the device. They are not read at launch: `XtreamCatalog.Summary` keeps the counts
+  again after a day, and sorts and searches on the device. The text stays in a mapped file (`XtreamTitleTable`): never
+  turn a whole list into `XtreamTitle`s. They are not read at launch: `XtreamCatalog.Summary` keeps the counts
   and what the adult lock needs. Details are one request per title, never looped over a list.
 - **Pornography is hidden from the start, code or no code** (`AdultLock`, apart from the folders' `FolderLockStore`): the
   channels in `LiveTVDataStore.channels`, the films and series in `XtreamCatalog`'s shelves, which every list and search
@@ -1361,6 +1362,10 @@ as if it is on, in one short sentence where possible; never "On does X, Off does
 A picker's description says how its options differ.
 
 ### Image Loading
+
+On iOS every picture goes through `IOSArtworkCache`, which decodes it straight to the size it is shown at. A server sizes
+its own; a picture no server can size carries its tile's box in the URL's fragment (`ArtworkSizing.boxed`, IPTV posters):
+three swipes through 2000x3000 posters took 2.5 GB before that.
 
 UIKit surfaces load remote images through `ImageCacheManager` (Music: `MusicChrome.loadArtwork`).
 `.thumb`, the default tier, asks the server for a copy fitted inside 900 px (`ArtworkSizing` in

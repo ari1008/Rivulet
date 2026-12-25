@@ -566,17 +566,17 @@ struct MacShelfView: View {
 /// Adaptive poster grid for libraries and See All. A nil slot is an item not fetched yet and
 /// draws as a placeholder; `slotAppeared` reports each index shown.
 struct MacPosterGrid: View {
-    let slots: [MediaItem?]
+    let slots: PagedSlots<MediaItem>.Slots
     var slotAppeared: ((Int) -> Void)?
 
-    init(slots: [MediaItem?], slotAppeared: ((Int) -> Void)?) {
+    init(slots: PagedSlots<MediaItem>.Slots, slotAppeared: ((Int) -> Void)?) {
         self.slots = slots
         self.slotAppeared = slotAppeared
     }
 
     /// A fully loaded list that pages by calling `loadMore` when the last tile appears.
     init(items: [MediaItem], loadMore: (() -> Void)?) {
-        slots = items
+        slots = PagedSlots(items: items).slots
         slotAppeared = { [count = items.count] index in
             if index == count - 1 { loadMore?() }
         }

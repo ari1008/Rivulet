@@ -271,6 +271,9 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
         return try await episodes(ofShow: id)
     }
 
+    /// A panel gives its pictures as they are: the device makes them small.
+    func imageURL(_ url: URL, width: Int, height: Int) -> URL { ArtworkSizing.boxed(url, width: width, height: height) }
+
     // MARK: Details
 
     func fullDetail(for itemRef: MediaItemRef) async throws -> MediaItemDetail {

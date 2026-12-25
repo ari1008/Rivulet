@@ -6,14 +6,35 @@ import Foundation
 /// A list sized by the server's total and filled a page at a time, in any order,
 /// so a grid lays out its full length before every page has arrived.
 struct PagedSlots<Item> {
+    /// One entry per item; nil until its page arrives. Only the pages that arrived take memory: an IPTV
+    /// subscription lists 200,000 films.
+    struct Slots: RandomAccessCollection {
+        fileprivate var pages: [Int: [Item]] = [:]
+        fileprivate var pageSize = 1
+        fileprivate(set) var endIndex = 0
+        var startIndex: Int { 0 }
+
+        subscript(index: Int) -> Item? {
+            let page = pages[index / pageSize] ?? [], offset = index % pageSize
+            return offset < page.count ? page[offset] : nil
+        }
+    }
+
     let pageSize: Int
-    /// One entry per item; nil until its page arrives. Empty until the first page.
-    private(set) var slots: [Item?] = []
+    /// Empty until the first page.
+    private(set) var slots = Slots()
     /// Starts of pages fetched or in flight.
     private var claimed = Set<Int>()
 
     init(pageSize: Int) {
         self.pageSize = pageSize
+        slots.pageSize = pageSize
+    }
+
+    /// A list already whole.
+    init(items: [Item]) {
+        self.init(pageSize: Swift.max(items.count, 1))
+        fill(items, at: 0, total: items.count)
     }
 
     var claimedPages: [Int] { claimed.sorted() }
@@ -39,13 +60,8 @@ struct PagedSlots<Item> {
     mutating func fill(_ items: [Item], at start: Int, total: Int?) {
         var count = total ?? start + items.count
         if items.count < pageSize, start + items.count < count { count = start + items.count }
-        if slots.count < count {
-            slots.append(contentsOf: [Item?](repeating: nil, count: count - slots.count))
-        } else if slots.count > count {
-            slots.removeLast(slots.count - count)
-        }
-        for (offset, item) in items.enumerated() where start + offset < count {
-            slots[start + offset] = item
-        }
+        slots.endIndex = count
+        slots.pages[start / pageSize] = Array(items.prefix(Swift.max(0, count - start)))
+        slots.pages = slots.pages.filter { $0.key * pageSize < count }
     }
 }
