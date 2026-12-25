@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.alerts.AlertsPage
 import com.ari1008.tribune.cast.CastAway
 import com.ari1008.tribune.cast.CastBar
 import com.ari1008.tribune.cast.CastPage
@@ -51,6 +53,7 @@ import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.live.CatchUpPage
 import com.ari1008.tribune.live.LiveFoldersPage
 import com.ari1008.tribune.live.LivePage
+import com.ari1008.tribune.live.MultiviewPage
 import com.ari1008.tribune.live.LiveSettingsPage
 import com.ari1008.tribune.live.ReplayId
 import com.ari1008.tribune.live.WatchPage
@@ -59,6 +62,13 @@ import com.ari1008.tribune.player.RecordedId
 import com.ari1008.tribune.recording.LineGuard
 import com.ari1008.tribune.recording.RecorderPage
 import com.ari1008.tribune.recording.RecordingsPage
+import com.ari1008.tribune.sport.LeaguePage
+import com.ari1008.tribune.sport.MatchPage
+import com.ari1008.tribune.sport.SportBrowsePage
+import com.ari1008.tribune.sport.SportEvent
+import com.ari1008.tribune.sport.SportPage
+import com.ari1008.tribune.sport.SportTeam
+import com.ari1008.tribune.sport.TeamPage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -69,6 +79,15 @@ sealed interface Page {
     @Serializable data object Live : Page
     /** A channel, and the folder whose other channels Up and Down go to. */
     @Serializable data class Watch(val channel: String, val group: String) : Page
+    /** The sport of a day. */
+    @Serializable data object Sport : Page
+    @Serializable data object SportBrowse : Page
+    @Serializable data object Alerts : Page
+    @Serializable data class Match(val event: SportEvent) : Page
+    @Serializable data class League(val id: String) : Page
+    @Serializable data class Team(val team: SportTeam) : Page
+    /** Several channels at once. */
+    @Serializable data class Multiview(val channels: List<String> = emptyList()) : Page
     @Serializable data class Library(val id: String? = null) : Page
     @Serializable data object Search : Page
     @Serializable data object Account : Page
@@ -92,7 +111,7 @@ sealed interface Page {
     @Serializable data object Cast : Page
     @Serializable data class Detail(val id: String) : Page
     @Serializable data class Person(val id: String, val name: String) : Page
-    @Serializable data class Play(val id: String, val version: String? = null, val atMs: Long? = null) : Page
+    @Serializable data class Play(val id: String, val version: String? = null, val atMs: Long? = null, /** The match whose score may show once this was seen to its end. */ val reveals: String? = null) : Page
 }
 
 /** The pages opened one over the other. Survives the system closing the app behind another one. */
@@ -101,6 +120,7 @@ class Navigator(first: List<Page>) {
     val pages = mutableStateListOf<Page>().apply { addAll(first) }
     val top get() = pages.last()
     fun open(page: Page) { if (top != page) pages.add(page) }
+    fun replace(page: Page) { pages[pages.lastIndex] = page }
     fun back() { if (pages.size > 1) pages.removeAt(pages.lastIndex) }
     /** A main tab replaces everything, with Home left under the others so that Back ends there. */
     fun tab(page: Page) {
@@ -118,6 +138,7 @@ private data class Tab(val page: Page, val label: Int, val icon: ImageVector)
 private val TABS = listOf(
     Tab(Page.Home, R.string.tab_home, Icons.home),
     Tab(Page.Live, R.string.tab_live, Icons.live),
+    Tab(Page.Sport, R.string.sport, Icons.trophy),
     Tab(Page.Library(), R.string.tab_library, Icons.library),
     Tab(Page.Search, R.string.tab_search, Icons.search),
     Tab(Page.Account, R.string.tab_account, Icons.person),
@@ -137,6 +158,10 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
     val navigator = rememberSaveable(server, saver = Navigator.saver) { Navigator(listOf(Page.Home)) }
     val saved = rememberSaveableStateHolder()
     BackHandler(navigator.pages.size > 1) { navigator.back() }
+
+    // A notification was pressed.
+    val asked by app.asked.collectAsStateWithLifecycle()
+    LaunchedEffect(asked) { asked?.let { app.asked.value = null; navigator.open(it) } }
 
     val page = navigator.top
     // The remote control takes the place of the player.
@@ -158,8 +183,12 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
     if (page is Page.Watch) {
         key(page) {
             val away = remember { app.cast.isActive }
-            if (away) LineGuard(app, navigator::back) { CastAway(app, server, page, onDone = remote, onClose = navigator::back) } else WatchPage(app, page, onCast = remote, onOpen = navigator::open, onClose = navigator::back)
+            if (away) LineGuard(app, navigator::back) { CastAway(app, server, page, onDone = remote, onClose = navigator::back) } else WatchPage(app, page, onCast = remote, onOpen = { if (it is Page.Multiview) navigator.replace(it) else navigator.open(it) }, onClose = navigator::back)
         }
+        return
+    }
+    if (page is Page.Multiview) {
+        LineGuard(app, navigator::back) { MultiviewPage(app, page.channels, navigator) }
         return
     }
     if (page is Page.Cast) {
@@ -176,6 +205,12 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                 when (page) {
                     Page.Home -> HomePage(app, server, navigator)
                     Page.Live -> LivePage(app, navigator)
+                    Page.Sport -> SportPage(app, navigator)
+                    Page.SportBrowse -> SportBrowsePage(app, navigator)
+                    Page.Alerts -> AlertsPage(app, navigator)
+                    is Page.Match -> MatchPage(app, page.event, navigator)
+                    is Page.League -> LeaguePage(app, page.id, navigator)
+                    is Page.Team -> TeamPage(app, page.team, navigator)
                     is Page.Library -> LibraryPage(app, server, page.id, navigator)
                     Page.Search -> SearchPage(app, server, navigator)
                     Page.Account -> AccountPage(app, server, navigator)
@@ -190,7 +225,7 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     Page.LiveFolders -> LiveFoldersPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)
-                    is Page.Play, is Page.Watch, Page.Cast -> Unit
+                    is Page.Play, is Page.Watch, is Page.Multiview, Page.Cast -> Unit
                 }
             }
         }
@@ -217,8 +252,9 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
 @Composable
 private fun BottomBar(tab: Tab?, navigator: Navigator) {
     Row(Modifier.fillMaxWidth().background(Color(0xFF101012)).navigationBarsPadding().padding(vertical = 6.dp), Arrangement.SpaceEvenly) {
-        TABS.forEach { item ->
-            val here = item == tab
+        // Five is what fits: Sport opens from Live.
+        TABS.filter { it.page != Page.Sport }.forEach { item ->
+            val here = item == tab || item.page == Page.Live && tab?.page == Page.Sport
             Pressable({ navigator.tab(item.page) }, Modifier.weight(1f)) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
                     val ink = if (here) Palette.text else Palette.secondary

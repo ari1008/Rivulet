@@ -3,13 +3,19 @@
 
 package com.ari1008.tribune
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.ari1008.tribune.alerts.EXTRA_MATCH
+import com.ari1008.tribune.sport.SportEvent
+import com.ari1008.tribune.sport.SportJson
+import com.ari1008.tribune.ui.Page
 import com.ari1008.tribune.ui.TribuneRoot
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,7 +23,21 @@ class MainActivity : ComponentActivity() {
         // Always dark, so the system's icons stay light.
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
+        if (savedInstanceState == null) asked(intent)
         setContent { TribuneRoot(application as TribuneApp) }
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); asked(intent) }
+
+    /** A match, from its notification. */
+    private fun asked(intent: Intent) {
+        val event = intent.getStringExtra(EXTRA_MATCH)?.let { runCatching { SportJson.decodeFromString(SportEvent.serializer(), it) }.getOrNull() } ?: return
+        (application as TribuneApp).asked.value = Page.Match(event)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as TribuneApp).run { background.launch { alerts.refresh() }; background.launch { scores.cameForward() } }
     }
 
     /** While a TV plays, the keys on the side of the phone are its volume. */

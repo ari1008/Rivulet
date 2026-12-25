@@ -127,7 +127,7 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
     DisposableEffect(Unit) { onDispose { playback.release() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playback.leave() }
     LaunchedEffect(playback.handOver) { playback.handOver?.let { onOther(Page.Play(it.id, atMs = 0)) } }
-    LaunchedEffect(playback.finished) { if (playback.finished) onClose() }
+    LaunchedEffect(playback.finished) { if (playback.finished) { page.reveals?.let(app.sport::reveal); onClose() } }
     WholeScreen(!tv && !LocalMetrics.current.form.let { it == com.ari1008.tribune.ui.Form.TABLET }, playback.isPlaying)
 
     val small = rememberSmallWindow(playback.isPlaying, playback.size)

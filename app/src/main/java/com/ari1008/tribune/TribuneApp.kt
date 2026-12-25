@@ -14,6 +14,9 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.ari1008.tribune.alerts.AlertCenter
+import com.ari1008.tribune.alerts.LiveScores
+import com.ari1008.tribune.alerts.PublicReleaseSource
 import com.ari1008.tribune.cast.CastBrowser
 import com.ari1008.tribune.cast.CastController
 import com.ari1008.tribune.cast.CastService
@@ -34,9 +37,16 @@ import com.ari1008.tribune.live.LiveTv
 import com.ari1008.tribune.live.SubscriptionLine
 import com.ari1008.tribune.recording.RecordingCenter
 import com.ari1008.tribune.recording.ServerRecorder
+import com.ari1008.tribune.sport.BroadcastGuide
+import com.ari1008.tribune.sport.SportStore
+import com.ari1008.tribune.sport.SportsDirectory
+import com.ari1008.tribune.sport.SportsFeed
+import com.ari1008.tribune.sport.SportsHttp
+import com.ari1008.tribune.sport.SportsHub
 import com.ari1008.tribune.subtitles.AddedSubtitles
 import com.ari1008.tribune.subtitles.SubtitleAccounts
 import com.ari1008.tribune.subtitles.SubtitleHttp
+import com.ari1008.tribune.ui.Page
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -82,9 +92,25 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val subtitles by lazy { SubtitleAccounts(vault, services) }
     val added by lazy { AddedSubtitles(filesDir.resolve("subtitles")) }
 
+    // Sport
+
+    private val sportHttp by lazy { http.newBuilder().callTimeout(25, TimeUnit.SECONDS).testServices(this).build() }
+    private val sportsHttp by lazy { SportsHttp(sportHttp) }
+    val sport by lazy { SportStore(getSharedPreferences("sport", Context.MODE_PRIVATE)) }
+    val sports: SportsFeed by lazy { SportsDirectory(sportsHttp) }
+    val broadcasts by lazy { BroadcastGuide(live, background) }
+    val sportsHub by lazy { SportsHub(sports, broadcasts, sport) }
+    val releases by lazy { PublicReleaseSource(sportsHttp) { resources.configuration.locales[0].language } }
+    val alerts by lazy { AlertCenter(this) }
+    /** A score in a notification must be of now, or say that it is not. */
+    val scores by lazy { LiveScores(this, SportsDirectory(SportsHttp(sportHttp, reusesOldAnswers = false))) }
+
     /** Who a title belongs to, from its id alone. */
     fun source(server: EmbyServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server
     val signIn by lazy { EmbySignIn(http, device) }
+
+    /** A page asked for from outside the app, by a notification. */
+    val asked = MutableStateFlow<Page?>(null)
 
     private val _server = MutableStateFlow<EmbyServer?>(null)
     val server = _server.asStateFlow()
@@ -96,6 +122,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         _server.value = accounts.load()?.let(::open)
         downloads.start()
         recordings.start()
+        alerts.start()
     }
 
     private fun open(account: Account) = EmbyServer(account, device, http)
