@@ -3,6 +3,17 @@
 
 import UIKit
 
+extension Station {
+    /// The first logo that loads, among the few its copies come with.
+    func loadLogo(quality: ImageQuality) async -> UIImage? {
+        for url in logos.prefix(3) {
+            if let image = await ImageCacheManager.shared.image(for: url, quality: quality) { return image }
+            if Task.isCancelled { return nil }
+        }
+        return nil
+    }
+}
+
 extension UIImage {
     /// The logo to draw on a dark surface: a dark mark turns white, as it would vanish otherwise.
     var legibleChannelLogo: UIImage {

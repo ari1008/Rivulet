@@ -45,7 +45,7 @@ struct IOSLiveGuidePage: View {
             }
         }
         .background(AppTheme.background)
-        .navigationTitle(IOSLiveScopeTitle.of(model.scope, lineup: model.lineup))
+        .navigationTitle(model.scope.title(lineup: model.lineup))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .scrollEdgeEffectHidden(true, for: .top)
@@ -122,20 +122,5 @@ private struct IOSGuidePeriods: View {
             .padding(.bottom, 8)
             // Half past eight has passed, or it is another day.
             .onChange(of: periods) { if !periods.contains(selection) { selection = .now } }
-    }
-}
-
-enum IOSLiveScopeTitle {
-    @MainActor
-    static func of(_ scope: LiveTVScope, lineup: CountryLineup?) -> String {
-        switch scope {
-        case .mine: String(localized: "My Channels")
-        case .whatsOn: String(localized: "What's On")
-        case .allChannels: String(localized: "All Channels")
-        case .countries: String(localized: "All Countries")
-        case .country(let id): lineup?.countries.first { $0.id == id }?.title ?? CountryLineup.name(of: id)
-        case .list(let id): ChannelListStore.shared.list(id)?.name ?? ""
-        case .folder(let folder): folder.title
-        }
     }
 }

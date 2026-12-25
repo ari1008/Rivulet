@@ -65,11 +65,11 @@ struct IOSChannelPane: View {
 
     @ViewBuilder
     private func following(after now: Date) -> some View {
-        let next = (store.epg[channel.id] ?? []).lazy.filter { $0.startTime > now && $0.isRealProgramme }.prefix(3)
+        let next = store.programs(on: Station(channel), after: now, limit: 3)
         if !next.isEmpty {
             Text("Next on \(channel.plainName)").font(.title3.bold()).foregroundStyle(AppTheme.text)
             HStack(alignment: .top, spacing: 14) {
-                ForEach(Array(next)) { program in
+                ForEach(next) { program in
                     Button { actions.details(LiveProgrammeSelection(channel: channel, program: program)) } label: { card(program) }
                         .buttonStyle(.plain)
                         .contextMenu { IOSLiveMenuContent(sections: actions.menu(channel, program)) }

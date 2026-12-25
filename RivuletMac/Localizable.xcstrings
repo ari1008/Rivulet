@@ -4034,6 +4034,16 @@
         }
       }
     },
+    "All Countries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les pays"
+          }
+        }
+      }
+    },
     "All Devices" : {
       "localizations" : {
         "de" : {

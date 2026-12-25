@@ -20,8 +20,7 @@ struct IOSChannelRow: View {
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            // Copies of one station do not all have a guide.
-            row(station.copies.lazy.compactMap { store.program(for: $0, at: context.date) }.first, at: context.date)
+            row(store.program(on: station, at: context.date), at: context.date)
         }
         .onAppear { store.channelAppeared(station.channel) }
     }

@@ -232,10 +232,7 @@ final class LiveChannelsViewController: SideListPageViewController {
         channels.map(Station.init)
     }
 
-    /// Copies of one station do not all have a guide.
-    private func program(on station: Station) -> UnifiedProgram? {
-        station.copies.lazy.compactMap(store.getCurrentProgram).first
-    }
+    private func program(on station: Station) -> UnifiedProgram? { store.program(on: station, at: Date()) }
 
     private func refreshPrograms() {
         for case let cell as StationCell in grid.visibleCells {

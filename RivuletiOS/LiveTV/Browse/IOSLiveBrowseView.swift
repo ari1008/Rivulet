@@ -129,7 +129,7 @@ struct IOSLiveBrowseView: View {
 
     private func title(_ shortcut: LiveTVShortcut) -> String {
         switch shortcut {
-        case .page(let scope): IOSLiveScopeTitle.of(scope, lineup: model.lineup)
+        case .page(let scope): scope.title(lineup: model.lineup)
         case .sport: String(localized: "Sport")
         }
     }
