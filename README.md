@@ -4,6 +4,8 @@ Une seule application pour les smartphones, les tablettes et Android TV, à part
 
 - **Films et séries** depuis ton serveur Emby (4.8.11 ou plus récent), par son adresse ou par Emby Connect : accueil, bibliothèques, recherche, fiches, lecture avec reprise, choix du son et des sous-titres.
 - **Télé en direct** depuis un abonnement Xtream ou une liste M3U que tu as déjà, avec un guide où l'heure avance de gauche à droite. Une seule chaîne est ouverte à la fois, car beaucoup d'abonnements n'en permettent pas plus.
+- **Chaînes rangées par pays**, avec leurs copies réunies : si une chaîne coupe, une autre copie prend le relais. Listes personnelles, chaînes renommées, dossiers verrouillés par un code, choix des dossiers à lire, guides de secours.
+- **Replay** des chaînes dont le fournisseur garde les programmes : revoir depuis le début, garder une copie, ou rattraper un enregistrement coupé.
 - **Films et séries de l'abonnement Xtream**, dans une catégorie à part de ton serveur : dossiers, tris, reprise, favoris et recherche. Ce qui a été vu reste sur l'appareil. On peut tout masquer dans Compte.
 - **Téléchargements** des films et des épisodes sur le téléphone et la tablette, avec pause et reprise. Ceux de l'abonnement laissent la place à ce que tu regardes.
 - **Sous-titres en ligne** (Subvault, SubDL, SubSource, OpenSubtitles.com) avec tes propres comptes, ou pris dans un fichier, et décalage réglable.
