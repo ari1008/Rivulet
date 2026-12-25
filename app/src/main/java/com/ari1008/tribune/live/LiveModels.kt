@@ -23,13 +23,19 @@ data class LiveSource(
 ) {
     private val panel: HttpUrl? get() = address.toHttpUrlOrNull()
 
-    fun api(action: String?): HttpUrl? = endpoint("player_api.php")?.apply { if (action != null) addQueryParameter("action", action) }?.build()
+    fun api(action: String?, vararg more: Pair<String, String>): HttpUrl? = endpoint("player_api.php")?.apply {
+        if (action != null) addQueryParameter("action", action)
+        more.forEach { (name, value) -> addQueryParameter(name, value) }
+    }?.build()
     val guideUrl: String? get() = guide.ifEmpty { null } ?: if (isXtream) endpoint("xmltv.php")?.build()?.toString() else null
 
     private fun endpoint(name: String) = panel?.newBuilder()?.addPathSegment(name)?.addQueryParameter("username", username)?.addQueryParameter("password", password)
 
     /** Each part is one escaped segment, so a password holding `/` cannot change the path. */
-    fun stream(id: String): String? = panel?.newBuilder()?.addPathSegment("live")?.addPathSegment(username)?.addPathSegment(password)?.addPathSegment("$id.$format")?.build()?.toString()
+    private fun file(folder: String, name: String): String? = panel?.newBuilder()?.addPathSegment(folder)?.addPathSegment(username)?.addPathSegment(password)?.addPathSegment(name)?.build()?.toString()
+    fun stream(id: String): String? = file("live", "$id.$format")
+    /** A film, or an episode of a series. */
+    fun film(id: String, container: String?, isEpisode: Boolean): String? = file(if (isEpisode) "series" else "movie", "$id.${container ?: "mp4"}")
 
     companion object {
         private val ENDPOINTS = listOf("/player_api.php", "/get.php", "/xmltv.php", "/panel_api.php")
@@ -67,6 +73,8 @@ class Channel(
     /** Null for a subscription: its address holds the login and is made when it is played. */
     val url: String? = null,
     val headers: Map<String, String> = emptyMap(),
+    /** The panel's own mark for pornography. */
+    val isAdult: Boolean = false,
 ) {
     /** The guide's own channel, once the two were matched. */
     var guideId: Int = 0
@@ -87,4 +95,6 @@ sealed class LiveError : Exception() {
     class NotAList : LiveError()
     class Http(val status: Int) : LiveError()
     class Unreachable : LiveError()
+    /** Off, or already playing somewhere else. */
+    class LineBusy : LiveError()
 }

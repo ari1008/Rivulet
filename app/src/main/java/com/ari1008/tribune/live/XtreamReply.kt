@@ -24,13 +24,17 @@ import java.io.InputStream
 object XtreamReply {
     private val json = Json { isLenient = true }
 
-    private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull?.trim()?.ifEmpty { null }
-    private fun JsonObject.number(name: String): Long? = text(name)?.toDoubleOrNull()?.toLong()
+    internal fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull?.trim()?.ifEmpty { null }
+    internal fun JsonObject.number(name: String): Long? = text(name)?.toDoubleOrNull()?.toLong()
+
+    internal fun root(reply: String): JsonObject? = try { json.parseToJsonElement(reply.trimStart('\uFEFF')) as? JsonObject } catch (_: SerializationException) { null }
+
+    /** Dead entries that only head a part of the list: "##### SPORT #####". */
+    internal fun isHeading(name: String) = name.startsWith("###") || name.startsWith("===") || name.startsWith("***")
 
     /** The source with what the panel says of the account, or why it is refused. */
     fun account(source: LiveSource, reply: String, now: Long): LiveSource {
-        val root = try { json.parseToJsonElement(reply.trimStart('\uFEFF')) as? JsonObject } catch (_: SerializationException) { null }
-        val user = root?.get("user_info") as? JsonObject ?: throw LiveError.NotAList()
+        val user = root(reply)?.get("user_info") as? JsonObject ?: throw LiveError.NotAList()
         if (user.number("auth") != 1L) throw LiveError.WrongLogin()
         when (user.text("status")?.lowercase()) {
             "banned", "disabled" -> throw LiveError.Blocked()
@@ -47,7 +51,7 @@ object XtreamReply {
     }
 
     /** One entry at a time: the whole list can weigh 30 MB. An empty list may come as `{}`, `false` or `null`. */
-    private fun entries(input: InputStream): Sequence<JsonObject> {
+    internal fun entries(input: InputStream): Sequence<JsonObject> {
         val text = BufferedInputStream(input, 1 shl 16)
         while (true) {
             text.mark(1)
@@ -70,14 +74,14 @@ object XtreamReply {
         val list = ArrayList<Pair<Int, Channel>>()
         try {
             for (entry in entries(input)) {
-                if (entry.text("stream_type") == "radio_streams" || entry.number("is_adult") == 1L) continue
+                if (entry.text("stream_type") == "radio_streams") continue
                 val id = entry.text("stream_id") ?: continue
                 val name = entry.text("name") ?: continue
-                // Dead entries that only head a part of the list: "##### SPORT #####".
-                if (name.startsWith("###") || name.startsWith("===") || name.startsWith("***")) continue
+                if (isHeading(name)) continue
                 val folder = entry.text("category_id")
                 list += (ranks[folder] ?: Int.MAX_VALUE) to Channel(
                     "xc$id", name, entry.text("stream_icon"), categories[folder], entry.number("num")?.toInt(), listOfNotNull(entry.text("epg_channel_id"), name),
+                    isAdult = entry.number("is_adult") == 1L,
                 )
             }
         } catch (_: SerializationException) {

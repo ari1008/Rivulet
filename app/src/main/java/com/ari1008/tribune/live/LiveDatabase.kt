@@ -10,11 +10,11 @@ import android.database.sqlite.SQLiteOpenHelper
 import android.database.sqlite.SQLiteStatement
 
 /** The last channel list and guide, on the device: a launch shows them at once, and a guide of any size stays out of memory. */
-class LiveDatabase(context: Context) : SQLiteOpenHelper(context, "live.db", null, 1) {
+class LiveDatabase(context: Context) : SQLiteOpenHelper(context, "live.db", null, 2) {
     init { setWriteAheadLoggingEnabled(true) }
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE channels(place INTEGER PRIMARY KEY, id TEXT, name TEXT, logo TEXT, folder TEXT, number INTEGER, names TEXT, url TEXT, headers TEXT, guide INTEGER)")
+        db.execSQL("CREATE TABLE channels(place INTEGER PRIMARY KEY, id TEXT, name TEXT, logo TEXT, folder TEXT, number INTEGER, names TEXT, url TEXT, headers TEXT, guide INTEGER, adult INTEGER)")
         db.execSQL("CREATE TABLE programmes(guide INTEGER, start INTEGER, stop INTEGER, title TEXT, subtitle TEXT, about TEXT, category TEXT, picture TEXT)")
         db.execSQL("CREATE INDEX byTime ON programmes(guide, start)")
     }
@@ -34,25 +34,25 @@ class LiveDatabase(context: Context) : SQLiteOpenHelper(context, "live.db", null
 
     fun save(channels: List<Channel>) = writableDatabase.whole {
         delete("channels", null, null)
-        val row = compileStatement("INSERT INTO channels VALUES(?,?,?,?,?,?,?,?,?,?)")
+        val row = compileStatement("INSERT INTO channels VALUES(?,?,?,?,?,?,?,?,?,?,?)")
         channels.forEachIndexed { i, c ->
             row.bindLong(1, i.toLong()); row.bindString(2, c.id); row.bindString(3, c.name); row.text(4, c.logo); row.text(5, c.group)
             if (c.number == null) row.bindNull(6) else row.bindLong(6, c.number.toLong())
             row.bindString(7, c.guideNames.joinToString("\n")); row.text(8, c.url)
-            row.text(9, c.headers.entries.joinToString("\n") { "${it.key}\t${it.value}" }.ifEmpty { null }); row.bindLong(10, c.guideId.toLong())
+            row.text(9, c.headers.entries.joinToString("\n") { "${it.key}\t${it.value}" }.ifEmpty { null }); row.bindLong(10, c.guideId.toLong()); row.bindLong(11, if (c.isAdult) 1 else 0)
             row.executeInsert()
         }
         row.close()
     }
 
-    fun channels(): List<Channel> = readableDatabase.rawQuery("SELECT id,name,logo,folder,number,names,url,headers,guide FROM channels ORDER BY place", null).use { row ->
+    fun channels(): List<Channel> = readableDatabase.rawQuery("SELECT id,name,logo,folder,number,names,url,headers,guide,adult FROM channels ORDER BY place", null).use { row ->
         // One text for each folder, not one for each channel.
         val folders = HashMap<String, String>()
         ArrayList<Channel>(row.count).apply {
             while (row.moveToNext()) add(Channel(
                 row.getString(0), row.getString(1), row.getString(2), row.getString(3)?.let { folders.getOrPut(it) { it } }, if (row.isNull(4)) null else row.getInt(4),
                 row.getString(5).split('\n'), row.getString(6),
-                row.getString(7)?.split('\n')?.associate { it.substringBefore('\t') to it.substringAfter('\t') }.orEmpty(),
+                row.getString(7)?.split('\n')?.associate { it.substringBefore('\t') to it.substringAfter('\t') }.orEmpty(), row.getInt(9) == 1,
             ).apply { guideId = row.getInt(8) })
         }
     }

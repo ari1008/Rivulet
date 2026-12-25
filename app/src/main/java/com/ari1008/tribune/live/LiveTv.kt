@@ -11,6 +11,10 @@ import com.ari1008.tribune.data.EmbyJson
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.Vault
 import com.ari1008.tribune.data.await
+import com.ari1008.tribune.locks.AdultFound
+import com.ari1008.tribune.locks.AdultLock
+import com.ari1008.tribune.locks.AdultShield
+import com.ari1008.tribune.locks.FolderCount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +51,7 @@ data class LiveState(
 )
 
 /** The one live TV store: the source, its channels and its guide. Nothing here ever opens a channel. */
-class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, private val scope: CoroutineScope) {
+class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, private val scope: CoroutineScope, private val adults: AdultLock) {
     private val database by lazy { LiveDatabase(context) }
     private val saved = context.getSharedPreferences("live", Context.MODE_PRIVATE)
     // A panel can take a minute to write its guide.
@@ -55,6 +59,12 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     private val _state = MutableStateFlow(LiveState())
     val state = _state.asStateFlow()
     private var job: Job? = null
+    /** Every channel, those the adult lock hides included. */
+    private var every: List<Channel> = emptyList()
+    private var shownThrough: AdultShield? = null
+
+    init { scope.launch { adults.shield.collect { if (every.isNotEmpty() && it != shownThrough) show(every) } } }
+
     private val recent = LruCache<Int, List<Programme>>(120)
 
     /** Shows what the device has, then reads again what is old. */
@@ -69,7 +79,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
             }
             val source = _state.value.source ?: return@launch
             val old = System.currentTimeMillis() - FRESH_MS
-            if (_state.value.channels.isEmpty() || saved.getLong("listRead", 0) < old) read(source) { list(source) }
+            if (every.isEmpty() || saved.getLong("listRead", 0) < old) read(source) { list(source) }
             else if (saved.getLong("guideRead", 0) < old) guide(source)
         }
     }
@@ -81,9 +91,17 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     }
 
     private suspend fun show(channels: List<Channel>) {
-        val groups = withContext(Dispatchers.Default) { channels.mapNotNullTo(LinkedHashSet()) { it.group }.toList() }
+        every = channels
+        val (visible, groups) = withContext(Dispatchers.Default) {
+            val counts = HashMap<String, IntArray>()
+            for (c in channels) counts.getOrPut(c.group ?: continue) { IntArray(2) }.let { it[0]++; if (c.isAdult) it[1]++ }
+            adults.note(AdultFound.of(counts.mapValues { FolderCount(it.value[0], it.value[1]) }), "channels")
+            val shield = adults.shield.value.also { shownThrough = it }
+            val seen = channels.filterNot { shield.hides(listOfNotNull(it.group), it.isAdult) }
+            seen to seen.mapNotNullTo(LinkedHashSet()) { it.group }.toList()
+        }
         recent.evictAll()
-        _state.update { it.copy(channels = channels, groups = groups, guide = it.guide + 1) }
+        _state.update { it.copy(channels = visible, groups = groups, guide = it.guide + 1) }
     }
 
     /** Checks a source before keeping it. Throws what the form explains; the source in use is not touched then. */
@@ -96,6 +114,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         job?.cancel()
         withContext(Dispatchers.IO) { database.clear(); vault.write("live", EmbyJson.encodeToString(checked)) }
         saved.edit { remove("guideRead") }
+        every = emptyList()
         _state.update { LiveState(checked, favorites = it.favorites, opened = true) }
         job = scope.launch { read(checked) { channels } }
     }
@@ -105,6 +124,8 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         vault.write("live", null)
         saved.edit { clear() }
         recent.evictAll()
+        every = emptyList()
+        adults.forget()
         _state.value = LiveState(opened = true)
         scope.launch(Dispatchers.IO) { runCatching { database.clear() } }
     }
@@ -119,7 +140,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         try {
             val channels = load()
             // The links to the guide in use still hold for the channels that stay.
-            val before = _state.value.channels.associate { it.id to it.guideId }
+            val before = every.associate { it.id to it.guideId }
             channels.forEach { it.guideId = before[it.id] ?: 0 }
             withContext(Dispatchers.IO) { database.save(channels) }
             saved.edit { putLong("listRead", System.currentTimeMillis()) }
@@ -133,7 +154,6 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         guide(source)
     }
 
-    /** The channels, without the folders for adults. */
     private suspend fun list(source: LiveSource): List<Channel> {
         val channels = if (source.isXtream) {
             // A list of folders that fails only costs the folders.
@@ -144,10 +164,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
             vault.write("listGuide", list.guide)
             list.channels
         }
-        return withContext(Dispatchers.Default) {
-            val hidden = channels.mapNotNullTo(HashSet()) { it.group }.filterTo(HashSet(), AdultContent::isNamed)
-            channels.filter { it.group !in hidden }
-        }.ifEmpty { throw LiveError.NotAList() }
+        return channels.ifEmpty { throw LiveError.NotAList() }
     }
 
     private suspend fun guide(source: LiveSource) {
@@ -156,7 +173,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         _state.update { it.copy(reading = Reading.GUIDE, guideError = null) }
         try {
             val now = System.currentTimeMillis()
-            val channels = _state.value.channels
+            val channels = every
             val links = ask(address) { input ->
                 val numbers = HashMap<String, Int>()
                 val filled = HashSet<Int>()
@@ -195,7 +212,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         return withContext(Dispatchers.IO) { database.programmes(id, System.currentTimeMillis() - KEPT_BEFORE_MS) }.also { recent.put(id, it) }
     }
 
-    private suspend fun <T> ask(address: String?, read: (InputStream) -> T): T {
+    internal suspend fun <T> ask(address: String?, read: (InputStream) -> T): T {
         val url = address?.toHttpUrlOrNull() ?: throw LiveError.NotAList()
         val answer = try {
             http.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build()).await()
