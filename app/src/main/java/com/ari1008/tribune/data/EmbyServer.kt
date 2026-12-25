@@ -37,6 +37,7 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
     val deviceId = device.id
     override val downloads = EmbyDownloads(this)
     override val music by lazy { EmbyMusic(this) }
+    override val photos by lazy { EmbyPhotos(this) }
     /** Names the server and the account, on this device only. */
     override val owner get() = "${account.serverId}|${account.userId}"
     private val map = TitleMapper(client)

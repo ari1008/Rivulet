@@ -86,6 +86,10 @@ const val TICKS_PER_MS = 10_000L
     val albumArtists: List<EmbyName>? = null,
     val artistItems: List<EmbyName>? = null,
     val normalizationGain: Double? = null,
+    // Photos
+    val dateCreated: String? = null, val path: String? = null, val width: Int? = null, val height: Int? = null, val recursiveItemCount: Int? = null,
+    val primaryImageItemId: String? = null, val primaryImageTag: String? = null, val latitude: Double? = null, val longitude: Double? = null,
+    val cameraMake: String? = null, val cameraModel: String? = null, val aperture: Double? = null, val exposureTime: Double? = null, val isoSpeedRating: Int? = null, val focalLength: Double? = null,
 )
 @Serializable data class EmbyName(val id: String? = null, val name: String? = null)
 

@@ -34,6 +34,7 @@ class PlexServer(
     override val owner get() = "${account.serverId}|${account.userId}"
     override val downloads = PlexDownloads(this)
     override val music by lazy { PlexMusic(this) }
+    override val photos by lazy { PlexPhotos(this) }
     override val remembered = LruCache<String, Any>(60)
     private val _changes = MutableStateFlow(0)
     override val changes: StateFlow<Int> = _changes.asStateFlow()

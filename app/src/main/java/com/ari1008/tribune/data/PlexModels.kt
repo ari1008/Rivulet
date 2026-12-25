@@ -65,11 +65,15 @@ object PlexYes : KSerializer<Boolean> {
     @SerialName("Marker") val markers: List<PlexMarker> = emptyList(), @SerialName("Media") val media: List<PlexMedia> = emptyList(),
     @SerialName("OnDeck") val onDeck: PlexNext? = null,
     val librarySectionID: String? = null, val composite: String? = null, @Serializable(PlexYes::class) @SerialName("smart") val isSmart: Boolean = false,
+    val key: String? = null, val addedAt: Long? = null, @SerialName("Geolocation") val geolocation: PlexPlace? = null,
 )
+@Serializable data class PlexPlace(@SerialName("Coordinates") val point: PlexPoint? = null)
+@Serializable data class PlexPoint(val latitude: Double, val longitude: Double)
 
 @Serializable data class PlexMedia(
     val id: String? = null, val duration: Long? = null, val bitrate: Long? = null, val width: Int? = null, val height: Int? = null, val container: String? = null,
-    val title: String? = null, val videoFrameRate: String? = null, @SerialName("Part") val parts: List<PlexPart> = emptyList(),
+    val title: String? = null, val videoFrameRate: String? = null,
+    val make: String? = null, val model: String? = null, val lens: String? = null, val aperture: String? = null, val exposure: String? = null, val iso: String? = null, @SerialName("Part") val parts: List<PlexPart> = emptyList(),
 )
 @Serializable data class PlexPart(
     val id: String? = null, val key: String? = null, val file: String? = null, val size: Long? = null, val container: String? = null, val duration: Long? = null,

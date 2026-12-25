@@ -13,6 +13,7 @@ interface MediaServer : TitleSource, CatalogSource {
     val account: Account
     val downloads: ServerDownloads
     val music: MusicSource
+    val photos: PhotoSource
     fun changed()
 
     suspend fun home(): Home
