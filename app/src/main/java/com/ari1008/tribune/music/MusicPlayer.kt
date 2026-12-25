@@ -8,6 +8,7 @@ import android.media.MediaCodecList
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -68,7 +69,17 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
     fun level(on: Boolean) { isLevelled = on; saved.edit { putBoolean("levelled", on) }; loudness() }
 
     /** Null until something plays, and once it is stopped. */
-    internal var player: ExoPlayer? = null; private set
+    @Volatile internal var player: ExoPlayer? = null; private set
+    /** How long a song is heard with the one after it. 0 for never. */
+    var fadeSeconds by mutableIntStateOf(saved.getInt("fade", 0)); private set
+    fun fade(seconds: Int) { fadeSeconds = seconds; saved.edit { putInt("fade", seconds) }; dropStandby(); if (seconds == 0) endFade() }
+    private class Standby(val player: ExoPlayer, val key: Int)
+    /** The next song, ready to rise. It becomes [player], and the old one only plays its last seconds. */
+    @Volatile private var standby: Standby? = null
+    private var leaving: ExoPlayer? = null
+    private var mixing: Job? = null
+    /** Could not be made ready ahead: it comes the usual way. */
+    @Volatile private var notReady: Int? = null
     /** Whose songs these are: the person may sign in elsewhere meanwhile. */
     var server: MediaServer? = null; private set
     private val reporters = HashMap<MediaServer, EmbyReports>()
@@ -103,6 +114,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
     }
 
     private fun start(first: SongQueue) {
+        dropStandby(); endFade()
         val player = player ?: make()
         queue = first; error = null
         streams.clear(); converted.clear()
@@ -119,7 +131,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
     fun remove(key: Int) = change(queue.remove(key))
     fun move(key: Int, by: Int) = change(queue.move(key, by))
     fun shuffle() = change(if (queue.isShuffled) queue.inOrder() else queue.shuffled())
-    fun cycleRepeat() { repeat = Repeat.entries[(repeat.ordinal + 1) % Repeat.entries.size]; player?.repeatMode = repeat.mode }
+    fun cycleRepeat() { repeat = Repeat.entries[(repeat.ordinal + 1) % Repeat.entries.size]; player?.repeatMode = repeat.mode; dropStandby() }
 
     fun toggle() {
         val player = player ?: return
@@ -136,7 +148,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
     fun next() { player?.run { seekToNext(); if (error != null) retry() } }
     fun previous() { player?.run { seekToPrevious(); if (error != null) retry() } }
     fun jump(key: Int) { val place = queue.songs.indexOfFirst { it.key == key }; if (place >= 0) player?.run { seekTo(place, 0); play(); if (error != null) retry() } }
-    fun seekTo(ms: Long) { player?.seekTo(ms.coerceIn(0, durationMs.coerceAtLeast(0))); positionMs = ms; tell() }
+    fun seekTo(ms: Long) { endFade(); player?.seekTo(ms.coerceIn(0, durationMs.coerceAtLeast(0))); positionMs = ms; tell() }
 
     /** Shown at once, put back if the server refuses. */
     fun like(song: Song, onDone: (Boolean) -> Unit = {}) {
@@ -155,6 +167,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
         ended(positionMs)
         queue = SongQueue(); isPlaying = false; isWaiting = false; positionMs = 0; durationMs = 0; error = null; lyrics = null; wordsOf = null
         words?.cancel()
+        dropStandby(); endFade()
         if (!closes) return
         clock?.cancel(); clock = null
         MusicService.follow(app, false)
@@ -172,21 +185,104 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
 
     // The work
 
-    private fun make(): ExoPlayer {
+    private fun make(): ExoPlayer = build().also { player ->
+        this.player = player
+        player.setAudioAttributes(SOUND, true)
+        player.addListener(this)
+        clock = scope.launch {
+            while (true) {
+                if (player().isPlaying) { positionMs = player().currentPosition; report()?.let { reports?.tick(it) }; crossfade() }
+                delay(if (standby == null) 400 else 50)
+            }
+        }
+    }
+    private fun player() = player!!
+
+    /** Takes no sound from the others until it is the one that plays. */
+    private fun build(): ExoPlayer {
+        lateinit var built: ExoPlayer
         val net = DefaultDataSource.Factory(app, OkHttpDataSource.Factory { app.http.newCall(it) })
         val hls = HlsMediaSource.Factory(net)
         val files = ProgressiveMediaSource.Factory(net)
         return ExoPlayer.Builder(app, SoundDecoders.renderers(app)).setMediaSourceFactory(SongSource.Factory { item ->
+            waitForTurn(built, item.mediaId.toInt())
             val stream = open(item)
             val real = item.buildUpon().setUri(stream.url).build()
             if (stream.isConverted) hls.createMediaSource(real) else files.createMediaSource(real)
         })
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
-            .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build().also { player ->
-                this.player = player
-                player.addListener(this)
-                clock = scope.launch { while (true) { if (player.isPlaying) { positionMs = player.currentPosition; report()?.let { reports?.tick(it) } }; delay(400) } }
+            .setAudioAttributes(SOUND, false).setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build().also { built = it }
+    }
+
+    // From one song into the next
+
+    /** With a fade, the next song is read by the other player: this one must not read it too. */
+    private suspend fun waitForTurn(of: ExoPlayer, key: Int) {
+        while (fadeSeconds > 0 && repeat != Repeat.ONE && key != notReady && key != (if (of === player) queue.current?.key else standby?.key)) delay(100)
+    }
+
+    private fun dropStandby() { standby?.player?.release(); standby = null }
+
+    /** Called again and again while a song plays. */
+    private fun crossfade() {
+        val player = player ?: return
+        val next = player.nextMediaItemIndex.takeIf { fadeSeconds > 0 && repeat != Repeat.ONE && it != C.INDEX_UNSET }?.let { queue.songs.getOrNull(it) }?.takeIf { it.key != queue.current?.key && it.key != notReady }
+        val ready = standby
+        if (ready != null && ready.key != next?.key) return dropStandby()
+        val length = player.duration
+        if (next == null || leaving != null || length == C.TIME_UNSET) return
+        val left = length - player.currentPosition
+        if (ready == null) {
+            if (left > fadeSeconds * 1000L + Crossfade.LEAD_MS) return
+            val new = build()
+            standby = Standby(new, next.key)
+            new.volume = 0f
+            new.repeatMode = repeat.mode
+            new.setMediaItems(queue.songs.map(::item), queue.songs.indexOf(next), 0)
+            new.prepare()
+        } else if (ready.player.playerError != null) { notReady = ready.key; dropStandby() }
+        else if (ready.player.playbackState == Player.STATE_READY) {
+            val nextLength = ready.player.duration.takeIf { it != C.TIME_UNSET } ?: next.song.durationMs
+            if (left in 1..Crossfade.overlapMs(fadeSeconds, length, nextLength)) cross(player, ready, left)
+        }
+    }
+
+    private fun cross(old: ExoPlayer, next: Standby, lengthMs: Long) {
+        val oldVolume = old.volume
+        ended(durationMs)
+        old.removeListener(this)
+        // Two that ask for the sound would silence each other.
+        old.setAudioAttributes(SOUND, false)
+        old.repeatMode = Player.REPEAT_MODE_OFF
+        old.removeMediaItems(old.currentMediaItemIndex + 1, old.mediaItemCount)
+        leaving = old
+        val new = next.player
+        player = new
+        standby = null
+        queue = queue.at(next.key)
+        new.addListener(this)
+        new.setAudioAttributes(SOUND, true)
+        new.play()
+        begun()
+        heard()
+        MusicService.follow(new)
+        mixing = scope.launch {
+            // By the new song's own time: while it waits for the network, the old one stays as loud as it was.
+            while (new.playWhenReady && old.playbackState == Player.STATE_READY && new.currentPosition < lengthMs) {
+                val (down, up) = Crossfade.volumes(new.currentPosition.toFloat() / lengthMs)
+                old.volume = oldVolume * down
+                new.volume = volume() * up
+                delay(25)
             }
+            mixing = null
+            endFade()
+        }
+    }
+
+    private fun endFade() {
+        mixing?.cancel(); mixing = null
+        leaving?.release() ?: return
+        leaving = null
+        loudness()
     }
 
     private fun item(queued: Queued): MediaItem = MediaItem.Builder().setMediaId("${queued.key}")
@@ -209,6 +305,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
         val old = queue
         queue = new
         if (old.songs.map { it.key } == new.songs.map { it.key }) return
+        dropStandby()
         val before = new.songs.take(new.index); val after = new.upcoming
         if (old.songs.take(old.index).map { it.key } != before.map { it.key }) { player.removeMediaItems(0, old.index); player.addMediaItems(0, before.map(::item)) }
         // The next song may already be on its way: it is kept when it is still the next.
@@ -218,10 +315,11 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
         player.addMediaItems(after.drop(same).map(::item))
     }
 
-    private fun loudness() {
+    private fun loudness() { if (leaving == null) player?.volume = volume() }
+    private fun volume(): Float {
         val gain = queue.current?.let { streams[it.key]?.gain }?.takeIf { isLevelled } ?: 0.0
         // Louder than the file is not possible without spoiling it.
-        player?.volume = 10.0.pow(gain / 20).toFloat().coerceIn(0f, 1f)
+        return 10.0.pow(gain / 20).toFloat().coerceIn(0f, 1f)
     }
 
     private fun begun() {
@@ -246,6 +344,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
     override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
         val key = item?.mediaId?.toIntOrNull() ?: return
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && key == queue.current?.key) return
+        dropStandby(); endFade(); notReady = null
         ended(if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) durationMs else positionMs)
         // Said again under a new session, or the server would count it once.
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) streams[key]?.let { streams[key] = SongStream(it.url, it.isConverted, it.sourceId, UUID.randomUUID().toString(), it.gain) }
@@ -282,4 +381,6 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
         if ((cause is ServerError.NotFound || cause is ServerError.NotPlayable) && player?.hasNextMediaItem() == true && repeat != Repeat.ONE) { player?.run { seekToNextMediaItem(); prepare() }; return }
         error = cause ?: ServerError.Unreachable()
     }
+
+    private companion object { val SOUND: AudioAttributes = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build() }
 }

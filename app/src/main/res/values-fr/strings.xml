@@ -788,4 +788,8 @@
     <string name="downloads_quality_about">Originale garde le fichier tel qu’il est sur le serveur. Un fichier plus léger est d’abord préparé par le serveur : Emby demande Emby Premiere, Plex un Plex Pass, et Jellyfin rien. Les films de l’IPTV arrivent toujours tels quels.</string>
     <string name="download_not_converted">Le serveur n’a pas préparé le fichier plus léger. Vérifie que ce compte peut convertir (Emby Premiere, Plex Pass), ou choisis Originale.</string>
     <string name="download_failed">Téléchargement impossible</string>
+    <string name="music_fade">Fondu entre les titres</string>
+    <string name="music_fade_about">La fin d’un titre baisse doucement pendant que le suivant commence.</string>
+    <string name="music_fade_off">Aucun</string>
+    <string name="music_fade_seconds">%d s</string>
 </resources>

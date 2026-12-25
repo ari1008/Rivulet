@@ -21,6 +21,7 @@ import com.ari1008.tribune.data.all
 import com.ari1008.tribune.data.asSong
 import com.ari1008.tribune.data.asTitle
 import com.ari1008.tribune.data.lyricsOf
+import com.ari1008.tribune.music.Crossfade
 import com.ari1008.tribune.music.SongQueue
 import kotlin.random.Random
 import kotlinx.coroutines.runBlocking
@@ -180,5 +181,18 @@ class MusicTest {
     @Test fun `a downloaded song keeps its album`() {
         val song = Song("t", "Départ", "Nora", "r", "Brume", "al", 3, 1, 40_000)
         assertEquals(song, song.asTitle().asSong())
+    }
+
+    @Test fun aFadeLeavesRoomInAShortSong() {
+        assertEquals(5000L, Crossfade.overlapMs(5, 200_000, 180_000))
+        assertEquals(4000L, Crossfade.overlapMs(12, 200_000, 8_000))
+        assertEquals(0L, Crossfade.overlapMs(5, 200_000, 0))
+        assertEquals(0L, Crossfade.overlapMs(0, 200_000, 180_000))
+    }
+
+    @Test fun aFadeKeepsTheSameLoudnessAllAlong() {
+        assertEquals(1f, Crossfade.volumes(0f).first, 0.001f); assertEquals(0f, Crossfade.volumes(0f).second, 0.001f)
+        assertEquals(0f, Crossfade.volumes(2f).first, 0.001f); assertEquals(1f, Crossfade.volumes(2f).second, 0.001f)
+        for (i in 0..10) Crossfade.volumes(i / 10f).let { (down, up) -> assertEquals(1f, down * down + up * up, 0.001f) }
     }
 }

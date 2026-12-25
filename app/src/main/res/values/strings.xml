@@ -785,4 +785,8 @@
     <string name="downloads_quality_about">Original keeps the file as it is on the server. A smaller one is made by the server first: Emby needs Emby Premiere for that, Plex a Plex Pass, and Jellyfin nothing. IPTV films always come as they are.</string>
     <string name="download_not_converted">The server did not make the smaller file. Check that this account may convert (Emby Premiere, Plex Pass), or choose Original.</string>
     <string name="download_failed">Download failed</string>
+    <string name="music_fade">Crossfade</string>
+    <string name="music_fade_about">The end of a song dies away while the next one begins.</string>
+    <string name="music_fade_off">Off</string>
+    <string name="music_fade_seconds">%d s</string>
 </resources>

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.BuildConfig
 import com.ari1008.tribune.R
+import com.ari1008.tribune.music.Crossfade
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.alerts.isTv
 import com.ari1008.tribune.data.MediaServer
@@ -65,6 +66,11 @@ fun AccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
         FilmsSection(app, navigator)
         Text(stringResource(R.string.music), Modifier.padding(top = 16.dp), style = Type.section)
         Switch(stringResource(R.string.music_level), stringResource(R.string.music_level_about), app.music.isLevelled, onChange = app.music::level)
+        Text(stringResource(R.string.music_fade), style = Type.label)
+        Text(stringResource(R.string.music_fade_about), color = Palette.secondary, style = Type.small)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (seconds in Crossfade.CHOICES) Chip(if (seconds == 0) stringResource(R.string.music_fade_off) else stringResource(R.string.music_fade_seconds, seconds), app.music.fadeSeconds == seconds, { app.music.fade(seconds) }, Modifier.remembersFocus("fade$seconds"))
+        }
         Text(stringResource(R.string.subtitles), Modifier.padding(top = 16.dp), style = Type.section)
         Text(stringResource(R.string.online_about), color = Palette.secondary)
         ActionButton(stringResource(R.string.online_services), { navigator.open(Page.Subtitles) }, Modifier.remembersFocus("subtitles"), Icons.subtitles)
