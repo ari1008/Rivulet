@@ -9,7 +9,7 @@
 
 import Foundation
 
-nonisolated struct PersonalRow: Sendable, Equatable {
+nonisolated struct PersonalRow: Sendable, Equatable, Codable {
     /// A favorites row's is the app's row id for its server; a playlist row's is `PersonalRows.playlistRowID`.
     var id: String
     /// The server the items come from.

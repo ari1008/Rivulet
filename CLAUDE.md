@@ -1124,6 +1124,14 @@ tvOS's, and the other two are SwiftUI in `RivuletiOS/Photos/` and `RivuletMac/Ph
   - Server limits: HEIC is not indexed (0 of 4), `isFolder` is not an `/Items` parameter, and
     the legacy `X-Emby-Token` header answers 401 (the client sends `Authorization: MediaBrowser`).
 
+### Home at launch (iOS and Mac)
+
+`BrowseStore` opens on the last launch's Home (`HomeSnapshot`: each server's rows, the personal rows, the hero's trending
+titles) while the servers are asked again, so neither Home nor the splash waits for a server that is slow or down.
+`HomeSnapshot.shown` decides who may see it: the same person, and only servers still signed in with the same account.
+It is encrypted (`SealedFiles`), because a picture's address can hold a token. `hasRefreshed` and `contentError` still
+speak of the servers alone.
+
 ### Folders
 
 A video library can be browsed as it sits on disk, on all three apps. `MediaLibrary.offersFolders(on:)`

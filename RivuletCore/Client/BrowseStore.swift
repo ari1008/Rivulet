@@ -73,6 +73,13 @@ final class BrowseStore: ObservableObject {
     let catalog = LibraryCatalog(guide: .local())
     private let loader = HomeFeedLoader()
     private let heroSources = HomeHeroSources()
+    private let snapshots = HomeSnapshotStore()
+    /// The last launch's Home, read while the app starts.
+    private var launchSnapshot: Task<HomeSnapshot?, Never>?
+    private var snapshotSave: Task<Void, Never>?
+    /// Home opened on what the last launch kept, so nothing on it waits for a server.
+    private(set) var openedOnSavedHome = false
+    private var isRestoring = false
     private var cwRows: [[MediaItem]] = []
     /// A merged card's copies on other servers, by the card's ref.
     private var cwCopies: [MediaItemRef: [MediaItem]] = [:]
@@ -91,6 +98,7 @@ final class BrowseStore: ObservableObject {
     var personalTask: Task<Void, Never>?
 
     init() {
+        launchSnapshot = Task.detached(priority: .userInitiated) { [snapshots] in await snapshots.load() }
         loader.onChange = { [weak self] home in self?.apply(home) }
         loader.hiddenLibraries = hiddenSidebarLibraries
         loader.onSecondaryFinished = { [weak self] in
@@ -178,11 +186,13 @@ final class BrowseStore: ObservableObject {
         refreshGeneration += 1
         let generation = refreshGeneration
         let current = Self.signature(selected: selected, secondary: secondary)
+        isLoadingContent = true
         if current != signature {
             signature = current
             resetForNewSession()
+            await restoreHome()
+            guard generation == refreshGeneration else { return }
         }
-        isLoadingContent = true
         defer {
             if generation == refreshGeneration {
                 isLoadingContent = false
@@ -201,7 +211,7 @@ final class BrowseStore: ObservableObject {
             contentError = nil
             lastContentRefresh = .now
             // Trending and watchlist matches are asked again, so a deleted or watched title leaves the hero.
-            heroSources.reset()
+            heroSources.expire()
             heroRefreshes += 1
         } catch let error where isCancellationError(error) {
             return
@@ -308,6 +318,8 @@ final class BrowseStore: ObservableObject {
 
     func clearContent() {
         resetForNewSession()
+        // Signed out of everything. A profile still to be chosen may be the one the saved Home belongs to.
+        if !PlexUserProfileManager.shared.needsProfileSelection { Task { await snapshots.clear() } }
         catalog.sync(providers: [], libraries: [])
         signature = ""
         libraries = []
@@ -326,6 +338,7 @@ final class BrowseStore: ObservableObject {
     }
 
     private func resetForNewSession() {
+        snapshotSave?.cancel()
         favoriteOverrides = [:]
         loader.reset()
         heroSources.reset()
@@ -356,11 +369,12 @@ final class BrowseStore: ObservableObject {
         let home = ClientHost.transformHome(assembled)
         failures = home.failures
         libraries = home.libraries
-        catalog.sync(providers: allProviders, libraries: libraries)
+        if !isRestoring { catalog.sync(providers: allProviders, libraries: libraries) }
         photoLibraries = home.photoLibraries
         shelves = home.shelves
         cwRows = home.continueWatching
         mergeContinueWatching()
+        if !isRestoring { saveHome() }
     }
 
     /// Re-merges the servers' rows; runs again when show identities arrive.
@@ -396,6 +410,48 @@ final class BrowseStore: ObservableObject {
     /// Home has rows to draw, or another server's libraries beside a failed server's banner.
     var hasHomeContent: Bool {
         continueWatchingHub != nil || !shelves.isEmpty || (!failures.isEmpty && !libraries.isEmpty)
+    }
+
+    // MARK: - Home from the last launch
+
+    private var snapshotOwner: String {
+        "\(PlexAuthManager.shared.contentOwnerID)|\(ViewerStore.shared.activeID)"
+    }
+
+    private var snapshotAccounts: [String: String] {
+        Dictionary(allProviders.map { ($0.id, LibraryCatalog.accountKey($0)) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Fills an empty Home with what was kept for these servers and this person, until the servers answer.
+    private func restoreHome() async {
+        let read = launchSnapshot ?? Task { [snapshots] in await snapshots.load() }
+        launchSnapshot = nil
+        let session = signature
+        guard let saved = await read.value, session == signature, loader.servers.isEmpty, !PlexUserProfileManager.shared.needsProfileSelection,
+              let home = saved.shown(to: snapshotOwner, accounts: snapshotAccounts) else { return }
+        let (selected, secondary) = providersInPlay
+        isRestoring = true
+        defer { isRestoring = false }
+        heroSources.restore(trending: home.trending, servers: providerOrder)
+        personalRows = PersonalRows.keeping(home.personalRows, kinds: PersonalRows.wantedKinds, pins: PersonalRows.wantedPins,
+                                            accountFor: { registry.provider(for: $0)?.accountID })
+        openedOnSavedHome = true
+        loader.restore(home.servers.mapValues(\.rows), selectedID: selected?.id, secondaryIDs: secondary.map(\.id))
+        // Kept rows are old: the app coming forward asks again even if this launch never reached a server.
+        lastContentRefresh = .distantPast
+    }
+
+    /// Keeps Home for the next launch, once it has stopped changing.
+    func saveHome() {
+        snapshotSave?.cancel()
+        snapshotSave = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let self, !loader.servers.isEmpty else { return }
+            let accounts = snapshotAccounts
+            let servers = loader.servers.compactMap { id, rows in accounts[id].map { (id, HomeSnapshot.Server(account: $0, rows: rows)) } }
+            await snapshots.save(HomeSnapshot(owner: snapshotOwner, servers: Dictionary(uniqueKeysWithValues: servers),
+                                              personalRows: personalRows, trending: heroSources.lastTrending))
+        }
     }
 
     // MARK: - Playlists
@@ -557,7 +613,9 @@ final class BrowseStore: ObservableObject {
     // MARK: - Hero
 
     func trendingHeroItems() async -> [MediaItem] {
-        await heroSources.trending(providers: allProviders).filter(isShownOnHome)
+        let items = await heroSources.trending(providers: allProviders)
+        saveHome()
+        return items.filter(isShownOnHome)
     }
 
     /// The watchlist's first ten entries that any server owns, in watchlist order.

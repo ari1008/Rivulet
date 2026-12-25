@@ -28,7 +28,7 @@ nonisolated enum HomeFeed {
     }
 
     /// One server's answer.
-    struct ServerRows: Sendable, Equatable {
+    struct ServerRows: Sendable, Equatable, Codable {
         var libraries: [MediaLibrary] = []
         /// Its photo libraries, listed only; no rows are fetched for them.
         var photoLibraries: [MediaLibrary] = []
@@ -161,6 +161,14 @@ final class HomeFeedLoader {
         servers = [:]
         failures = [:]
         isLoadingSecondary = false
+    }
+
+    /// Shows the rows kept from the last launch until `load` brings newer ones. Call after `reset()`.
+    func restore(_ saved: [String: HomeFeed.ServerRows], selectedID: String?, secondaryIDs: [String]) {
+        self.selectedID = selectedID
+        self.secondaryIDs = secondaryIDs
+        servers = saved
+        publish()
     }
 
     /// Awaits the secondary servers, for tests and callers that need them all.
