@@ -17218,6 +17218,16 @@
         }
       }
     },
+    "Guide by Time" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guide par heure"
+          }
+        }
+      }
+    },
     "Guide data unavailable" : {
       "localizations" : {
         "de" : {
@@ -17254,6 +17264,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "節目表資料無法使用"
+          }
+        }
+      }
+    },
+    "Guide in Columns" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guide en colonnes"
           }
         }
       }
@@ -32128,6 +32148,16 @@
         }
       }
     },
+    "Shows the programme's details" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche les détails du programme"
+          }
+        }
+      }
+    },
     "Shuffle" : {
       "localizations" : {
         "de" : {
@@ -39086,6 +39116,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "爛番茄新鮮度，影評人"
+          }
+        }
+      }
+    },
+    "Tomorrow" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demain"
           }
         }
       }

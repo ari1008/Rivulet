@@ -164,7 +164,7 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
 
     private func makeCollectionView() -> UICollectionView {
         let view = UICollectionView(frame: .zero, collectionViewLayout: layout)
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = UIColor(AppTheme.background)
         view.contentInsetAdjustmentBehavior = .never
         view.showsHorizontalScrollIndicator = false
         view.isDirectionalLockEnabled = true
@@ -306,20 +306,12 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
     /// Now, the coming evening, then each day the guide reaches, from its evening too: that is when people watch.
     private func dayMenu() -> [UIMenuElement] {
         let now = UIAction(title: String(localized: "Now"), image: UIImage(systemName: "clock")) { [weak self] _ in self?.jumpToNow(animated: true) }
-        let evenings = Self.evenings(from: Date(), through: windowEnd).map { evening in
+        let evenings = GuidePeriod.evenings(from: Date(), through: windowEnd).map { evening in
             let title = Calendar.current.isDateInToday(evening) ? String(localized: "Tonight")
                 : evening.formatted(.dateTime.weekday(.wide).day().month(.wide)).localizedCapitalized
             return UIAction(title: title) { [weak self] _ in self?.jump(to: evening, animated: true) }
         }
         return [now, UIMenu(options: .displayInline, children: evenings)]
-    }
-
-    /// 20:30 on each day up to `end`, less the one already gone.
-    static func evenings(from now: Date, through end: Date, calendar: Calendar = .current) -> [Date] {
-        (0...Int(maxHoursAhead / 24)).compactMap { offset in
-            calendar.date(byAdding: .day, value: offset, to: now).flatMap { calendar.date(bySettingHour: 20, minute: 30, second: 0, of: $0) }
-        }
-        .filter { $0 > now && $0 < end }
     }
 
     /// Back after hours: the old window starts in the past, so move to Now.
@@ -460,7 +452,7 @@ final class IOSLiveGuideContainer: UIView {
     init(coordinator: IOSLiveGuideCoordinator) {
         self.coordinator = coordinator
         super.init(frame: .zero)
-        backgroundColor = .systemBackground
+        backgroundColor = UIColor(AppTheme.background)
         addSubview(coordinator.collectionView)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) {
             (self: IOSLiveGuideContainer, _: UITraitCollection) in
@@ -796,7 +788,7 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
     private func updateColors() {
         contentView.backgroundColor = isHighlighted
             ? .systemGray4
-            : (isPast ? UIColor.secondarySystemBackground.withAlphaComponent(0.45) : .secondarySystemBackground)
+            : (isPast ? UIColor(AppTheme.surface).withAlphaComponent(0.45) : UIColor(AppTheme.surface))
         titleLabel.textColor = isPast ? .secondaryLabel : .label
         elapsedView.backgroundColor = .tintColor.withAlphaComponent(0.16)
         genreBar.alpha = isPast ? 0.4 : 1
@@ -827,7 +819,7 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .systemBackground
+        backgroundColor = UIColor(AppTheme.background)
         box.backgroundColor = .secondarySystemBackground
         box.layer.cornerRadius = 8
         box.layer.cornerCurve = .continuous
@@ -935,7 +927,7 @@ private final class IOSLiveGuideHeadingView: UICollectionReusableView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .systemBackground
+        backgroundColor = UIColor(AppTheme.background)
         label.font = GuideFonts.font(.headline, size: 17, weight: .bold)
         label.adjustsFontForContentSizeCategory = true
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -962,7 +954,7 @@ private final class IOSLiveGuideRulerView: UICollectionReusableView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .systemBackground
+        backgroundColor = UIColor(AppTheme.background)
         label.font = GuideFonts.font(.footnote, size: 12, weight: .semibold)
         label.textColor = .secondaryLabel
         label.adjustsFontForContentSizeCategory = true
@@ -997,7 +989,7 @@ private final class IOSLiveGuideCornerView: UICollectionReusableView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .systemBackground
+        backgroundColor = UIColor(AppTheme.background)
         button.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2)
         button.configuration?.image = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 7, weight: .bold))
         button.configuration?.imagePlacement = .bottom

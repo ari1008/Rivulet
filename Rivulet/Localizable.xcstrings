@@ -27423,6 +27423,16 @@
         }
       }
     },
+    "Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenant"
+          }
+        }
+      }
+    },
     "Now Playing" : {
       "localizations" : {
         "de" : {
@@ -49010,6 +49020,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "爛番茄新鮮度，影評人"
+          }
+        }
+      }
+    },
+    "Tomorrow" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demain"
           }
         }
       }

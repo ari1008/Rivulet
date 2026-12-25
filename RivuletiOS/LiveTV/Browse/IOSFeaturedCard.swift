@@ -9,6 +9,8 @@ struct IOSFeaturedCard: View {
     let featured: FeaturedProgramme
     let actions: IOSLiveActions
     @ScaledMetric(relativeTo: .title2) private var height: CGFloat = 330
+    /// An iPhone on its side is not much taller than the card.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         Button { actions.play(featured.channel) } label: {
@@ -21,7 +23,7 @@ struct IOSFeaturedCard: View {
     private func card(at now: Date) -> some View {
         IOSLiveArtwork(channel: featured.channel, program: featured.program, maxPixelSize: 1280)
             .frame(maxWidth: .infinity)
-            .frame(height: height)
+            .frame(height: verticalSizeClass == .compact ? min(height, 230) : height)
             .overlay {
                 LinearGradient(colors: [.clear, AppTheme.background.opacity(0.95)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: UnitPoint(x: 0.5, y: 0.85))
             }
