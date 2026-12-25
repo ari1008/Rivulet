@@ -34,6 +34,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.ari1008.tribune.player.PictureWatch
+import com.ari1008.tribune.player.picturesSoFar
 import okhttp3.OkHttpClient
 
 /**
@@ -76,7 +78,11 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
         override fun onTransferEnd(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
     }
 
-    init { player.addListener(this) }
+    init {
+        player.addListener(this)
+        val pictures = PictureWatch()
+        scope.launch { while (true) { delay(1_000); if (pictures.isFrozen(player.picturesSoFar(), System.currentTimeMillis())) start() } }
+    }
 
     fun play(channel: Channel) {
         if (this.channel?.id == channel.id && !failed && player.playbackState != Player.STATE_IDLE) return

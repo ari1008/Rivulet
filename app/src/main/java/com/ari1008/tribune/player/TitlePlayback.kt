@@ -71,6 +71,9 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     protected var skips by mutableStateOf<List<SkipRange>>(emptyList())
     val skip: SkipRange? get() = skips.firstOrNull { positionMs in it.startMs until it.endMs - 1500 }
 
+    // Here and not in the class that uses it: the clock below starts before its own fields exist.
+    protected val pictures = PictureWatch(limitMs = 3_000, restMs = 5_000)
+
     init {
         player.addListener(this)
         scope.launch {

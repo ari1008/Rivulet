@@ -86,7 +86,11 @@ class RecordingPlayback(context: Context, app: TribuneApp) : FilePlayback(contex
         isWaiting = false
     }
 
-    override fun tick() { if (player.isPlaying && System.currentTimeMillis() - lastKept > 10_000) keep() }
+    override fun tick() {
+        // A jump would only empty the decoder, which stays stuck: it takes a new one.
+        if (pictures.isFrozen(player.picturesSoFar(), System.currentTimeMillis())) { player.stop(); player.prepare() }
+        if (player.isPlaying && System.currentTimeMillis() - lastKept > 10_000) keep()
+    }
     override fun moved() = keep()
 
     private fun keep() {

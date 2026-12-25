@@ -84,7 +84,8 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
     val waiting = plans.filter { p -> !p.channel.isHidden(shield) && running.none { it.plan == p.id } }.sortedBy { it.window(now)?.start ?: Long.MAX_VALUE }
     // A channel the lock hides is not in the list: what it recorded on the server is not named either.
     val shown = remember(live.channels) { live.channels.mapTo(HashSet()) { it.id } }
-    val there = server.recordings.filter { it.channelId == null || live.channels.isEmpty() || it.channelId in shown || !app.adults.locksSomething.value }
+    val hidesSome by app.adults.locksSomething.collectAsStateWithLifecycle()
+    val there = server.recordings.filter { it.channelId == null || live.channels.isEmpty() || it.channelId in shown || !hidesSome }
     var asking by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     val scope = rememberCoroutineScope()

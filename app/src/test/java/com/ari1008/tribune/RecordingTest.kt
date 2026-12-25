@@ -4,6 +4,7 @@
 package com.ari1008.tribune
 
 import com.ari1008.tribune.live.Programme
+import com.ari1008.tribune.player.PictureWatch
 import com.ari1008.tribune.recording.CaptureStopped
 import com.ari1008.tribune.recording.ChannelRef
 import com.ari1008.tribune.recording.Dispatcharr
@@ -149,6 +150,15 @@ class RecordingTest {
 
     @Test fun `an encrypted channel says so`() = serve({ _, _ -> words("#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXTINF:1,\n1.ts") }) { server ->
         assertEquals(RecordingTrouble.ENCRYPTED, assertThrows(CaptureStopped::class.java) { capture(server, "/1.m3u8", 500) }.trouble)
+    }
+
+    @Test fun `a picture that stops moving is told once`() {
+        val watch = PictureWatch(limitMs = 6, restMs = 20)
+        assertFalse(watch.isFrozen(0, 0)); assertFalse(watch.isFrozen(0, 100))
+        assertFalse(watch.isFrozen(5, 101)); assertFalse(watch.isFrozen(5, 106))
+        assertTrue(watch.isFrozen(5, 107)); assertFalse(watch.isFrozen(5, 114))
+        assertFalse(watch.isFrozen(null, 200)); assertFalse(watch.isFrozen(5, 201))
+        assertTrue(watch.isFrozen(5, 207))
     }
 
     // Dispatcharr
