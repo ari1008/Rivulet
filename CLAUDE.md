@@ -1177,6 +1177,13 @@ All focusable rows use consistent styling (see `Docs/DESIGN_GUIDE.md`):
 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isFocused)
 ```
 
+### iOS theme and Live TV pages
+
+- Colors are `AppTheme` tokens (`RivuletCore/Theme/`), never literals in a view: red is for progress and the Live badge, white for the main button and the selected chip. The iOS app is always dark, and its accent is white, so text on `.tint` must use `AppTheme.onProminent`.
+- Reusable views are in `RivuletiOS/Theme/`: `IOSChipBar`, `IOSChannelRing`, `IOSProgressBar`, `IOSLivePill`, `.appProminent`, `.appRaised`.
+- `LiveTVPageModel` lays out the page asked for and `LiveHomeModel` the viewer's own page (`LiveHome`: featured programme and rows), both off the main thread.
+- Browsing never plays a channel by itself: a subscription may allow one stream only. Locked and adult channels are never featured, even while their lock is open.
+
 ## Common Tasks
 
 ### Presenting a Focus-Isolated Overlay
