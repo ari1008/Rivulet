@@ -13,13 +13,16 @@ struct IOSPlexImage: View {
     let url: URL?
     /// Shown when `url` will not load.
     let fallback: URL?
+    /// For art no server sizes: decoded no larger than this.
+    let maxPixelSize: Int?
     @State private var image: UIImage?
     @Environment(\.onArtworkShown) private var onArtworkShown
 
-    init(url: URL?, fallback: URL? = nil) {
+    init(url: URL?, fallback: URL? = nil, maxPixelSize: Int? = nil) {
         self.url = url
         self.fallback = fallback
-        _image = State(initialValue: url.flatMap(IOSArtworkCache.shared.cachedImage(for:)))
+        self.maxPixelSize = maxPixelSize
+        _image = State(initialValue: url.flatMap { IOSArtworkCache.shared.cachedImage(for: $0, maxPixelSize: maxPixelSize) })
     }
 
     var body: some View {
@@ -34,20 +37,20 @@ struct IOSPlexImage: View {
             .accessibilityHidden(true)
             .task(id: url) {
                 guard let url else { return }
-                if let cached = IOSArtworkCache.shared.cachedImage(for: url) {
+                if let cached = IOSArtworkCache.shared.cachedImage(for: url, maxPixelSize: maxPixelSize) {
                     image = cached
                     onArtworkShown?()
                     return
                 }
-                var fetched = await IOSArtworkCache.shared.image(for: url)
+                var fetched = await IOSArtworkCache.shared.image(for: url, maxPixelSize: maxPixelSize)
                 // A busy server drops some of a page's many requests: ask twice more before giving up.
                 for delay in [2, 6] where fetched == nil {
                     try? await Task.sleep(for: .seconds(delay))
                     guard !Task.isCancelled else { return }
-                    fetched = await IOSArtworkCache.shared.image(for: url)
+                    fetched = await IOSArtworkCache.shared.image(for: url, maxPixelSize: maxPixelSize)
                 }
                 if fetched == nil, !Task.isCancelled, let fallback, fallback != url {
-                    fetched = await IOSArtworkCache.shared.image(for: fallback)
+                    fetched = await IOSArtworkCache.shared.image(for: fallback, maxPixelSize: maxPixelSize)
                 }
                 guard let loaded = fetched, !Task.isCancelled else { return }
                 // Shown once its fade-in has finished, not when it starts.
@@ -150,7 +153,7 @@ struct IOSPlexResolvedLogo: View {
     }
 
     var body: some View {
-        let cached = browse.cachedLogoURL(for: item).flatMap(IOSArtworkCache.shared.cachedImage(for:))
+        let cached = browse.cachedLogoURL(for: item).flatMap { IOSArtworkCache.shared.cachedImage(for: $0) }
         let logo = cached ?? (loaded?.identity == sourceIdentity ? loaded?.image : nil)
         ZStack(alignment: alignment) {
             if let logo {
@@ -344,7 +347,7 @@ struct IOSPlexContinueCard: View {
 
     /// The title rests leading on the floor and moves clear of faces and busy art, as on tvOS.
     private var placedLogo: some View {
-        let size = logoSize ?? browse.cachedLogoURL(for: item).flatMap(IOSArtworkCache.shared.cachedImage(for:))?.size
+        let size = logoSize ?? browse.cachedLogoURL(for: item).flatMap { IOSArtworkCache.shared.cachedImage(for: $0) }?.size
         let placed = ContinueWatchingTitlePlacer.titleRect(card: CGSize(width: width, height: height), signals: signals, logoSize: size)
         return IOSPlexResolvedLogo(
             item: item,
@@ -829,7 +832,7 @@ struct IOSPlexErrorView: View {
                 .buttonStyle(.bordered)
             if offersDownloads, !downloads.visibleRecords.isEmpty {
                 Button("Go to Downloads", action: openDownloads)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.appProminent)
             }
         }
     }

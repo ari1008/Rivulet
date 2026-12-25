@@ -225,7 +225,7 @@ private struct IOSSlide: View {
         .onTapGesture(perform: onTap)
         .task {
             guard let url = item.full ?? item.thumbnail else { return }
-            image = IOSArtworkCache.shared.cachedImage(for: url) ?? item.thumbnail.flatMap(IOSArtworkCache.shared.cachedImage(for:))
+            image = IOSArtworkCache.shared.cachedImage(for: url) ?? item.thumbnail.flatMap { IOSArtworkCache.shared.cachedImage(for: $0) }
             if let full = await IOSArtworkCache.shared.image(for: url) { image = full }
         }
         .onAppear {
@@ -242,7 +242,7 @@ private struct IOSPhotoFill: View {
 
     init(item: PhotoItem) {
         self.item = item
-        _image = State(initialValue: item.thumbnail.flatMap(IOSArtworkCache.shared.cachedImage(for:)))
+        _image = State(initialValue: item.thumbnail.flatMap { IOSArtworkCache.shared.cachedImage(for: $0) })
     }
 
     var body: some View {
