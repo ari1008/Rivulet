@@ -191,7 +191,9 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
         player.addListener(this)
         clock = scope.launch {
             while (true) {
-                if (player().isPlaying) { positionMs = player().currentPosition; report()?.let { reports?.tick(it) }; crossfade() }
+                if (player().isPlaying) { positionMs = player().currentPosition; report()?.let { reports?.tick(it) } }
+                // Also when it waits at the end of a song: the next one is late, and only the other player reads it.
+                if (player().playWhenReady) crossfade()
                 delay(if (standby == null) 400 else 50)
             }
         }
@@ -229,7 +231,8 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
         val ready = standby
         if (ready != null && ready.key != next?.key) return dropStandby()
         val length = player.duration
-        if (next == null || leaving != null || length == C.TIME_UNSET) return
+        if (next == null || leaving != null) return
+        if (length == C.TIME_UNSET) { if (player.playbackState == Player.STATE_READY) notReady = next.key; return }
         val left = length - player.currentPosition
         if (ready == null) {
             if (left > fadeSeconds * 1000L + Crossfade.LEAD_MS) return
@@ -242,7 +245,7 @@ class MusicPlayer(private val app: TribuneApp, private val scope: CoroutineScope
         } else if (ready.player.playerError != null) { notReady = ready.key; dropStandby() }
         else if (ready.player.playbackState == Player.STATE_READY) {
             val nextLength = ready.player.duration.takeIf { it != C.TIME_UNSET } ?: next.song.durationMs
-            if (left in 1..Crossfade.overlapMs(fadeSeconds, length, nextLength)) cross(player, ready, left)
+            if (left <= Crossfade.overlapMs(fadeSeconds, length, nextLength)) cross(player, ready, left.coerceAtLeast(1))
         }
     }
 
