@@ -79,6 +79,10 @@ actor IPTVProvider: LiveTVProvider {
     // neither of which the playlist carries.
     var dvrChannelIndex: DispatcharrChannelIndex?
     var dvrEPGData: [Int: DispatcharrEPGData] = [:]
+    /// Dispatcharr channels by the id of the other source's channel they record.
+    var recorderChannels: [String: DispatcharrChannelSummary] = [:]
+    /// What recordings made elsewhere record, by Dispatcharr channel.
+    var recordedStreams: [Int: RecordedStream] = [:]
     /// Tvheadend series links by event id, from the last guide fetch.
     var tvheadendSeriesLinks: [Int: String] = [:]
     /// The span the cached Tvheadend guide was fetched for.
