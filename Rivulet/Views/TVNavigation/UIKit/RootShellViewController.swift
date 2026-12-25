@@ -5,9 +5,10 @@
 //  RootShellViewController.swift
 //  Rivulet
 //
-//  The navigation shell: one content child per tab, the sidebar, the left-edge
-//  focus catcher and the Menu policy. SwiftUI owns the selection: the shell
-//  reports intent through onTabChange and gets the result via applySelection.
+//  The navigation shell: one content child per tab, the bar on top of the main
+//  pages, the sidebar, the left-edge focus catcher and the Menu policy. SwiftUI
+//  owns the selection: the shell reports intent through onTabChange and gets the
+//  result via applySelection.
 //
 
 import UIKit
@@ -30,7 +31,7 @@ final class RootShellViewController: UIViewController {
     var interactionBlocked = false {
         didSet { updateChromeVisibility() }
     }
-    /// Music library selected: music draws its own sidebar, ours stays out.
+    /// The page has something of its own where the pill and the top bar go.
     var pillSuppressed = false {
         didSet { updateChromeVisibility() }
     }
@@ -78,6 +79,8 @@ final class RootShellViewController: UIViewController {
     private var contentVCs: [SidebarTab: UIViewController] = [:]
     private let sidebar = ShellSidebarViewController()
     private let edgeCatcher = EdgeCatcherView()
+    private let topBar = ShellTopBarView()
+    private var topBarItems: [ShellTopBarItem] = []
     private let topEdgeGuide = UIFocusGuide()
     private var belowTop = false
     /// The edge catcher stays out of the focus system until the mounted content
@@ -112,7 +115,8 @@ final class RootShellViewController: UIViewController {
         sidebar.didMove(toParent: self)
         sidebar.setExpanded(false, animated: false)
         sidebar.view.isUserInteractionEnabled = false
-        if let pendingSections { sidebar.setSections(pendingSections) }
+        setUpTopBar()
+        if let pendingSections { updateSections(pendingSections) }
 
         // Above the content and the sidebar; a presented player covers it.
         let loadingPill = LoadingPillView()
@@ -123,30 +127,7 @@ final class RootShellViewController: UIViewController {
             loadingPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
         ])
 
-        sidebar.onTabSelected = { [weak self] tab in
-            guard let self else { return }
-            // The profile row opens the switcher; it has no content to mount.
-            if tab == .account || tab == .watchTogether { self.onTabChange?(tab); return }
-            // Now Playing presents over everything; the tab stays where it is.
-            if tab == .nowPlaying {
-                self.collapseSidebar()
-                MusicQueue.shared.showNowPlaying = true
-                return
-            }
-            let reselectedPage = tab == self.currentTab
-                ? self.contentVCs[tab].flatMap { SidebarReselection.target(in: $0.view) } : nil
-            if reselectedPage != nil {
-                self.belowTop = false
-                self.updateChromeVisibility()
-            }
-            // Mount before collapsing: `collapseSidebar` resolves focus at once
-            // and the SwiftUI round trip is async, so focus would land in the
-            // outgoing tab first. The round trip's `applySelection` then no-ops.
-            self.applySelection(tab)
-            self.onTabChange?(tab)
-            self.collapseSidebar()
-            reselectedPage?.reselectSidebarTab()
-        }
+        sidebar.onTabSelected = { [weak self] tab in self?.open(tab) }
         sidebar.onCollapseRequested = { [weak self] in
             guard let self else { return }
             self.sidebarExitGesture = MenuPressInterceptor.remoteGestures.count
@@ -160,9 +141,8 @@ final class RootShellViewController: UIViewController {
         edgeCatcher.isHidden = true
         view.addSubview(edgeCatcher)
 
-        // Up from the top of a page lands on the edge catcher, the touch and press twin of Left.
+        // Up from the top of a page lands on the bar, or on the edge catcher where there is none.
         view.addLayoutGuide(topEdgeGuide)
-        topEdgeGuide.preferredFocusEnvironments = [edgeCatcher]
         NSLayoutConstraint.activate([
             topEdgeGuide.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             topEdgeGuide.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -188,7 +168,58 @@ final class RootShellViewController: UIViewController {
         if let window = view.window { MenuPressInterceptor.install(in: window) }
     }
 
+    private func setUpTopBar() {
+        topBar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(topBar)
+        NSLayoutConstraint.activate([
+            topBar.topAnchor.constraint(equalTo: view.topAnchor, constant: ShellTopBarView.Metrics.top),
+            topBar.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+        ])
+        topBar.onSelect = { [weak self] item in
+            guard let self else { return }
+            let isHere = ShellTopBarItem.Kind(self.currentTab) == item.kind
+            if item.kind == .library {
+                // The sidebar names every library, with the profile and the settings around them.
+                self.expandSidebar(aimAt: isHere ? nil : item.tab)
+            } else {
+                // Of several Live TV sources, the one on screen stays.
+                self.open(isHere && self.currentTab != .page(.channels) ? self.currentTab : item.tab)
+            }
+        }
+    }
+
     // MARK: Selection (SwiftUI is the authority)
+
+    /// The viewer picked `tab` in the sidebar or in the top bar.
+    private func open(_ tab: SidebarTab) {
+        // The profile row opens the switcher; it has no content to mount.
+        if tab == .account || tab == .watchTogether { onTabChange?(tab); return }
+        // Now Playing presents over everything; the tab stays where it is.
+        if tab == .nowPlaying {
+            collapseSidebar()
+            MusicQueue.shared.showNowPlaying = true
+            return
+        }
+        let reselectedPage = tab == currentTab
+            ? contentVCs[tab].flatMap { SidebarReselection.target(in: $0.view) } : nil
+        if reselectedPage != nil {
+            belowTop = false
+            updateChromeVisibility()
+        }
+        // Mount before collapsing: `collapseSidebar` resolves focus at once
+        // and the SwiftUI round trip is async, so focus would land in the
+        // outgoing tab first. The round trip's `applySelection` then no-ops.
+        applySelection(tab)
+        onTabChange?(tab)
+        if sidebar.isExpanded {
+            collapseSidebar()
+        } else {
+            // From the top bar: a page can only aim focus once it holds it.
+            setNeedsFocusUpdate()
+            updateFocusIfNeeded()
+        }
+        reselectedPage?.reselectSidebarTab()
+    }
 
     /// Called from the representable whenever the binding changes (or any
     /// SwiftUI update runs); idempotent.
@@ -206,6 +237,10 @@ final class RootShellViewController: UIViewController {
     func updateSections(_ sections: [ShellSidebarSection]) {
         guard isViewLoaded else { pendingSections = sections; return }
         sidebar.setSections(sections)
+        let items = ShellTopBarModel.items(from: sections)
+        guard items != topBarItems else { return }
+        topBarItems = items
+        updateChromeVisibility()
     }
 
     /// Gives every cached hosting controller a fresh root so content tracks TVSidebarView's
@@ -301,14 +336,27 @@ final class RootShellViewController: UIViewController {
     private func updateChromeVisibility() {
         guard isViewLoaded else { return }
         if interactionBlocked, sidebar.isExpanded { collapseSidebar() }
+        let hasTopBar = ShellTopBarModel.shows(on: currentTab, items: topBarItems)
+        let hidesChrome = belowTop || pillSuppressed || interactionBlocked
         // The profile panel hangs under the pill, so the pill shows on every page.
-        sidebar.setPillHidden(!profilePanelOpen && (belowTop || pillSuppressed || interactionBlocked))
+        sidebar.setPillHidden(!profilePanelOpen && (hidesChrome || hasTopBar))
+        topBar.show(topBarItems, selected: ShellTopBarItem.Kind(currentTab))
+        setTopBarHidden(!hasTopBar || hidesChrome || profilePanelOpen || sidebar.isExpanded)
         // The collapsed sidebar is a full-screen overlay above all content, and
         // `UIFocusDebugger` names it as the occluder of every item beneath it.
         sidebar.view.isUserInteractionEnabled = sidebar.isExpanded
         edgeCatcher.isHidden = interactionBlocked || !(contentHasHadFocus || contentFocusGaveUp)
         topEdgeGuide.isEnabled = !edgeCatcher.isHidden && !sidebar.isExpanded && !belowTop
             && !pillSuppressed && !profilePanelOpen
+        topEdgeGuide.preferredFocusEnvironments = [topBar.isUserInteractionEnabled ? topBar : edgeCatcher]
+    }
+
+    private func setTopBarHidden(_ hidden: Bool) {
+        // Out of the focus system at once, while it fades.
+        topBar.isUserInteractionEnabled = !hidden
+        let alpha: CGFloat = hidden ? 0 : 1
+        guard topBar.alpha != alpha else { return }
+        UIView.animate(withDuration: 0.25) { self.topBar.alpha = alpha }
     }
 
     @objc private func handleBelowTopChanged(_ note: Notification) {
@@ -362,10 +410,14 @@ final class RootShellViewController: UIViewController {
     }
 
     /// Is the focused item inside the mounted content, i.e. inside the shell
-    /// but outside the sidebar?
+    /// but outside the sidebar and the top bar?
     private func isInsideContent(_ item: UIFocusEnvironment?) -> Bool {
         guard let backing = backingView(of: item) else { return false }
-        return backing.isDescendant(of: view) && !backing.isDescendant(of: sidebar.view)
+        return backing.isDescendant(of: view) && !backing.isDescendant(of: sidebar.view) && !isInTopBar(backing)
+    }
+
+    private func isInTopBar(_ item: UIFocusEnvironment?) -> Bool {
+        backingView(of: item)?.isDescendant(of: topBar) == true
     }
 
     /// A surface that handles Up itself at its top (the guide's grid) keeps the top-edge guide off.
@@ -387,9 +439,11 @@ final class RootShellViewController: UIViewController {
            isInsideContent(context.previouslyFocusedItem), isInsideContent(context.nextFocusedItem) {
             return false
         }
-        // Opening upward takes a fresh press or swipe, so a held Up or a long
-        // swipe up a page (or the fast-scroll hand-off) never overshoots into it.
-        if (context.nextFocusedItem as? UIView) === edgeCatcher, context.focusHeading.contains(.up),
+        // Leaving a page upward takes a fresh press or swipe, so a held Up or a long
+        // swipe up a page (or the fast-scroll hand-off) never overshoots out of it.
+        let leavesUpward = (context.nextFocusedItem as? UIView) === edgeCatcher
+            || (isInTopBar(context.nextFocusedItem) && isInsideContent(context.previouslyFocusedItem))
+        if leavesUpward, context.focusHeading.contains(.up),
            contentMoveGesture == gesture || ownsUp(context.previouslyFocusedItem) {
             return false
         }
@@ -401,7 +455,7 @@ final class RootShellViewController: UIViewController {
         super.didUpdateFocus(in: context, with: coordinator)
         guard let next = context.nextFocusedItem else { return }
         if let nextView = next as? UIView, nextView === edgeCatcher {
-            if isInsideContent(context.previouslyFocusedItem) {
+            if isInsideContent(context.previouslyFocusedItem) || isInTopBar(context.previouslyFocusedItem) {
                 expandSidebar()
             } else {
                 // Spurious landing (launch search); bounce back to content.
