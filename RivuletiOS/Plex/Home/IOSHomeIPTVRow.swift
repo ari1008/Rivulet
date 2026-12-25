@@ -20,8 +20,11 @@ struct IOSHomeIPTVRow: View {
                 }
             }
         }
-        .task(id: "\(libraries.map(\.settingKey))|\(adults.shield.hashValue)") {
-            await model.load(libraries, sort: .addedAtDesc, keepingPlace: true, provider: browse.provider(for:))
-        }
+        .onAppear(perform: show)
+        .onChange(of: request, show)
     }
+
+    private var request: MergedTitlesModel.Request { browse.titleList(libraries, sort: .addedAtDesc, shield: adults.shield) }
+
+    private func show() { model.show(request, catalog: browse.catalog, provider: browse.provider(for:)) }
 }

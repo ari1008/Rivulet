@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Bain Gurley
 
-import Synchronization
 import XCTest
 @testable import Rivulet
 
 @MainActor
 final class MergedTitlesTests: XCTestCase {
-    private struct Down: Error, Equatable {}
-
     private func title(_ name: String, on server: String = "a", added: TimeInterval? = nil, year: Int? = nil,
                        ids: [String: String]? = nil, kind: MediaKind = .movie) -> MediaItem {
         MediaItem(ref: MediaItemRef(providerID: server, itemID: name), kind: kind, title: name, sortTitle: nil, overview: nil, year: year,
@@ -18,47 +15,42 @@ final class MergedTitlesTests: XCTestCase {
                   externalIDs: ids, addedAt: added.map(Date.init(timeIntervalSince1970:)))
     }
 
-    private func library(_ titles: [MediaItem]) -> MergedTitles.Load {
-        { page in
-            let items = Array(titles.dropFirst(page.offset).prefix(page.limit))
-            return PagedResult(items: items, total: titles.count, nextPage: nil)
-        }
+    private func names(_ listings: [MergedTitles.Listing], limit: Int = 60) -> [String] {
+        MergedTitles.page(listings, sort: .addedAtDesc, limit: limit).titles.map(\.title)
     }
 
-    func test_newestFirstAcrossLibrariesAndPages() async throws {
-        let plex = library([9, 7, 5, 3, 1].map { title("p\($0)", added: TimeInterval($0)) })
-        let emby = library([8, 6, 2].map { title("e\($0)", on: "b", added: TimeInterval($0)) })
-        let merged = MergedTitles([plex, emby], sort: .addedAtDesc, pageSize: 2)
-        let first = try await merged.next(4).map(\.title), rest = try await merged.next(10).map(\.title), end = try await merged.next(10)
-        XCTAssertEqual(first, ["p9", "e8", "p7", "e6"])
-        XCTAssertEqual(rest, ["p5", "p3", "e2", "p1"])
-        XCTAssertTrue(end.isEmpty)
+    private func added(_ days: [Int], _ prefix: String = "") -> [MediaItem] {
+        days.map { title("\(prefix)\($0)", added: TimeInterval($0)) }
     }
 
-    /// An optimized build once gave every answer to the first library, and asked the others for ever: the asking stops
-    /// here, so that it fails instead.
-    func test_eachLibraryIsAskedOncePerPage() async throws {
-        let asked = Mutex(0)
-        let libraries = (0..<4).map { number -> MergedTitles.Load in
-            let load = library((0..<30).map { title("\(number)-\($0)", added: TimeInterval(1000 - $0 * 4 - number)) })
-            return { page in
-                let count = asked.withLock { $0 += 1; return $0 }
-                guard count <= 40 else { throw Down() }
-                return try await load(page)
-            }
-        }
-        let shown = try await MergedTitles(libraries, sort: .addedAtDesc, pageSize: 20).next(60)
-        XCTAssertEqual(shown.count, 60)
-        XCTAssertEqual(shown.prefix(5).map(\.title), ["0-0", "1-0", "2-0", "3-0", "0-1"])
-        XCTAssertEqual(asked.withLock { $0 }, 4)
+    func test_newestFirstAcrossLibraries() {
+        let plex = MergedTitles.Listing(confirmed: added([9, 7, 5], "p"), isFinished: true), emby = MergedTitles.Listing(confirmed: added([8, 6], "e"))
+        XCTAssertEqual(names([plex, emby], limit: 3), ["p9", "e8", "p7"])
+        XCTAssertEqual(MergedTitles.page([plex, emby], sort: .addedAtDesc, limit: 3).unsure, [])
+        // The list goes past what Emby said: it has to say more.
+        XCTAssertEqual(MergedTitles.page([plex, emby], sort: .addedAtDesc, limit: 5).unsure, [1])
     }
 
-    func test_oneCopyOfATitleOnTwoServers() async throws {
+    func test_keptTitlesFollowTheConfirmedOnes() {
+        let listing = MergedTitles.Listing(confirmed: added([9, 6]), kept: added([8, 7, 6, 5, 4]))
+        // 8 and 7 are gone from the server, which lists 6 right after 9.
+        XCTAssertEqual(names([listing]), ["9", "6", "5", "4"])
+    }
+
+    func test_theListWaitsWhereALibraryAnsweringRunsOut() {
+        var short = MergedTitles.Listing(confirmed: added([9, 8], "a"), isAnswering: true)
+        let long = MergedTitles.Listing(confirmed: added([7, 5, 3], "b"), isFinished: true)
+        XCTAssertEqual(names([short, long]), ["a9", "a8"])
+        short.isAnswering = false
+        XCTAssertEqual(names([short, long]), ["a9", "a8", "b7", "b5", "b3"])
+    }
+
+    func test_oneCopyOfATitleOnTwoServers() {
         let ids = ["tmdb": "12"]
-        let merged = MergedTitles([library([title("Film", added: 5, ids: ids)]),
-                                   library([title("Film", on: "b", added: 4, ids: ids), title("Film", on: "b2", added: 3, ids: ids, kind: .show)])],
-                                  sort: .addedAtDesc)
-        let shown = try await merged.next(10)
+        let shown = MergedTitles.page([
+            MergedTitles.Listing(confirmed: [title("Film", added: 5, ids: ids)]),
+            MergedTitles.Listing(confirmed: [title("Film", on: "b", added: 4, ids: ids), title("Film", on: "b2", added: 3, ids: ids, kind: .show)])
+        ], sort: .addedAtDesc, limit: 10).titles
         // The same number is another title as a series.
         XCTAssertEqual(shown.map(\.ref.providerID), ["a", "b2"])
     }
@@ -67,25 +59,5 @@ final class MergedTitlesTests: XCTestCase {
         XCTAssertTrue(MergedTitles.precedes(title("The Aviary"), title("Bridge"), sort: .titleAsc))
         XCTAssertFalse(MergedTitles.precedes(title("Theory"), title("Bridge"), sort: .titleAsc))
         XCTAssertTrue(MergedTitles.precedes(title("New", year: 2024), title("Old", year: 1999), sort: .releaseDateDesc))
-    }
-
-    func test_aLibraryThatFailsLeavesTheOthers() async throws {
-        let merged = MergedTitles([{ _ in throw Down() }, library([title("Film", added: 1)])], sort: .addedAtDesc)
-        let shown = try await merged.next(10), failures = await merged.failures.count
-        XCTAssertEqual(shown.map(\.title), ["Film"])
-        XCTAssertEqual(failures, 1)
-    }
-
-    func test_throwsWhenNoLibraryAnswers() async {
-        let merged = MergedTitles([{ _ in throw Down() }], sort: .addedAtDesc)
-        do {
-            _ = try await merged.next(10)
-            XCTFail("should throw")
-        } catch { XCTAssertTrue(error is Down) }
-    }
-
-    func test_nothingWithNoLibrary() async throws {
-        let shown = try await MergedTitles([], sort: .titleAsc).next(10)
-        XCTAssertTrue(shown.isEmpty)
     }
 }

@@ -29,7 +29,11 @@ final class SeerrSession {
     static let accountKey = "seerrAccount"
     static let credentialKey = "seerrCredential"
 
-    private(set) var account: Account?
+    private(set) var account: Account? {
+        didSet { if account != oldValue { feed = SeerrFeed() } }
+    }
+    /// What the Requests page last showed this account, so it opens on it.
+    private(set) var feed = SeerrFeed()
     /// Bumped when a request is made or taken back, so pages showing its state ask again.
     private(set) var revision = 0
 

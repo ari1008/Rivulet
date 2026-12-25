@@ -83,6 +83,7 @@ struct IOSFavoritesView: View {
             if showsAccount { IOSAccountToolbarItem() }
         }
         .onChange(of: filter) { _, new in LibraryFilter.remember(new, for: FavoritesPage.libraryKey) }
+        .onAppear { if items == nil { items = browse.lastFavorites } }
         // A favorite change and playback both bump the revision, so the page follows.
         .task(id: browse.watchStateRevision) { await load() }
     }
@@ -97,5 +98,6 @@ struct IOSFavoritesView: View {
         }
         guard !Task.isCancelled else { return }
         items = isFirst ? items ?? [] : fresh
+        browse.lastFavorites = items
     }
 }

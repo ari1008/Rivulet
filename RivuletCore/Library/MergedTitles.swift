@@ -3,92 +3,82 @@
 
 import Foundation
 
-/// The titles of several libraries as one sorted list, read a little at a time: only the next titles of each library are
-/// ever asked for. A title several libraries hold shows once, from the first of them.
-actor MergedTitles {
-    typealias Load = @Sendable (Page) async throws -> PagedResult<MediaItem>
-
+/// The titles of several libraries as one sorted list. A title several libraries hold shows once, from the first of them.
+nonisolated enum MergedTitles {
     /// The orders titles of different servers can be compared in.
     static let sorts: [LibrarySortOption] = [.addedAtDesc, .titleAsc, .releaseDateDesc]
 
-    private struct Source {
-        let load: Load
-        var waiting: ArraySlice<MediaItem> = []
-        var offset = 0
+    /// What is known of one library, in the list's order.
+    struct Listing: Sendable {
+        /// Its first titles, as the server gives them.
+        var confirmed: [MediaItem] = []
+        /// The titles the device kept. Those that come after the confirmed ones follow them until the server speaks.
+        var kept: [MediaItem] = []
+        /// The server gave everything it has.
         var isFinished = false
+        /// More titles are on their way, soon: the list stops where this library runs out, or theirs would push in above.
+        var isAnswering = false
+
+        /// Adds, after the titles kept, those of `titles` that come later.
+        mutating func keep(_ titles: [MediaItem], sort: LibrarySortOption) {
+            guard let last = kept.last ?? confirmed.last else { return kept = titles }
+            let known = Set((confirmed + kept).map(\.ref))
+            kept += titles.drop { !precedes(last, $0, sort: sort) }.filter { !known.contains($0.ref) }
+        }
+
+        fileprivate func following(_ sort: LibrarySortOption) -> ArraySlice<MediaItem> {
+            guard !isFinished else { return [] }
+            guard let last = confirmed.last else { return kept[...] }
+            return kept.drop { !precedes(last, $0, sort: sort) }
+        }
     }
 
-    private let sort: LibrarySortOption
-    private let pageSize: Int
-    private var sources: [Source]
-    private var seen = Set<String>()
-    /// What each library that stopped answering said. The others go on without it.
-    private(set) var failures: [any Error] = []
-
-    init(_ sources: [Load], sort: LibrarySortOption, pageSize: Int = 60) {
-        self.sources = sources.map { Source(load: $0) }
-        self.sort = sort
-        self.pageSize = pageSize
-    }
-
-    /// The next `count` titles, fewer at the end of the list. Throws once no library answers at all.
-    func next(_ count: Int) async throws -> [MediaItem] {
+    struct Page: Sendable {
         var titles: [MediaItem] = []
-        while titles.count < count {
-            try await refill()
-            guard let index = nextSource(), let title = sources[index].waiting.popFirst() else { break }
-            if isNew(title) { titles.append(title) }
-        }
-        if titles.isEmpty, seen.isEmpty, failures.count == sources.count, let failure = failures.first { throw failure }
-        return titles
+        /// The libraries whose server has to say more for the list to be sure this far.
+        var unsure = Set<Int>()
     }
 
-    /// Asks every library with no title left waiting for its next page, all at once.
-    private func refill() async throws {
-        let empty = sources.indices.filter { sources[$0].waiting.isEmpty && !sources[$0].isFinished }
-        guard !empty.isEmpty else { return }
-        let answers = await withTaskGroup(of: (Int, Result<PagedResult<MediaItem>, any Error>).self) { group in
-            for index in empty {
-                let load = sources[index].load
-                let page = Page(offset: sources[index].offset, limit: pageSize)
-                group.addTask { (index, await Result { try await load(page) }) }
+    /// The first `limit` titles of these libraries together.
+    static func page(_ listings: [Listing], sort: LibrarySortOption, limit: Int) -> Page {
+        var rest = listings.map { [$0.confirmed[...], $0.following(sort)] }
+        var used = listings.map { _ in 0 }
+        var page = Page()
+        var seen = Set<String>()
+        while page.titles.count < limit {
+            page.unsure.formUnion(listings.indices.filter { !listings[$0].isFinished && used[$0] >= listings[$0].confirmed.count })
+            for index in rest.indices where rest[index][0].isEmpty { rest[index].swapAt(0, 1) }
+            if listings.indices.contains(where: { listings[$0].isAnswering && rest[$0][0].isEmpty }) { break }
+            var next: (index: Int, title: MediaItem)?
+            for index in rest.indices {
+                guard let title = rest[index][0].first else { continue }
+                if let best = next, !precedes(title, best.title, sort: sort) { continue }
+                next = (index, title)
             }
-            return await group.reduce(into: []) { $0.append($1) }
+            guard let next else { break }
+            rest[next.index][0].removeFirst()
+            used[next.index] += 1
+            let keys = identity(of: next.title)
+            if seen.isDisjoint(with: keys) { page.titles.append(next.title) }
+            seen.formUnion(keys)
         }
-        try Task.checkCancellation()
-        for (index, answer) in answers {
-            switch answer {
-            case .success(let page):
-                sources[index].waiting = page.items[...]
-                sources[index].offset += page.items.count
-                sources[index].isFinished = page.items.isEmpty || sources[index].offset >= page.total
-            case .failure(let error):
-                sources[index].isFinished = true
-                failures.append(error)
-            }
-        }
+        return page
     }
 
-    private func nextSource() -> Int? {
-        sources.indices.filter { !sources[$0].waiting.isEmpty }.min { a, b in
-            guard let first = sources[a].waiting.first, let second = sources[b].waiting.first else { return false }
-            return Self.precedes(first, second, sort: sort)
-        }
-    }
-
-    private func isNew(_ title: MediaItem) -> Bool {
-        let keys = Self.identity(of: title)
-        defer { seen.formUnion(keys) }
-        return seen.isDisjoint(with: keys)
+    /// `titles`, then those of `shown` they lack, to the same length: while libraries answer, the end of a list on screen
+    /// does not come and go.
+    static func filled(_ titles: [MediaItem], from shown: [MediaItem]) -> [MediaItem] {
+        let known = Set(titles.flatMap(identity))
+        return titles + shown.lazy.filter { known.isDisjoint(with: identity(of: $0)) }.prefix(shown.count - titles.count)
     }
 
     /// The ids films and series share between servers, and the server's own.
-    nonisolated static func identity(of title: MediaItem) -> [String] {
+    static func identity(of title: MediaItem) -> [String] {
         let shared = ["tmdb", "imdb", "tvdb"].compactMap { source in title.externalIDs?[source].map { "\(title.kind)|\(source)|\($0)" } }
         return shared + ["\(title.ref.providerID)|\(title.ref.itemID)"]
     }
 
-    nonisolated static func precedes(_ a: MediaItem, _ b: MediaItem, sort: LibrarySortOption) -> Bool {
+    static func precedes(_ a: MediaItem, _ b: MediaItem, sort: LibrarySortOption) -> Bool {
         switch sort {
         case .titleAsc: sortTitle(a).localizedStandardCompare(sortTitle(b)) == .orderedAscending
         case .releaseDateDesc: releaseDate(a) > releaseDate(b)
@@ -97,13 +87,13 @@ actor MergedTitles {
     }
 
     /// Plex names no sorting title in its lists, so the English articles servers leave out are left out here.
-    private nonisolated static func sortTitle(_ item: MediaItem) -> String {
+    private static func sortTitle(_ item: MediaItem) -> String {
         if let sortTitle = item.sortTitle, !sortTitle.isEmpty { return sortTitle }
         let article = ["The ", "A ", "An "].first { item.title.hasPrefix($0) }
         return String(item.title.dropFirst(article?.count ?? 0))
     }
 
-    private nonisolated static func releaseDate(_ item: MediaItem) -> String {
+    private static func releaseDate(_ item: MediaItem) -> String {
         item.releaseDate ?? item.year.map(String.init) ?? ""
     }
 }

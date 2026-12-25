@@ -45,6 +45,32 @@ final class LibraryCatalogTests: XCTestCase {
         XCTAssertEqual(found.first?.libraryID, "1")
     }
 
+    func test_aLibrarysTitles_inOrder_fromTheDiskAlone() async {
+        let old = Fixtures.entry("Zodiac", year: 2007), recent = Fixtures.entry("Dune", year: 2021)
+        await sync(LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero), provider(["1": [old, recent], "2": [Fixtures.entry("Dark", kind: .show)]]), [movies, shows])
+
+        let server = provider([:]), catalog = LibraryCatalog(files: files)
+        let byDate = await catalog.titles(in: movies, of: server, sort: .releaseDateDesc, limit: 10)
+        XCTAssertEqual(byDate?.map(\.title), ["Dune", "Zodiac"])
+        let series = await catalog.titles(in: shows, of: server, sort: .titleAsc, limit: 10)
+        XCTAssertEqual(series?.map(\.title), ["Dark"])
+        XCTAssertTrue(server.catalogRequests.isEmpty)
+        let unknown = await catalog.titles(in: MediaLibrary(id: "3", providerID: "emby:srv", title: "New", kind: .movies), of: server, sort: .titleAsc, limit: 10)
+        XCTAssertNil(unknown)
+    }
+
+    func test_theDownloadWaitsForTheViewer() async {
+        let server = provider(["1": (0..<650).map { Fixtures.entry("Movie\($0)") }])
+        let catalog = LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero)
+        catalog.holdDownload()
+        catalog.sync(providers: [server], libraries: [movies])
+        try? await Task.sleep(for: .milliseconds(300))
+        XCTAssertTrue(server.catalogRequests.isEmpty)
+        catalog.resumeDownload()
+        await catalog.waitForSync()
+        XCTAssertEqual(server.catalogRequests.count, 3)
+    }
+
     func test_nextLaunch_readsTheDisk_andAsksOnlyForCounts() async {
         let server = provider(["1": [Fixtures.entry("Dune")]])
         await sync(LibraryCatalog(files: files, retryDelay: .zero, checkpointInterval: .zero), server, [movies])

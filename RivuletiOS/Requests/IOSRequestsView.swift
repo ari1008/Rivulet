@@ -10,7 +10,7 @@ struct IOSRequestsView: View {
     var showsAccount = false
     private let session = SeerrSession.shared
     private let ideas = RequestIdeas.shared
-    @State private var feed = SeerrFeed()
+    private var feed: SeerrFeed { session.feed }
     @State private var query = ""
     @State private var results: [SeerrTitle] = []
     /// The text `results` answers, so an empty answer is told from one still on its way.
