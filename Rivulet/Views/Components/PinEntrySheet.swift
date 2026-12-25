@@ -14,60 +14,75 @@ import SwiftUI
 
 // MARK: - Profile Avatar
 
-private struct ProfileAvatar: View {
-    let user: PlexHomeUser
+/// Whose PIN is asked: a Plex Home user's or a person's.
+struct PinOwner {
+    let name: String
+    let imageURL: URL?
+    var photo: Data?
+    let colorSeed: Int
+
+    init(name: String, imageURL: URL?, colorSeed: Int) {
+        self.name = name
+        self.imageURL = imageURL
+        self.colorSeed = colorSeed
+    }
+
+    init(_ user: PlexHomeUser) {
+        name = user.displayName
+        imageURL = user.thumb.flatMap(URL.init(string:))
+        colorSeed = user.id
+    }
+
+    init(_ viewer: Viewer) {
+        name = viewer.name
+        imageURL = ServerUserProfiles.pictureURL(of: viewer)
+        photo = viewer.photo
+        colorSeed = viewer.colorSeed
+    }
+}
+
+/// A profile's picture, else its initial on a color of its own.
+struct ProfileAvatar: View {
+    let owner: PinOwner
     let size: CGFloat
 
     var body: some View {
         Group {
-            if let thumbURL = user.thumb, let url = URL(string: thumbURL) {
+            if let photo = owner.photo.flatMap(UIImage.init) {
+                Image(uiImage: photo).resizable().aspectRatio(contentMode: .fill)
+            } else if let url = owner.imageURL {
                 CachedAsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                    case .empty:
-                        avatarPlaceholder
-                    case .failure:
-                        avatarPlaceholder
-                    @unknown default:
-                        avatarPlaceholder
+                    if case .success(let image) = phase {
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        placeholder
                     }
                 }
             } else {
-                avatarPlaceholder
+                placeholder
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
-        .overlay(
-            Circle()
-                .strokeBorder(Color.primary.opacity(0.2), lineWidth: 2)
-        )
     }
 
-    private var avatarPlaceholder: some View {
-        ZStack {
-            Circle()
-                .fill(profileColor.gradient)
-
-            Text(user.displayName.prefix(1).uppercased())
+    private var placeholder: some View {
+        let colors: [Color] = [.blue, .purple, .pink, .orange, .green, .teal, .indigo]
+        return ZStack {
+            Circle().fill(colors[abs(owner.colorSeed) % colors.count].gradient)
+            Text(verbatim: owner.name.prefix(1).uppercased())
                 .font(.system(size: size * 0.4, weight: .bold))
                 .foregroundStyle(.white)
         }
-    }
-
-    private var profileColor: Color {
-        let colors: [Color] = [.blue, .purple, .pink, .orange, .green, .teal, .indigo]
-        return colors[abs(user.id) % colors.count]
     }
 }
 
 // MARK: - PIN Entry Sheet (tvOS number pad)
 
 struct PinEntrySheet: View {
-    let user: PlexHomeUser
+    let owner: PinOwner
+    /// Offers to keep the PIN for next time.
+    var remembers = true
     @Binding var error: String?
     let onSubmit: (String, Bool) -> Void
     let onCancel: () -> Void
@@ -87,9 +102,10 @@ struct PinEntrySheet: View {
         VStack(spacing: 40) {
             // Header
             VStack(spacing: 16) {
-                ProfileAvatar(user: user, size: 100)
+                ProfileAvatar(owner: owner, size: 100)
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 2))
 
-                Text(user.displayName)
+                Text(verbatim: owner.name)
                     .font(.system(size: 40, weight: .bold))
                     .foregroundStyle(Color.primary)
 
@@ -139,8 +155,10 @@ struct PinEntrySheet: View {
             }
 
             // Remember PIN toggle
-            RememberPinToggle(isOn: $rememberPin, isFocused: focusedButton == "remember")
-                .focused($focusedButton, equals: "remember")
+            if remembers {
+                RememberPinToggle(isOn: $rememberPin, isFocused: focusedButton == "remember")
+                    .focused($focusedButton, equals: "remember")
+            }
 
             // Cancel button
             Button("Cancel") {
@@ -159,6 +177,10 @@ struct PinEntrySheet: View {
         }
         .onAppear {
             focusedButton = "1"
+        }
+        // A wrong PIN is typed again from the start.
+        .onChange(of: error) { _, error in
+            if error != nil { pin = "" }
         }
         .onChange(of: pin) { _, newValue in
             if newValue.count == 4 {

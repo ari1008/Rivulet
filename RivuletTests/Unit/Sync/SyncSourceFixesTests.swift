@@ -30,16 +30,16 @@ final class LoadTimeWritesTests: XCTestCase {
         defer { for (key, value) in saved { defaults.set(value, forKey: key) } }
         keys.forEach(defaults.removeObject)
 
-        LiveTVDataStore.shared.loadFavorites()
+        LiveTVDataStore.shared.loadPersonal()
 
         for key in keys { XCTAssertNil(defaults.object(forKey: key), key) }
     }
 
     func test_loadingFavoritesStillReadsWhatIsSaved() {
         let saved = defaults.object(forKey: "liveTVFavoriteChannelIds")
-        defer { defaults.set(saved, forKey: "liveTVFavoriteChannelIds"); LiveTVDataStore.shared.loadFavorites() }
+        defer { defaults.set(saved, forKey: "liveTVFavoriteChannelIds"); LiveTVDataStore.shared.loadPersonal() }
         defaults.set(["xtream:xtream:ab:1"], forKey: "liveTVFavoriteChannelIds")
-        LiveTVDataStore.shared.loadFavorites()
+        LiveTVDataStore.shared.loadPersonal()
         XCTAssertEqual(LiveTVDataStore.shared.favoriteIds, ["xtream:xtream:ab:1"])
     }
 }

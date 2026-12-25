@@ -96,15 +96,14 @@ final class ViewerStoreTests: XCTestCase {
     func test_everyonesKeysSyncAndWhoIsHereDoesNot() {
         for base in ViewerKeys.personal {
             let key = ViewerKeys.key(base, viewer: "A1B2C3D4")
-            // Watched IPTV films stay on the device: iCloud's key-value store is too small for them.
-            XCTAssertEqual(SyncCatalog.isSynced(key), base != XtreamWatchStore.storageKey, key)
+            XCTAssertEqual(SyncCatalog.isSynced(key), !ViewerKeys.staysHere.contains(base), key)
             XCTAssertEqual(ViewerKeys.base(of: key), base)
             // Apple counts 64 bytes for a key.
             XCTAssertLessThanOrEqual(key.utf8.count, 64, key)
         }
         XCTAssertTrue(SyncCatalog.isSynced(ViewerStore.storageKey))
         XCTAssertFalse(SyncCatalog.isSynced(ViewerKeys.activeKey))
-        XCTAssertFalse(SyncCatalog.isSynced("liveTVRecents_viewer_A1B2C3D4"))
+        XCTAssertFalse(SyncCatalog.isSynced("liveTVEventSlots_viewer_A1B2C3D4"))
         XCTAssertFalse(SyncCatalog.isSynced(SportFollowStore.storageKey + "_viewer_"))
     }
 
@@ -123,5 +122,123 @@ final class ViewerStoreTests: XCTestCase {
         let me = Viewer(id: Viewer.firstID, name: "Me")
         let a = ViewerStore.Saved(viewers: [me, Viewer(id: "A", name: "Léa")]), b = ViewerStore.Saved(viewers: [me, Viewer(id: "B", name: "Tom")])
         XCTAssertEqual(a.joined(with: b).viewers.map(\.name), ["Me", "Léa", "Tom"])
+    }
+
+    // MARK: Entering
+
+    /// One Emby server with these signed-in users, the first one in place.
+    private final class FakeServer {
+        var users: [String]
+        var active: String
+        var answers: [String: ServerUserSwitchResult] = [:]
+        var password = "secret"
+        init(_ users: [String]) { self.users = users; active = users[0] }
+
+        var servers: ViewerServers {
+            ViewerServers(servers: [.init(
+                kind: .emby,
+                users: { self.users.map { OtherServerKind.ServerUser(id: $0, name: $0, isActive: $0 == self.active) } },
+                enterUser: { id in
+                    if let answer = self.answers[id] { return answer }
+                    self.active = id
+                    return .switched
+                },
+                checkPassword: { _, typed in if typed != self.password { throw MediaProviderError.unauthorized } })])
+        }
+    }
+
+    private func store(on server: FakeServer) -> ViewerStore {
+        ViewerStore(defaults: defaults, switched: { _ in }, forget: { _ in }, servers: server.servers)
+    }
+
+    func test_peopleSavedBeforeCodesStillOpen() throws {
+        let old = #"{"viewers":[{"id":"first","name":"Me"},{"id":"A","name":"Léa"}]}"#
+        XCTAssertEqual(SyncMerge.decode(ViewerStore.Saved.self, Data(old.utf8))?.viewers.map(\.name), ["Me", "Léa"])
+    }
+
+    func test_aCodeOpensOnlyWithItsDigits() throws {
+        XCTAssertNil(ViewerCode("123"))
+        XCTAssertNil(ViewerCode("12a4"))
+        let code = try XCTUnwrap(ViewerCode("0412"))
+        XCTAssertTrue(code.matches("0412"))
+        XCTAssertFalse(code.matches("0413"))
+        XCTAssertNotEqual(code, ViewerCode("0412"), "each code has its own salt")
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(code), as: UTF8.self).contains("0412"))
+    }
+
+    func test_enteringAsksForTheCodeAndWaitsAfterWrongOnes() async throws {
+        let store = store(), guest = try XCTUnwrap(store.add("Léa"))
+        store.setCode("0412", of: guest.id)
+        let locked = try XCTUnwrap(store.viewers.last), now = Date(timeIntervalSince1970: 1_000)
+        for _ in 0..<4 {
+            let entry = await store.enter(locked, code: "0000", now: now)
+            XCTAssertEqual(entry, .refused(.wrongCode))
+        }
+        let fifth = await store.enter(locked, code: "0000", now: now)
+        XCTAssertEqual(fifth, .refused(.tooSoon(until: now + 60)))
+        let early = await store.enter(locked, code: "0412", now: now + 30)
+        XCTAssertEqual(early, .refused(.tooSoon(until: now + 60)))
+        XCTAssertEqual(store.activeID, Viewer.firstID)
+        let right = await store.enter(locked, code: "0412", now: now + 61)
+        XCTAssertEqual(right, .entered)
+        XCTAssertEqual(store.activeID, guest.id)
+    }
+
+    func test_enteringPutsTheServerOnThePersonsUser() async throws {
+        let server = FakeServer(["parent", "lea"]), store = store(on: server)
+        let lea = try XCTUnwrap(store.add("Léa")), tom = try XCTUnwrap(store.add("Tom"))
+        store.setServerUser("lea", on: .emby, of: lea.id)
+        _ = await store.enter(try XCTUnwrap(store.viewers.first { $0.id == lea.id }))
+        XCTAssertEqual(server.active, "lea")
+        _ = await store.enter(tom)
+        XCTAssertEqual(server.active, "parent", "who has no user of their own shares the first person's")
+        XCTAssertEqual(store.activeID, tom.id)
+    }
+
+    func test_aServerUserThatCannotBeEnteredChangesNothing() async throws {
+        let server = FakeServer(["parent", "lea"]), store = store(on: server)
+        let id = try XCTUnwrap(store.add("Léa")).id
+        store.setServerUser("lea", on: .emby, of: id)
+        server.answers["lea"] = .signInAgain
+        let lea = try XCTUnwrap(store.viewers.last)
+        guard case .failed = await store.enter(lea) else { return XCTFail("entered") }
+        server.users = ["parent"]
+        guard case .failed = await store.enter(lea) else { return XCTFail("entered without the user") }
+        XCTAssertEqual(store.activeID, Viewer.firstID)
+        XCTAssertEqual(server.active, "parent")
+    }
+
+    func test_theFirstPersonIsNeverLockedOut() async throws {
+        let server = FakeServer(["parent", "lea"]), store = store(on: server)
+        let id = try XCTUnwrap(store.add("Léa")).id
+        store.setServerUser("lea", on: .emby, of: id)
+        store.setCode("1111", of: Viewer.firstID)
+        _ = await store.enter(try XCTUnwrap(store.viewers.last))
+        server.answers["parent"] = .signInAgain
+        XCTAssertEqual(store.recoveryAccount?.userName, "parent")
+        await XCTAssertThrowsErrorAsync(try await store.forgetFirstCode(password: "wrong"))
+        await XCTAssertThrowsErrorAsync(try await store.forgetFirstCode(password: ""))
+        XCTAssertNotNil(store.first?.code)
+        try await store.forgetFirstCode(password: "secret")
+        let entry = await store.enter(try XCTUnwrap(store.first))
+        XCTAssertEqual(entry, .entered)
+    }
+
+    func test_languagesAreEachPersons() throws {
+        let saved = TrackIntentStore.defaults
+        defer { TrackIntentStore.defaults = saved }
+        TrackIntentStore.defaults = defaults
+        let store = store()
+        TrackIntentStore.subtitleIntent = .off
+        store.use(try XCTUnwrap(store.add("Léa")).id)
+        XCTAssertEqual(TrackIntentStore.subtitleIntent, .off, "until they choose, the home's")
+        TrackIntentStore.subtitleIntent = nil
+        XCTAssertNil(TrackIntentStore.subtitleIntent)
+        store.use(Viewer.firstID)
+        XCTAssertEqual(TrackIntentStore.subtitleIntent, .off)
+    }
+
+    private func XCTAssertThrowsErrorAsync(_ work: @autoclosure () async throws -> Void, line: UInt = #line) async {
+        do { try await work(); XCTFail("did not throw", line: line) } catch {}
     }
 }

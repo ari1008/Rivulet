@@ -202,9 +202,9 @@ class LiveTVDataStore: ObservableObject {
     /// The person's own, see `ViewerKeys`.
     private var favoritesKey: String { ViewerKeys.current("liveTVFavoriteChannelIds", in: userDefaults) }
     private var unfavoritedKey: String { ViewerKeys.current("liveTVUnfavoritedChannelIds", in: userDefaults) }
-    private let recentsKey = "liveTVRecentChannelIds"
+    private var recentsKey: String { ViewerKeys.current("liveTVRecentChannelIds", in: userDefaults) }
     private let eventSlotsKey = "liveTVEventSlotChannelIds"
-    private let viewingsKey = "liveTVViewings"
+    private var viewingsKey: String { ViewerKeys.current("liveTVViewings", in: userDefaults) }
     private let eventSlotsFile = URL.cachesDirectory.appending(path: "liveTVEventSlots.json")
     let sourcesKey = "liveTVSourceConfigurations"
 
@@ -305,11 +305,8 @@ class LiveTVDataStore: ObservableObject {
 
     private init() {
         secureSavedM3USources()
-        loadFavorites()
-        recentChannelIds = userDefaults.stringArray(forKey: recentsKey) ?? []
+        loadPersonal()
         eventSlotIds = Self.loadEventSlots(from: eventSlotsFile, migrating: userDefaults, key: eventSlotsKey)
-        viewings = userDefaults.data(forKey: viewingsKey)
-            .flatMap { try? JSONDecoder().decode([LiveViewing].self, from: $0) } ?? []
         lineupChanges = ChannelNameStore.shared.$saved.removeDuplicates()
             .combineLatest(FolderLockStore.shared.$hidden.removeDuplicates(), AdultLock.shared.$shield.removeDuplicates())
             .dropFirst()
@@ -1076,8 +1073,8 @@ class LiveTVDataStore: ObservableObject {
         guard let data = userDefaults.data(forKey: sourcesKey),
               var configs = try? JSONDecoder().decode([SourceConfiguration].self, from: data),
               Self.secureM3USources(&configs, defaults: userDefaults,
-                                    channelListKeys: ["liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds"]
-                                        .flatMap { ViewerKeys.all($0, in: userDefaults) } + [recentsKey, eventSlotsKey],
+                                    channelListKeys: ["liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds", "liveTVRecentChannelIds"]
+                                        .flatMap { ViewerKeys.all($0, in: userDefaults) } + [eventSlotsKey],
                                     viewingsKey: viewingsKey),
               let encoded = try? JSONEncoder().encode(configs) else { return }
         userDefaults.set(encoded, forKey: sourcesKey)
@@ -2218,7 +2215,15 @@ class LiveTVDataStore: ObservableObject {
         }
     }
 
-    func loadFavorites() {
+    /// What the person now here keeps of Live TV.
+    func loadPersonal() {
+        loadFavorites()
+        recentChannelIds = userDefaults.stringArray(forKey: recentsKey) ?? []
+        viewings = userDefaults.data(forKey: viewingsKey)
+            .flatMap { try? JSONDecoder().decode([LiveViewing].self, from: $0) } ?? []
+    }
+
+    private func loadFavorites() {
         isLoadingFavorites = true
         defer { isLoadingFavorites = false }
         favoriteIds = userDefaults.stringArray(forKey: favoritesKey) ?? []

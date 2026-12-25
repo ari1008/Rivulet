@@ -22,29 +22,15 @@ struct IOSAccountView: View {
     var body: some View {
         NavigationStack {
             Form {
+                peopleSection
                 if plex.isSignedIn {
                     accountSections
-                } else {
+                } else if managesApp {
                     signedOutSection
                 }
 
-                Section {
-                    NavigationLink {
-                        IOSViewersView()
-                    } label: {
-                        LabeledContent {
-                            Text(verbatim: viewers.active?.name ?? "")
-                        } label: {
-                            Label("People", systemImage: "person.2.circle")
-                        }
-                    }
-                }
-
-                // Server accounts are the owner's, not a restricted profile's.
-                if !profiles.isRestrictedProfile {
-                    serversSection
-                    servicesSection
-                }
+                if managesApp { serversSection }
+                if !profiles.isRestrictedProfile { servicesSection }
 
                 if plex.isSignedIn {
                     IOSWatchTogetherJoinSection()
@@ -92,8 +78,7 @@ struct IOSAccountView: View {
                         Label("App Icon", systemImage: "app.badge")
                     }
                     .pickerStyle(.navigationLink)
-                    // Sources and server choice are the owner's, not a restricted profile's.
-                    if !profiles.isRestrictedProfile {
+                    if managesApp {
                         NavigationLink {
                             IOSLiveTVSettingsView()
                         } label: {
@@ -102,9 +87,8 @@ struct IOSAccountView: View {
                     }
                 }
 
-                // Sources and server choice are the owner's, not a restricted profile's.
                 // A build signed without iCloud (a free Apple ID) cannot sync.
-                if !profiles.isRestrictedProfile && SyncCatalog.cloudAvailable {
+                if managesApp && SyncCatalog.cloudAvailable {
                     Section {
                         Toggle("iCloud Sync", isOn: Binding(get: { sync.isEnabled }, set: { sync.setEnabled($0) }))
                         if sync.isEnabled {
@@ -133,7 +117,7 @@ struct IOSAccountView: View {
                     IOSSendDiagnosticsRow()
                 }
 
-                if plex.isSignedIn, !profiles.isRestrictedProfile {
+                if plex.isSignedIn, managesApp {
                     Section {
                         Button("Sign Out", role: .destructive) { confirmingSignOut = true }
                             .confirmationDialog("Sign out of Plex?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
@@ -166,6 +150,34 @@ struct IOSAccountView: View {
         }
     }
 
+    /// Servers, sources and sign-outs are the first person's, and the owner's on a Plex Home.
+    private var managesApp: Bool { viewers.isManager && !profiles.isRestrictedProfile }
+
+    /// Who is here. The first person has everyone's page, the others their own.
+    private var peopleSection: some View {
+        Section {
+            if viewers.isShared, let viewer = viewers.active {
+                NavigationLink {
+                    IOSViewerPage(id: viewer.id)
+                } label: {
+                    HStack(spacing: 14) {
+                        IOSViewerBadge(viewer: viewer, size: 60)
+                        Text(verbatim: viewer.name).font(.title3.weight(.semibold))
+                    }
+                    .padding(.vertical, 4)
+                }
+                Button("Switch Person", systemImage: "arrow.left.arrow.right") { IOSProfileGate.shared.ask() }
+            }
+            if managesApp {
+                NavigationLink {
+                    IOSViewersView()
+                } label: {
+                    Label("People", systemImage: "person.2.circle")
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private var accountSections: some View {
         Section {
@@ -191,7 +203,7 @@ struct IOSAccountView: View {
                     Label("Switch Profile", systemImage: "person.2")
                 }
             }
-            if !profiles.isRestrictedProfile {
+            if managesApp {
                 NavigationLink {
                     IOSServerPicker()
                 } label: {
@@ -225,38 +237,41 @@ struct IOSAccountView: View {
     /// Accounts beside the media servers.
     private var servicesSection: some View {
         Section("Services") {
-            NavigationLink {
-                IOSSeerrAccountView()
-            } label: {
-                LabeledContent {
-                    Text(verbatim: SeerrSession.shared.account?.serverName ?? "")
+            if managesApp {
+                NavigationLink {
+                    IOSSeerrAccountView()
                 } label: {
-                    Label("Seerr", systemImage: "tray.and.arrow.down")
+                    LabeledContent {
+                        Text(verbatim: SeerrSession.shared.account?.serverName ?? "")
+                    } label: {
+                        Label("Seerr", systemImage: "tray.and.arrow.down")
+                    }
+                }
+                NavigationLink {
+                    IOSMDBListView()
+                } label: {
+                    LabeledContent {
+                        if MDBListAccount.shared.isConnected { Text("Connected") }
+                    } label: {
+                        Label { Text(verbatim: "MDBList") } icon: { Image(systemName: "list.star") }
+                    }
+                }
+                NavigationLink {
+                    IOSTMDBView()
+                } label: {
+                    LabeledContent {
+                        if TMDBAccount.shared.hasKey { Text("Connected") }
+                    } label: {
+                        Label { Text(verbatim: "TMDB") } icon: { Image(systemName: "film") }
+                    }
+                }
+                NavigationLink {
+                    IOSSubtitleAccountsView()
+                } label: {
+                    Label("Subtitles", systemImage: "captions.bubble")
                 }
             }
-            NavigationLink {
-                IOSMDBListView()
-            } label: {
-                LabeledContent {
-                    if MDBListAccount.shared.isConnected { Text("Connected") }
-                } label: {
-                    Label { Text(verbatim: "MDBList") } icon: { Image(systemName: "list.star") }
-                }
-            }
-            NavigationLink {
-                IOSTMDBView()
-            } label: {
-                LabeledContent {
-                    if TMDBAccount.shared.hasKey { Text("Connected") }
-                } label: {
-                    Label { Text(verbatim: "TMDB") } icon: { Image(systemName: "film") }
-                }
-            }
-            NavigationLink {
-                IOSSubtitleAccountsView()
-            } label: {
-                Label("Subtitles", systemImage: "captions.bubble")
-            }
+            // Each person has their own.
             NavigationLink {
                 IOSTrackingView()
             } label: {

@@ -30,6 +30,7 @@ struct TVSidebarView: View {
     // Other servers' libraries (sidebar sections) and sign-ins (welcome gate).
     @StateObject private var serverStore = ServerDataStore.shared
     @StateObject private var profileManager = PlexUserProfileManager.shared
+    @ObservedObject private var viewers = ViewerStore.shared
     @StateObject private var nestedNavState = NestedNavigationState()
     @StateObject private var deepLinkHandler = DeepLinkHandler.shared
     @StateObject private var nowPlayingFeed = SidebarNowPlayingFeed()
@@ -86,7 +87,8 @@ struct TVSidebarView: View {
 
     /// `serverStore` is observed, so a Jellyfin or Emby sign-in re-renders the profile row.
     private var profileName: String {
-        ShellSidebarModel.profileName(plexProfile: profileManager.selectedUser?.displayName,
+        if !profileManager.hasMultipleProfiles, viewers.isShared, let viewer = viewers.active { return viewer.name }
+        return ShellSidebarModel.profileName(plexProfile: profileManager.selectedUser?.displayName,
                                              plexUser: authManager.username,
                                              otherServerUsers: AccountName.otherServerUsers)
     }
@@ -125,8 +127,9 @@ struct TVSidebarView: View {
             order: librarySettings.libraryOrder,
             hiddenKeys: librarySettings.hiddenLibraryKeys,
             profileName: profileName,
-            profileAvatar: profileManager.selectedUser?.thumb.flatMap { URL(string: $0) },
-            canSwitchProfile: profileManager.hasMultipleProfiles || ServerUserProfiles.canSwitch,
+            profileAvatar: profileManager.selectedUser?.thumb.flatMap { URL(string: $0) }
+                ?? (viewers.isShared ? viewers.active.flatMap(ServerUserProfiles.pictureURL) : nil),
+            canSwitchProfile: ProfilePickerOverlay.Choice.offered != nil,
             hasMediaServer: isSignedInToAnyServer,
             playlistServers: PlaylistServer.current(visiblePlaylistProviders),
             pages: offeredPages,
@@ -170,7 +173,7 @@ struct TVSidebarView: View {
                 }
 
                 if newTab == .account {
-                    if profileManager.hasMultipleProfiles || ServerUserProfiles.canSwitch {
+                    if ProfilePickerOverlay.Choice.offered != nil {
                         showProfileSwitcher = true
                     }
                     return  // Never store .account — selectedTab stays unchanged
@@ -307,8 +310,8 @@ struct TVSidebarView: View {
                 // No Plex account, so no Plex gate: a Jellyfin or Emby link may
                 // open now (#763), and the return picker has nothing to check (#929).
                 hasCheckedProfilePicker = true
-                // Jellyfin and Emby users are asked for at launch too, as Plex Home users are.
-                if profileManager.shouldAskWhoIsWatching(), ServerUserProfiles.canSwitch {
+                // People, and Jellyfin and Emby users, are asked for at launch too, as Plex Home users are.
+                if profileManager.shouldAskWhoIsWatching(), ProfilePickerOverlay.Choice.offered != nil {
                     isAwaitingProfileSelection = true
                     profileManager.isPresentingLaunchPicker = true
                     profileChosen = false
@@ -332,7 +335,7 @@ struct TVSidebarView: View {
                 if authManager.isContentWithheld {
                     // `needsProfileSelection` presents the picker; content loads after it.
                     return
-                } else if wantsPicker && (profileManager.hasMultipleProfiles || ServerUserProfiles.canSwitch) {
+                } else if wantsPicker && ProfilePickerOverlay.Choice.offered != nil {
                     // Stand the launch splash down so the picker is the top
                     // surface (otherwise it renders under the splash, which
                     // rides its 15s safety timeout because hubs, and thus
@@ -419,11 +422,11 @@ struct TVSidebarView: View {
         // What's New waits for the dismissal to finish: presented any sooner it
         // lands on the closing picker and leaves with it.
         .fullScreenCover(isPresented: $showProfilePicker, onDismiss: checkAndShowWhatsNew) {
-            // Plex Home profiles first; Jellyfin and Emby users when Plex has none to switch to.
+            // Withheld content waits for a Plex profile, listed or not yet.
             ProfilePickerOverlay(
                 isPresented: $showProfilePicker,
                 onSelected: { profileChosen = true },
-                showsServerUsers: !profileManager.hasMultipleProfiles,
+                shows: profileManager.needsProfileSelection ? .plexUsers : ProfilePickerOverlay.Choice.offered ?? .plexUsers,
                 onServerUserSwitched: {
                     // A switch to another user arrives at Home, as a Plex one does.
                     selectedTab = .home
@@ -492,6 +495,12 @@ struct TVSidebarView: View {
                     profileManager: profileManager
                 )
                 .presentationBackground(.clear)
+            } else if viewers.isShared {
+                ProfilePickerOverlay(isPresented: $showProfileSwitcher, shows: .people, canCancel: true, onServerUserSwitched: {
+                    serverProfileSwitched = true
+                    selectedTab = .home
+                    sidebarCollapseRequest += 1
+                })
             } else {
                 ServerProfileSwitcherPopup(isPresented: $showProfileSwitcher) {
                     // A switch to another user arrives at Home with the sidebar closed, as a Plex one does.
@@ -510,8 +519,8 @@ struct TVSidebarView: View {
     /// using the same hard gate as the launch picker: content stays hidden until
     /// a profile is entered, and backing out re-presents the picker.
     private func presentProfilePickerOnReturn() {
-        guard profileManager.profilePickerAfter != nil,
-              isSignedInToAnyServer,
+        guard profileManager.asksAfter != nil,
+              isSignedInToAnyServer || viewers.isShared,
               hasCheckedProfilePicker,
               !showProfilePicker,
               !profileManager.needsProfileSelection else { return }
@@ -521,8 +530,8 @@ struct TVSidebarView: View {
             if authManager.hasCredentials, !profileManager.hasLoadedProfiles {
                 await profileManager.fetchHomeUsers()
             }
-            // Plex Home profiles, or the Jellyfin and Emby users the panel offers (#929).
-            guard profileManager.hasMultipleProfiles || ServerUserProfiles.canSwitch,
+            // Plex Home profiles, people, or the Jellyfin and Emby users the panel offers (#929).
+            guard ProfilePickerOverlay.Choice.offered != nil,
                   !showProfilePicker,
                   !profileManager.needsProfileSelection else { return }
 

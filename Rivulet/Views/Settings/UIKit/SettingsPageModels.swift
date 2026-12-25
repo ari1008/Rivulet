@@ -179,14 +179,14 @@ enum SettingsContent {
             }
     }
 
-    /// Rows a restricted (managed) Plex profile does not get: other servers,
-    /// sources, sign-out, and the parental controls themselves.
+    /// Rows only the owner gets, not a restricted (managed) Plex profile nor anyone but the first
+    /// person: other servers, sources, people, sign-out, and the parental controls themselves.
     static let ownerOnlyRowIDs: Set<String> = ["cat_servers", "liveTVSources", "hdr_Filtering", "cat_contentFilter",
-                                               "profilePickerOnLaunch", "iCloudSync", HouseholdDefaults.matchKey]
+                                               "profilePickerOnLaunch", "people", "iCloudSync", HouseholdDefaults.matchKey]
 
     static func rows(for page: SettingsPage) -> [SettingsRowItem] {
         let rows = allRows(for: page)
-        guard PlexUserProfileManager.shared.isRestrictedProfile else { return rows }
+        guard PlexUserProfileManager.shared.isRestrictedProfile || !ViewerStore.shared.isManager else { return rows }
         return rows.filter { !ownerOnlyRowIDs.contains($0.id) }
     }
 
@@ -228,6 +228,8 @@ enum SettingsContent {
         case .detailRatingPicker:     return detailRatingPicker
         case .autoplayCountdownPicker: return autoplayCountdownPicker
         case .profilePickerPicker:    return profilePickerPicker
+        case .people:                 return people
+        case .person:                 return person
         case .skipModePicker:         return skipModePicker
         case .creditsPicker:          return creditsPicker
         case .beforeMovies:           return beforeMovies
@@ -344,7 +346,7 @@ enum SettingsContent {
     private static var profilePickerPicker: [SettingsRowItem] {
         PlexUserProfileManager.profilePickerChoices.map { after in
             SettingsRowItem(id: "pp_\(after.map { Int($0) } ?? -1)", verbatim: profilePickerTitle(after), kind: .option(
-                isSelected: { PlexUserProfileManager.shared.profilePickerAfter == after },
+                isSelected: { PlexUserProfileManager.shared.asksAfter == after },
                 select: { PlexUserProfileManager.shared.profilePickerAfter = after }))
         }
     }
@@ -502,11 +504,10 @@ enum SettingsContent {
             SettingsRowItem(id: "libraries", title: "Sidebar", kind: .navigation(.libraries)),
             SettingsRowItem(id: "appIcon", title: "App Icon",
                             kind: .navigationValue(.appIconPicker, value: { AppIcon.current.title })),
-            // Profiles themselves are switched from the sidebar now, so this is
-            // all that is left of the retired User Profiles page.
+            SettingsRowItem(id: "people", title: "People", kind: .navigation(.people)),
             SettingsRowItem(id: "profilePickerOnLaunch", title: "Profile Picker",
                             kind: .navigationValue(.profilePickerPicker, value: {
-                                profilePickerTitle(PlexUserProfileManager.shared.profilePickerAfter)
+                                profilePickerTitle(PlexUserProfileManager.shared.asksAfter)
                             })),
             SettingsRowItem(id: "topShelfStyle", title: "Top Shelf",
                             kind: .cycle(value: { TopShelfCache.shared.fullScreen ? String(localized: "Full Screen") : String(localized: "Posters") },
@@ -549,16 +550,6 @@ enum SettingsContent {
             toggle("easterEggs", "Easter Eggs", key: EasterEggs.key, default: true)
         ]
         return rows
-    }
-
-    /// Whose favorite channels and lists to show, once several people share the app. They are added on iPhone or iPad.
-    private static var viewerRows: [SettingsRowItem] {
-        let store = ViewerStore.shared
-        guard store.isShared else { return [] }
-        return [SettingsRowItem(id: "viewer", title: "Person", kind: .cycle(value: { store.active?.name ?? "" }, next: {
-            let next = (store.viewers.firstIndex { $0.id == store.activeID } ?? -1) + 1
-            store.use(store.viewers[next % store.viewers.count].id)
-        }))]
     }
 
     /// How Live TV looks and where it sits, on both Appearance and the Live TV
@@ -1554,7 +1545,7 @@ enum SettingsContent {
     /// Canonical confirm/cancel prompt: the Liquid-Glass card
     /// (`ConfirmationPopupViewController`) shared with the rest of the app, not a
     /// system `UIAlertController`. Use this for every Settings confirmation.
-    private static func presentConfirm(on vc: UIViewController, title: String.LocalizationValue,
+    static func presentConfirm(on vc: UIViewController, title: String.LocalizationValue,
                                        message: String.LocalizationValue,
                                        confirmTitle: String.LocalizationValue, destructive: Bool, action: @escaping () -> Void) {
         let popup = ConfirmationPopupViewController(

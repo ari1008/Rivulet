@@ -478,8 +478,8 @@ enum TrackIntentResolver {
 
 // MARK: - Persistence
 
-/// Last-write-wins track memory, per Plex Home profile. A profile that has
-/// saved nothing reads the device-wide value (no profile, or from before #432).
+/// Last-write-wins track memory, per person (`ViewerStore`) and Plex Home profile. Who has
+/// saved nothing reads the profile's value, then the device-wide one (no profile, or from before #432).
 enum TrackIntentStore {
 
     // Current keys
@@ -505,7 +505,12 @@ enum TrackIntentStore {
 
     // MARK: Profile scoping
 
-    /// Keyed off `selectedPlexUserId`, as `HomeRowSettings` is.
+    /// The person's own, else keyed off `selectedPlexUserId`, as `HomeRowSettings` is.
+    private static func ownKey(_ base: String) -> String {
+        let personal = ViewerKeys.current(base, in: defaults)
+        return personal == base ? profileKey(base) : personal
+    }
+
     private static func profileKey(_ base: String) -> String {
         guard let userId = defaults.object(forKey: PlexProfileSession.savedUserIDKey) as? Int else { return base }
         return "\(base)_user_\(userId)"
@@ -515,12 +520,12 @@ enum TrackIntentStore {
     /// saved "nothing", so it never falls through.
     private static func storedData(_ base: String) -> Data? {
         migrateLegacyIfNeeded()
-        return defaults.data(forKey: profileKey(base)) ?? defaults.data(forKey: base)
+        return defaults.data(forKey: ownKey(base)) ?? defaults.data(forKey: profileKey(base)) ?? defaults.data(forKey: base)
     }
 
     private static func store(_ value: (some Encodable)?, _ base: String) {
         migrateLegacyIfNeeded()
-        let key = profileKey(base)
+        let key = ownKey(base)
         if let value {
             if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) }
         } else if key == base {

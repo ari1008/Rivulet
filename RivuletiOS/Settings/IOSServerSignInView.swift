@@ -305,7 +305,7 @@ private struct IOSOnlineAccountSignInView: View {
 }
 
 /// Account > a Jellyfin or Emby server > Add User: another user of the signed-in server.
-private struct IOSServerAddUserView: View {
+struct IOSServerAddUserView: View {
     let server: OtherServerKind
     let onAdded: () -> Void
     @Environment(\.dismiss) private var dismiss

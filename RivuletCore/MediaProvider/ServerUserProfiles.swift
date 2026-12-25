@@ -74,6 +74,17 @@ enum ServerUserProfiles {
         }
     }
 
+    /// The picture a person's own server user has; a 404 when there is none.
+    static func pictureURL(of viewer: Viewer) -> URL? {
+        if let id = viewer.serverUsers?[MediaProviderKind.emby.rawValue], let user = EmbySession.users.first(where: { $0.userID == id }) {
+            return imageURL(user.serverURL, path: "Users/\(id)/Images/Primary", query: [])
+        }
+        if let id = viewer.serverUsers?[MediaProviderKind.jellyfin.rawValue], let user = JellyfinSession.users.first(where: { $0.userID == id }) {
+            return imageURL(user.serverURL, path: "UserImage", query: [URLQueryItem(name: "userId", value: id)])
+        }
+        return nil
+    }
+
     /// Images need no token on either server (a bad one turns Emby's 200 into a 401).
     private static func imageURL(_ base: URL, path: String, query: [URLQueryItem]) -> URL? {
         guard var components = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)

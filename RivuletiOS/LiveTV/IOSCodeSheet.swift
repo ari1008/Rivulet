@@ -6,6 +6,7 @@ import SwiftUI
 /// Asks for a lock's code, or for a new one typed twice.
 struct IOSCodeSheet: View {
     let title: String
+    var length = LockCode.length
     /// Said under a new code. Nil asks for the code there is.
     var newCodeNote: String?
     /// Nil when the code did it, else what to say.
@@ -17,7 +18,7 @@ struct IOSCodeSheet: View {
     @FocusState private var isTyping: Bool
 
     private var isOpening: Bool { newCodeNote == nil }
-    private var canConfirm: Bool { LockCode.isValid(code) && (isOpening || code == repeated) }
+    private var canConfirm: Bool { length.contains(code.count) && code.allSatisfy { $0.isASCII && $0.isNumber } && (isOpening || code == repeated) }
 
     var body: some View {
         NavigationStack {
@@ -64,14 +65,4 @@ struct IOSCodeSheet: View {
 
 extension String {
     static var notSaved: String { String(localized: "The code couldn't be saved.") }
-}
-
-extension LockCode.Attempt {
-    var problem: String? {
-        switch self {
-        case .opened: nil
-        case .wrongCode: String(localized: "Wrong code.")
-        case .tooSoon(let date): String(localized: "Too many wrong codes. Try again at \(date.formatted(date: .omitted, time: .standard)).")
-        }
-    }
 }

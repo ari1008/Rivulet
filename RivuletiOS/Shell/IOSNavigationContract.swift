@@ -53,10 +53,15 @@ struct IOSAccountButton: View {
     /// Its libraries change on every Jellyfin or Emby sign-in and sign-out, which re-reads the name.
     @EnvironmentObject private var browse: BrowseStore
     @ObservedObject private var profiles = PlexUserProfileManager.shared
+    @ObservedObject private var viewers = ViewerStore.shared
 
     var body: some View {
         Button(action: openAccount) {
-            IOSPlexAccountAvatar(url: profiles.selectedUser?.avatarURL ?? plex.profileImageURL, size: 30)
+            if viewers.isShared, let viewer = viewers.active {
+                IOSViewerBadge(viewer: viewer, size: 30)
+            } else {
+                IOSPlexAccountAvatar(url: profiles.selectedUser?.avatarURL ?? plex.profileImageURL, size: 30)
+            }
         }
         .accessibilityLabel("Account")
         .accessibilityValue(accountName)
@@ -64,7 +69,8 @@ struct IOSAccountButton: View {
 
     /// Same rule as the tvOS sidebar's profile row (`AccountName`).
     private var accountName: String {
-        AccountName.resolve(plexProfile: profiles.selectedUser?.displayName,
+        if viewers.isShared, let viewer = viewers.active { return viewer.name }
+        return AccountName.resolve(plexProfile: profiles.selectedUser?.displayName,
                                    plexUser: plex.profileDisplayName,
                                    otherServerUsers: AccountName.otherServerUsers) ?? ""
     }

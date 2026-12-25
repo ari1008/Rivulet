@@ -10,22 +10,36 @@
 
 import SwiftUI
 
-/// Full-screen overlay for selecting a profile on app launch: Plex Home users, or the
-/// Jellyfin and Emby users `ServerUserProfiles` offers when Plex has none to switch to.
+/// Full-screen overlay for selecting a profile: Plex Home users, the people sharing the app, or
+/// the Jellyfin and Emby users `ServerUserProfiles` offers when there are neither.
 struct ProfilePickerOverlay: View {
+    enum Choice {
+        case plexUsers, people, serverUsers
+
+        /// What there is to choose from now; nil when there is only one way in.
+        static var offered: Choice? {
+            if PlexUserProfileManager.shared.hasMultipleProfiles { return .plexUsers }
+            if ViewerStore.shared.isShared { return .people }
+            return ServerUserProfiles.canSwitch ? .serverUsers : nil
+        }
+    }
+
     @StateObject private var profileManager = PlexUserProfileManager.shared
     @Binding var isPresented: Bool
     /// Called when a profile was entered, just before the picker closes.
     var onSelected: () -> Void = {}
-    /// Lists the Jellyfin and Emby users instead of Plex Home users.
-    var showsServerUsers = false
-    /// Called after a switch to another Jellyfin or Emby user, so the shell can go to Home.
+    var shows = Choice.plexUsers
+    /// Whoever opened it is already in, so Menu closes it. At launch it is a gate.
+    var canCancel = false
+    /// Called after a switch to another person or server user, so the shell can go to Home.
     var onServerUserSwitched: () -> Void = {}
 
     @State private var selectedUserForPin: PlexHomeUser?
     @State private var showPinEntry = false
     @State private var pinEntryError: String?
     @State private var isLoading = false
+    @ObservedObject private var viewers = ViewerStore.shared
+    @State private var askedViewer: Viewer?
     @State private var serverProfiles = ServerUserProfiles.profiles
     @State private var switchingServerID: String?
     /// Why the last switch to a server user did not happen.
@@ -58,14 +72,25 @@ struct ProfilePickerOverlay: View {
                     // Profile grid. Hugs its rows and scrolls once they pass the header's room.
                     ScrollView {
                         LazyVGrid(columns: gridColumns, spacing: 40) {
-                            if showsServerUsers {
+                            if shows == .people {
+                                ForEach(viewers.viewers) { viewer in
+                                    ProfileAvatarButton(
+                                        owner: PinOwner(viewer),
+                                        serverName: nil,
+                                        pinBadge: viewers.codeHolder(for: viewer) == nil ? .none : .locked,
+                                        isLoading: switchingServerID == viewer.id,
+                                        isFocused: focusedID == viewer.id
+                                    ) {
+                                        selectViewer(viewer)
+                                    }
+                                    .focused($focusedID, equals: viewer.id)
+                                }
+                            } else if shows == .serverUsers {
                                 // Colored by place, not id: server users often have no picture, and each should differ.
                                 ForEach(Array(serverProfiles.enumerated()), id: \.element.id) { index, profile in
                                     ProfileAvatarButton(
-                                        name: profile.name,
+                                        owner: PinOwner(name: profile.name, imageURL: profile.imageURL, colorSeed: index),
                                         serverName: namesServers ? profile.serverName : nil,
-                                        imageURL: profile.imageURL,
-                                        colorSeed: index,
                                         pinBadge: .none,
                                         isLoading: switchingServerID == profile.id,
                                         isFocused: focusedID == profile.id
@@ -77,10 +102,8 @@ struct ProfilePickerOverlay: View {
                             } else {
                                 ForEach(profileManager.homeUsers) { user in
                                     ProfileAvatarButton(
-                                        name: user.displayName,
+                                        owner: PinOwner(user),
                                         serverName: nil,
-                                        imageURL: user.thumb.flatMap { URL(string: $0) },
-                                        colorSeed: user.id,
                                         pinBadge: user.protected
                                             ? (profileManager.usersWithRememberedPins.contains(user.uuid) ? .remembered : .locked)
                                             : .none,
@@ -101,7 +124,7 @@ struct ProfilePickerOverlay: View {
                     .fixedSize(horizontal: false, vertical: true)
     
                     // The profile list did not load (plex.tv unreachable): nothing to pick yet.
-                    if !showsServerUsers, profileManager.homeUsers.isEmpty {
+                    if shows == .plexUsers, profileManager.homeUsers.isEmpty {
                         Button("Try Again") {
                             Task { await profileManager.fetchHomeUsers() }
                         }
@@ -116,7 +139,7 @@ struct ProfilePickerOverlay: View {
         .sheet(isPresented: $showPinEntry) {
             if let user = selectedUserForPin {
                 PinEntrySheet(
-                    user: user,
+                    owner: PinOwner(user),
                     error: $pinEntryError,
                     onSubmit: { pin, rememberPin in
                         Task {
@@ -131,10 +154,16 @@ struct ProfilePickerOverlay: View {
                 )
             }
         }
+        .sheet(item: $askedViewer) { viewer in
+            if let holder = viewers.codeHolder(for: viewer) {
+                PinEntrySheet(owner: PinOwner(holder), remembers: false, error: $pinEntryError,
+                              onSubmit: { code, _ in enter(viewer, code: code) }, onCancel: { askedViewer = nil })
+            }
+        }
         // The picker is a gate (launch setting, or content withheld): Menu must
         // not close it. Swallowing the exit command also keeps tvOS from
         // dismissing the cover. The PIN sheet handles its own Menu.
-        .onExitCommand {}
+        .onExitCommand { if canCancel { isPresented = false } }
         .alert(ServerUserSwitchResult.failureTitle, isPresented: Binding(get: { serverFailure != nil }, set: { if !$0 { serverFailure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -142,7 +171,9 @@ struct ProfilePickerOverlay: View {
         }
         .onAppear {
             // The signed-in server user, else the first profile.
-            if showsServerUsers {
+            if shows == .people {
+                focusedID = viewers.activeID
+            } else if shows == .serverUsers {
                 focusedID = (serverProfiles.first(where: \.isActive) ?? serverProfiles.first)?.id
             } else if let first = profileManager.homeUsers.first {
                 focusedID = String(first.id)
@@ -157,7 +188,11 @@ struct ProfilePickerOverlay: View {
 
     private var gridColumns: [GridItem] {
         // Responsive columns based on number of users
-        let count = showsServerUsers ? serverProfiles.count : profileManager.homeUsers.count
+        let count = switch shows {
+        case .plexUsers: profileManager.homeUsers.count
+        case .people: viewers.viewers.count
+        case .serverUsers: serverProfiles.count
+        }
         let columnCount = min(count, 5)
         return Array(repeating: GridItem(.flexible(), spacing: 40), count: columnCount)
     }
@@ -196,6 +231,34 @@ struct ProfilePickerOverlay: View {
                 if success {
                     finish()
                 }
+            }
+        }
+    }
+
+    private func selectViewer(_ viewer: Viewer) {
+        guard switchingServerID == nil else { return }
+        if canCancel, viewer.id == viewers.activeID { return finish() }
+        pinEntryError = nil
+        if viewers.codeHolder(for: viewer) == nil { enter(viewer) } else { askedViewer = viewer }
+    }
+
+    private func enter(_ viewer: Viewer, code: String? = nil) {
+        let last = viewers.activeID
+        switchingServerID = viewer.id
+        pinEntryError = nil
+        Task {
+            let entry = await viewers.enter(viewer, code: code)
+            switchingServerID = nil
+            switch entry {
+            case .entered:
+                askedViewer = nil
+                if viewer.id != last { onServerUserSwitched() }
+                finish()
+            case .refused(let attempt):
+                pinEntryError = attempt.problem
+            case .failed(let message):
+                askedViewer = nil
+                serverFailure = message
             }
         }
     }
@@ -253,11 +316,9 @@ struct ProfilePickerOverlay: View {
 private struct ProfileAvatarButton: View {
     enum PinBadge { case none, locked, remembered }
 
-    let name: String
+    let owner: PinOwner
     /// The user's server, when the picker lists users of more than one.
     let serverName: String?
-    let imageURL: URL?
-    let colorSeed: Int
     let pinBadge: PinBadge
     let isLoading: Bool
     let isFocused: Bool
@@ -268,9 +329,7 @@ private struct ProfileAvatarButton: View {
             VStack(spacing: 16) {
                 // Avatar
                 ZStack {
-                    avatarView
-                        .frame(width: 160, height: 160)
-                        .clipShape(Circle())
+                    ProfileAvatar(owner: owner, size: 160)
                         .overlay(
                             Circle()
                                 .strokeBorder(
@@ -301,7 +360,7 @@ private struct ProfileAvatarButton: View {
 
                 // Name
                 VStack(spacing: 4) {
-                    Text(verbatim: name)
+                    Text(verbatim: owner.name)
                         .font(.system(size: 26, weight: isFocused ? .semibold : .regular))
                         .foregroundStyle(Color.primary.opacity(isFocused ? 1.0 : 0.7))
                         .lineLimit(1)
@@ -317,44 +376,6 @@ private struct ProfileAvatarButton: View {
         .buttonStyle(NoFocusEffectButtonStyle())
         .scaleEffect(isFocused ? 1.05 : 1.0)
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isFocused)
-    }
-
-    @ViewBuilder
-    private var avatarView: some View {
-        if let url = imageURL {
-            CachedAsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image):
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                case .empty:
-                    avatarPlaceholder
-                case .failure:
-                    avatarPlaceholder
-                @unknown default:
-                    avatarPlaceholder
-                }
-            }
-        } else {
-            avatarPlaceholder
-        }
-    }
-
-    private var avatarPlaceholder: some View {
-        ZStack {
-            Circle()
-                .fill(profileColor.gradient)
-
-            Text(verbatim: name.prefix(1).uppercased())
-                .font(.system(size: 64, weight: .bold))
-                .foregroundStyle(.white)
-        }
-    }
-
-    private var profileColor: Color {
-        let colors: [Color] = [.blue, .purple, .pink, .orange, .green, .teal, .indigo]
-        return colors[abs(colorSeed) % colors.count]
     }
 }
 

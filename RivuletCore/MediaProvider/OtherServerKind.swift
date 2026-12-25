@@ -44,6 +44,8 @@ struct OtherServerKind {
     let addUserWithQuickConnect: (((String) -> Void) async throws -> Void)?
     /// Makes a kept user the active one, after trying that user's token.
     let switchUser: (String) async -> ServerUserSwitchResult
+    /// `switchUser` for a person entering their profile: also done when the server can't be reached.
+    let enterUser: (String) async -> ServerUserSwitchResult
     let removeUser: (String) async -> Void
 
     /// Said beside the address field: which other servers speak this one's language.
@@ -96,6 +98,7 @@ struct OtherServerKind {
         addUser: { _ = try await JellyfinSession.addUser(username: $0, password: $1) },
         addUserWithQuickConnect: { showCode in _ = try await JellyfinSession.addUserWithQuickConnect(showCode: showCode) },
         switchUser: { await JellyfinSession.switchUser(to: $0) },
+        enterUser: { await JellyfinSession.switchUser(to: $0, evenOffline: true) },
         removeUser: { await JellyfinSession.removeUser($0) }
     )
 
@@ -125,6 +128,7 @@ struct OtherServerKind {
         addUser: { _ = try await EmbySession.addUser(username: $0, password: $1) },
         addUserWithQuickConnect: nil,
         switchUser: { await EmbySession.switchUser(to: $0) },
+        enterUser: { await EmbySession.switchUser(to: $0, evenOffline: true) },
         removeUser: { await EmbySession.removeUser($0) }
     )
 }

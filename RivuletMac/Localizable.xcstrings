@@ -746,6 +746,16 @@
         }
       }
     },
+    "%@'s %@ user isn't signed in on this device. Add it under Account, in the first person's profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’utilisateur %2$@ de %1$@ n’est pas connecté sur cet appareil. Ajoutez-le dans Compte, depuis le profil de la première personne."
+          }
+        }
+      }
+    },
     "%@'s sign-in has expired. Remove this user and add them again." : {
       "localizations" : {
         "de" : {
@@ -36302,6 +36312,16 @@
         }
       }
     },
+    "Too many wrong codes. Try again at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de codes incorrects. Réessayez à %@."
+          }
+        }
+      }
+    },
     "Top Rated Movies" : {
       "localizations" : {
         "de" : {
@@ -39091,6 +39111,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寬螢幕"
+          }
+        }
+      }
+    },
+    "Wrong code." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code incorrect."
           }
         }
       }

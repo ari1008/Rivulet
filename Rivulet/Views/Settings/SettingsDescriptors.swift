@@ -597,7 +597,27 @@ enum SettingsDescriptorStore {
         ),
         "viewer": SettingDescriptor(
             icon: "person.2.circle",
-            description: "Whose favorite channels and lists to show. Add people in Rivulet on your iPhone or iPad."
+            description: "Who is using Rivulet now. Select to hand it to someone else."
+        ),
+        "people": SettingDescriptor(
+            icon: "person.2",
+            description: "Who shares Rivulet. Each person has their own favorite channels, teams and languages, and can have a code."
+        ),
+        "addPerson": SettingDescriptor(
+            icon: "person.badge.plus",
+            description: "Type their name, then open their page to choose a code or their own server user."
+        ),
+        "personName": SettingDescriptor(
+            icon: "textformat",
+            description: "The name shown when Rivulet asks who is watching. A photo is chosen on iPhone or iPad."
+        ),
+        "personCode": SettingDescriptor(
+            icon: "lock",
+            description: "Four digits, asked before this profile opens."
+        ),
+        "deletePerson": SettingDescriptor(
+            icon: "person.crop.circle.badge.minus",
+            description: "Removes this person and all they had in Rivulet."
         ),
         "liveTVSources": SettingDescriptor(
             icon: "tv.and.mediabox",
@@ -854,6 +874,7 @@ enum SettingsDescriptorStore {
         case .detailRatingPicker: return ("star.leadinghalf.filled", .systemYellow)
         case .autoplayCountdownPicker: return ("forward.end.alt", .systemPurple)
         case .profilePickerPicker: return ("person.2.circle", .systemBlue)
+        case .people, .person: return ("person.2.circle", .systemBlue)
         case .skipModePicker: return ("forward.end", .systemBlue)
         case .creditsPicker: return ("list.and.film", .systemPurple)
         case .beforeMovies, .cinemaTrailersPicker: return ("film.stack", .systemPurple)

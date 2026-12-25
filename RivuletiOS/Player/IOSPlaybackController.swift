@@ -150,6 +150,9 @@ final class IOSPlaybackController: NSObject, ObservableObject {
         self.multiview = nil
     }
 
+    /// Something plays here, in Picture in Picture or on a TV.
+    var isPlayingSomewhere: Bool { session != nil || multiview != nil || cast.isActive }
+
     /// Close button: ends playback and leaves the screen.
     func close() {
         end()

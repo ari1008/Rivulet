@@ -412,6 +412,12 @@ sidebar.
   Watching sets `setupComplete`; signing out of everything clears it. Its flows
   are the Settings pages themselves, run standalone
   (`SettingsContainerViewController(rootPage:)` + `onExit`): never a second form.
+- **People at home** (`RivuletCore/Household`): `ViewerStore` holds them, `Viewer.firstID` is the owner of the device and
+  the only one with servers, sources and other people in Settings (`isManager`). A setting of their own joins
+  `ViewerKeys.personal` and is read through `ViewerKeys.current`; its store reloads in `ViewerStore.reloadStores`.
+  `enter` is the only way in: it checks the code (`codeHolder`), then moves each server to the person's own user.
+  The first person can always come in, server reachable or not. Both apps ask who is watching after
+  `PlexUserProfileManager.asksAfter`; a Plex Home with several profiles keeps its own picker on tvOS.
 - **Apple TV users: one Rivulet, a profile each** (`AppleTVUsers`, `HouseholdDefaults`).
   The app runs as each Apple TV user (`runs-as-current-user-with-user-independent-keychain`),
   which splits UserDefaults and the Keychain per user. `HouseholdDefaults` mirrors the

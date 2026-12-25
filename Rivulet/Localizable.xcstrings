@@ -637,6 +637,16 @@
         }
       }
     },
+    "%@ User" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisateur %@"
+          }
+        }
+      }
+    },
     "%@ · %@" : {
       "localizations" : {
         "de" : {
@@ -787,6 +797,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@：即將推出"
+          }
+        }
+      }
+    },
+    "%@'s %@ user isn't signed in on this device. Add it under Account, in the first person's profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’utilisateur %2$@ de %1$@ n’est pas connecté sur cet appareil. Ajoutez-le dans Compte, depuis le profil de la première personne."
           }
         }
       }
@@ -4787,6 +4807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改編"
+          }
+        }
+      }
+    },
+    "Add a Person" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une personne"
           }
         }
       }
@@ -9653,6 +9683,16 @@
         }
       }
     },
+    "Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        }
+      }
+    },
     "Codec" : {
       "localizations" : {
         "de" : {
@@ -13242,6 +13282,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刪除規則"
+          }
+        }
+      }
+    },
+    "Delete This Person" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cette personne"
+          }
+        }
+      }
+    },
+    "Delete this person?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cette personne ?"
           }
         }
       }
@@ -19008,6 +19068,26 @@
         }
       }
     },
+    "Four digits, asked before this profile opens." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quatre chiffres, demandés avant d’ouvrir ce profil."
+          }
+        }
+      }
+    },
+    "Four digits, or nothing to remove the code." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quatre chiffres, ou rien pour supprimer le code."
+          }
+        }
+      }
+    },
     "Frame Rate" : {
       "localizations" : {
         "de" : {
@@ -20128,6 +20208,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Handball"
+          }
+        }
+      }
+    },
+    "Has a code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec un code"
           }
         }
       }
@@ -35701,6 +35791,16 @@
         }
       }
     },
+    "Removes this person and all they had in Rivulet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprime cette personne et tout ce qu’elle avait dans l’app."
+          }
+        }
+      }
+    },
     "Rename" : {
       "localizations" : {
         "de" : {
@@ -37327,6 +37427,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sagas"
+          }
+        }
+      }
+    },
+    "Same as %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le même que %@"
           }
         }
       }
@@ -45703,6 +45813,16 @@
         }
       }
     },
+    "The name shown when Rivulet asks who is watching. A photo is chosen on iPhone or iPad." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nom affiché quand l’app demande qui regarde. La photo se choisit sur iPhone ou iPad."
+          }
+        }
+      }
+    },
     "The password your provider gave you. Rivulet keeps it in the Keychain." : {
       "localizations" : {
         "de" : {
@@ -46979,6 +47099,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法播放來自伺服器的串流。伺服器可能仍在準備影片。"
+          }
+        }
+      }
+    },
+    "The teams, favorites, lists and tracking accounts of %@ will be removed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les équipes, favoris, listes et comptes de suivi de %@ seront supprimés."
           }
         }
       }
@@ -49266,6 +49396,16 @@
         }
       }
     },
+    "Too many wrong codes. Try again at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de codes incorrects. Réessayez à %@."
+          }
+        }
+      }
+    },
     "Top 10" : {
       "localizations" : {
         "de" : {
@@ -50366,6 +50506,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入要靜音的詞或短語。大小寫和標點不影響比對。"
+          }
+        }
+      }
+    },
+    "Type their name, then open their page to choose a code or their own server user." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez son nom, puis ouvrez sa page pour choisir un code ou son utilisateur du serveur."
           }
         }
       }
@@ -53235,6 +53385,26 @@
         }
       }
     },
+    "Who is using Rivulet now. Select to hand it to someone else." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui utilise l’app en ce moment. Sélectionnez pour passer à quelqu’un d’autre."
+          }
+        }
+      }
+    },
+    "Who shares Rivulet. Each person has their own favorite channels, teams and languages, and can have a code." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui partage l’app. Chacun a ses chaînes favorites, ses équipes, ses langues et, au besoin, un code."
+          }
+        }
+      }
+    },
     "Who's Watching?" : {
       "localizations" : {
         "de" : {
@@ -53371,6 +53541,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scénaristes"
+          }
+        }
+      }
+    },
+    "Wrong code." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code incorrect."
           }
         }
       }

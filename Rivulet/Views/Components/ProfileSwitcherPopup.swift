@@ -70,7 +70,7 @@ struct ProfileSwitcherPopup: View {
         .sheet(isPresented: $showPinEntry, onDismiss: { if didEnterRequestedProfile { isPresented = false } }) {
             if let user = selectedUserForPin {
                 PinEntrySheet(
-                    user: user,
+                    owner: PinOwner(user),
                     error: $pinEntryError,
                     onSubmit: { pin, rememberPin in
                         Task {

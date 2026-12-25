@@ -8,7 +8,7 @@ import Foundation
 final class LockCode {
     nonisolated static let length = 4...8
 
-    enum Attempt: Equatable {
+    nonisolated enum Attempt: Equatable {
         case opened
         case wrongCode
         /// Too many wrong codes: none is read before then.
@@ -28,10 +28,7 @@ final class LockCode {
     }
 
     private let vault: Vault
-    private var wrongCodes = 0
-    private var waitsUntil = Date.distantPast
-    private static let freeTries = 5
-    private static let wait: TimeInterval = 60
+    private var tries = CodeTries()
 
     init(_ vault: Vault) { self.vault = vault }
 
@@ -44,9 +41,30 @@ final class LockCode {
     func choose(_ code: String) -> Bool { Self.isValid(code) && vault.write(code) }
     func forget() { _ = vault.write(nil) }
 
-    func attempt(_ code: String, now: Date) -> Attempt {
+    func attempt(_ code: String, now: Date) -> Attempt { tries.attempt(now: now) { code == vault.read() } }
+}
+
+extension LockCode.Attempt {
+    /// What to say; nil when it opened.
+    var problem: String? {
+        switch self {
+        case .opened: nil
+        case .wrongCode: String(localized: "Wrong code.")
+        case .tooSoon(let date): String(localized: "Too many wrong codes. Try again at \(date.formatted(date: .omitted, time: .standard)).")
+        }
+    }
+}
+
+/// Makes whoever guesses a code wait.
+nonisolated struct CodeTries {
+    private var wrongCodes = 0
+    private var waitsUntil = Date.distantPast
+    private static let freeTries = 5
+    private static let wait: TimeInterval = 60
+
+    mutating func attempt(now: Date, isRight: () -> Bool) -> LockCode.Attempt {
         guard now >= waitsUntil else { return .tooSoon(until: waitsUntil) }
-        guard code == vault.read() else {
+        guard isRight() else {
             wrongCodes += 1
             guard wrongCodes >= Self.freeTries else { return .wrongCode }
             waitsUntil = now.addingTimeInterval(Self.wait)

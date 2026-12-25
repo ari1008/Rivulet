@@ -85,9 +85,10 @@ nonisolated enum SyncCatalog {
     ]
 
     static func isSynced(_ key: String) -> Bool {
-        if exactKeys.contains(ViewerKeys.base(of: key)) { return true }
+        let base = ViewerKeys.base(of: key)
+        if exactKeys.contains(base) { return true }
         if profileFamilies.contains(where: { key.hasPrefix($0 + "_user_") || key.hasPrefix($0 + "_provider_") })
-            || profileFamilies.contains(key) { return true }
+            || profileFamilies.contains(base) { return true }
         for prefix in ["mediaLibrarySort.", "photoLibraryQuery."] where key.hasPrefix(prefix) { return key.count > prefix.count }
         // contentFilter.<category>.enabled
         if key.hasPrefix("contentFilter."), key.hasSuffix(".enabled") {

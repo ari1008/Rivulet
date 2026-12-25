@@ -11,10 +11,13 @@ nonisolated enum ViewerKeys {
     private static let separator = "_viewer_"
 
     /// What each person has of their own.
-    static let personal: Set<String> = [
+    static let personal = staysHere.union([
         SportFollowStore.storageKey, ChannelListStore.storageKey, "liveTVFavoriteChannelIds", "liveTVUnfavoritedChannelIds",
-        ScoreGuard.enabledKey, ScoreGuard.revealedKey, XtreamWatchStore.storageKey,
-    ]
+        ScoreGuard.enabledKey, ScoreGuard.revealedKey, "trackIntent.subtitle", "trackIntent.subtitleResume", "trackIntent.audio",
+    ])
+
+    /// Theirs, and left on the device: habits, and what would fill iCloud's small key-value store.
+    static let staysHere: Set<String> = [XtreamWatchStore.storageKey, "liveTVRecentChannelIds", "liveTVViewings"]
 
     /// `viewer` is nil for the first person.
     static func key(_ base: String, viewer: String?) -> String { viewer.map { base + separator + $0 } ?? base }

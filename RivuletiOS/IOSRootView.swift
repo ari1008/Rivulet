@@ -277,6 +277,16 @@ struct IOSRootView: View {
             sidebarPaths = [:]
             homePath = NavigationPath()
         }
+        // Someone else is here: nothing of the last person's stays open or playing.
+        .onChange(of: viewers.activeID) {
+            playback.close()
+            MusicQueue.shared.stop()
+            MusicQueue.shared.clear()
+            showingAccount = false
+            showingNowPlaying = false
+            selectedTab = "home"
+            liveTVPath = NavigationPath()
+        }
         .onChange(of: pagesID) { TitleMemory.shared.forget() }
         // The adult lock closed: what it hides may be on an open page.
         .onChange(of: adults.shield.isUp) { _, isUp in

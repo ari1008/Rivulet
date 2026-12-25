@@ -4,20 +4,9 @@
 import Combine
 import Foundation
 
-/// One of the people sharing the app.
-nonisolated struct Viewer: Codable, Hashable, Identifiable, Sendable {
-    /// Short: iCloud limits the length of the keys it ends up in.
-    let id: String
-    var name: String
-
-    static let firstID = "first"
-    var isFirst: Bool { id == Self.firstID }
-    /// What follows their keys.
-    var suffix: String? { isFirst ? nil : id }
-}
-
-/// The people at home. Each has their own teams, favorite channels, lists, hidden scores and tracking accounts.
-/// What was watched belongs to the media servers' own users, not to this.
+/// The people at home. Each has their own teams, favorite channels, lists, hidden scores, languages and tracking
+/// accounts. What was watched belongs to the media servers' own users: a person can have theirs (`Viewer.serverUsers`),
+/// which `enter` switches to.
 @MainActor
 final class ViewerStore: ObservableObject {
     static let shared = ViewerStore()
@@ -40,18 +29,25 @@ final class ViewerStore: ObservableObject {
     /// Makes every store read the new person's settings. Tests pass their own.
     private let switched: @MainActor (_ suffix: String?) -> Void
     private let forget: @MainActor (_ suffix: String) -> Void
+    private let servers: ViewerServers
+    /// Wrong codes, by person.
+    private var tries: [String: CodeTries] = [:]
 
     init(defaults: UserDefaults = .standard, switched: @escaping @MainActor (String?) -> Void = ViewerStore.reloadStores,
-         forget: @escaping @MainActor (String) -> Void = TrackingHub.forget) {
+         forget: @escaping @MainActor (String) -> Void = TrackingHub.forget, servers: ViewerServers = .signedIn) {
         self.defaults = defaults
         self.switched = switched
         self.forget = forget
+        self.servers = servers
         viewers = Self.load(defaults)
         activeID = defaults.string(forKey: ViewerKeys.activeKey) ?? Viewer.firstID
     }
 
     var active: Viewer? { viewers.first { $0.id == activeID } }
     var isShared: Bool { viewers.count > 1 }
+    var first: Viewer? { viewers.first(where: \.isFirst) }
+    /// Whether the person here sets up the servers, the sources and the other people.
+    var isManager: Bool { activeID == Viewer.firstID }
 
     private static func load(_ defaults: UserDefaults) -> [Viewer] {
         SyncMerge.decode(Saved.self, defaults.data(forKey: storageKey))?.viewers ?? []
@@ -75,10 +71,43 @@ final class ViewerStore: ObservableObject {
     }
 
     func rename(_ id: String, to name: String) {
-        guard let name = Self.cleaned(name), let index = viewers.firstIndex(where: { $0.id == id }) else { return }
+        guard let name = Self.cleaned(name) else { return }
+        change(id) { $0.name = name }
+    }
+
+    func setPhoto(_ photo: Data?, of id: String) { change(id) { $0.photo = photo } }
+
+    /// Nil takes the code away.
+    func setCode(_ digits: String?, of id: String) {
+        guard let digits else { return change(id) { $0.code = nil } }
+        guard let code = ViewerCode(digits) else { return }
+        change(id) { $0.code = code }
+    }
+
+    /// Gives a person their own user on a server; nil shares the first person's.
+    func setServerUser(_ userID: String?, on kind: MediaProviderKind, of id: String) {
+        // From now on the user in place says who is here, so the first person keeps the one they have.
+        if isManager, let current = servers.activeUser(kind) {
+            change(Viewer.firstID) { $0.serverUsers = ($0.serverUsers ?? [:]).merging([kind.rawValue: current]) { $1 } }
+        }
+        change(id) {
+            var users = $0.serverUsers ?? [:]
+            users[kind.rawValue] = userID
+            $0.serverUsers = users.isEmpty ? nil : users
+        }
+    }
+
+    /// The person here picked another user in a server's own page: that user is theirs from now on.
+    func serverUserChosen(_ userID: String, on kind: MediaProviderKind) {
+        guard active?.serverUsers?[kind.rawValue] != nil else { return }
+        change(activeID) { $0.serverUsers?[kind.rawValue] = userID }
+    }
+
+    private func change(_ id: String, _ edit: (inout Viewer) -> Void) {
+        guard let index = viewers.firstIndex(where: { $0.id == id }) else { return }
         var changed = viewers
-        changed[index].name = name
-        save(changed)
+        edit(&changed[index])
+        if changed != viewers { save(changed) }
     }
 
     /// Removes a person and all they had. The first person stays.
@@ -88,6 +117,44 @@ final class ViewerStore: ObservableObject {
         save(viewers.filter { $0.id != viewer.id })
         for base in ViewerKeys.personal { defaults.removeObject(forKey: ViewerKeys.key(base, viewer: suffix)) }
         forget(suffix)
+    }
+
+    // MARK: Entering
+
+    enum Entry: Equatable {
+        case entered
+        /// The code did not do it.
+        case refused(LockCode.Attempt)
+        /// Their server user could not be reached; nothing changed.
+        case failed(String)
+    }
+
+    /// Whose code has to be typed to enter `viewer`'s profile.
+    func codeHolder(for viewer: Viewer) -> Viewer? { viewer.code == nil ? nil : viewer }
+
+    /// The server account that can replace the first person's forgotten code. Nobody else could give them a new one.
+    var recoveryAccount: (kind: MediaProviderKind, userName: String)? {
+        guard let first, first.code != nil, let account = servers.account(of: first) else { return nil }
+        return (account.server.kind, account.name)
+    }
+
+    /// Takes the first person's code away once their server accepts the password. Throws what the server says.
+    func forgetFirstCode(password: String) async throws {
+        guard let first, let account = servers.account(of: first), !password.isEmpty else { throw MediaProviderError.unauthorized }
+        try await account.server.checkPassword(account.name, password)
+        setCode(nil, of: first.id)
+        tries[first.id] = nil
+    }
+
+    /// Checks the code, switches each server to the person's user, then the app to the person.
+    func enter(_ viewer: Viewer, code typed: String? = nil, now: Date = Date()) async -> Entry {
+        if let holder = codeHolder(for: viewer), let code = holder.code {
+            let attempt = tries[holder.id, default: CodeTries()].attempt(now: now) { typed.map(code.matches) ?? false }
+            guard attempt == .opened else { return .refused(attempt) }
+        }
+        if let problem = await servers.follow(viewer, first: first) { return .failed(problem) }
+        use(viewer.id)
+        return .entered
     }
 
     func use(_ id: String) {
@@ -113,7 +180,7 @@ final class ViewerStore: ObservableObject {
         SportFollowStore.shared.reload()
         ChannelListStore.shared.reload()
         ScoreGuard.shared.reload()
-        LiveTVDataStore.shared.loadFavorites()
+        LiveTVDataStore.shared.loadPersonal()
         TrackingHub.use(viewer: suffix)
     }
 }

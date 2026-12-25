@@ -68,6 +68,13 @@ class PlexUserProfileManager: ObservableObject {
         }
     }
 
+    /// `profilePickerAfter`, or five minutes for a home that added people and never chose. Off is a choice, kept on
+    /// the device: nobody else picks up their own phone.
+    var asksAfter: TimeInterval? {
+        let wasChosen = userDefaults.object(forKey: profilePickerAfterKey) != nil || profilePickerAfter != nil
+        return wasChosen || !ViewerStore.shared.isShared ? profilePickerAfter : 300
+    }
+
     /// The Profile Picker choices, in Settings order.
     static let profilePickerChoices: [TimeInterval?] = [nil, 0, 30, 300, 600, 1800]
 
@@ -78,7 +85,7 @@ class PlexUserProfileManager: ObservableObject {
 
     /// True when the profile picker is on and Rivulet has been away at least `profilePickerAfter`.
     func shouldAskWhoIsWatching(now: Date = Date()) -> Bool {
-        guard let after = profilePickerAfter else { return false }
+        guard let after = asksAfter else { return false }
         let left = userDefaults.double(forKey: leftAppAtKey)
         return left == 0 || now.timeIntervalSince1970 - left >= after
     }

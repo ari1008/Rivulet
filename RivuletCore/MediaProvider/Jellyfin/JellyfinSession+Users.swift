@@ -160,10 +160,12 @@ extension JellyfinSession {
 
     /// Makes a saved user the active one; the active user takes their place in `savedUsers`. The
     /// user's token is tried first, so a revoked sign-in changes nothing. Never touches iCloud
-    /// Sync: the vault keeps the user the server was signed in with.
+    /// Sync: the vault keeps the user the server was signed in with. `evenOffline` also switches when
+    /// the server can't be reached, so a person can enter their profile and watch their downloads.
     @discardableResult
     static func switchUser(
         to userID: String,
+        evenOffline: Bool = false,
         transport: @escaping JellyfinClient.Transport = { try await URLSession.shared.data(for: $0) }
     ) async -> ServerUserSwitchResult {
         guard let active = account, active.userID != userID else { return .unchanged }
@@ -175,7 +177,7 @@ extension JellyfinSession {
         } catch MediaProviderError.unauthorized {
             return .signInAgain
         } catch {
-            return .unreachable
+            guard evenOffline else { return .unreachable }
         }
         // The check waited on the network; the swap needs the same state it started from.
         guard account == active, savedUsers.contains(next),
@@ -201,6 +203,7 @@ extension JellyfinSession {
         MediaProviderRegistry.shared.populateFromCurrentAuth()
         MusicProviderRegistry.shared.populateFromCurrentAuth()
         onChanged?()
+        if !evenOffline { ViewerStore.shared.serverUserChosen(userID, on: .jellyfin) }
         return .switched
     }
 

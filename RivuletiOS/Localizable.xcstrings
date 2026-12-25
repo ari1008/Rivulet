@@ -932,6 +932,26 @@
         }
       }
     },
+    "%@'s %@ user isn't signed in on this device. Add it under Account, in the first person's profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’utilisateur %2$@ de %1$@ n’est pas connecté sur cet appareil. Ajoutez-le dans Compte, depuis le profil de la première personne."
+          }
+        }
+      }
+    },
+    "%@'s code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code de %@"
+          }
+        }
+      }
+    },
     "%@'s sign-in has expired. Remove this user and add them again." : {
       "localizations" : {
         "de" : {
@@ -2346,6 +2366,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld sur %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld digits" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld chiffres sur %2$lld"
           }
         }
       }
@@ -3856,6 +3886,16 @@
         }
       }
     },
+    "Add a User of %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un utilisateur %@"
+          }
+        }
+      }
+    },
     "Add Another Guide…" : {
       "localizations" : {
         "fr" : {
@@ -4370,6 +4410,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AetherEngine"
+          }
+        }
+      }
+    },
+    "After %lld Minutes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après %lld minutes"
+          }
+        }
+      }
+    },
+    "After %lld Seconds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après %lld secondes"
           }
         }
       }
@@ -5128,6 +5188,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demander des étoiles à la fin"
+          }
+        }
+      }
+    },
+    "Ask Who’s Watching" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander qui regarde"
+          }
+        }
+      }
+    },
+    "Asked when Rivulet opens after this long. Turn it off on a phone only you use. This choice stays on this device." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La question est posée à l’ouverture, après ce délai. Désactivez-la sur un téléphone que vous êtes seul à utiliser. Ce choix reste sur cet appareil."
+          }
+        }
+      }
+    },
+    "Asks for a code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande un code"
           }
         }
       }
@@ -7014,6 +7104,26 @@
         }
       }
     },
+    "Change Photo" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer la photo"
+          }
+        }
+      }
+    },
+    "Change the Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer le code"
+          }
+        }
+      }
+    },
     "Changelog" : {
       "localizations" : {
         "de" : {
@@ -7494,6 +7604,16 @@
         }
       }
     },
+    "Choose a Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un code"
+          }
+        }
+      }
+    },
     "Choose a File…" : {
       "localizations" : {
         "fr" : {
@@ -7540,6 +7660,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇資料庫"
+          }
+        }
+      }
+    },
+    "Choose a Photo" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une photo"
           }
         }
       }
@@ -11650,6 +11780,16 @@
         }
       }
     },
+    "Delete This Person" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cette personne"
+          }
+        }
+      }
+    },
     "Delete this person?" : {
       "localizations" : {
         "fr" : {
@@ -13534,6 +13674,16 @@
         }
       }
     },
+    "Each person has their own teams, favorite channels, channel lists, hidden scores, languages and tracking accounts. Give them their own Plex, Jellyfin or Emby user to keep what they watch apart too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque personne a ses équipes, ses chaînes favorites, ses listes, ses scores masqués, ses langues et ses comptes de suivi. Donnez-lui son propre utilisateur Plex, Jellyfin ou Emby pour séparer aussi ce qu’elle regarde."
+          }
+        }
+      }
+    },
     "Each person streams from their own server. To start a room, open the Watch Together button in the player." : {
       "localizations" : {
         "de" : {
@@ -15232,6 +15382,16 @@
         }
       }
     },
+    "Every Time" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À chaque fois"
+          }
+        }
+      }
+    },
     "Exact match" : {
       "localizations" : {
         "fr" : {
@@ -16802,6 +16962,26 @@
         }
       }
     },
+    "Forgot the Code?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code oublié ?"
+          }
+        }
+      }
+    },
+    "Forgotten Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code oublié"
+          }
+        }
+      }
+    },
     "Format" : {
       "localizations" : {
         "de" : {
@@ -16898,6 +17078,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fautes"
+          }
+        }
+      }
+    },
+    "Four digits, asked before this profile opens." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quatre chiffres, demandés avant d’ouvrir ce profil."
           }
         }
       }
@@ -17510,6 +17700,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Handball"
+          }
+        }
+      }
+    },
+    "Has a code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec un code"
           }
         }
       }
@@ -21508,6 +21708,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "網路錯誤：%@"
+          }
+        }
+      }
+    },
+    "Never" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamais"
+          }
+        }
+      }
+    },
+    "New Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau code"
           }
         }
       }
@@ -28948,6 +29168,16 @@
         }
       }
     },
+    "Remove Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le code"
+          }
+        }
+      }
+    },
     "Remove Download" : {
       "localizations" : {
         "de" : {
@@ -29304,6 +29534,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除來源？"
+          }
+        }
+      }
+    },
+    "Remove the Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le code"
           }
         }
       }
@@ -30714,6 +30954,16 @@
         }
       }
     },
+    "Same as %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le même que %@"
+          }
+        }
+      }
+    },
     "Same release" : {
       "localizations" : {
         "fr" : {
@@ -31861,6 +32111,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器已傳送"
+          }
+        }
+      }
+    },
+    "Server User" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisateur du serveur"
           }
         }
       }
@@ -35365,6 +35625,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建議"
+          }
+        }
+      }
+    },
+    "Switch Person" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de personne"
           }
         }
       }
@@ -42477,6 +42747,26 @@
         }
       }
     },
+    "With their own user, this person has their own Continue Watching, watched titles and favorites." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec son propre utilisateur, cette personne a ses propres reprises, titres vus et favoris."
+          }
+        }
+      }
+    },
+    "Without a code, anyone who has this device can open this profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans code, toute personne qui a cet appareil peut ouvrir ce profil."
+          }
+        }
+      }
+    },
     "Writers" : {
       "localizations" : {
         "de" : {
@@ -42877,6 +43167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的 %@"
+          }
+        }
+      }
+    },
+    "Your %@ password removes the code. You can then choose a new one under Account, People." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre mot de passe %@ supprime le code. Vous pourrez ensuite en choisir un autre dans Compte, Personnes."
           }
         }
       }
