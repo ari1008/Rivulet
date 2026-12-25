@@ -55,34 +55,11 @@ private data class Opening(val url: String, val source: EmbySource, val session:
  * asks the server to convert when it cannot, or when reading it turned out to fail.
  */
 @OptIn(UnstableApi::class)
-class EmbyPlayback(context: Context, private val app: TribuneApp, private val server: EmbyServer) : Player.Listener {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+class EmbyPlayback(context: Context, app: TribuneApp, private val server: EmbyServer) :
+    TitlePlayback(context, app, DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory { app.http.newCall(it) }))) {
     private val profile = deviceProfile(context)
-    val player: ExoPlayer = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory { app.http.newCall(it) })))
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-        .setHandleAudioBecomingNoisy(true)
-        .setSeekBackIncrementMs(SEEK_MS).setSeekForwardIncrementMs(SEEK_MS)
-        .build()
-    // The remote's and the headset's play and pause keys come through the session.
-    private val session = MediaSession.Builder(context, player).setId("tribune-${System.nanoTime()}").build()
-
-    var title by mutableStateOf<Title?>(null); private set
-    var next by mutableStateOf<Title?>(null); private set
-    var error by mutableStateOf<Throwable?>(null); private set
-    var isPlaying by mutableStateOf(false); private set
-    var isWaiting by mutableStateOf(true); private set
-    var positionMs by mutableLongStateOf(0L); private set
-    var durationMs by mutableLongStateOf(0L); private set
-    var bufferedMs by mutableLongStateOf(0L); private set
-    var audioTracks by mutableStateOf<List<EmbyStream>>(emptyList()); private set
-    var subtitles by mutableStateOf<List<EmbyStream>>(emptyList()); private set
-    var audioIndex by mutableStateOf<Int?>(null); private set
-    /** Null is no subtitles. */
-    var subtitleIndex by mutableStateOf<Int?>(null); private set
-    var finished by mutableStateOf(false); private set
-    private var skips by mutableStateOf<List<SkipRange>>(emptyList())
-    val skip: SkipRange? get() = skips.firstOrNull { positionMs in it.startMs until it.endMs - 1500 }
+    private var sounds: List<EmbyStream> = emptyList()
+    private var texts: List<EmbyStream> = emptyList()
 
     private var opening: Opening? = null
     private var sourceId: String? = null
@@ -90,32 +67,19 @@ class EmbyPlayback(context: Context, private val app: TribuneApp, private val se
     private var loading: Job? = null
     private var lastReport = 0L
 
-    init {
-        player.addListener(this)
-        scope.launch {
-            while (true) {
-                if (!isWaiting || player.isPlaying) positionMs = player.currentPosition.coerceAtLeast(0)
-                bufferedMs = player.bufferedPosition
-                if (player.isPlaying && System.currentTimeMillis() - lastReport >= REPORT_EVERY_MS) report()
-                delay(400)
-            }
-        }
-    }
+    override fun tick() { if (player.isPlaying && System.currentTimeMillis() - lastReport >= REPORT_EVERY_MS) report() }
 
-    fun open(title: Title, versionId: String?, fromStart: Boolean) {
+    override fun open(title: Title, versionId: String?, fromStart: Boolean) {
         close()
-        this.title = title
         sourceId = versionId
-        audioIndex = null; subtitleIndex = null; next = null; skips = emptyList(); finished = false
-        durationMs = title.runtimeMs
+        begin(title)
         load(if (fromStart) 0 else title.positionMs, convert = false, first = true)
         // Neither holds the picture back.
         scope.launch { skips = runCatching { server.skips(title.id) }.getOrDefault(emptyList()) }
         scope.launch { next = runCatching { server.after(title) }.getOrNull() }
     }
 
-    fun playNext() { next?.let { open(it, null, fromStart = true) } }
-    fun retry() { load(positionMs, convert = opening?.converted ?: false) }
+    override fun retry() { load(positionMs, convert = opening?.converted ?: false) }
 
     /** Asks the server how to read the title and starts at [startMs]. */
     private fun load(startMs: Long, convert: Boolean, first: Boolean = false) {
@@ -131,9 +95,11 @@ class EmbyPlayback(context: Context, private val app: TribuneApp, private val se
                     audioIndex = ready.source.defaultAudioStreamIndex ?: ready.source.mediaStreams.firstOrNull { it.type == "Audio" }?.index
                     subtitleIndex = ready.source.defaultSubtitleStreamIndex?.takeIf { it >= 0 }
                 }
-                audioTracks = ready.source.mediaStreams.filter { it.type == "Audio" && !it.isExternal }
+                sounds = ready.source.mediaStreams.filter { it.type == "Audio" && !it.isExternal }
+                audioTracks = sounds.map { it.track() }
                 // A picture subtitle beside the file cannot be fetched on its own.
-                subtitles = ready.source.mediaStreams.filter { it.type == "Subtitle" && (it.isTextSubtitleStream || !it.isExternal) }
+                texts = ready.source.mediaStreams.filter { it.type == "Subtitle" && (it.isTextSubtitleStream || !it.isExternal) }
+                subtitles = texts.map { it.track() }
                 show(ready, startMs, play = first || player.playWhenReady)
             } catch (e: CancellationException) {
                 throw e
@@ -158,11 +124,12 @@ class EmbyPlayback(context: Context, private val app: TribuneApp, private val se
         return Opening(server.client.resolve(url), source, info.playSessionId, true)
     }
 
+    private fun EmbyStream.track() = Track(index, displayTitle ?: title ?: language)
     private var pictureFailed = false
 
     private fun show(ready: Opening, startMs: Long, play: Boolean) {
         val playing = title ?: return
-        val chosen = subtitles.firstOrNull { it.index == subtitleIndex }
+        val chosen = texts.firstOrNull { it.index == subtitleIndex }
         // One text file at a time: each one listed would be fetched before the picture starts.
         val beside = chosen?.takeIf { it.isTextSubtitleStream && (it.isExternal || ready.converted) }?.let {
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(server.subtitleUrl(playing.id, ready.source, it.index)))
@@ -183,22 +150,22 @@ class EmbyPlayback(context: Context, private val app: TribuneApp, private val se
 
     // Tracks
 
-    fun chooseAudio(index: Int) {
+    override fun chooseAudio(index: Int) {
         if (index == audioIndex) return
         audioIndex = index
         // A conversion holds one sound track: the server has to make another.
         if (opening?.converted == true) load(player.currentPosition, convert = true) else applyTracks(player.currentTracks)
     }
 
-    fun chooseSubtitle(index: Int?) {
+    override fun chooseSubtitle(index: Int?) {
         if (index == subtitleIndex) return
-        fun drawnByServer(i: Int?) = subtitles.firstOrNull { it.index == i }?.isTextSubtitleStream == false
+        fun drawnByServer(i: Int?) = texts.firstOrNull { it.index == i }?.isTextSubtitleStream == false
         val before = subtitleIndex
         subtitleIndex = index
         val ready = opening ?: return
         when {
             ready.converted && (drawnByServer(index) || drawnByServer(before)) -> load(player.currentPosition, convert = true)
-            index != null && (ready.converted || subtitles.any { it.index == index && it.isExternal }) -> show(ready, player.currentPosition, player.playWhenReady)
+            index != null && (ready.converted || texts.any { it.index == index && it.isExternal }) -> show(ready, player.currentPosition, player.playWhenReady)
             else -> applyTracks(player.currentTracks)
         }
     }
@@ -215,8 +182,8 @@ class EmbyPlayback(context: Context, private val app: TribuneApp, private val se
             group?.let { choice.addOverride(TrackSelectionOverride(it.mediaTrackGroup, 0)) }
         }
         if (!ready.converted) {
-            pick(C.TRACK_TYPE_AUDIO, audioTracks, audioIndex)
-            if (subtitles.none { it.index == subtitleIndex && it.isExternal }) pick(C.TRACK_TYPE_TEXT, subtitles.filter { !it.isExternal }, subtitleIndex)
+            pick(C.TRACK_TYPE_AUDIO, sounds, audioIndex)
+            if (texts.none { it.index == subtitleIndex && it.isExternal }) pick(C.TRACK_TYPE_TEXT, texts.filter { !it.isExternal }, subtitleIndex)
         }
         // Left to itself the player may keep a subtitle of the film's own file.
         if (subtitleIndex != null) tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.getTrackFormat(0).id?.contains(SIDE_FILE) == true }
@@ -250,35 +217,8 @@ class EmbyPlayback(context: Context, private val app: TribuneApp, private val se
         }
     }
 
-    override fun onPlaybackStateChanged(state: Int) {
-        isWaiting = state == Player.STATE_BUFFERING || (state == Player.STATE_IDLE && error == null)
-        if (state == Player.STATE_READY) {
-            player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.let { durationMs = it }
-            if (startedSession != opening?.session) startReporting()
-        }
-        if (state == Player.STATE_ENDED) {
-            positionMs = durationMs
-            if (next != null) playNext() else { close(); finished = true }
-        }
-    }
-
-    override fun onIsPlayingChanged(isPlaying: Boolean) {
-        this.isPlaying = isPlaying
-        if (startedSession != null && !isWaiting) report()
-    }
-
-    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (startedSession != null) report() }
-
-    // Moves
-
-    fun toggle() { if (player.isPlaying || player.playWhenReady && isWaiting) player.pause() else player.play() }
-
-    fun seekTo(ms: Long) {
-        val target = ms.coerceIn(0, (durationMs - 1000).coerceAtLeast(0))
-        player.seekTo(target)
-        positionMs = target
-        if (startedSession != null) report()
-    }
+    override fun ready() { if (startedSession != opening?.session) startReporting() }
+    override fun moved() { if (startedSession != null) report() }
 
     // What the server is told. It writes the resume point and the watched mark from this alone.
 
@@ -325,7 +265,7 @@ class EmbyPlayback(context: Context, private val app: TribuneApp, private val se
         }
     }
 
-    private fun close() {
+    override fun close() {
         loading?.cancel()
         stopReporting()
         pictureFailed = false
@@ -333,16 +273,8 @@ class EmbyPlayback(context: Context, private val app: TribuneApp, private val se
         player.clearMediaItems()
     }
 
-    fun release() {
-        close()
-        scope.cancel()
-        session.release()
-        player.release()
-    }
-
     private companion object {
         const val SIDE_FILE = "tribune-side-file"
-        const val SEEK_MS = 10_000L
         const val REPORT_EVERY_MS = 10_000L
     }
 }
