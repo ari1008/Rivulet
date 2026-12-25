@@ -23,14 +23,8 @@ private enum IOSLiveWhatsOnFeed {
 }
 
 /// What's On: the tvOS rows as Home-style rails of 16:9 cards.
-struct IOSLiveWhatsOnView<Header: View>: View {
-    let onWatch: (UnifiedChannel) -> Void
-    let onDetails: (LiveProgrammeSelection) -> Void
-    let onAddToList: (UnifiedChannel) -> Void
-    let onRename: (UnifiedChannel) -> Void
-    let onRecordHere: (UnifiedChannel, UnifiedProgram?) -> Void
-    @ViewBuilder let header: () -> Header
-    @EnvironmentObject private var recorder: LiveRecorder
+struct IOSLiveWhatsOnView: View {
+    let actions: IOSLiveActions
     @ObservedObject private var store = LiveTVDataStore.shared
     @State private var shelves: [LiveShelf] = []
     @State private var now = Date()
@@ -40,24 +34,9 @@ struct IOSLiveWhatsOnView<Header: View>: View {
     @State private var rebuildAgain = false
     @State private var hasBuilt = false
 
-    init(onWatch: @escaping (UnifiedChannel) -> Void,
-         onDetails: @escaping (LiveProgrammeSelection) -> Void,
-         onAddToList: @escaping (UnifiedChannel) -> Void,
-         onRename: @escaping (UnifiedChannel) -> Void,
-         onRecordHere: @escaping (UnifiedChannel, UnifiedProgram?) -> Void,
-         @ViewBuilder header: @escaping () -> Header) {
-        self.onWatch = onWatch
-        self.onDetails = onDetails
-        self.onAddToList = onAddToList
-        self.onRename = onRename
-        self.onRecordHere = onRecordHere
-        self.header = header
-    }
-
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
-                header()
                 ForEach(shownShelves) { shelf in
                     row(shelf)
                 }
@@ -108,40 +87,37 @@ struct IOSLiveWhatsOnView<Header: View>: View {
         IOSShelfRow(kind: .landscape, items: shelf.items) {
             IOSPlexShelfHeader(title: shelf.title)
         } tile: { item, width in
-            card(item, width: width)
+            IOSLiveCardButton(item: item, now: now, width: width, actions: actions)
         }
     }
+}
 
-    @ViewBuilder
-    private func card(_ item: LiveCardItem, width: CGFloat) -> some View {
-        let tile = IOSLiveCard(item: item, now: now, width: width)
+/// A card and what a touch does: plays the channel, or tells about a programme still to come.
+struct IOSLiveCardButton: View {
+    let item: LiveCardItem
+    let now: Date
+    let width: CGFloat
+    let actions: IOSLiveActions
+
+    var body: some View {
+        let card = IOSLiveCard(item: item, now: now, width: width)
         if item.isPlaceholder {
-            tile.redacted(reason: .placeholder).allowsHitTesting(false).accessibilityHidden(true)
-        } else {
-            switch item.kind {
-            case .recording:
-                NavigationLink(value: IOSLiveRoute.recordings) { tile }
-                    .buttonStyle(.plain)
-            case .channel, .upcoming:
-                if let channel = item.channel {
-                    Button {
-                        if item.kind == .channel {
-                            onWatch(channel)
-                        } else {
-                            onDetails(LiveProgrammeSelection(channel: channel, program: item.program))
-                        }
-                    } label: { tile }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        IOSLiveMenuContent(sections: LiveMenu.sections(
-                            channel: channel, program: item.program, recorder: recorder,
-                            watch: onWatch, details: onDetails, addToList: onAddToList, rename: onRename, recordHere: onRecordHere,
-                            addToMultiview: IOSPlaybackController.shared.openMultiview
-                        ))
-                    } preview: {
-                        IOSLiveCardPreview(item: item, now: now)
-                    }
+            card.redacted(reason: .placeholder).allowsHitTesting(false).accessibilityHidden(true)
+        } else if item.kind == .recording {
+            NavigationLink(value: IOSLiveRoute.recordings) { card }.buttonStyle(.plain)
+        } else if let channel = item.channel {
+            Button {
+                if item.kind == .channel {
+                    actions.play(channel)
+                } else {
+                    actions.details(LiveProgrammeSelection(channel: channel, program: item.program))
                 }
+            } label: { card }
+            .buttonStyle(.plain)
+            .contextMenu {
+                IOSLiveMenuContent(sections: actions.menu(channel, item.program))
+            } preview: {
+                IOSLiveCardPreview(item: item, now: now)
             }
         }
     }
@@ -161,11 +137,12 @@ struct IOSLiveCard: View {
                 .tileHover(cornerRadius: 12)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.footnote.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.text)
                     .lineLimit(1)
                 Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(AppTheme.secondaryText)
                     .lineLimit(1)
             }
         }
@@ -182,7 +159,7 @@ struct IOSLiveCard: View {
     }
 
     private var detail: String {
-        if let channel = item.channel { return channel.numberAndName }
+        if let channel = item.channel { return [channel.channelNumber.map(String.init), channel.plainName].compactMap(\.self).joined(separator: " · ") }
         return item.recording?.channelName ?? ""
     }
 
@@ -204,54 +181,17 @@ struct IOSLiveCard: View {
 private struct IOSLiveCardArt: View {
     let item: LiveCardItem
     let now: Date
-    @State private var wideArt: URL?
 
     private var program: UnifiedProgram? { item.program }
-    private var art: URL? { wideArt ?? item.recording?.posterURL }
 
     var body: some View {
-        ZStack {
-            if let art {
-                IOSPlexImage(url: art)
-            } else {
-                logoField
+        IOSLiveArtwork(channel: item.channel, program: program, fallback: item.recording?.posterURL)
+            .overlay(alignment: .topTrailing) { pill.padding(8) }
+            .overlay(alignment: .bottom) {
+                if item.kind == .channel, let fraction = program?.progress(at: now) {
+                    IOSProgressBar(fraction: fraction).padding(10)
+                }
             }
-        }
-        .overlay(alignment: .topLeading) {
-            if art != nil, let logo = item.channel?.logoURL {
-                IOSLiveLogo(url: logo)
-                    .frame(maxWidth: 56, maxHeight: 24, alignment: .leading)
-                    .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
-                    .padding(10)
-            }
-        }
-        .overlay(alignment: .topTrailing) { pill.padding(8) }
-        .overlay(alignment: .bottom) { progress }
-        .modifier(IOSLiveWideArt(program: program, url: $wideArt))
-    }
-
-    /// The channel logo large over a blurred, darkened field made from whatever art there is.
-    private var logoField: some View {
-        let source = program?.posterURL ?? program?.iconURL ?? item.channel?.logoURL
-        return ZStack {
-            Color(white: 0.16)
-            IOSPlexImage(url: source)
-                .blur(radius: 28)
-                .saturation(1.3)
-                .opacity(0.7)
-            Color.black.opacity(0.2)
-            IOSLiveLogo(url: item.channel?.logoURL)
-                .environment(\.colorScheme, .dark)
-                .padding(.horizontal, 36)
-                .padding(.vertical, 30)
-            if item.channel?.logoURL == nil {
-                Text(item.channel?.name ?? item.recording?.channelName ?? "")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding()
-            }
-        }
     }
 
     @ViewBuilder
@@ -261,7 +201,7 @@ private struct IOSLiveCardArt: View {
             if item.setToRecord {
                 IOSLivePill(text: String(localized: "REC"), dot: true, style: .red)
             } else if program?.isLiveAiring == true {
-                IOSLivePill(text: String(localized: "LIVE"), dot: false, style: .red)
+                IOSLivePill(text: String(localized: "Live"), dot: false, style: .red)
             }
         case .upcoming:
             if let program {
@@ -277,54 +217,6 @@ private struct IOSLiveCardArt: View {
                 }
             }
         }
-    }
-
-    @ViewBuilder
-    private var progress: some View {
-        if item.kind == .channel, let program, program.startTime <= now, program.endTime > now {
-            let fraction = now.timeIntervalSince(program.startTime) / program.endTime.timeIntervalSince(program.startTime)
-            GeometryReader { proxy in
-                Capsule().fill(.white.opacity(0.3))
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(.white).frame(width: proxy.size.width * fraction)
-                    }
-            }
-            .frame(height: 3)
-            .padding(.horizontal, 10)
-            .padding(.bottom, 8)
-            .shadow(color: .black.opacity(0.4), radius: 2)
-            .accessibilityHidden(true)
-        }
-    }
-}
-
-struct IOSLivePill: View {
-    enum Style { case red, glass }
-    let text: String
-    let dot: Bool
-    let style: Style
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if dot {
-                Circle()
-                    .fill(style == .red ? Color.white : Color.red)
-                    .frame(width: 6, height: 6)
-            }
-            Text(text)
-        }
-        .font(.caption2.weight(.bold))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background {
-            if style == .red {
-                Capsule().fill(.red)
-            } else {
-                Capsule().fill(.black.opacity(0.45))
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -360,57 +252,20 @@ private struct IOSLiveCardPreview: View {
 
 /// Home's Favorite Channels row (#623): What's On's Favorites cards, and nothing while there are none.
 struct IOSFavoriteChannelsRow: View {
-    @EnvironmentObject private var playback: IOSPlaybackController
     @ObservedObject private var store = LiveTVDataStore.shared
-    @StateObject private var recorder = LiveRecorder()
-    @State private var selection: LiveProgrammeSelection?
-    @State private var pendingPlay: UnifiedChannel?
 
     var body: some View {
-        if !store.homeFavoriteCards.isEmpty {
-            TimelineView(.everyMinute) { context in
-                IOSShelfRow(kind: .landscape, items: store.homeFavoriteCards) {
-                    IOSPlexShelfHeader(title: FavoriteChannelsRow.title)
-                } tile: { item, width in
-                    card(item, width: width, now: context.date)
+        let items = store.homeFavoriteCards
+        if !items.isEmpty {
+            IOSLiveActionHost(channels: items.compactMap(\.channel)) { actions in
+                TimelineView(.everyMinute) { context in
+                    IOSShelfRow(kind: .landscape, items: items) {
+                        IOSPlexShelfHeader(title: FavoriteChannelsRow.title)
+                    } tile: { item, width in
+                        IOSLiveCardButton(item: item, now: context.date, width: width, actions: actions)
+                    }
                 }
             }
-            .sheet(item: $selection, onDismiss: playPending) { selection in
-                IOSLiveProgrammeSheet(selection: selection) { pendingPlay = $0 }
-            }
-            .liveRecorder(recorder)
-            .environmentObject(recorder)
         }
-    }
-
-    @ViewBuilder
-    private func card(_ item: LiveCardItem, width: CGFloat, now: Date) -> some View {
-        if let channel = item.channel {
-            Button {
-                if item.kind == .channel {
-                    playback.playLive(channel, page: favorites)
-                } else {
-                    selection = LiveProgrammeSelection(channel: channel, program: item.program)
-                }
-            } label: { IOSLiveCard(item: item, now: now, width: width) }
-            .buttonStyle(.plain)
-            .contextMenu {
-                IOSLiveMenuContent(sections: LiveMenu.sections(
-                    channel: channel, program: item.program, recorder: recorder,
-                    watch: { playback.playLive($0, page: favorites) }, details: { selection = $0 },
-                    addToMultiview: playback.openMultiview
-                ))
-            } preview: {
-                IOSLiveCardPreview(item: item, now: now)
-            }
-        }
-    }
-
-    private var favorites: [UnifiedChannel] { store.favorites(in: store.channels) }
-
-    private func playPending() {
-        guard let channel = pendingPlay else { return }
-        pendingPlay = nil
-        playback.playLive(channel, page: favorites)
     }
 }

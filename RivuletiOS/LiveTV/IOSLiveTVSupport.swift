@@ -6,6 +6,7 @@ import SwiftUI
 import UIKit
 
 enum IOSLiveRoute: Hashable {
+    case guide
     case recordings
 }
 
@@ -36,7 +37,7 @@ struct IOSLiveLogo: View {
 
     init(url: URL?) {
         self.url = url
-        _image = State(initialValue: url.flatMap(IOSArtworkCache.shared.cachedImage(for:)))
+        _image = State(initialValue: url.flatMap { IOSArtworkCache.shared.cachedImage(for: $0) })
     }
 
     var body: some View {
@@ -65,7 +66,7 @@ struct IOSLiveWideArt: ViewModifier {
             url = EPGImageClassifier.shared.wideArt(for: program)
             guard url == nil, let icon = program?.iconURL else { return }
             let kind = await EPGImageClassifier.shared.classify(icon) {
-                await IOSArtworkCache.shared.image(for: icon)?.size
+                await IOSArtworkCache.shared.image(for: icon, maxPixelSize: 640)?.size
             }
             if kind == .landscape, !Task.isCancelled { url = icon }
         }

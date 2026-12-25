@@ -884,7 +884,7 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
     func configure(channel: UnifiedChannel, nowTitle: String?, onTap: @escaping () -> Void) {
         self.onTap = onTap
         // The country and quality marks left no room to tell France 2 from France 3. Quality has its own line.
-        nameLabel.text = channel.isRenamed ? channel.name : ChannelName.title(of: channel.name)
+        nameLabel.text = channel.plainName
         let details = [channel.channelNumber.map(String.init), ChannelName(channel.providerName).quality?.label].compactMap { $0 }
         numberLabel.text = details.joined(separator: " · ")
         numberLabel.isHidden = details.isEmpty
@@ -894,7 +894,7 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
         accessibilityValue = nowTitle
 
         logoTask?.cancel()
-        let cached = channel.logoURL.flatMap(IOSArtworkCache.shared.cachedImage(for:))
+        let cached = channel.logoURL.flatMap { IOSArtworkCache.shared.cachedImage(for: $0) }
         show(logo: cached)
         guard cached == nil, let url = channel.logoURL else { return }
         logoTask = Task { [weak self] in

@@ -47,6 +47,7 @@ struct IOSLiveProgrammeSheet: View {
         }
         .modifier(IOSLiveWideArt(program: program, url: $wideArt))
         .liveRecorder(recorder)
+        .environmentObject(recorder)
         .deviceRecordingSheet($recordingDraft)
         .presentationDetents(sizeClass == .regular ? [.large] : [.medium, .large])
         .presentationSizing(.form)
@@ -106,69 +107,20 @@ struct IOSLiveProgrammeSheet: View {
                     Label(airing ? "Watch" : "Watch \(channel.name) Live", systemImage: "play.fill")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.appProminent)
             }
             if onWatch != nil, let replay = program.flatMap({ ChannelReplay(program: $0, on: channel) }) {
                 Button { dismiss(); playback.playReplay(replay) } label: {
                     Label("Watch from the Start", systemImage: "backward.end.fill").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.appRaised)
             }
             HStack(spacing: 10) {
-                recordButton
-                favoriteButton
-            }
-        }
-        .controlSize(.large)
-    }
-
-    @ViewBuilder
-    private var recordButton: some View {
-        if let program, program.endTime > Date(), store.canRecord(channel) {
-            if let recording = store.activeRecording(for: program) {
-                Menu {
-                    Button(recording.status == .recording ? "Stop Recording" : "Cancel Recording",
-                           systemImage: "stop.circle", role: .destructive) { recorder.cancel(recording) }
-                    if recording.ruleIsSeries {
-                        Button("Cancel Series", systemImage: "square.stack.3d.up.slash", role: .destructive) {
-                            recorder.cancelSeries(of: recording)
-                        }
-                    }
-                } label: {
-                    Label(recording.status == .recording ? "Recording" : "Scheduled", systemImage: "record.circle.fill")
-                        .frame(maxWidth: .infinity)
+                IOSRecordButton(channel: channel, program: program) {
+                    recordingDraft = IOSRecordingDraft(channel: channel, program: program)
                 }
-                .buttonStyle(.glass)
-                .tint(.red)
-            } else {
-                Button {
-                    recorder.offerRecording(program, on: channel)
-                } label: {
-                    Label("Record", systemImage: "record.circle").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glass)
-                .disabled(recorder.isLoadingOptions)
+                IOSFavoriteButton(channel: channel)
             }
-        } else if program.map({ $0.endTime > Date() }) ?? true {
-            Button {
-                recordingDraft = IOSRecordingDraft(channel: channel, program: program)
-            } label: {
-                Label("Record", systemImage: "record.circle").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glass)
         }
-    }
-
-    private var favoriteButton: some View {
-        let isFavorite = store.isFavorite(channel)
-        return Button {
-            store.toggleFavorite(channel)
-        } label: {
-            Label(isFavorite ? "Favorite" : "Add to Favorites", systemImage: isFavorite ? "star.fill" : "star")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.glass)
-        .sensoryFeedback(.selection, trigger: isFavorite)
-        .accessibilityLabel(isFavorite ? "Remove from Favorites" : "Add to Favorites")
     }
 }

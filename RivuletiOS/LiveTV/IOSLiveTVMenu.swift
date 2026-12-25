@@ -9,6 +9,7 @@ struct IOSLiveTVMenu: View {
     @Binding var scope: LiveTVScope
     let catalog: ChannelCatalog
     let openSport: () -> Void
+    let openRecordings: () -> Void
     @ObservedObject private var store = ChannelListStore.shared
     @ObservedObject private var locks = FolderLockStore.shared
     @ObservedObject private var adults = AdultLock.shared
@@ -73,6 +74,7 @@ struct IOSLiveTVMenu: View {
             row("By Country", systemImage: "globe.europe.africa", opens: .countries)
             row("All Channels", systemImage: "tv", opens: .allChannels, count: catalog.channels.count)
             Button(action: openSport) { Label("Sport", systemImage: "sportscourt") }
+            Button(action: openRecordings) { Label("Recordings", systemImage: "recordingtape") }
         }
     }
 

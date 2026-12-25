@@ -4582,6 +4582,16 @@
         }
       }
     },
+    "All Countries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les pays"
+          }
+        }
+      }
+    },
     "All Devices" : {
       "localizations" : {
         "de" : {
@@ -16036,6 +16046,16 @@
         }
       }
     },
+    "Folders and Lists" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers et listes"
+          }
+        }
+      }
+    },
     "Follow" : {
       "localizations" : {
         "fr" : {
@@ -19705,6 +19725,16 @@
         }
       }
     },
+    "Live Sport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sport en direct"
+          }
+        }
+      }
+    },
     "Live TV" : {
       "localizations" : {
         "de" : {
@@ -19741,6 +19771,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "電視直播"
+          }
+        }
+      }
+    },
+    "livetv.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Live TV"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En direct"
           }
         }
       }
@@ -21683,6 +21730,16 @@
         }
       }
     },
+    "Next on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite sur %@"
+          }
+        }
+      }
+    },
     "No answer for %@. Pull down to try again." : {
       "localizations" : {
         "fr" : {
@@ -22057,6 +22114,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚無我的最愛"
+          }
+        }
+      }
+    },
+    "No Guide" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de guide"
           }
         }
       }
@@ -30985,6 +31052,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「首頁」上的節慶驚喜，例如 12 月的年度回顧。"
+          }
+        }
+      }
+    },
+    "See All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout voir"
+          }
+        }
+      }
+    },
+    "See All, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout voir, %@"
           }
         }
       }
@@ -40329,6 +40416,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消靜音"
+          }
+        }
+      }
+    },
+    "Until %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu’à %@"
           }
         }
       }

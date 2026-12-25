@@ -132,7 +132,7 @@ struct IOSRootView: View {
             }
             // Only with a source, as tvOS's sidebar: adding the first one is under Account > Live TV.
             Tab("Live TV", systemImage: "play.tv", value: "live-tv") {
-                NavigationStack(path: $liveTVPath) { IOSLiveTVView { liveTVPath.append(IOSSportRoute.home) } }
+                NavigationStack(path: $liveTVPath) { IOSLiveTVView(path: $liveTVPath) }
                     .reportsTabBarPlacement($tabBarPlacement)
             }
             .customizationID("live-tv")
