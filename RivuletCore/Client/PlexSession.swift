@@ -334,14 +334,14 @@ final class PlexSession: ObservableObject {
         if forced == nil, measurement == nil, QualityDecision.needsProbe(setting: quality, isRelay: isRelay),
            let key = VersionRanking.select(version, in: media).media.first?.Part?.first?.key,
            let probeURL = Self.directPlayURL(serverURL: serverURL, token: token, partKey: key) {
-            if let recent = RecentLinkSpeed.reading(for: probeURL) {
+            if let recent = RecentLinkSpeed.shared.reading(for: probeURL) {
                 measurement = recent
             } else {
                 // Detached: the probe's read loop must not run on the main actor.
                 let kbps = await ThroughputProbe.measure(
                     url: probeURL, data: { try await PlexNetworkManager.shared.openEndedData(for: $0, delegate: $1) })
                 measurement = (kbps, Date())
-                if let kbps { RecentLinkSpeed.note(kbps, for: probeURL) }
+                if let kbps { RecentLinkSpeed.shared.note(kbps, for: probeURL) }
             }
         }
         let cap = forced.map { $0.step?.kbps } ?? QualityDecision.capKbps(

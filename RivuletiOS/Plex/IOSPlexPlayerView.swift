@@ -392,7 +392,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     private func stepDown() {
         guard !request.isStacked, let step = QualityDecision.stepDown(from: request.plan, sourceKbps: request.sourceKbps) else { return }
         stallTracker.noteStepDown()
-        RecentLinkSpeed.forget()
+        RecentLinkSpeed.shared.forget()
         print("[Quality] Stalling, stepping down to \(step.label)")
         reload(quality: .auto, plan: .transcode(step))
     }

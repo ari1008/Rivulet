@@ -169,6 +169,8 @@ final class ProviderBackend: PlayerBackend {
     func openPlaySession(_ request: PlexPlaybackRequest) async -> ServerRefusal? {
         guard let playback = request.providerPlayback else { return nil }
         let key = reportKey(request)
+        // A retry of the same session joins the opening under way, which alone clears its entry.
+        guard openings[key] == nil else { return nil }
         openings[key] = Task {
             try? await PlaybackReportTimeout.run(for: reportTimeout) { @MainActor in
                 await self.ledger.open(key, make: { self.reporter(for: playback) }, position: request.startTime ?? 0)

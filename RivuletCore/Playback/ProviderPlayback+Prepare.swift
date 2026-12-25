@@ -90,9 +90,9 @@ extension ProviderPlayback {
     static func measure(_ url: URL?, reusing last: (kbps: Int, at: Date)?) async -> (kbps: Int, at: Date)? {
         if let last, Date().timeIntervalSince(last.at) < RecentLinkSpeed.lifetime { return last }
         guard let url else { return nil }
-        if let recent = RecentLinkSpeed.reading(for: url) { return recent }
+        if let recent = RecentLinkSpeed.shared.reading(for: url) { return recent }
         guard let kbps = await ThroughputProbe.measure(url: url) else { return nil }
-        RecentLinkSpeed.note(kbps, for: url)
+        RecentLinkSpeed.shared.note(kbps, for: url)
         return (kbps, Date())
     }
 }

@@ -82,16 +82,35 @@ struct QuickStartTests {
         #expect(reporter.events == ["start", "stopped"])
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func openingTwiceStillHoldsTheReportsUntilTheSessionIsOpen() async throws {
+        let provider = stub(), reporter = HeldReporter()
+        provider.reporter = reporter
+        let backend = ProviderBackend(provider: provider)
+        let request = try await start(backend, provider)
+        await backend.openPlaySession(request)
+        while !reporter.isOpening { await Task.yield() }
+        await backend.openPlaySession(request)
+        // Time for a second opening, which has nothing to do, to finish first.
+        try await Task.sleep(for: .milliseconds(50))
+        let stop = Task { await backend.stopTranscode(request) }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(reporter.events.isEmpty)
+        reporter.release()
+        await stop.value
+        #expect(reporter.events == ["start", "stopped"])
+    }
+
     @Test func aSpeedServesItsServerAndNetworkForTenMinutes() throws {
         let film = try #require(URL(string: "https://one.invalid:8096/a")), other = try #require(URL(string: "https://one.invalid:8096/b"))
         let elsewhere = try #require(URL(string: "https://two.invalid:8096/a"))
-        let now = Date()
-        RecentLinkSpeed.note(30_000, for: film, network: "wifi", at: now)
-        #expect(RecentLinkSpeed.reading(for: other, network: "wifi", now: now + 599)?.kbps == 30_000)
-        #expect(RecentLinkSpeed.reading(for: other, network: "wifi", now: now + 600) == nil)
-        #expect(RecentLinkSpeed.reading(for: other, network: "cellular", now: now) == nil)
-        #expect(RecentLinkSpeed.reading(for: elsewhere, network: "wifi", now: now) == nil)
-        RecentLinkSpeed.forget()
-        #expect(RecentLinkSpeed.reading(for: other, network: "wifi", now: now) == nil)
+        let now = Date(), speeds = RecentLinkSpeed()
+        speeds.note(30_000, for: film, network: "wifi", at: now)
+        #expect(speeds.reading(for: other, network: "wifi", now: now + 599)?.kbps == 30_000)
+        #expect(speeds.reading(for: other, network: "wifi", now: now + 600) == nil)
+        #expect(speeds.reading(for: other, network: "cellular", now: now) == nil)
+        #expect(speeds.reading(for: elsewhere, network: "wifi", now: now) == nil)
+        speeds.forget()
+        #expect(speeds.reading(for: other, network: "wifi", now: now) == nil)
     }
 }
