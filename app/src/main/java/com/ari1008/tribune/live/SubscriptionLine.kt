@@ -21,5 +21,5 @@ class SubscriptionLine {
     fun release(who: Any) { holders.update { it - who }; _isTaken.value = holders.value.isNotEmpty() }
 
     /** Leaves whoever had the stream the time to close it, and the panel the time to notice: some lock out who comes too soon. */
-    suspend fun takeAlone(who: Any) { take(who); withTimeoutOrNull(3_000) { holders.first { it == setOf(who) } }; delay(700) }
+    suspend fun takeAlone(who: Any) { take(who); withTimeoutOrNull(3_000) { holders.first { it == setOf(who) } }; delay(1_500) }
 }

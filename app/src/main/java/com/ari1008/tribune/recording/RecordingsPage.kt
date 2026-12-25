@@ -86,6 +86,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
     val shown = remember(live.channels) { live.channels.mapTo(HashSet()) { it.id } }
     val hidesSome by app.adults.locksSomething.collectAsStateWithLifecycle()
     val there = server.recordings.filter { it.channelId == null || live.channels.isEmpty() || it.channelId in shown || !hidesSome }
+    val first = remember { running.firstOrNull()?.id ?: own.filter { it.isPlayable }.maxByOrNull { it.start }?.id ?: "recorder" }
     var asking by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     val scope = rememberCoroutineScope()
@@ -99,7 +100,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
                 if (own.isEmpty() && waiting.isEmpty() && there.isEmpty()) item("none") { Text(stringResource(R.string.recordings_none), Modifier.padding(vertical = 16.dp).widthIn(max = 620.dp), Palette.secondary) }
 
                 section("running", R.string.recording_now, running) { r ->
-                    Line(r.title, listOf(r.channel.name, stringResource(R.string.recording_until, hour(r.until)), Formatter.formatShortFileSize(context, r.bytes)).joinToString(" · "), isLive = true, key = r.id,
+                    Line(r.title, listOf(r.channel.name, stringResource(R.string.recording_until, hour(r.until)), Formatter.formatShortFileSize(context, r.bytes)).joinToString(" · "), isLive = true, key = r.id, isFirst = first == r.id,
                         onOpen = { navigator.open(Page.Watch(r.channel.id, r.channel.group.orEmpty())) }) { RoundButton(Icons.stop, stringResource(R.string.recording_stop), { app.recordings.stop(r.id) }, size = 40.dp) }
                 }
                 section("plans", R.string.recordings_planned, waiting) { p ->
@@ -109,7 +110,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
                     }
                 }
                 section("own", R.string.recordings_here, own.filter { !it.isRunning }.sortedByDescending { it.start }) { r ->
-                    Line(r.title, listOfNotNull("${date(context, r.start)} ${hour(r.start)}", r.channel.name.ifEmpty { null }, Formatter.formatShortFileSize(context, r.bytes).takeIf { r.bytes > 0 }, note(r)).joinToString(" · "), key = r.id,
+                    Line(r.title, listOfNotNull("${date(context, r.start)} ${hour(r.start)}", r.channel.name.ifEmpty { null }, Formatter.formatShortFileSize(context, r.bytes).takeIf { r.bytes > 0 }, note(r)).joinToString(" · "), key = r.id, isFirst = first == r.id,
                         progress = r.share.takeIf { r.state == RecordingState.COPYING }, isBad = r.state == RecordingState.FAILED, onOpen = if (r.isPlayable) ({ navigator.open(Page.Play(RecordedId.here(r.id))) }) else null) {
                         if (asking == r.id) ActionButton(stringResource(R.string.remove), { app.recordings.delete(r.id); asking = null }, main = true)
                         else {
@@ -123,7 +124,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
                 if (server.link == null) item("link") {
                     Column(Modifier.widthIn(max = 620.dp), Arrangement.spacedBy(10.dp)) {
                         Text(stringResource(R.string.dispatcharr_about), color = Palette.secondary)
-                        ActionButton(stringResource(R.string.dispatcharr_connect), { navigator.open(Page.Recorder) }, Modifier.remembersFocus("recorder"))
+                        ActionButton(stringResource(R.string.dispatcharr_connect), { navigator.open(Page.Recorder) }, Modifier.remembersFocus("recorder", first == "recorder"))
                     }
                 } else {
                     server.error?.let { item("serverError") { Text(explain(it), Modifier.padding(vertical = 6.dp).widthIn(max = 620.dp), Palette.progress) } }
@@ -186,10 +187,10 @@ private fun note(r: Recording): String? = when (r.state) {
 }
 
 @Composable
-private fun Line(title: String, about: String, key: String, isLive: Boolean = false, progress: Float? = null, isBad: Boolean = false, onOpen: (() -> Unit)? = null, buttons: @Composable () -> Unit) {
+private fun Line(title: String, about: String, key: String, isLive: Boolean = false, progress: Float? = null, isBad: Boolean = false, isFirst: Boolean = false, onOpen: (() -> Unit)? = null, buttons: @Composable () -> Unit) {
     Row(Modifier.widthIn(max = 860.dp).fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         val words = @Composable {
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(if (LocalMetrics.current.isTv) 12.dp else 0.dp, 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 if (isLive) RecordingDot()
                 Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                     Text(title, style = Type.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -198,7 +199,7 @@ private fun Line(title: String, about: String, key: String, isLive: Boolean = fa
                 }
             }
         }
-        if (onOpen != null) Pressable(onOpen, Modifier.weight(1f).remembersFocus(key), grows = false) { words() } else Box(Modifier.weight(1f)) { words() }
+        if (onOpen != null) Pressable(onOpen, Modifier.weight(1f).remembersFocus(key, isFirst), grows = false) { words() } else Box(Modifier.weight(1f)) { words() }
         buttons()
     }
 }
