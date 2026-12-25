@@ -11,7 +11,7 @@ final class ChannelRingView: UIView {
     private let nameLabel = UILabel()
     private let track = CAShapeLayer()
     private let fill = CAShapeLayer()
-    private var logos: [URL]?
+    private var shown: Station?
     private var logoTask: Task<Void, Never>?
 
     init(size: CGFloat) {
@@ -54,8 +54,8 @@ final class ChannelRingView: UIView {
         CATransaction.setDisableActions(true)
         fill.strokeEnd = progress ?? 0
         CATransaction.commit()
-        guard station.logos != logos || logos?.isEmpty == true else { return }
-        logos = station.logos
+        guard station != shown else { return }
+        shown = station
         logoView.image = nil
         nameLabel.text = station.channel.plainName
         nameLabel.isHidden = false

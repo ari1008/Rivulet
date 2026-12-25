@@ -3,10 +3,32 @@
 
 import UIKit
 
-/// A station's line in the Live TV list: its logo in a ring, its name, what it shows and until when.
+/// A station: its logo in a ring, its name, what it shows and until when. A line of the Live TV list, or a card of the
+/// player's strip.
 final class LiveChannelLineCell: UICollectionViewCell {
     static let reuseID = "LiveChannelLineCell"
     static let height: CGFloat = 104
+
+    enum Style {
+        case line
+        /// On a plate, with no end time.
+        case card
+    }
+
+    var style = Style.line {
+        didSet {
+            endLabel.isHidden = style == .card
+            applyFocus(isFocused)
+        }
+    }
+
+    /// The channel on screen: white, as if it had focus.
+    var isOpen = false {
+        didSet {
+            accessibilityTraits = isOpen ? [.button, .selected] : .button
+            if isOpen != oldValue { applyFocus(isFocused) }
+        }
+    }
 
     private let ring = ChannelRingView(size: 76)
     private let nameLabel = UILabel()
@@ -58,9 +80,10 @@ final class LiveChannelLineCell: UICollectionViewCell {
     }
 
     private func applyFocus(_ focused: Bool) {
-        contentView.backgroundColor = focused ? AppColors.prominent : .clear
-        programLabel.textColor = focused ? AppColors.onProminent : AppColors.text
-        let secondary = focused ? AppColors.onProminent.withAlphaComponent(0.65) : AppColors.secondaryText
+        let isWhite = focused || isOpen
+        contentView.backgroundColor = isWhite ? AppColors.prominent : style == .card ? AppColors.raisedSurface.withAlphaComponent(0.85) : .clear
+        programLabel.textColor = isWhite ? AppColors.onProminent : AppColors.text
+        let secondary = isWhite ? AppColors.onProminent.withAlphaComponent(0.65) : AppColors.secondaryText
         nameLabel.textColor = secondary
         endLabel.textColor = secondary
     }

@@ -13,7 +13,7 @@
 
 import UIKit
 
-/// "● LIVE" at the live edge, "−2:15" behind it, a pause glyph while paused.
+/// "LIVE" on red at the live edge, "−2:15" behind it, a pause glyph while paused.
 ///
 /// Non-interactive on purpose. It sits over the lower rail area, and the
 /// focus engine's occlusion test is geometric: a non-hidden view above a
@@ -21,7 +21,6 @@ import UIKit
 /// buttons and hidden, not just transparent, whenever the timeline is.
 final class LiveTimeshiftBadgeView: UIView {
 
-    private let dot = UIView()
     private let glyph = UIImageView()
     private let label = UILabel()
     private let stack = UIStackView()
@@ -29,13 +28,8 @@ final class LiveTimeshiftBadgeView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        backgroundColor = UIColor.black.withAlphaComponent(0.35)
-        layer.cornerRadius = 17
+        layer.cornerRadius = 10
         layer.cornerCurve = .continuous
-
-        dot.backgroundColor = UIColor.systemRed
-        dot.layer.cornerRadius = 5
-        dot.translatesAutoresizingMaskIntoConstraints = false
 
         glyph.tintColor = .white
         glyph.contentMode = .scaleAspectFit
@@ -49,12 +43,10 @@ final class LiveTimeshiftBadgeView: UIView {
         stack.alignment = .center
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
-        [glyph, dot, label].forEach { stack.addArrangedSubview($0) }
+        [glyph, label].forEach { stack.addArrangedSubview($0) }
         addSubview(stack)
 
         NSLayoutConstraint.activate([
-            dot.widthAnchor.constraint(equalToConstant: 10),
-            dot.heightAnchor.constraint(equalToConstant: 10),
             glyph.widthAnchor.constraint(equalToConstant: 18),
             glyph.heightAnchor.constraint(equalToConstant: 18),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
@@ -73,7 +65,7 @@ final class LiveTimeshiftBadgeView: UIView {
     /// flickered at rest or hid a real rewind.
     func update(behindLiveSeconds: Double, isLive: Bool, isPaused: Bool) {
         glyph.isHidden = !isPaused
-        dot.isHidden = !isLive || isPaused
+        backgroundColor = isLive && !isPaused ? AppColors.live : UIColor.black.withAlphaComponent(0.35)
         if isLive && !isPaused {
             label.text = String(localized: "LIVE")
         } else if isLive {

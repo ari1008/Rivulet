@@ -196,6 +196,13 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     /// (start/end wall-clock at the edges, current time on the playhead) with
     /// no scrub interaction. Fades with the rail.
     private let progressBar = PlayerProgressBarView()
+    /// The channel's logo before the title, ringed by how much of the programme has aired.
+    private let titleRing = ChannelRingView(size: 112)
+    /// The channels around this one, under the pills.
+    private let strip = LiveChannelStripView()
+    private lazy var railHeight = railView.heightAnchor.constraint(equalToConstant: PlayerRailView.railHeight)
+    /// Where the viewer is among the channels of the page they came from.
+    private var surf: ChannelSurf
     /// The bar's focus stop, as on VOD: it carries Up and Down between the
     /// pills and the tool buttons, and Left/Right skip.
     private let scrubberProxy = ScrubberFocusProxyView()
@@ -293,8 +300,11 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     /// Built once and reused: a board is up to ~60 cards, too slow to rebuild on every visit.
     private var scoresPane: LiveScoresPaneView?
 
-    init(channel: UnifiedChannel, adopting session: LiveTVSessionHandoff? = nil) {
-        self.channel = session?.channel ?? channel
+    /// `page` is what the viewer saw around `channel`; without it, the strip shows the channel's folder.
+    init(channel: UnifiedChannel, adopting session: LiveTVSessionHandoff? = nil, page: [UnifiedChannel] = []) {
+        let playing = session?.channel ?? channel
+        self.channel = playing
+        surf = ChannelSurf(from: playing, on: page, in: LiveTVDataStore.shared.channels)
         self.pendingAdoption = session
         super.init(nibName: nil, bundle: nil)
     }
@@ -846,7 +856,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             railView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             railView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             railView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            railView.heightAnchor.constraint(equalToConstant: PlayerRailView.railHeight),
+            railHeight,
 
             // Programme bar where VOD (and AVKit) put the scrubber.
             progressBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: PlayerRailView.sideInset),
@@ -854,6 +864,11 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             progressBar.topAnchor.constraint(equalTo: railView.topAnchor, constant: PlayerRailView.barTop),
         ])
         railView.installPillEntryGuide(on: progressBar)
+        progressBar.tint = AppColors.progress
+        railView.setTitleMark(titleRing, width: 112)
+        railView.setFooter(strip, height: LiveChannelStripView.height)
+        strip.onSelect = { [weak self] in self?.switchChannel(to: $0) }
+        showStrip()
 
         view.addSubview(scrubberProxy)
         scrubberProxy.translatesAutoresizingMaskIntoConstraints = false
@@ -917,8 +932,18 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             Task { @MainActor [weak self] in
                 self?.updateRailContent()
                 self?.channelSidebar?.refreshPrograms()
+                self?.strip.refresh()
             }
         }
+    }
+
+    /// Lays the strip out around the channel on screen. One channel alone needs none.
+    private func showStrip() {
+        strip.show(surf.stations(passing: LiveTVDataStore.isLocked), current: channel)
+        let hasStrip = strip.stations.count > 1
+        railView.isFooterHidden = !hasStrip
+        railHeight.constant = PlayerRailView.railHeight + (hasStrip ? PlayerRailView.footerRoom(LiveChannelStripView.height) : 0)
+        syncSubtitleOverlay()
     }
 
     /// Whether the rail last showed "behind live" (Go Live, the offset badge).
@@ -963,11 +988,12 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         let scrubAt = previewTarget(in: shift).map { now.addingTimeInterval(-(shift.edgeTime - $0)) }
         let current = store.program(for: channel, at: scrubAt ?? onScreenAt) ?? store.getCurrentProgram(for: channel)
 
-        let eyebrow = [channel.channelNumber.map(String.init), channel.name]
+        let eyebrow = [channel.channelNumber.map(String.init), channel.name, current?.category]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
         railView.setTitle(current?.title ?? channel.name, eyebrow: eyebrow.isEmpty ? nil : eyebrow)
+        titleRing.show(Station(channel), progress: current?.progress(at: scrubAt ?? onScreenAt))
 
         // Not the engine's `isAtLiveEdge` (one segment): streams drift that
         // far on their own, and Go Live bounced in and out, shifting the rail.
@@ -1052,6 +1078,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private func showRail() {
         guard !railVisible else { return }
         railVisible = true
+        strip.centerCurrent()
         updateScrubberFocus()
         timelineHideTimer?.invalidate()
         timelineHideTimer = nil
@@ -1830,6 +1857,8 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         retuneBudget = LiveRetuneBudget()
         teardownPlaybackSession(keepingPlayer: true)
         channel = newChannel
+        if !surf.move(to: newChannel) { surf = ChannelSurf(from: newChannel, in: LiveTVDataStore.shared.channels) }
+        showStrip()
         // Rail must not keep showing the old channel's programme while the
         // new one resolves.
         updateRailContent()
@@ -2137,8 +2166,8 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         if activePanel?.isPane == true { restartAutoHide() }
         for press in presses {
             // The channel keys some IR and HDMI-CEC remotes carry.
-            if press.type == .pageUp { zapChannel(by: 1); return }
-            if press.type == .pageDown { zapChannel(by: -1); return }
+            if press.type == .pageUp { zapChannel(forward: true); return }
+            if press.type == .pageDown { zapChannel(forward: false); return }
         }
         if remoteInput.pressesBegan(presses) { return }
         super.pressesBegan(presses, with: event)
@@ -2444,12 +2473,9 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         requestScrubThumbnail()
     }
 
-    /// Next or previous channel in guide order, wrapping at the ends.
-    private func zapChannel(by offset: Int) {
-        let channels = LiveTVDataStore.shared.channels
-        guard !channels.isEmpty,
-              let index = channels.firstIndex(where: { $0.id == channel.id }) else { return }
-        let next = channels[(index + offset % channels.count + channels.count) % channels.count]
+    /// Next or previous channel of the strip, wrapping at the ends. Locked ones are passed over.
+    private func zapChannel(forward: Bool) {
+        guard let next = surf.step(forward: forward, passing: LiveTVDataStore.isLocked) else { return }
         switchChannel(to: next)
         flashTimeline()
     }
@@ -2710,6 +2736,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         // captions on the picture rather than in the pillar/letterbox.
         overlay.videoSize = aetherPlayer?.videoSize ?? .zero
         overlay.fillsScreen = fillsScreen
+        overlay.railExtension = railHeight.constant - PlayerRailView.railHeight
         overlay.heightUnits = subtitleHeightUnits
         let pane = activePanel?.isPane == true
         if overlay.paneOpen != pane {

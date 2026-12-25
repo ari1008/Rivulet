@@ -107,6 +107,14 @@ final class CaptionOverlayView: UIView {
         }
     }
 
+    /// What the rail measures beyond its usual height: Live TV adds a strip of channels to it.
+    var railExtension: CGFloat = 0 {
+        didSet {
+            guard railExtension != oldValue else { return }
+            setNeedsLayout()
+        }
+    }
+
     /// The global Height setting, in stepper units. Applies to the default band only.
     var heightUnits: Int {
         didSet {
@@ -368,7 +376,7 @@ final class CaptionOverlayView: UIView {
         var base = letterbox + rect.height * SubtitleAdjustments.bottomMarginFraction
         if controlsVisible || paneOpen {
             base = max(base, SubtitleAdjustments.controlsFloor
-                + (paneOpen ? SubtitleAdjustments.paneLift : 0))
+                + (paneOpen ? SubtitleAdjustments.paneLift : railExtension))
         }
         return base
     }

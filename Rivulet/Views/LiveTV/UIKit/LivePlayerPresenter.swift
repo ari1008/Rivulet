@@ -7,8 +7,9 @@ import UIKit
 /// and multiview and the player hand their picture to each other.
 @MainActor
 enum LivePlayerPresenter {
-    static func play(_ channel: UnifiedChannel, from host: UIViewController) {
-        present(LiveTVAetherPlayerViewController(channel: channel), from: host)
+    /// `page` is what the viewer saw around `channel`: the player leafs through it.
+    static func play(_ channel: UnifiedChannel, on page: [UnifiedChannel] = [], from host: UIViewController) {
+        present(LiveTVAetherPlayerViewController(channel: channel, page: page), from: host)
     }
 
     static func openMultiview(adding channel: UnifiedChannel, from host: UIViewController) {

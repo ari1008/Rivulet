@@ -257,7 +257,10 @@ final class LiveChannelPageViewController: UIViewController {
         present(page, animated: true)
     }
 
-    private func play(_ channel: UnifiedChannel) { LivePlayerPresenter.play(channel, from: self) }
+    private func play(_ channel: UnifiedChannel) {
+        // One source's page leaves the others' channels out: the folder of the channel then stands in for it.
+        LivePlayerPresenter.play(channel, on: sourceId == nil ? model.current?.channels ?? [] : [], from: self)
+    }
 
     private func presentMenu(_ program: UnifiedProgram?, on channel: UnifiedChannel, frame: CGRect?) {
         LiveProgramMenu.present(
