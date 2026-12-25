@@ -41,7 +41,7 @@ extension LiveTVDataStore {
             $0.isActive && $0.startTime < end && $0.endTime > start && uses($0, source: channel.sourceType, channel.sourceId)
         }) {
             let time = Date.FormatStyle.dateTime.hour().minute()
-            lines.append(String(localized: "\(other.title) is also set to record, from \(other.startTime.formatted(time)) to \(other.endTime.formatted(time)). Only one of the two can be made."))
+            lines.append(String(localized: "\(other.title) is also set to record, from \(other.startTime.formatted(time)) to \(other.endTime.formatted(time)). They can't both record at the same time."))
         }
         return lines.joined(separator: "\n\n")
     }

@@ -1,12 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ is also set to record, from %@ to %@. Only one of the two can be made." : {
+    "%@ is also set to record, from %@ to %@. They can't both record at the same time." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ doit aussi être enregistré, de %2$@ à %3$@. Un seul des deux enregistrements pourra se faire."
+            "value" : "%1$@ doit aussi être enregistré, de %2$@ à %3$@. Les deux ne peuvent pas s’enregistrer en même temps."
           }
         }
       }
