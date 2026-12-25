@@ -93,7 +93,7 @@ final class LiveBrowseViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(white: 0.06, alpha: 1)
+        view.backgroundColor = AppColors.background
         setUpHeader()
         setUpShelves()
 
@@ -210,7 +210,7 @@ final class LiveBrowseViewController: UIViewController {
         view.addSubview(backdrop)
 
         // Fades into the page at the bottom and under the text on the left.
-        let page = UIColor(white: 0.06, alpha: 1)
+        let page = AppColors.background
         backdropFade.colors = [page.withAlphaComponent(0).cgColor, page.cgColor]
         backdropFade.locations = [0.45, 1]
         backdropSideFade.colors = [page.cgColor, page.withAlphaComponent(0).cgColor]

@@ -43,7 +43,7 @@ final class FolderPreviewView: UIView {
         progressTrack.backgroundColor = UIColor(white: 1, alpha: 0.25)
         progressTrack.layer.cornerRadius = 3
         progressTrack.clipsToBounds = true
-        progressFill.backgroundColor = .white
+        progressFill.backgroundColor = AppColors.progress
         progressTrack.addSubview(progressFill)
         path.lineBreakMode = .byCharWrapping
         [still, progressTrack, title, lines, path].forEach(addSubview)

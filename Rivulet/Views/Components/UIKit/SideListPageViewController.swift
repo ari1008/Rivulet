@@ -132,7 +132,7 @@ class SideListPageViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(white: 0.06, alpha: 1)
+        view.backgroundColor = AppColors.background
         setUpList()
 
         grid.backgroundColor = .clear

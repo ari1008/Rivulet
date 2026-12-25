@@ -34,7 +34,7 @@ final class StationCell: UICollectionViewCell {
         programLabel.font = .systemFont(ofSize: 21)
         programLabel.textColor = UIColor.white.withAlphaComponent(0.6)
         progress.trackTintColor = UIColor.white.withAlphaComponent(0.2)
-        progress.progressTintColor = .white
+        progress.progressTintColor = AppColors.progress
 
         check.preferredSymbolConfiguration = .init(pointSize: 30, weight: .bold)
             .applying(UIImage.SymbolConfiguration(paletteColors: [.black, .white]))

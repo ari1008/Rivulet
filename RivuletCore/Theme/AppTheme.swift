@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// The colors of the interface: black, white buttons, red for what is live or under way.
-/// UIKit reads them with `UIColor(AppTheme.surface)`.
+/// UIKit reads them with `UIColor(AppTheme.surface)`; the Apple TV pages through `AppColors`.
 nonisolated enum AppTheme {
     static let background = Color(rgb: 0x0B0B0C)
     static let surface = Color(rgb: 0x1C1C1F)
