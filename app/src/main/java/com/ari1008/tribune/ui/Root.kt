@@ -78,6 +78,8 @@ import com.ari1008.tribune.sport.SportPage
 import com.ari1008.tribune.sport.SportTeam
 import com.ari1008.tribune.sport.TeamPage
 import com.ari1008.tribune.tonight.TonightPage
+import com.ari1008.tribune.tracking.RatingSheet
+import com.ari1008.tribune.tracking.TrackingPage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -130,6 +132,8 @@ sealed interface Page {
     @Serializable data class Requests(val search: String? = null) : Page
     @Serializable data class Wanted(val key: TitleKey) : Page
     @Serializable data object SeerrAccount : Page
+    /** Trakt, Simkl and Letterboxd. */
+    @Serializable data object Tracking : Page
     @Serializable data class Detail(val id: String) : Page
     @Serializable data class Person(val id: String, val name: String) : Page
     @Serializable data class Play(val id: String, val version: String? = null, val atMs: Long? = null, /** The match whose score may show once this was seen to its end. */ val reveals: String? = null) : Page
@@ -216,6 +220,9 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
         CastPage(app, onClose = navigator::back, onHere = { navigator.back(); navigator.open(it) })
         return
     }
+    // Never over the player: only once it has closed.
+    val toRate by app.tracking.toRate.collectAsStateWithLifecycle()
+    toRate?.let { RatingSheet(app.tracking, it) { app.tracking.toRate.value = null } }
     val tab = TABS.firstOrNull { it.page::class == page::class }
     val metrics = LocalMetrics.current
     val content = @Composable {
@@ -252,6 +259,7 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     is Page.Requests -> RequestsPage(app, page.search, navigator)
                     is Page.Wanted -> WantedPage(app, server, page.key, navigator)
                     Page.SeerrAccount -> SeerrAccountPage(app, navigator)
+                    Page.Tracking -> TrackingPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)
                     is Page.Play, is Page.Watch, is Page.Multiview, Page.Cast -> Unit

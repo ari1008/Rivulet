@@ -74,6 +74,14 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     // Here and not in the class that uses it: the clock below starts before its own fields exist.
     protected val pictures = PictureWatch(limitMs = 3_000, restMs = 5_000)
 
+    /** Tells the person's tracking accounts, from what they do and nothing else. */
+    private val scrobbler = app.scrobbler()
+    private fun scrobble() {
+        val playing = title ?: return
+        // Nobody tracks a recording.
+        if (owner(playing) != null && player.playbackState == Player.STATE_READY) scrobbler.report(playing, player.playWhenReady, positionMs, durationMs)
+    }
+
     /** Where in the title the player's own zero is: a replay is opened again at each jump. */
     protected var startsAt = 0L
 
@@ -145,6 +153,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     }
 
     protected fun begin(title: Title) {
+        scrobbler.stop(positionMs, durationMs)
         beside.clear(); shift.ms = 0
         this.title = title
         val key = owner(title)?.let { "$it|${title.id}" }.also { key = it }
@@ -182,10 +191,12 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
         if (state == Player.STATE_READY) {
             player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.let { durationMs = it }
             ready()
+            scrobble()
         }
         if (state == Player.STATE_ENDED) {
             positionMs = durationMs
             ended()
+            scrobbler.stop(positionMs, durationMs)
             if (next != null) playNext() else { close(); finished = true }
         }
     }
@@ -197,7 +208,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
         if (!isWaiting) moved()
     }
 
-    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = moved()
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { moved(); scrobble() }
 
     open fun toggle() { if (player.isPlaying || player.playWhenReady && isWaiting) player.pause() else player.play() }
 
@@ -212,6 +223,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     }
 
     fun release() {
+        scrobbler.stop(positionMs, durationMs)
         close()
         scope.cancel()
         session.release()

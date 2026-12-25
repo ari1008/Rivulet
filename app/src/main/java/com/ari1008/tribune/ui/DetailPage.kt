@@ -52,6 +52,8 @@ import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleDetail
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.services.Rating
+import com.ari1008.tribune.tracking.RatingSheet
+import com.ari1008.tribune.tracking.Tracked
 import kotlinx.coroutines.launch
 
 @Composable
@@ -201,7 +203,23 @@ private fun Actions(app: TribuneApp, source: TitleSource, title: Title, episode:
             scope.launch { runCatching { source.setPlayed(title.id, played) }.onFailure { played = title.played } }
         }, Modifier.remembersFocus("played"), Icons.check.takeIf { played })
     }
+    if (title.kind == Kind.MOVIE || title.kind == Kind.SERIES) RateButton(app, title)
     if (!LocalMetrics.current.isTv && title.kind != Kind.SERIES) DownloadButton(app, title, version, navigator)
+}
+
+/** The person's own stars, for the accounts they connected. */
+@Composable
+private fun RateButton(app: TribuneApp, title: Title) {
+    val hub = app.tracking
+    val state by hub.state.collectAsStateWithLifecycle()
+    var isOpen by remember { mutableStateOf(false) }
+    val tracked by produceState<Tracked?>(null, title.id) { value = app.tracked(title) }
+    val known = tracked ?: return
+    val opinion = state.opinion(known)
+    if (opinion.isEmpty && state.clients.isEmpty()) return
+    val stars = opinion.score?.let { (it + 1) / 2 }
+    ActionButton(if (stars == null) stringResource(R.string.rating_rate) else stringResource(R.string.rating_mine, stars), { isOpen = true }, Modifier.remembersFocus("rate"), if (opinion.liked) Icons.heart else if (stars != null) Icons.star else Icons.starOutline)
+    if (isOpen) RatingSheet(hub, known) { isOpen = false }
 }
 
 @Composable

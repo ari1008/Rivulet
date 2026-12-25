@@ -30,7 +30,7 @@ sealed class ServiceError(message: String? = null) : Exception(message) {
     /** An answer that is not what the service sends: another site, or a sign-in page. */
     class Unreadable : ServiceError()
     /** One service's own reason, in its own words. */
-    open class Explained(val text: Int) : ServiceError()
+    open class Explained(val text: Int, val details: List<Any> = emptyList()) : ServiceError()
 }
 
 val ServiceJson = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }

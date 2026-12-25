@@ -27,7 +27,7 @@ data class Identity(
     /** The playing file's name, which says what release it is. */
     val fileName: String? = null, val framesPerSecond: Double? = null,
 ) {
-    data class Episode(val season: Int, val number: Int, val ids: Ids = Ids.NONE)
+    @Serializable data class Episode(val season: Int, val number: Int, val ids: Ids = Ids.NONE)
 
     companion object {
         /** From what is on screen alone. Null for what no service knows, such as a home video. */

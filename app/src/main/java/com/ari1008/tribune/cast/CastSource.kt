@@ -82,6 +82,7 @@ class EmbyCastSource(
     private var isPaused = false
     private var isOver = false
     private val reports = EmbyReports(app.background, server)
+    private val scrobbler = app.scrobbler()
 
     override val item = CastItem(
         title.headline, if (title.kind == Kind.EPISODE) listOfNotNull(title.seasonNumber?.let { s -> title.number?.let { "S$s E$it" } }, title.name.ifEmpty { null }).joinToString(" · ") else title.year?.toString(),
@@ -120,11 +121,11 @@ class EmbyCastSource(
 
     private fun EmbyStream.track() = Track(index, displayTitle ?: title ?: language)
 
-    override fun loaded() { left?.let { reports.stop(report(it), it.session) }; left = null; opening?.let { reports.start(report(it)) } }
+    override fun loaded() { left?.let { reports.stop(report(it), it.session) }; left = null; opening?.let { reports.start(report(it)); scrobbler.report(title, true, positionMs, durationMs) } }
 
     override fun moved(isPaused: Boolean, positionMs: Long) {
         this.isPaused = isPaused; this.positionMs = positionMs
-        opening?.let { reports.now(report(it)) }
+        opening?.let { reports.now(report(it)); scrobbler.report(title, !isPaused, positionMs, durationMs) }
     }
 
     override fun tick(positionMs: Long) { this.positionMs = positionMs; opening?.let { reports.tick(report(it)) } }
@@ -133,6 +134,7 @@ class EmbyCastSource(
         if (isOver) return
         isOver = true
         if (positionMs > 0) this.positionMs = positionMs
+        scrobbler.stop(this.positionMs, durationMs)
         // A change of track that was not over: the server still knows the one before.
         val known = left ?: opening
         if (left != null) opening?.let { reports.stop(null, it.session) }

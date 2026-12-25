@@ -29,6 +29,9 @@ import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.AccountStore
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.data.EmbySignIn
+import com.ari1008.tribune.data.Identity
+import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.data.Vault
 import com.ari1008.tribune.data.thisDevice
@@ -55,6 +58,11 @@ import com.ari1008.tribune.sport.SportsHub
 import com.ari1008.tribune.subtitles.AddedSubtitles
 import com.ari1008.tribune.subtitles.SubtitleAccounts
 import com.ari1008.tribune.subtitles.SubtitleHttp
+import com.ari1008.tribune.tracking.Scrobbler
+import com.ari1008.tribune.tracking.TokenStore
+import com.ari1008.tribune.tracking.Tracked
+import com.ari1008.tribune.tracking.TrackingHub
+import com.ari1008.tribune.tracking.TrackingService
 import com.ari1008.tribune.ui.Page
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -108,6 +116,27 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val requests by lazy { RequestCenter(vault, ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()), background, { keys.mdbList }) }
     val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.client) } }
 
+    /** The person's Trakt and Simkl accounts, and what they said of what they watched. */
+    val tracking by lazy {
+        val tokens = object : TokenStore {
+            override fun read(service: TrackingService) = vault.read("tracking.${service.name}")
+            override fun write(service: TrackingService, text: String?) = vault.write("tracking.${service.name}", text)
+        }
+        TrackingHub(filesDir.resolve("tracking.json"), tokens, serviceHttp, background)
+    }
+    fun scrobbler() = Scrobbler<Title>(tracking, background, ::tracked) { title -> runCatching { source(server.value!!, title.id).after(title) != null }.getOrDefault(true) }
+    /** A title as the services outside know it. Null for what they must not hear of. */
+    suspend fun tracked(title: Title): Tracked? {
+        val source = source(server.value ?: return null, title.id)
+        if (source === films) {
+            val (folders, isMarked) = films.place(title)
+            if (adults.shield.value.copy(isOpen = false).hides(folders, isMarked)) return null
+        }
+        val known = runCatching { source.identity(title) }.getOrNull() ?: Identity.of(title) ?: return null
+        // A panel's names are too loose to be matched without a number.
+        return if (source === films && known.ids.isEmpty) null else Tracked.of(known, title.kind == Kind.MOVIE)
+    }
+
     /** The server's films and series, on the device: the instant search and the collections. */
     val catalog by lazy {
         val region = resources.configuration.locales[0].country.ifEmpty { "FR" }
@@ -145,6 +174,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         Log.setLogLevel(Log.LOG_LEVEL_OFF)
         _server.value = accounts.load()?.let(::open)
         catalog.follow(_server.value)
+        tracking.retryPending()
         downloads.start()
         recordings.start()
         alerts.start()
