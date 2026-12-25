@@ -19,6 +19,25 @@ nonisolated enum ArtworkSizing {
         return url
     }
 
+    // MARK: Pictures no server can size
+
+    /// `url` with the box its picture fills, for one that comes as it is (an IPTV panel's posters can be 2000x3000,
+    /// 24 MB each once decoded). It rides the fragment, which is never sent, so each size is a picture of its own in a cache.
+    static func boxed(_ url: URL, width: Int, height: Int) -> URL {
+        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        parts.fragment = "\(width)x\(height)"
+        return parts.url ?? url
+    }
+
+    /// The longest side to decode a picture of `size` at so that it still fills the box of `url`; nil when it has none.
+    static func longestSide(filling url: URL, size: CGSize) -> Int? {
+        let box = url.fragment?.split(separator: "x").compactMap { Double($0) } ?? []
+        guard box.count == 2, size.width > 0, size.height > 0 else { return nil }
+        return Int((max(size.width, size.height) * max(box[0] / size.width, box[1] / size.height)).rounded(.up))
+    }
+
+    // MARK: Servers
+
     /// `/library/metadata/<key>/thumb|art[/<stamp>]` becomes a photo transcoder request on the
     /// same server. Logos keep their own path: the transcoder saves nothing on them.
     private static func plex(_ url: URL, path: String, maxPixel: Int) -> URL? {

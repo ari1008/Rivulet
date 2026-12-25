@@ -126,12 +126,12 @@ extension JellyfinProvider: PhotoProvider {
     /// `Years` is ProductionYear, set only for photos with an EXIF date: the same photos
     /// `minPremiereDate` finds (12.1). Others carry no taken date for a filter to match.
     func photoYears(in library: MediaLibrary) async throws -> [Int] {
-        let result: JFQueryResult = try await client.get("Years", [
+        let years = try await client.getAll("Years", [
             URLQueryItem(name: "parentId", value: library.id),
             URLQueryItem(name: "recursive", value: "true"),
             URLQueryItem(name: "includeItemTypes", value: "Photo")
         ])
-        return (result.items ?? []).compactMap { $0.name.flatMap { Int($0) } }
+        return years.compactMap { $0.name.flatMap { Int($0) } }
     }
 
     func setPhotoFavorite(_ favorite: Bool, for ref: MediaItemRef) async throws {
@@ -140,17 +140,17 @@ extension JellyfinProvider: PhotoProvider {
 
     func photoPage(in library: MediaLibrary, folder: MediaItemRef?, query: PhotoQuery, page: Page) async throws -> PhotoPage {
         let parent = URLQueryItem(name: "parentId", value: folder?.itemID ?? library.id)
-        func map(_ result: JFQueryResult?) -> [PhotoItem] {
-            (result?.items ?? []).compactMap {
+        func map(_ items: [JFItem]) -> [PhotoItem] {
+            items.compactMap {
                 JellyfinPhotoMapper.item($0, providerID: id, baseURL: client.baseURL)
             }
         }
 
         // Asked for once. Without `recursive=false` a library id recurses by
         // itself: nested albums and the library's own Folder join the root.
-        func folders() async throws -> JFQueryResult? {
-            guard page.offset == 0, query.listsAlbums else { return nil }
-            return try await client.get("Items", [
+        func folders() async throws -> [JFItem] {
+            guard page.offset == 0, query.listsAlbums else { return [] }
+            return try await client.getAll("Items", [
                 parent,
                 URLQueryItem(name: "fields", value: "DateCreated,RecursiveItemCount"),
                 URLQueryItem(name: "includeItemTypes", value: "PhotoAlbum,Folder"),
@@ -162,9 +162,10 @@ extension JellyfinProvider: PhotoProvider {
         // `userId` brings each photo's UserData (its favorite); `filters=IsFavorite` without it is a 500 on 12.1.
         let user = URLQueryItem(name: "userId", value: userID)
         let media: JFQueryResult = try await client.get("Items", [parent, user] + Self.photoQueryItems(query, folder: folder, page: page))
+        guard !media.startsBefore(page.offset) else { return PhotoPage(folders: [], media: [], nextPage: nil) }
         let next = Page(offset: page.offset + page.limit, limit: page.limit)
         return PhotoPage(folders: map(try await folderList).filter { $0.kind == .folder },
-                         media: map(media).filter { $0.kind != .folder },
+                         media: map(media.items ?? []).filter { $0.kind != .folder },
                          nextPage: next.offset < (media.totalRecordCount ?? 0) ? next : nil)
     }
 }

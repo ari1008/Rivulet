@@ -488,6 +488,46 @@ final class JellyfinProviderTests: XCTestCase {
         XCTAssertTrue(server.query(1).contains(URLQueryItem(name: "ids", value: "up,abbott")))
     }
 
+    /// Ether-Remix answers a request without a limit with the first 50 entries only.
+    func test_trending_readsOnWhenTheServerCutsTheList() async throws {
+        server.respond("/Items", query: ["fields": "ProviderIds", "startIndex": "1"], body: """
+            {"Items":[{"Id":"up","Type":"Movie","ProviderIds":{"Tmdb":"14160"}}],"TotalRecordCount":2,"StartIndex":1}
+            """)
+        server.respond("/Items", query: ["fields": "ProviderIds"], body: """
+            {"Items":[{"Id":"dune","Type":"Movie","ProviderIds":{"Tmdb":"438631"}}],"TotalRecordCount":2,"StartIndex":0}
+            """)
+        server.respond("/Items", query: ["ids": "up"], body: #"{"Items":[{"Id":"up","Name":"Up","Type":"Movie"}]}"#)
+        let trending = [TMDBListItem(id: 14160, title: "", overview: nil, posterPath: nil, backdropPath: nil,
+                                     releaseDate: nil, voteAverage: nil, mediaType: .movie)]
+
+        let items = try await provider().trending(in: movies, from: trending, limit: 10)
+
+        XCTAssertEqual(items.map(\.ref.itemID), ["up"])
+        XCTAssertFalse(server.query(0).contains { $0.name == "limit" }, "Jellyfin answers with everything at once")
+    }
+
+    func test_wholeList_endsWhenTheServerRepeatsItself() async throws {
+        server.respond("/Items", body: #"{"Items":[{"Id":"c1","Name":"A","Type":"BoxSet"}],"TotalRecordCount":9}"#)
+
+        let collections = try await provider().collections(in: movies)
+
+        XCTAssertEqual(collections.map(\.ref.itemID), ["c1"])
+        XCTAssertEqual(server.requests.count, 2)
+    }
+
+    /// Ether-Remix starts any page past its 10,000th title at that title.
+    func test_items_pageTheServerCannotReach_isTheEnd() async throws {
+        server.respond("/Items", body: #"{"Items":[\#(JellyfinFixtures.series)],"TotalRecordCount":30000,"StartIndex":10000}"#)
+
+        let past = try await provider().items(in: movies, sort: .titleAsc, page: Page(offset: 10_200, limit: 100))
+        let last = try await provider().items(in: movies, sort: .titleAsc, page: Page(offset: 10_000, limit: 100))
+
+        XCTAssertTrue(past.items.isEmpty)
+        XCTAssertNil(past.nextPage)
+        XCTAssertEqual(past.total, 30_000)
+        XCTAssertEqual(last.items.count, 1)
+    }
+
     func test_trending_noMatches_skipsTheSecondRequest() async throws {
         server.respond("/Items", body: #"{"Items":[{"Id":"up","Type":"Movie","ProviderIds":{"Tmdb":"14160"}}]}"#)
         let trending = [TMDBListItem(id: 2, title: "", overview: nil, posterPath: nil, backdropPath: nil,

@@ -7,7 +7,7 @@ import Foundation
 /// folder's name, as many panels mark nothing ("ADULTS" and "XXX" are the usual ones). An age rating or "18+" is not
 /// enough: a violent film has them too. It can be wrong, so the viewer has the last word (`AdultLock`).
 nonisolated enum AdultContent {
-    struct Found: Equatable, Sendable {
+    struct Found: Codable, Equatable, Sendable {
         /// Folders of it.
         var folders: Set<ChannelFolder> = []
         /// Folders with a few such titles among others.
@@ -49,6 +49,11 @@ nonisolated enum AdultContent {
                 if item.isAdult { counts[folder, default: (0, 0)].adult += 1 }
             }
         }
+        return found(counts: counts)
+    }
+
+    /// The same, from how many titles each folder holds and how many of them are marked.
+    static func found(counts: [ChannelFolder: (all: Int, adult: Int)]) -> Found {
         var found = Found()
         for (folder, count) in counts {
             if count.adult * 2 >= count.all || isNamed(folder.title) {

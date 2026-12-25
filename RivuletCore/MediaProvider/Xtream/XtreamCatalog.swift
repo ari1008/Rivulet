@@ -4,8 +4,8 @@
 import Foundation
 
 /// The films and series of one subscription, on this device. The lists run to tens of thousands of
-/// titles, so they are read once, kept on disk and read again after a day; sorting and searching
-/// them happens here, away from the main thread.
+/// titles, so they are read once, kept on disk (`XtreamTitleTable`) and read again after a day; sorting
+/// and searching them happens here, away from the main thread.
 actor XtreamCatalog {
     static let lifetime: TimeInterval = 24 * 3600
     /// How long a title's details stand before they are asked for again.
@@ -13,10 +13,28 @@ actor XtreamCatalog {
     /// A refresh that failed waits this long before the next, so a panel that is down is left alone.
     private static let retryDelay: TimeInterval = 900
 
-    private struct Saved: Codable {
-        var films = XtreamShelf()
-        var series = XtreamShelf()
-        var readAt = Date.distantPast
+    /// A half of the catalog, with what the adult lock lets through: all that lists, rows and searches read.
+    private struct Shelf {
+        let table: XtreamTitleTable
+        let folders: [String: ChannelFolder]
+        let isShown: [Bool]
+        let count: Int
+
+        func titles(_ places: some Sequence<Int>) -> [XtreamTitle] { places.map(table.title) }
+        func shown(in category: Int) -> [Int] { table.members[category].map(Int.init).filter { isShown[$0] } }
+    }
+
+    /// What the app shows of the lists before a page opens them: reading 250,000 titles for two numbers took a
+    /// third of a launch and 200 MB.
+    struct Summary: Codable {
+        /// What the adult lock hid when the titles were counted: another answer needs another count.
+        let shield: AdultShield
+        let folders: Set<ChannelFolder>
+        let adults: AdultContent.Found
+        let films: Int
+        let series: Int
+
+        func counts(under shield: AdultShield) -> Bool { shield.limited(to: folders) == self.shield }
     }
 
     struct Query: Hashable {
@@ -27,20 +45,21 @@ actor XtreamCatalog {
     }
 
     private let service: XtreamService
-    private let file: URL
-    private var saved: Saved?
+    private let files: [XtreamShelf.Kind: URL]
+    /// What versions before 2026-12-25 kept.
+    private let oldFile: URL
+    private let summaryFile: URL
+    private var tables: [XtreamShelf.Kind: XtreamTitleTable] = [:]
     /// The Live TV source these come from, as in its folders' names.
     nonisolated let sourceID: String
     private var shield = AdultShield()
-    private var visible: [XtreamShelf.Kind: XtreamShelf] = [:]
+    private var shelves: [XtreamShelf.Kind: Shelf] = [:]
     private var adults: AdultContent.Found?
     private var readsDisk = true
     private var loading: Task<Void, Error>?
     private var lastFailure: Date?
     /// The last listing asked for: a grid asks for it page after page.
-    private var listing: (query: Query, titles: [XtreamTitle])?
-    /// Names as a search compares them, made at the first search.
-    private var searchNames: [XtreamShelf.Kind: [String]] = [:]
+    private var listing: (query: Query, excluded: Set<String>, places: [Int])?
     private var films: [String: (at: Date, task: Task<XtreamFilm, Error>)] = [:]
     private var series: [String: (at: Date, task: Task<XtreamSeries, Error>)] = [:]
 
@@ -49,20 +68,29 @@ actor XtreamCatalog {
          directory: URL = .cachesDirectory.appending(path: "XtreamCatalog", directoryHint: .isDirectory)) {
         self.service = service
         self.sourceID = sourceID
-        file = directory.appending(path: name)
+        files = Dictionary(uniqueKeysWithValues: XtreamShelf.Kind.allCases.map { ($0, directory.appending(path: "\(name)-\($0.rawValue)")) })
+        oldFile = directory.appending(path: name)
+        summaryFile = directory.appending(path: name + "-summary")
     }
 
     // MARK: Loading
 
     /// Returns once there is something to show. A list that is a day old is shown while it is read again.
     func load() async throws {
-        if readsDisk {
-            readsDisk = false
-            if saved == nil { saved = readFile() }
-        }
-        guard let saved else { return try await refresh() }
+        readSaved()
+        guard !tables.isEmpty else { return try await refresh() }
         let isRecentFailure = lastFailure.map { Date().timeIntervalSince($0) < Self.retryDelay } ?? false
-        if Date().timeIntervalSince(saved.readAt) > Self.lifetime, !isRecentFailure { Task { try? await refresh() } }
+        // Half a catalog is shown now and asked for again next time.
+        let readAt = XtreamShelf.Kind.allCases.map { tables[$0]?.readAt ?? .distantPast }.min() ?? .distantPast
+        if Date().timeIntervalSince(readAt) > Self.lifetime, !isRecentFailure { Task { try? await refresh() } }
+    }
+
+    /// Everything that reads the titles comes through here, so none is taken for unknown, or for allowed, before they are in.
+    private func readSaved() {
+        guard readsDisk else { return }
+        readsDisk = false
+        rewriteOldFile()
+        for (kind, file) in files where tables[kind] == nil { tables[kind] = XtreamTitleTable(file: file) }
     }
 
     /// Reads both lists from the panel. One that fails keeps what it had; with neither, this throws.
@@ -75,54 +103,71 @@ actor XtreamCatalog {
     }
 
     private func fetch() async throws {
-        var next = saved ?? Saved()
-        var failures: [Error] = []
-        do { next.films = try await service.shelf(.films) } catch { failures.append(error) }
-        do { next.series = try await service.shelf(.series) } catch { failures.append(error) }
-        lastFailure = failures.isEmpty ? nil : Date()
-        if failures.count == 2, let error = failures.first { throw error }
-        // Half a catalog is shown now and asked for again next time.
-        next.readAt = failures.isEmpty ? Date() : saved?.readAt ?? .distantPast
-        saved = next
+        readSaved()
+        var read: [XtreamShelf.Kind: XtreamTitleTable] = [:], failure: Error?
+        for (kind, file) in files {
+            do { read[kind] = try await Self.table(of: kind, from: service, in: file) } catch { failure = error }
+        }
+        lastFailure = failure.map { _ in Date() }
+        if read.isEmpty, let failure { throw failure }
+        tables.merge(read) { _, new in new }
         adults = nil
+        try? FileManager.default.removeItem(at: summaryFile)
         forgetLists()
-        writeFile(next)
     }
 
+    /// Off the actor: the pages go on reading the old list while the new one is sorted and written.
     /// Not encrypted, unlike the channels: titles and pictures carry no login.
-    private func readFile() -> Saved? {
-        guard let packed = try? Data(contentsOf: file),
-              let json = try? (packed as NSData).decompressed(using: .lz4) else { return nil }
-        return try? JSONDecoder().decode(Saved.self, from: json as Data)
+    private nonisolated static func table(of kind: XtreamShelf.Kind, from service: XtreamService, in file: URL) async throws -> XtreamTitleTable? {
+        let shelf = try await service.shelf(kind)
+        return try await Task.detached(priority: .utility) {
+            try XtreamTitleTable.write(shelf, readAt: Date(), to: file)
+            return XtreamTitleTable(file: file)
+        }.value
     }
 
-    private func writeFile(_ saved: Saved) {
-        guard let json = try? JSONEncoder().encode(saved),
-              let packed = try? (json as NSData).compressed(using: .lz4) else { return }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? (packed as Data).write(to: file, options: .atomic)
+    /// Spares the first launch after an update the download of both lists. Seconds of work, so it is done before a page asks.
+    func rewriteOldFile() {
+        struct Saved: Decodable { let films, series: XtreamShelf, readAt: Date }
+        guard let packed = try? Data(contentsOf: oldFile) else { return }
+        try? FileManager.default.removeItem(at: oldFile)
+        guard let json = try? (packed as NSData).decompressed(using: .lz4),
+              let saved = try? JSONDecoder().decode(Saved.self, from: json as Data) else { return }
+        for (kind, file) in files { try? XtreamTitleTable.write(kind == .films ? saved.films : saved.series, readAt: saved.readAt, to: file) }
     }
 
     // MARK: Reading
 
     /// Everything the subscription has, locked or not.
-    private func wholeShelf(_ kind: XtreamShelf.Kind) -> XtreamShelf {
-        (kind == .films ? saved?.films : saved?.series) ?? XtreamShelf()
+    private func table(_ kind: XtreamShelf.Kind) -> XtreamTitleTable? {
+        readSaved()
+        return tables[kind]
     }
 
-    /// Without what the adult lock hides: all that lists, rows and searches read.
-    private func shelf(_ kind: XtreamShelf.Kind) -> XtreamShelf {
-        if let known = visible[kind] { return known }
-        var shelf = wholeShelf(kind)
-        let folders = folders(of: shelf)
-        shelf.titles.removeAll { shield.hides($0.categories.compactMap { folders[$0] }, isAdult: $0.isAdult) }
-        visible[kind] = shelf
+    private func shelf(_ kind: XtreamShelf.Kind) -> Shelf? {
+        if let known = shelves[kind] { return known }
+        guard let table = table(kind) else { return nil }
+        let folders = folders(of: table)
+        var isShown = [Bool](repeating: true, count: table.count)
+        if shield.isUp {
+            // Nothing else can be hidden: the rest is not even read.
+            var suspects = Set(table.adults)
+            for (category, members) in zip(table.categories, table.members) where folders[category.id].map(shield.folders.contains) == true {
+                suspects.formUnion(members)
+            }
+            for place in suspects.map(Int.init) {
+                let title = table.title(place)
+                isShown[place] = !shield.hides(title.categories.compactMap { folders[$0] }, isAdult: title.isAdult)
+            }
+        }
+        let shelf = Shelf(table: table, folders: folders, isShown: isShown, count: isShown.count { $0 })
+        shelves[kind] = shelf
         return shelf
     }
 
     /// A folder of the same name among films and series is one.
-    private func folders(of shelf: XtreamShelf) -> [String: ChannelFolder] {
-        Dictionary(shelf.categories.map { ($0.id, ChannelFolder(sourceId: sourceID, title: $0.name)) }, uniquingKeysWith: { first, _ in first })
+    private func folders(of table: XtreamTitleTable) -> [String: ChannelFolder] {
+        Dictionary(table.categories.map { ($0.id, ChannelFolder(sourceId: sourceID, title: $0.name)) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// Hides what the adult lock says.
@@ -133,20 +178,23 @@ actor XtreamCatalog {
     }
 
     private func forgetLists() {
-        visible = [:]
+        shelves = [:]
         listing = nil
-        searchNames = [:]
     }
 
     /// The pornography of the whole catalog.
     func adultContent() -> AdultContent.Found {
         if let adults { return adults }
-        let items = XtreamShelf.Kind.allCases.flatMap { kind in
-            let shelf = wholeShelf(kind), folders = folders(of: shelf)
-            return shelf.titles.map { (folders: $0.categories.compactMap { folders[$0] }, isAdult: $0.isAdult) }
+        var counts: [ChannelFolder: (all: Int, adult: Int)] = [:]
+        for table in XtreamShelf.Kind.allCases.compactMap(table) {
+            let marked = Set(table.adults)
+            for (category, members) in zip(table.categories, table.members) where !members.isEmpty {
+                let folder = ChannelFolder(sourceId: sourceID, title: category.name), known = counts[folder] ?? (0, 0)
+                counts[folder] = (known.all + members.count, known.adult + members.count(where: marked.contains))
+            }
         }
-        let found = AdultContent.found(in: items)
-        if saved != nil { adults = found }
+        let found = AdultContent.found(counts: counts)
+        if !tables.isEmpty { adults = found }
         return found
     }
 
@@ -159,104 +207,106 @@ actor XtreamCatalog {
 
     /// The folders a title is in, and whether the panel marks it.
     func place(_ kind: XtreamShelf.Kind, id: String) -> (folders: [ChannelFolder], isAdult: Bool)? {
-        guard let title = title(kind, id: id) else { return nil }
-        let folders = folders(of: wholeShelf(kind))
+        guard let title = title(kind, id: id), let folders = shelf(kind)?.folders else { return nil }
         return (title.categories.compactMap { folders[$0] }, title.isAdult)
     }
 
     /// Whether the adult lock hides this title.
     func isHidden(_ kind: XtreamShelf.Kind, id: String) -> Bool {
-        title(kind, id: id) != nil && !shelf(kind).titles.contains { $0.id == id }
+        guard let shelf = shelf(kind), let place = shelf.table.place(ofID: id) else { return false }
+        return !shelf.isShown[place]
     }
 
-    func count(_ kind: XtreamShelf.Kind) -> Int { shelf(kind).titles.count }
+    func count(_ kind: XtreamShelf.Kind) -> Int { shelf(kind)?.count ?? 0 }
+
+    /// As last counted, without reading the titles.
+    func savedSummary() -> Summary? {
+        guard let data = try? Data(contentsOf: summaryFile) else { return nil }
+        return try? JSONDecoder().decode(Summary.self, from: data)
+    }
+
+    func summary() -> Summary {
+        let folders = Set(XtreamShelf.Kind.allCases.compactMap(shelf).flatMap(\.folders.values))
+        let summary = Summary(shield: shield.limited(to: folders), folders: folders, adults: adultContent(),
+                              films: count(.films), series: count(.series))
+        // Not the count of an open lock: the next launch starts with it shut.
+        if !tables.isEmpty, summary.shield.isUp { try? JSONEncoder().encode(summary).write(to: summaryFile, options: .atomic) }
+        return summary
+    }
 
     /// The categories that hold something, in the panel's order.
     func categories(_ kind: XtreamShelf.Kind) -> [XtreamCategory] {
-        // A title can also sit in a folder that is locked: that one is not listed.
-        let shelf = shelf(kind), folders = folders(of: shelf), used = Set(shelf.titles.flatMap(\.categories))
-        return shelf.categories.filter { used.contains($0.id) && !(folders[$0.id].map { shield.hides([$0], isAdult: false) } ?? false) }
+        guard let shelf = shelf(kind) else { return [] }
+        return shelf.table.categories.indices.filter { index in
+            // A title can also sit in a folder that is locked: that one is not listed.
+            let isLocked = shelf.folders[shelf.table.categories[index].id].map { shield.hides([$0], isAdult: false) } ?? false
+            return !isLocked && shelf.table.members[index].contains { shelf.isShown[Int($0)] }
+        }
+        .map { shelf.table.categories[$0] }
     }
 
     func decades(_ kind: XtreamShelf.Kind) -> [Int] {
-        Array(Set(shelf(kind).titles.compactMap(\.year).map { $0 / 10 * 10 })).sorted(by: >)
+        guard let shelf = shelf(kind) else { return [] }
+        return Set(zip(shelf.table.years, shelf.isShown).filter { $0 > 0 && $1 }.map { Int($0.0) / 10 * 10 }).sorted(by: >)
     }
 
     /// Locked or not: a title already playing goes on when the lock closes.
-    func title(_ kind: XtreamShelf.Kind, id: String) -> XtreamTitle? { wholeShelf(kind).titles.first { $0.id == id } }
+    func title(_ kind: XtreamShelf.Kind, id: String) -> XtreamTitle? {
+        guard let table = table(kind) else { return nil }
+        return table.place(ofID: id).map(table.title)
+    }
 
     /// `excluded` titles are left out (the watched ones, when only the others are wanted).
     func page(_ query: Query, excluding excluded: Set<String> = [], page: Page) -> PagedResult<XtreamTitle> {
-        var titles = sorted(query)
-        if !excluded.isEmpty { titles.removeAll { excluded.contains($0.id) } }
-        let end = page.offset + page.limit
-        return PagedResult(items: Array(titles.dropFirst(page.offset).prefix(page.limit)), total: titles.count,
-                           nextPage: end < titles.count ? Page(offset: end, limit: page.limit) : nil)
+        guard let shelf = shelf(query.kind) else { return PagedResult(items: [], total: 0, nextPage: nil) }
+        if listing?.query != query || listing?.excluded != excluded { listing = (query, excluded, places(query, in: shelf, excluding: excluded)) }
+        let places = listing?.places ?? [], end = page.offset + page.limit
+        return PagedResult(items: shelf.titles(places.dropFirst(page.offset).prefix(page.limit)), total: places.count,
+                           nextPage: end < places.count ? Page(offset: end, limit: page.limit) : nil)
     }
 
-    /// The newest titles of every category, by its id. One pass: some panels have hundreds of categories.
+    /// The newest titles of every category, by its id.
     func newest(_ kind: XtreamShelf.Kind, perCategory limit: Int) -> [String: [XtreamTitle]] {
-        var found: [String: [XtreamTitle]] = [:]
-        for title in sorted(Query(kind: kind)) {
-            for category in title.categories where found[category, default: []].count < limit { found[category, default: []].append(title) }
+        guard let shelf = shelf(kind) else { return [:] }
+        let rows = shelf.table.categories.indices.map { index in
+            (shelf.table.categories[index].id, shelf.titles(shelf.table.sorted(shelf.shown(in: index), by: .addedAtDesc).prefix(limit)))
         }
-        return found
+        return Dictionary(rows, uniquingKeysWith: { first, _ in first })
     }
 
-    private func sorted(_ query: Query) -> [XtreamTitle] {
-        if let listing, listing.query == query { return listing.titles }
-        let kept = shelf(query.kind).titles.filter { title in
-            (query.category.map(title.categories.contains) ?? true)
-                && (query.decade.map { decade in title.year.map { $0 / 10 * 10 == decade } ?? false } ?? true)
+    private func places(_ query: Query, in shelf: Shelf, excluding excluded: Set<String>) -> [Int] {
+        var places: [Int]
+        if let category = query.category {
+            places = shelf.table.categories.firstIndex { $0.id == category }.map(shelf.shown) ?? []
+        } else {
+            places = shelf.isShown.indices.filter { shelf.isShown[$0] }
         }
-        let titles = Self.sorted(kept, by: query.sort)
-        listing = (query, titles)
-        return titles
-    }
-
-    /// Titles the panel says nothing about (no year, no rating) come last whichever way it goes.
-    private static func sorted(_ titles: [XtreamTitle], by sort: SortOption) -> [XtreamTitle] {
-        func by(_ key: (XtreamTitle) -> Double?, ascending: Bool) -> [XtreamTitle] {
-            titles.sorted { a, b in
-                guard let left = key(a) else { return false }
-                guard let right = key(b) else { return true }
-                return ascending ? left < right : left > right
-            }
+        if let decade = query.decade { places.removeAll { Int(shelf.table.years[$0]) / 10 * 10 != decade } }
+        if !excluded.isEmpty {
+            let left = shelf.table.places(ofIDs: excluded)
+            places.removeAll(where: left.contains)
         }
-        func byName(_ a: XtreamTitle, _ b: XtreamTitle) -> Bool {
-            a.sortName.compare(b.sortName, options: [.caseInsensitive, .diacriticInsensitive, .numeric]) == .orderedAscending
-        }
-        return switch sort {
-        case .titleAsc: titles.sorted(by: byName)
-        case .titleDesc: titles.sorted { byName($1, $0) }
-        case .releaseDateDesc: by({ $0.year.map(Double.init) }, ascending: false)
-        case .releaseDateAsc: by({ $0.year.map(Double.init) }, ascending: true)
-        case .ratingDesc: by(\.rating, ascending: false)
-        case .addedAtAsc: by({ Double($0.added) }, ascending: true)
-        case .addedAtDesc, .lastContentAddedDesc: by({ Double($0.added) }, ascending: false)
-        }
+        return shelf.table.sorted(places, by: query.sort)
     }
 
     /// Titles whose name has every word of `text`, the best match first.
     func search(_ text: String, _ kind: XtreamShelf.Kind, limit: Int) -> [XtreamTitle] {
-        let words = SearchRank.normalized(text).split(separator: " ").map(String.init)
-        guard !words.isEmpty else { return [] }
-        let titles = shelf(kind).titles
-        let names = searchNames[kind] ?? titles.map { SearchRank.normalized($0.name) }
-        searchNames[kind] = names
-        let found = zip(titles, names).filter { _, name in words.allSatisfy(name.contains) }.map(\.0)
-        return SearchRank.matching(found, query: text, minimum: .none, limit: limit, name: \.sortName)
+        let query = SearchRank.normalized(text)
+        guard !query.isEmpty, let shelf = shelf(kind) else { return [] }
+        return shelf.titles(shelf.table.search(query, limit: limit) { shelf.isShown[$0] })
     }
 
     /// Others in the title's first category, the best rated first.
     func similar(to id: String, _ kind: XtreamShelf.Kind, limit: Int) -> [XtreamTitle] {
-        guard let category = title(kind, id: id)?.categories.first else { return [] }
-        let others = shelf(kind).titles.filter { $0.id != id && $0.categories.contains(category) }
-        return Array(Self.sorted(others, by: .ratingDesc).prefix(limit))
+        guard let shelf = shelf(kind), let place = shelf.table.place(ofID: id), let category = shelf.table.title(place).categories.first,
+              let index = shelf.table.categories.firstIndex(where: { $0.id == category }) else { return [] }
+        return shelf.titles(shelf.table.sorted(shelf.shown(in: index).filter { $0 != place }, by: .ratingDesc).prefix(limit))
     }
 
     func random(_ kind: XtreamShelf.Kind, excluding excluded: Set<String>, limit: Int) -> [XtreamTitle] {
-        Array(shelf(kind).titles.filter { !excluded.contains($0.id) }.shuffled().prefix(limit))
+        guard let shelf = shelf(kind) else { return [] }
+        let left = shelf.table.places(ofIDs: excluded)
+        return shelf.titles(shelf.isShown.indices.filter { shelf.isShown[$0] && !left.contains($0) }.shuffled().prefix(limit))
     }
 
     // MARK: Details

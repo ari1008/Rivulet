@@ -70,7 +70,7 @@ struct RivuletMacApp: App {
                 .environment(\.macLaunchHeroReady) { [splashGate] in splashGate.heroIsReady() }
                 .overlay {
                     if !splashGone {
-                        MacLaunchSplash(finished: splashGate.isFinished) { splashGone = true }
+                        MacLaunchSplash(finished: splashGate.isFinished, onAssembled: splashGate.splashIsAssembled) { splashGone = true }
                             .ignoresSafeArea()
                     }
                 }

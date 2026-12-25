@@ -4796,6 +4796,16 @@
         }
       }
     },
+    "An Ether-Remix server signs in here too, with its own address, once Jellyfin is turned on under Applications in its console." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un serveur Ether-Remix se connecte aussi ici, avec sa propre adresse, une fois Jellyfin activé dans Applications, dans sa console."
+          }
+        }
+      }
+    },
     "An M3U link from your provider" : {
       "localizations" : {
         "de" : {
@@ -12196,12 +12206,12 @@
         }
       }
     },
-    "Discover and the collections by streaming service come from TMDB. A key is free with a TMDB account. It stays in this device's Keychain." : {
+    "Discover and the collections by streaming service come from TMDB. A key is free with a TMDB account." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Découvrir et les collections par service de streaming viennent de TMDB. Une clé est gratuite avec un compte TMDB. Elle reste dans le trousseau de cet appareil."
+            "value" : "Découvrir et les collections par service de streaming viennent de TMDB. Une clé est gratuite avec un compte TMDB."
           }
         }
       }
@@ -41584,6 +41594,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "觀看直播"
+          }
+        }
+      }
+    },
+    "Watch on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder sur %@"
           }
         }
       }

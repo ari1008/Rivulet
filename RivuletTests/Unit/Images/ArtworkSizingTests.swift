@@ -54,4 +54,21 @@ final class ArtworkSizingTests: XCTestCase {
             XCTAssertEqual(fitted(url), url)
         }
     }
+
+    // MARK: - Pictures no server can size
+
+    func test_aBox_isAPictureOfItsOwnAndKeepsTheAddress() throws {
+        let url = try XCTUnwrap(URL(string: "http://panel.test/p.jpg?a=1"))
+        let boxed = ArtworkSizing.boxed(url, width: 360, height: 540)
+        XCTAssertEqual(boxed.absoluteString, "http://panel.test/p.jpg?a=1#360x540")
+        XCTAssertEqual(ArtworkSizing.boxed(boxed, width: 120, height: 180).fragment, "120x180")
+    }
+
+    /// A tile crops what overflows, so the picture covers the box whatever its shape.
+    func test_longestSide_coversTheBox() throws {
+        let url = ArtworkSizing.boxed(try XCTUnwrap(URL(string: "http://panel.test/p.jpg")), width: 360, height: 540)
+        XCTAssertEqual(ArtworkSizing.longestSide(filling: url, size: CGSize(width: 2000, height: 3000)), 540)
+        XCTAssertEqual(ArtworkSizing.longestSide(filling: url, size: CGSize(width: 1600, height: 900)), 960)
+        XCTAssertNil(ArtworkSizing.longestSide(filling: try XCTUnwrap(URL(string: "http://panel.test/p.jpg#top")), size: CGSize(width: 1, height: 1)))
+    }
 }

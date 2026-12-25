@@ -100,8 +100,9 @@ final class IPTVLibraries: ObservableObject {
         if !isQuiet { statuses[provider.id] = .loading }
         let status: Status
         do {
-            _ = try await provider.libraries()
-            status = .ready(films: await provider.catalog.count(.films), series: await provider.catalog.count(.series))
+            let summary = try await provider.summary()
+            status = .ready(films: summary.films, series: summary.series)
+            Task(priority: .utility) { await provider.catalog.rewriteOldFile() }
         } catch {
             status = .failed
         }

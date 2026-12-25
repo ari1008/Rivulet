@@ -22,6 +22,7 @@ La lecture depuis Plex, Jellyfin et Emby, la TV en direct (Dispatcharr, Xtream C
 ## Ce que Tribune ajoute
 
 - **Emby Connect** : se connecter à Emby avec son compte Emby Connect.
+- **Ether-Remix** : se connecter à un serveur [Ether-Remix](https://github.com/Remix-Media/Ether-Remix), par le compte Plex ou par son adresse.
 - **TV en direct** : chaînes rangées par pays, listes de chaînes, replay quand le fournisseur garde les programmes, passage automatique à une autre version de la chaîne quand elle coupe.
 - **Sport** : matchs du jour, page de chaque match, chaîne qui le diffuse, scores cachés si on le souhaite.
 - **Alertes et enregistrements** sur iPhone et iPad.

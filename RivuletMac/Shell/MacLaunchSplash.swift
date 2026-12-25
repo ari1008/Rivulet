@@ -8,9 +8,14 @@ import SwiftUI
 /// and calls `onGone`. The animation is the one every app shares (`LaunchSplashAnimation`).
 struct MacLaunchSplash: NSViewRepresentable {
     let finished: Bool
+    let onAssembled: () -> Void
     let onGone: () -> Void
 
-    func makeNSView(context: Context) -> MacLaunchSplashView { MacLaunchSplashView() }
+    func makeNSView(context: Context) -> MacLaunchSplashView {
+        let view = MacLaunchSplashView()
+        view.splash.onAssembled = onAssembled
+        return view
+    }
 
     func updateNSView(_ view: MacLaunchSplashView, context: Context) {
         if finished, !LaunchSplashAnimation.holdsForDebug { view.finish(completion: onGone) }
@@ -21,7 +26,7 @@ struct MacLaunchSplash: NSViewRepresentable {
 /// so the window shows through the exit. It takes every click while it is up.
 @MainActor
 final class MacLaunchSplashView: NSView {
-    private let splash = LaunchSplashAnimation(
+    let splash = LaunchSplashAnimation(
         reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
 
     override init(frame: NSRect) {

@@ -74,13 +74,11 @@ enum JellyfinSession {
         password: String,
         transport: @escaping JellyfinClient.Transport = { try await URLSession.shared.data(for: $0) }
     ) async throws -> Account {
-        let serverURL = normalizedServerURL(serverURL)
-        let anonymous = JellyfinClient(baseURL: serverURL, token: nil, transport: transport)
-        let info = try await checkedServer(anonymous)
+        let (anonymous, info) = try await findServer(at: serverURL, transport: transport)
         let auth: JFAuthenticationResult = try await anonymous.post(
             "Users/AuthenticateByName", body: JFAuthenticateByName(username: username, pw: password)
         )
-        return try await save(auth, info: info, serverURL: serverURL, username: username)
+        return try await save(auth, info: info, serverURL: anonymous.baseURL, username: username)
     }
 
     /// Sign-in by Quick Connect (#481): hands `showCode` the code to approve on a
@@ -92,9 +90,7 @@ enum JellyfinSession {
         showCode: (String) -> Void,
         transport: @escaping JellyfinClient.Transport = { try await URLSession.shared.data(for: $0) }
     ) async throws -> Account {
-        let serverURL = normalizedServerURL(serverURL)
-        let anonymous = JellyfinClient(baseURL: serverURL, token: nil, transport: transport)
-        let info = try await checkedServer(anonymous)
+        let (anonymous, info) = try await findServer(at: serverURL, transport: transport)
         let started: JFQuickConnect = try await anonymous.post("QuickConnect/Initiate")
         guard let code = started.code, let secret = started.secret else { throw MediaProviderError.notFound }
         showCode(code)
@@ -108,7 +104,29 @@ enum JellyfinSession {
         let auth: JFAuthenticationResult = try await anonymous.post(
             "Users/AuthenticateWithQuickConnect", body: JFQuickConnectAuthenticate(secret: secret)
         )
-        return try await save(auth, info: info, serverURL: serverURL, username: "")
+        return try await save(auth, info: info, serverURL: anonymous.baseURL, username: "")
+    }
+
+    /// The server at the address typed, or at `/jellyfin` under it: Ether-Remix answers Plex apps at its
+    /// address and Jellyfin apps there, and some reverse proxies do the same. Nothing but the public
+    /// server info is asked before a server is found.
+    private static func findServer(
+        at typed: URL, transport: @escaping JellyfinClient.Transport
+    ) async throws -> (JellyfinClient, JFPublicSystemInfo) {
+        let address = normalizedServerURL(typed)
+        let client = JellyfinClient(baseURL: address, token: nil, transport: transport)
+        do {
+            return (client, try await checkedServer(client))
+        } catch JellyfinSignInError.notJellyfin where address.lastPathComponent != "jellyfin" {
+            let nested = JellyfinClient(baseURL: address.appending(path: "jellyfin"), token: nil, transport: transport)
+            do {
+                return (nested, try await checkedServer(nested))
+            } catch let error as JellyfinSignInError {
+                throw error
+            } catch {
+                throw JellyfinSignInError.notJellyfin
+            }
+        }
     }
 
     /// The address answers as a Jellyfin server new enough for Rivulet.
@@ -213,13 +231,14 @@ enum JellyfinSession {
 
     /// Accepts what a user copies out of a browser:
     /// "http://nas:8096/web/#/home.html" -> "http://nas:8096". A reverse-proxy
-    /// subpath ("https://host/jellyfin/web/") keeps its "/jellyfin".
+    /// subpath ("https://host/jellyfin/web/") keeps its "/jellyfin". Ether-Remix's console
+    /// ("http://nas:32400/ether/") gives the address of its server.
     nonisolated static func normalizedServerURL(_ url: URL) -> URL {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
         components.query = nil
         components.fragment = nil
         var parts = components.path.split(separator: "/")
-        if let web = parts.lastIndex(of: "web") { parts.removeSubrange(web...) }
+        if let page = parts.lastIndex(where: { $0 == "web" || $0 == "ether" }) { parts.removeSubrange(page...) }
         components.path = parts.isEmpty ? "" : "/" + parts.joined(separator: "/")
         return components.url ?? url
     }

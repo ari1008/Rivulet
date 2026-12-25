@@ -32,16 +32,17 @@ final class LiveTVDiskCacheTests: XCTestCase {
     }
 
     func test_theLineupComesBackWhole() async {
-        await cache().save([channel])
-        let restored = await cache().channels()
-        XCTAssertEqual(restored, [channel])
+        await cache().save(.init(channels: [channel], readAt: ["a": now]))
+        let restored = await cache().lineup()
+        XCTAssertEqual(restored.channels, [channel])
+        XCTAssertEqual(restored.readAt, ["a": now])
     }
 
     func test_thePasswordIsNotReadableInTheFile() async throws {
-        await cache().save([channel])
+        await cache().save(.init(channels: [channel], readAt: ["a": now]))
         let file = try Data(contentsOf: directory.appending(path: "channels"))
         XCTAssertNil(file.range(of: Data("secret".utf8)))
-        let other = await cache(key: SymmetricKey(size: .bits256)).channels()
+        let other = await cache(key: SymmetricKey(size: .bits256)).lineup().channels
         XCTAssertEqual(other, [])
     }
 
@@ -70,15 +71,15 @@ final class LiveTVDiskCacheTests: XCTestCase {
 
     func test_nothingIsSavedWithoutAKey() async {
         let keyless = LiveTVDiskCache(directory: directory, key: { nil })
-        await keyless.save([channel])
+        await keyless.save(.init(channels: [channel]))
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path()))
     }
 
     func test_clearForgetsEverything() async {
         let cache = cache()
-        await cache.save([channel])
+        await cache.save(.init(channels: [channel]))
         await cache.clear()
-        let restored = await cache.channels()
+        let restored = await cache.lineup().channels
         XCTAssertEqual(restored, [])
     }
 }

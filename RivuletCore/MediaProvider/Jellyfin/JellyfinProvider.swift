@@ -22,6 +22,7 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
 
     let userID: String
     let client: JellyfinClient
+    private let shows = KnownShows()
 
     /// `now` is the clock the owned-id index ages by.
     private let now: @Sendable () -> Date
@@ -50,7 +51,10 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     private static let listFieldNames = "Overview,RecursiveItemCount,SortName,ParentId,DateCreated,MediaSourceCount,Genres,ProviderIds"
 
     func map(_ dtos: [JFItem]?) -> [MediaItem] {
-        (dtos ?? []).map { JellyfinMediaMapper.item($0, providerID: id, baseURL: baseURL) }
+        (dtos ?? []).map {
+            shows.note($0.id, type: $0.type, seriesID: $0.seriesId)
+            return JellyfinMediaMapper.item($0, providerID: id, baseURL: baseURL)
+        }
     }
 
     // MARK: - Browse
@@ -86,10 +90,10 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     func filterOptions(in library: MediaLibrary) async throws -> LibraryFilterOptions {
         let scope = [URLQueryItem(name: "parentId", value: library.id),
                      URLQueryItem(name: "includeItemTypes", value: Self.itemTypes(for: library.kind))]
-        async let genres: JFQueryResult = client.get("Genres", scope)
+        async let genres = client.getAll("Genres", scope)
         async let filters: JFFilters = client.get("Items/Filters", scope)
         return try await LibraryFilterOptions(
-            genres: (genres.items ?? []).compactMap { item in
+            genres: genres.compactMap { item in
                 guard let id = item.id, let name = item.name else { return nil }
                 return LibraryGenre(id: id, name: name)
             },
@@ -168,6 +172,9 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
             URLQueryItem(name: "enableTotalRecordCount", value: "true"),
             fields
         ])
+        guard !result.startsBefore(page.offset) else {
+            return PagedResult(items: [], total: result.totalRecordCount ?? 0, nextPage: nil)
+        }
         let items = (result.items ?? []).map(transform)
         let total = result.totalRecordCount ?? items.count
         let next: Page? = (page.offset + page.limit < total)
@@ -189,23 +196,32 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     /// through /Shows/{id}/Episodes because episodes outside a season folder
     /// belong to a virtual season that a ParentId query misses.
     func children(of itemRef: MediaItemRef) async throws -> [MediaItem] {
+        if shows.isShow(itemRef.itemID) { return try await seasons(of: itemRef.itemID) }
+        if let show = shows.show(ofSeason: itemRef.itemID) { return try await episodes(of: show, seasonID: itemRef.itemID) }
         let parent: JFItem = try await client.get("Items/\(itemRef.itemID)")
-        let result: JFQueryResult
         switch parent.type {
         case "Series":
-            result = try await client.get("Shows/\(itemRef.itemID)/Seasons", [Self.listFields])
-            // Specials after the last season (#534).
-            return SeasonOrder.specialsLast(map(result.items), seasonNumber: \.seasonNumber)
+            return try await seasons(of: itemRef.itemID)
         case "Season":
             guard let seriesID = parent.seriesId else { return [] }
-            result = try await client.get("Shows/\(seriesID)/Episodes", [
-                URLQueryItem(name: "seasonId", value: itemRef.itemID), Self.listFields
-            ])
+            return try await episodes(of: seriesID, seasonID: itemRef.itemID)
         default:
-            result = try await client.get("Items", [
+            return map(try await client.getAll("Items", [
                 URLQueryItem(name: "parentId", value: itemRef.itemID), Self.listFields
-            ])
+            ]))
         }
+    }
+
+    /// Specials after the last season (#534).
+    private func seasons(of showID: String) async throws -> [MediaItem] {
+        let result: JFQueryResult = try await client.get("Shows/\(showID)/Seasons", [Self.listFields])
+        return SeasonOrder.specialsLast(map(result.items), seasonNumber: \.seasonNumber)
+    }
+
+    private func episodes(of showID: String, seasonID: String) async throws -> [MediaItem] {
+        let result: JFQueryResult = try await client.get("Shows/\(showID)/Episodes", [
+            URLQueryItem(name: "seasonId", value: seasonID), Self.listFields
+        ])
         return map(result.items)
     }
 
@@ -258,21 +274,24 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     // MARK: - Detail
 
     func fullDetail(for itemRef: MediaItemRef) async throws -> MediaItemDetail {
+        // Asked beside the title, not after it, when it is known to be a show.
+        let isKnown = shows.isShow(itemRef.itemID)
+        async let early = isKnown ? nextEpisode(of: itemRef.itemID) : nil
         let dto: JFItem = try await client.get("Items/\(itemRef.itemID)")
         async let trailers = extras(itemRef.itemID, "LocalTrailers", count: dto.localTrailerCount)
         async let features = extras(itemRef.itemID, "SpecialFeatures", count: dto.specialFeatureCount)
-        var next: JFItem?
-        if dto.type == "Series" {
-            let up: JFQueryResult? = try? await client.get("Shows/NextUp", [
-                URLQueryItem(name: "seriesId", value: itemRef.itemID),
-                URLQueryItem(name: "limit", value: "1"),
-                Self.listFields
-            ])
-            next = up?.items?.first
-        }
+        var next = await early
+        if dto.type == "Series", !isKnown { next = await nextEpisode(of: itemRef.itemID) }
         return JellyfinMediaMapper.detail(dto, nextEpisode: next, trailers: await trailers,
                                           specialFeatures: await features,
                                           providerID: id, baseURL: baseURL, token: token)
+    }
+
+    private func nextEpisode(of showID: String) async -> JFItem? {
+        let up: JFQueryResult? = try? await client.get("Shows/NextUp", [
+            URLQueryItem(name: "seriesId", value: showID), URLQueryItem(name: "limit", value: "1"), Self.listFields
+        ])
+        return up?.items?.first
     }
 
     /// Local trailers or special features; asked only when the item counts some.
@@ -470,7 +489,7 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     /// Two requests: the library's TMDB ids, then the matches. 12.1 ignores
     /// `anyProviderIdEquals` (measured: every title comes back), so the ids are listed.
     func trending(in library: MediaLibrary, from trending: [TMDBListItem], limit: Int) async throws -> [MediaItem] {
-        let index: JFQueryResult = try await client.get("Items", [
+        let index = try await client.getAll("Items", [
             URLQueryItem(name: "parentId", value: library.id),
             URLQueryItem(name: "recursive", value: "true"),
             URLQueryItem(name: "includeItemTypes", value: "Movie,Series"),
@@ -479,7 +498,7 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
             URLQueryItem(name: "enableUserData", value: "false")
         ])
         var owned: [String: String] = [:]
-        for dto in index.items ?? [] {
+        for dto in index {
             guard let itemID = dto.id, let tmdb = dto.providerIds?["Tmdb"] else { continue }
             owned[TrendingMatch.key(tmdbID: tmdb, type: dto.type == "Series" ? .tv : .movie)] = itemID
         }
@@ -559,7 +578,7 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     private func listOwned() async throws -> [OwnedEntry] {
         var entries: [OwnedEntry] = []
         for library in try await libraries() where [.movies, .shows, .mixed].contains(library.kind) {
-            let index: JFQueryResult = try await client.get("Items", [
+            let index = try await client.getAll("Items", [
                 URLQueryItem(name: "parentId", value: library.id),
                 URLQueryItem(name: "recursive", value: "true"),
                 URLQueryItem(name: "includeItemTypes", value: "Movie,Series"),
@@ -567,7 +586,7 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
                 URLQueryItem(name: "enableImages", value: "false"),
                 URLQueryItem(name: "enableUserData", value: "false")
             ])
-            entries += (index.items ?? []).compactMap { dto in
+            entries += index.compactMap { dto in
                 dto.id.map { OwnedEntry(id: $0, kind: JellyfinMediaMapper.kind(dto.type),
                                         ids: JellyfinMediaMapper.externalIDs(dto.providerIds), libraryID: library.id) }
             }
@@ -589,14 +608,13 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     /// Box sets with a member in this library (measured: `parentId` on a
     /// movie library returns them).
     func collections(in library: MediaLibrary) async throws -> [MediaItem] {
-        let result: JFQueryResult = try await client.get("Items", [
+        map(try await client.getAll("Items", [
             URLQueryItem(name: "parentId", value: library.id),
             URLQueryItem(name: "recursive", value: "true"),
             URLQueryItem(name: "includeItemTypes", value: "BoxSet"),
             URLQueryItem(name: "sortBy", value: "SortName"),
             Self.listFields
-        ])
-        return map(result.items)
+        ]))
     }
 
     /// Counts per first letter of SortName, the order the title sorts use
@@ -893,12 +911,12 @@ extension JellyfinProvider {
     }
 
     func videoPlaylists() async throws -> [MediaPlaylist] {
-        let result: JFQueryResult = try await client.get("Items", [
+        let playlists = try await client.getAll("Items", [
             URLQueryItem(name: "userId", value: userID),
             URLQueryItem(name: "includeItemTypes", value: "Playlist"),
             URLQueryItem(name: "recursive", value: "true")
         ])
-        return (result.items ?? []).filter { $0.mediaType == "Video" }
+        return playlists.filter { $0.mediaType == "Video" }
             .map { Self.asPlaylist($0, providerID: id, baseURL: client.baseURL) }
             .sorted { $0.item.title.localizedCaseInsensitiveCompare($1.item.title) == .orderedAscending }
     }

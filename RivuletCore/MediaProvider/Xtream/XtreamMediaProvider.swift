@@ -76,6 +76,16 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
                      kind: kind == .films ? .movies : .shows, isPinnedToHome: false)
     }
 
+    /// How much there is to show. Reads the lists only when that is not known from last time.
+    func summary() async throws -> XtreamCatalog.Summary {
+        if let known = await catalog.savedSummary() {
+            adultLock.note(known.adults, from: id)
+            if known.counts(under: adultLock.shield) { return known }
+        }
+        try await prepare()
+        return await catalog.summary()
+    }
+
     /// The halves that hold something: some subscriptions have films and no series.
     func libraries() async throws -> [MediaLibrary] {
         try await prepare()
@@ -260,6 +270,9 @@ final class XtreamMediaProvider: MediaProvider, @unchecked Sendable {
         guard case .show(let id) = XtreamItemID(showRef.itemID) else { return [] }
         return try await episodes(ofShow: id)
     }
+
+    /// A panel gives its pictures as they are: the device makes them small.
+    func imageURL(_ url: URL, width: Int, height: Int) -> URL { ArtworkSizing.boxed(url, width: width, height: height) }
 
     // MARK: Details
 

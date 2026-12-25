@@ -23,6 +23,7 @@ final class EmbyProvider: MediaProvider, @unchecked Sendable {
     /// The rights read at sign-in; `currentPolicy()` re-reads them once per launch.
     let policy: EmbySession.Policy
     let client: EmbyClient
+    let shows = KnownShows()
 
     /// The user's `Policy` as the server reports it now, cached after the first good read.
     let livePolicy = OSAllocatedUnfairLock<EmbySession.Policy?>(initialState: nil)
@@ -44,7 +45,10 @@ final class EmbyProvider: MediaProvider, @unchecked Sendable {
     var baseURL: URL { client.baseURL }
 
     func map(_ dtos: [EmbyItem]?) -> [MediaItem] {
-        (dtos ?? []).map { EmbyMediaMapper.item($0, providerID: id, baseURL: baseURL) }
+        (dtos ?? []).map {
+            shows.note($0.id.value, type: $0.type, seriesID: $0.seriesId?.value)
+            return EmbyMediaMapper.item($0, providerID: id, baseURL: baseURL)
+        }
     }
 
     /// The signed-in user's rights. A failed read keeps the sign-in policy and is not cached,

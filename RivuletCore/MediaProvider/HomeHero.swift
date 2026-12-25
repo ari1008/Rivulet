@@ -125,13 +125,27 @@ final class HomeHeroSources {
         watchlistCache = nil
     }
 
+    var lastTrending: [MediaItem] { trendingCache?.items ?? [] }
+
+    /// Asks again at the next read. The last trending titles still stand in for an answer that does not come.
+    func expire() {
+        trendingCache?.at = .distantPast
+        watchlistCache = nil
+    }
+
+    /// The last launch's trending titles, for the first read.
+    func restore(trending items: [MediaItem], servers: [String]) {
+        guard !items.isEmpty else { return }
+        trendingCache = (servers, items, .now)
+    }
+
     func trending(providers: [any MediaProvider]) async -> [MediaItem] {
         let servers = providers.map(\.id)
         if let cache = trendingCache, cache.servers == servers, Date.now.timeIntervalSince(cache.at) < Self.lifetime {
             return cache.items
         }
         let titles = await trendingTitles()
-        guard !titles.isEmpty else { return [] }
+        guard !titles.isEmpty else { return trendingCache?.servers == servers ? trendingCache?.items ?? [] : [] }
         let items = await owned(titles, providers)
         if !items.isEmpty { trendingCache = (servers, items, .now) }
         return items

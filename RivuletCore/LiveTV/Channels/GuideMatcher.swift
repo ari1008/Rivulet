@@ -122,10 +122,10 @@ extension XMLTVParser.ParseResult {
     /// The XMLTV channel each playlist channel's guide comes from, keyed by unified channel id.
     /// Guides declare channels they have no listings for, so the best match that has some wins.
     nonisolated func guideIds(for candidates: [String: [String]]) -> [String: String] {
-        let matcher = GuideMatcher(channels: channels, programmeIds: Set(programs.keys))
+        let matcher = GuideMatcher(channels: channels, programmeIds: Set(packed.keys))
         return candidates.compactMapValues { names in
             let ids = matcher.guideIds(for: names)
-            return ids.first { programs[$0]?.isEmpty == false } ?? ids.first
+            return ids.first { packed[$0]?.isEmpty == false } ?? ids.first
         }
     }
 }

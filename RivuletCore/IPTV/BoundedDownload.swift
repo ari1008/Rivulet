@@ -60,8 +60,9 @@ nonisolated enum BoundedDownload {
         private let credential: ServerCredential?
         private let progress: LoadingReport?
         private let lock = NSLock()
-        private var data = Data()
+        private var body = SpooledBody()
         private var tooLarge = false
+        private var writeError: Error?
         private var continuation: CheckedContinuation<(Data, URLResponse), Error>?
 
         init(limit: Int, credential: ServerCredential?, progress: LoadingReport?) {
@@ -98,9 +99,9 @@ nonisolated enum BoundedDownload {
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
             let over = lock.withLock {
-                data.append(chunk)
-                if data.count > limit { tooLarge = true }
-                return tooLarge
+                do { try body.append(chunk) } catch { writeError = error }
+                if body.count > limit { tooLarge = true }
+                return tooLarge || writeError != nil
             }
             if over { dataTask.cancel() }
             // The task's own pair: both count the body as sent, compressed or not.
@@ -109,16 +110,16 @@ nonisolated enum BoundedDownload {
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-            let (continuation, body, tooLarge) = lock.withLock {
-                defer { self.continuation = nil; data = Data() }
-                return (self.continuation, data, self.tooLarge)
+            let (continuation, body, tooLarge, writeError) = lock.withLock {
+                defer { self.continuation = nil; self.body = SpooledBody() }
+                return (self.continuation, self.body, self.tooLarge, self.writeError)
             }
             if tooLarge {
                 continuation?.resume(throwing: TooLarge())
-            } else if let error {
+            } else if let error = writeError ?? error {
                 continuation?.resume(throwing: error)
             } else if let response = task.response {
-                continuation?.resume(returning: (body, response))
+                continuation?.resume(with: Result { (try body.data(), response) })
             } else {
                 continuation?.resume(throwing: URLError(.badServerResponse))
             }

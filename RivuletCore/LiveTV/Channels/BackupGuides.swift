@@ -62,7 +62,7 @@ final class BackupGuideList: ObservableObject {
 /// Reads backup guides for the channels that need them. Each guide is fetched at most once
 /// every `cacheDuration`, or sooner when a channel appears that the last read did not look for.
 actor BackupGuideReader {
-    static let shared = BackupGuideReader()
+    static let shared = BackupGuideReader(directory: LiveTVDiskCache.defaultDirectory)
 
     typealias Fetch = @Sendable (URL, XMLTVParser.GuideFilter) async throws -> XMLTVParser.ParseResult
 
@@ -72,22 +72,20 @@ actor BackupGuideReader {
         var failures: [(guide: BackupGuide, error: any Error)] = []
     }
 
-    private struct Cached {
-        let fetchedAt: Date
-        let channelIds: Set<String>
-        let guide: StationGuide
-    }
-
     private static let cacheDuration: TimeInterval = 6 * 3600
     private static let retryDelay: TimeInterval = 5 * 60
 
     private let fetch: Fetch
-    private var cache: [String: Cached] = [:]
+    private var cache: [String: SavedStationGuide] = [:]
+    /// Where the guides wait for the next launch; nil keeps them in memory only.
+    private let directory: URL?
+    private var lookedOnDisk: Set<String> = []
     private var failedAt: [String: Date] = [:]
     /// Each channel's country, by id: reading a name takes a while, and a lineup can hold 50,000.
     private var countries: [String: String?] = [:]
 
-    init(fetch: @escaping Fetch = BackupGuideReader.fetch) {
+    init(directory: URL? = nil, fetch: @escaping Fetch = BackupGuideReader.fetch) {
+        self.directory = directory
         self.fetch = fetch
     }
 
@@ -138,6 +136,10 @@ actor BackupGuideReader {
     private func stations(of guide: BackupGuide, for channels: [UnifiedChannel],
                           now: Date) async throws -> StationGuide? {
         let ids = Set(channels.map(\.id))
+        let file = directory.map { SavedStationGuide.file(sourceId: guide.id, address: guide.url, in: $0) }
+        if let file, lookedOnDisk.insert(guide.id).inserted, cache[guide.id] == nil {
+            cache[guide.id] = SavedStationGuide(file: file)
+        }
         if let cached = cache[guide.id], now.timeIntervalSince(cached.fetchedAt) < Self.cacheDuration,
            ids.isSubset(of: cached.channelIds) {
             return cached.guide
@@ -156,7 +158,9 @@ actor BackupGuideReader {
         }
         let stations = StationGuide(result, candidates: candidates)
         failedAt[guide.id] = nil
-        cache[guide.id] = Cached(fetchedAt: now, channelIds: ids, guide: stations)
+        let saved = SavedStationGuide(fetchedAt: now, guide: stations, channelIds: ids, logos: [:])
+        cache[guide.id] = saved
+        if let file, !stations.isEmpty { Task.detached(priority: .utility) { saved.write(to: file) } }
         return stations
     }
 

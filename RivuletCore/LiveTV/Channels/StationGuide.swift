@@ -3,17 +3,17 @@
 
 import Foundation
 
-/// A parsed guide and the channels it covers. Programmes stay as parsed, once per station, and become
+/// A parsed guide and the channels it covers. Programmes stay packed, once per station, and become
 /// each channel's own only for the hours asked for.
-nonisolated struct StationGuide: Sendable {
-    private let programs: [String: [XMLTVParser.ParsedProgram]]
+nonisolated struct StationGuide: Codable, Sendable {
+    private let programs: [String: PackedProgrammes]
     private let guideIds: [String: String]
 
     /// `candidates`: each channel's possible guide ids and names, as `ParseResult.guideIds` takes.
     init(_ result: XMLTVParser.ParseResult, candidates: [String: [String]]) {
-        guideIds = result.guideIds(for: candidates).filter { result.programs[$0.value]?.isEmpty == false }
+        guideIds = result.guideIds(for: candidates).filter { result.packed[$0.value]?.isEmpty == false }
         let used = Set(guideIds.values)
-        programs = result.programs.filter { used.contains($0.key) }
+        programs = result.packed.filter { used.contains($0.key) }
     }
 
     var isEmpty: Bool { guideIds.isEmpty }
@@ -30,8 +30,8 @@ nonisolated struct StationGuide: Sendable {
                 if !station.isEmpty { listings[channelId] = station.map { $0.moved(to: channelId) } }
                 continue
             }
-            let shown = (programs[guideId] ?? []).filter { $0.stop > start && $0.start < end }
-                .map { $0.toUnifiedProgram(unifiedChannelId: channelId) }
+            let shown = programs[guideId]?.programmes(from: start, to: end)
+                .map { $0.toUnifiedProgram(unifiedChannelId: channelId) } ?? []
             stations[guideId] = shown
             if !shown.isEmpty { listings[channelId] = shown }
         }

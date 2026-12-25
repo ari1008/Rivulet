@@ -24,15 +24,15 @@ class LiveTVDataStore: ObservableObject {
     /// The same channels as their sources gave them. Loading and saving work on these.
     private var lineup: [UnifiedChannel] = [] {
         didSet {
+            guard !isShowingPrepared else { return }
             let adults = AdultLock.shared
             if adults.isActive {
-                adults.note(AdultContent.found(in: lineup.lazy.filter { !$0.sourceType.followsServer }
-                    .map { (folders: $0.folder.map { [$0] } ?? [], isAdult: $0.isAdult == true) }),
-                           from: "channels")
+                adults.note(Self.adultContent(of: lineup), from: "channels")
             }
             showLineup(names: ChannelNameStore.shared.saved, hidden: FolderLockStore.shared.hidden, adults: adults.shield)
         }
     }
+    private var isShowingPrepared = false
     private var lineupChanges: AnyCancellable?
 
     /// Current EPG data (channelId -> programs)
@@ -158,6 +158,8 @@ class LiveTVDataStore: ObservableObject {
     /// `channels` or `epg` is still the last run's. Both are then loaded as if they were empty.
     private var showsSavedChannels = false
     private var showsSavedGuide = false
+    /// When each source's saved list was read, as on disk.
+    private var channelsReadAt: [String: Date] = [:]
     /// Servers and tokens the Plex sources were checked under.
     private var plexSourceKeys: Set<String> = []
     private var plexSync: Task<Void, Never>?
@@ -295,8 +297,50 @@ class LiveTVDataStore: ObservableObject {
     // MARK: - What the viewer sees
 
     private func showLineup(names: ChannelNameStore.Saved, hidden: Set<ChannelFolder>, adults: AdultShield) {
-        let isWhole = hidden.isEmpty && !adults.isUp
-        channels = names.applied(to: isWhole ? lineup : lineup.filter { !hidden.holds($0) && !adults.hides($0) })
+        channels = LineupRules(names: names, hidden: hidden, adults: adults).applied(to: lineup)
+    }
+
+    /// What decides which channels show, and under what name.
+    private struct LineupRules: Equatable, Sendable {
+        let names: ChannelNameStore.Saved
+        let hidden: Set<ChannelFolder>
+        let adults: AdultShield
+
+        nonisolated func applied(to lineup: [UnifiedChannel]) -> [UnifiedChannel] {
+            let isWhole = hidden.isEmpty && !adults.isUp
+            return names.applied(to: isWhole ? lineup : lineup.filter { !hidden.holds($0) && !adults.hides($0) })
+        }
+    }
+
+    private var lineupRules: LineupRules {
+        LineupRules(names: ChannelNameStore.shared.saved, hidden: FolderLockStore.shared.hidden, adults: AdultLock.shared.shield)
+    }
+
+    /// Puts a lineup in place with the filtering done off the main actor: over 50,000 channels it held the screen for
+    /// half a second. `isStillWanted` is asked last, as something newer may have landed meanwhile. The lineup and what
+    /// shows of it change together, under the locks as they are at that moment.
+    private func show(_ new: [UnifiedChannel], if isStillWanted: @MainActor () -> Bool = { true }) async {
+        if AdultLock.shared.isActive {
+            let found = await Task.detached { Self.adultContent(of: new) }.value
+            guard isStillWanted() else { return }
+            AdultLock.shared.note(found, from: "channels")
+        }
+        let rules = lineupRules
+        let shown = await Task.detached { rules.applied(to: new) }.value
+        guard isStillWanted() else { return }
+        guard rules == lineupRules else {
+            lineup = new
+            return
+        }
+        isShowingPrepared = true
+        lineup = new
+        isShowingPrepared = false
+        channels = shown
+    }
+
+    private nonisolated static func adultContent(of lineup: [UnifiedChannel]) -> AdultContent.Found {
+        AdultContent.found(in: lineup.lazy.filter { !$0.sourceType.followsServer }
+            .map { (folders: $0.folder.map { [$0] } ?? [], isAdult: $0.isAdult == true) })
     }
 
     /// Behind the folders' code or the adult lock.
@@ -318,14 +362,20 @@ class LiveTVDataStore: ObservableObject {
     private func restoreFromDisk() async {
         guard !savedSourceIds.isEmpty else { return }
         async let guide = diskCache.guide()
-        let saved = await diskCache.channels()
+        let saved = await diskCache.lineup()
         // Asked again after each wait: a source may have left, or the real list may be in already.
         guard lineup.isEmpty, lastChannelsLoad == nil else { return }
         let sources = savedSourceIds
-        let kept = saved.filter { sources.contains($0.sourceId) }
+        let kept = saved.channels.filter { sources.contains($0.sourceId) }
         guard !kept.isEmpty else { return }
-        lineup = kept
+        await show(kept) { lineup.isEmpty && lastChannelsLoad == nil && savedSourceIds == sources }
+        guard !lineup.isEmpty, lastChannelsLoad == nil else { return }
         showsSavedChannels = true
+        for (id, channels) in Dictionary(grouping: kept, by: \.sourceId) {
+            guard let readAt = saved.readAt[id] else { continue }
+            await (providers[id] as? IPTVProvider)?.adopt(channels, readAt: readAt)
+        }
+        channelsReadAt = saved.readAt
         guard let guide = await guide, epg.isEmpty, lastEPGLoad == nil else { return }
         let ids = Set(lineup.map(\.id))
         epg = guide.programs.filter { ids.contains($0.key) }
@@ -336,9 +386,17 @@ class LiveTVDataStore: ObservableObject {
 
     private func saveChannelsToDisk() {
         let sources = savedSourceIds, channels = lineup
+        let saved = providers.filter { sources.contains($0.key) }.compactMapValues { $0 as? IPTVProvider }
         guard !sources.isEmpty else { return }
-        Task.detached(priority: .utility) { [diskCache] in
-            await diskCache.save(channels.filter { sources.contains($0.sourceId) })
+        Task { [diskCache] in
+            var readAt: [String: Date] = [:]
+            for (id, provider) in saved { readAt[id] = await provider.lastChannelFetch }
+            // The same lists as on disk: a launch or a visit that read nothing.
+            guard readAt != channelsReadAt else { return }
+            channelsReadAt = readAt
+            await Task.detached(priority: .utility) {
+                await diskCache.save(.init(channels: channels.filter { sources.contains($0.sourceId) }, readAt: readAt))
+            }.value
         }
     }
 
@@ -463,6 +521,9 @@ class LiveTVDataStore: ObservableObject {
                 self?.plexContentTokenChanged()
                 await self?.refreshIfStale()
             }
+        }
+        NotificationCenter.default.addObserver(forName: .liveTVGuideRenewed, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in await self?.loadEPG(startDate: Date(), hours: Self.refreshWindowHours) }
         }
     }
 
@@ -599,7 +660,10 @@ class LiveTVDataStore: ObservableObject {
     private func dropSources(_ ids: Set<String>) {
         guard !ids.isEmpty else { return }
         // The saved lineup holds the source's address and login: the next load saves what is left.
-        if !savedSourceIds.isDisjoint(with: ids) { Task { await diskCache.clear() } }
+        if !savedSourceIds.isDisjoint(with: ids) {
+            channelsReadAt = [:]
+            Task { await diskCache.clear() }
+        }
         for id in ids { providers.removeValue(forKey: id) }
         // Collected before the channels go, or there is nothing left to purge.
         let removed = Set(lineup.lazy.filter { ids.contains($0.sourceId) }.map(\.id))
@@ -1171,12 +1235,16 @@ class LiveTVDataStore: ObservableObject {
         // @MainActor-bound dictionary.
         let providerEntries = Array(providers)
 
+        let restoring = restoring
+
         // Detached, not `Task {}`: a Task created inside a @MainActor method
         // inherits MainActor isolation, which would put the merge and sort back
         // on the main thread while the home screen is still loading. Priority
         // does not change isolation, so `Task(priority:)` is not a substitute.
         // The MainActor.run below is the only main hop.
         let task = Task.detached { [providerEntries] in
+            // The saved lists first: a recent one spares its source a download.
+            await restoring?.value
             let merged = await Self.fetchAndMergeChannels(from: providerEntries, refreshing: false) { await self.channelsOnceRestored() }
 
             // A cancelled (superseded) task must NOT publish: its partial
@@ -1184,8 +1252,13 @@ class LiveTVDataStore: ObservableObject {
             // that newer task owns isLoadingChannels from here on.
             guard !Task.isCancelled else { return }
 
+            // Nothing to redraw when the sources gave what is on screen.
+            if await self.lineup != merged.channels {
+                await self.show(merged.channels) { !Task.isCancelled }
+            }
+            guard !Task.isCancelled else { return }
+
             await MainActor.run {
-                self.lineup = merged.channels
                 self.isLoadingChannels = false
                 if !merged.errors.isEmpty {
                     self.channelsError = merged.errors.joined(separator: "\n")
@@ -1229,7 +1302,7 @@ class LiveTVDataStore: ObservableObject {
             await Self.fetchAndMergeChannels(from: providerEntries, refreshing: true) { await self.channelsOnceRestored() }
         }.value
 
-        lineup = merged.channels
+        await show(merged.channels)
         if merged.answered {
             showsSavedChannels = false
             saveChannelsToDisk()
@@ -1249,6 +1322,12 @@ class LiveTVDataStore: ObservableObject {
         await providers[sourceID]?.discardGuideCache()
         await BackupGuideReader.shared.discardCache()
         await loadEPG(startDate: Date(), hours: Self.refreshWindowHours, force: true)
+    }
+
+    /// The same for every source, for a pull to refresh. The guide is a big download, so one just read is kept.
+    func refreshGuides() async {
+        for provider in providers.values { await provider.discardGuideCache(olderThan: Self.defaultMaxAge) }
+        await loadEPG(startDate: Date(), hours: Self.refreshWindowHours)
     }
 
     /// How far before now a full EPG load keeps programmes: the live player's
@@ -1660,8 +1739,9 @@ class LiveTVDataStore: ObservableObject {
 
         backgroundPreloadTask = Task(priority: .background) {
 
-            // Wait a short delay to let critical startup tasks complete
-            try? await Task.sleep(nanoseconds: 2_000_000_000)  // 2 seconds
+            // Let Home settle first, for longer when the saved lineup already shows.
+            await restoring?.value
+            try? await Task.sleep(for: .seconds(showsSavedChannels ? 10 : 2))
 
             guard !Task.isCancelled else { return }
 

@@ -82,7 +82,8 @@ final class JellyfinSessionTests: XCTestCase {
             ("http://nas:8096/web/index.html#!/home.html", "http://nas:8096"),
             ("https://host.example/jellyfin/web/", "https://host.example/jellyfin"),
             ("https://host.example/jellyfin", "https://host.example/jellyfin"),
-            ("http://nas:8096/", "http://nas:8096")
+            ("http://nas:8096/", "http://nas:8096"),
+            ("http://nas:32400/ether/#/applications", "http://nas:32400")
         ]
         for (input, expected) in cases {
             XCTAssertEqual(JellyfinSession.normalizedServerURL(URL(string: input)!).absoluteString, expected, input)
@@ -97,6 +98,25 @@ final class JellyfinSessionTests: XCTestCase {
     func test_signIn_rejectsEmby() async {
         server.respond("/System/Info/Public", body: JellyfinFixtures.publicInfo(id: "session-test", product: "Emby Server"))
         await assertSignInThrows(JellyfinSignInError.notJellyfin)
+    }
+
+    /// Ether-Remix: Plex at its address, Jellyfin at `/jellyfin` under it.
+    func test_signIn_findsAServerUnderJellyfin_andKeepsItsAddress() async throws {
+        server.respond("/jellyfin/System/Info/Public", body: JellyfinFixtures.publicInfo(id: "session-test"))
+        server.respond("/System/Info/Public", status: 404)
+        server.respond("/jellyfin/Users/AuthenticateByName",
+                       body: #"{"User":{"Id":"u1","Name":"bain"},"AccessToken":"tok"}"#)
+
+        let account = try await signIn(url: base.appending(path: "ether/"))
+
+        XCTAssertEqual(account.serverURL, base.appending(path: "jellyfin"))
+        XCTAssertEqual(server.requests.map { $0.url?.path },
+                       ["/System/Info/Public", "/jellyfin/System/Info/Public", "/jellyfin/Users/AuthenticateByName"])
+    }
+
+    func test_signIn_unreachableAddress_isNotAskedTwice() async {
+        _ = try? await signIn()
+        XCTAssertEqual(server.requests.count, 1)
     }
 
     func test_signIn_rejectsHTMLPage() async {

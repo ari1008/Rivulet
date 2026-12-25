@@ -206,17 +206,23 @@ extension EmbyProvider {
     /// Show -> seasons, season -> episodes, anything else -> its direct children. The ref
     /// carries no type, so the item is read first.
     func children(of itemRef: MediaItemRef) async throws -> [MediaItem] {
+        if shows.isShow(itemRef.itemID) { return try await seasons(of: itemRef.itemID) }
+        if let show = shows.show(ofSeason: itemRef.itemID) { return try await episodes(of: show, seasonID: itemRef.itemID) }
         let parent: EmbyItem = try await client.get("\(itemsPath)/\(itemRef.itemID)")
         switch parent.type {
         case "Series":
-            let result: EmbyQueryResult = try await client.get("Shows/\(itemRef.itemID)/Seasons", [userQuery, Self.listFields])
-            return SeasonOrder.specialsLast(map(result.items), seasonNumber: \.seasonNumber)
+            return try await seasons(of: itemRef.itemID)
         case "Season":
             guard let seriesID = parent.seriesId else { return [] }
             return try await episodes(of: seriesID.value, seasonID: itemRef.itemID)
         default:
             return map(try await query([URLQueryItem(name: "ParentId", value: itemRef.itemID), Self.listFields]).items)
         }
+    }
+
+    private func seasons(of showID: String) async throws -> [MediaItem] {
+        let result: EmbyQueryResult = try await client.get("Shows/\(showID)/Seasons", [userQuery, Self.listFields])
+        return SeasonOrder.specialsLast(map(result.items), seasonNumber: \.seasonNumber)
     }
 
     func allEpisodes(of showRef: MediaItemRef) async throws -> [MediaItem] {
@@ -364,22 +370,26 @@ extension EmbyProvider {
     // MARK: - Detail
 
     func fullDetail(for itemRef: MediaItemRef) async throws -> MediaItemDetail {
+        // Asked beside the title, not after it, when it is known to be a show.
+        async let early = shows.isShow(itemRef.itemID) ? showStatus(itemRef.itemID) : nil
         let dto: EmbyItem = try await client.get("\(itemsPath)/\(itemRef.itemID)", [Self.detailFields])
         async let trailers = extras(itemRef.itemID, "LocalTrailers", count: dto.localTrailerCount)
         async let features = extras(itemRef.itemID, "SpecialFeatures", count: dto.specialFeatureCount)
-        var next: EmbyItem?
-        var progress: ChildProgress?
-        if dto.type == "Series" {
-            async let seasons: EmbyQueryResult? = try? client.get("Shows/\(itemRef.itemID)/Seasons", [userQuery, Self.listFields])
-            async let nextUp: EmbyQueryResult? = try? client.get("Shows/NextUp", [
-                userQuery, URLQueryItem(name: "SeriesId", value: itemRef.itemID),
-                URLQueryItem(name: "Limit", value: "1"), Self.listFields
-            ])
-            progress = EmbyMediaMapper.showProgress(seasons: await seasons?.items ?? [])
-            next = await nextUp?.items?.first { $0.locationType != "Virtual" || $0.hasAired }
-        }
-        return EmbyMediaMapper.detail(dto, nextEpisode: next, trailers: await trailers, specialFeatures: await features,
-                                      showProgress: progress, providerID: id, baseURL: baseURL)
+        var status = await early
+        if status == nil, dto.type == "Series" { status = await showStatus(itemRef.itemID) }
+        return EmbyMediaMapper.detail(dto, nextEpisode: status?.next, trailers: await trailers, specialFeatures: await features,
+                                      showProgress: status?.progress, providerID: id, baseURL: baseURL)
+    }
+
+    /// The episode a show plays next, and how much of it was watched.
+    private func showStatus(_ showID: String) async -> (next: EmbyItem?, progress: ChildProgress?) {
+        async let seasons: EmbyQueryResult? = try? client.get("Shows/\(showID)/Seasons", [userQuery, Self.listFields])
+        async let nextUp: EmbyQueryResult? = try? client.get("Shows/NextUp", [
+            userQuery, URLQueryItem(name: "SeriesId", value: showID),
+            URLQueryItem(name: "Limit", value: "1"), Self.listFields
+        ])
+        return (await nextUp?.items?.first { $0.locationType != "Virtual" || $0.hasAired },
+                EmbyMediaMapper.showProgress(seasons: await seasons?.items ?? []))
     }
 
     /// Local trailers or special features; asked only when the item counts some.

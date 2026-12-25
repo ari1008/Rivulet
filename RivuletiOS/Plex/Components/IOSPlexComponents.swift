@@ -269,6 +269,12 @@ struct IOSPlexPosterCard: View {
 
     private var ratio: CGFloat { item.isMusicItem ? 1 : 2 / 3 }
 
+    /// The picture a card this wide asks for.
+    static func artwork(_ browse: BrowseStore, item: MediaItem, width: CGFloat, scale: CGFloat) -> URL? {
+        IOSItemArtwork.url(browse, item: item, kind: item.isMusicItem ? .thumb : .poster, width: width,
+                           aspectRatio: item.isMusicItem ? 1 : 2 / 3, scale: scale)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             IOSItemArtwork(
@@ -712,7 +718,7 @@ struct IOSPlexRail<Tile: View>: View {
 /// Adaptive poster grid for libraries and See All. A nil slot is an item not
 /// fetched yet and draws as a placeholder; `slotAppeared` reports each index shown.
 struct IOSPlexPosterGrid: View {
-    let slots: [MediaItem?]
+    let slots: PagedSlots<MediaItem>.Slots
     /// Names each title's server, once there are several.
     var labels: ServerLabels?
     var slotAppeared: ((Int) -> Void)?
@@ -721,15 +727,18 @@ struct IOSPlexPosterGrid: View {
     /// While iPhone Duo's fold runs down the grid's middle: the adaptive count rounded down to even.
     @State private var evenColumns: Int?
     @State private var columnWidth: CGFloat?
+    @State private var ahead = ArtworkAhead()
+    @EnvironmentObject private var browse: BrowseStore
+    @Environment(\.displayScale) private var displayScale
 
-    init(slots: [MediaItem?], slotAppeared: ((Int) -> Void)?) {
+    init(slots: PagedSlots<MediaItem>.Slots, slotAppeared: ((Int) -> Void)?) {
         self.slots = slots
         self.slotAppeared = slotAppeared
     }
 
     /// A fully loaded list that pages by calling `loadMore` when the last tile appears.
     init(items: [MediaItem], labels: ServerLabels? = nil, loadMore: (() -> Void)?) {
-        slots = items
+        slots = PagedSlots(items: items).slots
         self.labels = labels
         slotAppeared = { [count = items.count] index in
             if index == count - 1 { loadMore?() }
@@ -753,7 +762,10 @@ struct IOSPlexPosterGrid: View {
                         IOSPlexPosterPlaceholder()
                     }
                 }
-                .onAppear { slotAppeared?(index) }
+                .onAppear {
+                    slotAppeared?(index)
+                    ahead.appeared(index, url: artwork)
+                }
             }
         }
         .padding(.horizontal, IOSShelfGeometry.leading)
@@ -768,6 +780,14 @@ struct IOSPlexPosterGrid: View {
             let count = evenColumns ?? max(1, Int((space + 12) / (minimum + 12)))
             return ((space - 12 * CGFloat(count - 1)) / CGFloat(count)).rounded(.down)
         } action: { columnWidth = $0 > 0 ? $0 : nil }
+    }
+}
+
+private extension IOSPlexPosterGrid {
+    /// The picture a tile will ask for, once the grid knows its width.
+    func artwork(_ index: Int) -> URL? {
+        guard index < slots.count, let item = slots[index], let columnWidth else { return nil }
+        return IOSPlexPosterCard.artwork(browse, item: item, width: columnWidth, scale: displayScale)
     }
 }
 

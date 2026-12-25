@@ -10,6 +10,9 @@ struct IOSRequestTitleView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// The list's entry until the title page answers with its seasons and genres.
     @State private var title: SeerrTitle
+    /// The title on one of your servers, once it has arrived there.
+    @State private var copy: MediaItem?
+    @EnvironmentObject private var browse: BrowseStore
     @State private var hasDetail = false
     @State private var ratings: [MediaRating] = []
     @State private var loadFailure: String?
@@ -43,6 +46,7 @@ struct IOSRequestTitleView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(title.availability.tint)
                         }
+                        watchButton
                         requestButton
                     }
                 }
@@ -57,8 +61,12 @@ struct IOSRequestTitleView: View {
             .padding(IOSShelfGeometry.leading)
         }
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await load() }
+        .refreshable {
+            await load()
+            await findCopy()
+        }
         .task(id: session.revision) { await load() }
+        .task(id: browse.providerOrder) { await findCopy() }
         .task { ratings = await RatingsClient.shared.ratings(type: id.type == .movie ? "movie" : "show", tmdbID: "\(id.tmdbID)") }
         .sheet(isPresented: $choosingSeasons) {
             IOSSeasonRequestSheet(title: title) { request(seasons: $0) }
@@ -67,6 +75,17 @@ struct IOSRequestTitleView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(requestFailure ?? "")
+        }
+    }
+
+    @ViewBuilder private var watchButton: some View {
+        if let copy {
+            NavigationLink(value: copy) {
+                Label("Watch on \(MediaProviderRegistry.shared.provider(for: copy.ref.providerID)?.displayName ?? "")",
+                      systemImage: "play.fill")
+            }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
         }
     }
 
@@ -95,6 +114,11 @@ struct IOSRequestTitleView: View {
         } catch {
             if !isCancellationError(error) { loadFailure = error.localizedDescription }
         }
+    }
+
+    private func findCopy() async {
+        let found = await title.copy(on: browse.allProviders, isShown: browse.isShownOnHome)
+        if !Task.isCancelled { copy = found }
     }
 
     private func request(seasons: [Int] = []) {

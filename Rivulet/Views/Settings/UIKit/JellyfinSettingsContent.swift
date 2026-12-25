@@ -190,6 +190,7 @@ extension SettingsContent {
         [
             EntryStep(id: "jellyfinURL", title: "Server Address",
                       message: "Enter your Jellyfin server's address, with its port, for example http://192.168.1.100:8096.",
+                      note: OtherServerKind.jellyfin.addressNote,
                       placeholder: "Required", keyboard: .URL, contentType: .URL,
                       value: { draft.serverURL }, set: { draft.serverURL = $0; draft.status = .idle }),
             EntryStep(id: "jellyfinUsername", title: "Username",

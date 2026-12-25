@@ -7,7 +7,7 @@ import UIKit
 /// The launch splash on iOS and iPadOS: hosts `LaunchSplashAnimation`, the layer tree every app shares.
 /// Clear itself: the splash's own background fades with it, so Home shows through the exit.
 final class IOSLaunchSplashView: UIView {
-    private let splash = LaunchSplashAnimation(reduceMotion: UIAccessibility.isReduceMotionEnabled)
+    let splash = LaunchSplashAnimation(reduceMotion: UIAccessibility.isReduceMotionEnabled)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -33,9 +33,14 @@ final class IOSLaunchSplashView: UIView {
 /// launch holds the main thread. `finished` plays the exit, and `onGone` runs when it has played.
 struct IOSLaunchSplash: UIViewRepresentable {
     let finished: Bool
+    let onAssembled: () -> Void
     let onGone: () -> Void
 
-    func makeUIView(context: Context) -> IOSLaunchSplashView { IOSLaunchSplashView() }
+    func makeUIView(context: Context) -> IOSLaunchSplashView {
+        let view = IOSLaunchSplashView()
+        view.splash.onAssembled = onAssembled
+        return view
+    }
 
     func updateUIView(_ view: IOSLaunchSplashView, context: Context) {
         if finished, !LaunchSplashAnimation.holdsForDebug { view.finish(completion: onGone) }

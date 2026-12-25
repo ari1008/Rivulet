@@ -695,6 +695,10 @@ fetched through each provider's own session for the same reason, never a URL for
 #### Live TV
 The guide fills 24 hours ahead at launch and the full 8 days once a Live TV screen has appeared
 in the session (`LiveTVDataStore.fillHorizonHours`, raised by `elevatePreloadPriority`).
+**A subscription can list 50,000 channels and a million programmes, and a 4 GB iPad kills the app at 3 GB.** So a guide stays
+packed in memory (`StationGuide`, `PackedProgrammes`) and only the hours asked for become `UnifiedProgram`s; it is kept on the
+device (`SavedStationGuide`, 12 h) with the channels and when they were read (`LiveTVDiskCache.Lineup`), so a launch downloads
+and parses nothing that is recent. A guide between 12 and 72 h old shows at once while the next is read behind it (`.liveTVGuideRenewed`). Whole-lineup work runs off the main actor (`LiveTVDataStore.show`).
 Three layouts (`LiveTVLayout`): Channels (`LiveChannelPageViewController`, the default: chips over a list of channels, with the focused one's programme beside it), What's On (`LiveBrowseViewController`) and the Guide (`GuideLayoutView`). All play through `LiveTVAetherPlayerViewController` on the VOD glass rail, made taller by a strip of the channels around the one on screen (`LiveChannelStripView`, from `ChannelSurf`; the rail's `setFooter`). Page Up/Down walks the same channels. Multiview (`LiveMultiviewViewController`) runs **AetherPlayer** per slot (`MultiStreamViewModel` instantiates `AetherPlayer()`, each tile binds the engine surface), up to 4 concurrent slots. HDHomeRun delivers a direct stream; DVB tuners require a Plex transcode URL with full client-profile parameters (see Plex Live TV section below).
 **Start from Beginning (#444)** asks on any tune whose channel Plex is recording now (`LiveRecordingStart`, `LiveStartQuestion`; Plex direct-play grants only). The tune joins the recorder's session; its part key with `offset=0` lists every segment since the recording began, and the engine joins there with `liveJoinsAtPlaylistStart`. Such a session trails live by `liveLag` (the grant's edge `offset` plus the time spent asking), which each app subtracts from its rail clock; Go Live from it is a fresh join that does not ask again. A grab's airing is `Media[mediaIndex]`, not `Media.first`: a repeating programme lists every airing.
 **Xtream Codes** (`RivuletCore/IPTV/XtreamService.swift`) gives the live channels: account check on `player_api.php` with no `action`, channels from `get_live_streams` + `get_live_categories` (not `get.php`), guide from one bulk `xmltv.php`, streams `/live/<user>/<pass>/<id>.ts`. Panels mix ints and strings for the same field, so replies are walked by hand; never put a reply body in a log or error, `player_api.php` echoes the password. Never loop `get_short_epg` across channels: it gets users rate-banned. Films and series are in `XtreamService+Films.swift`, see "IPTV films and series".
@@ -759,8 +763,8 @@ reading and storage are in `RivuletCore/Playback/Subtitles/Online/`; the player'
 - **One source is one `SubtitleSource`** (`Sources/`): search and download, nothing else. Adding one is
   a `SubtitleSourceKind` case plus its lines in `SubtitleAccounts`. `OnlineSubtitleFinder` asks them all at
   once with a time limit; `SubtitleRanking` makes the one list (hash, release, origin, then popularity).
-- **Accounts are the person's own**, typed in Account > Subtitles and kept in this device's Keychain, never
-  synced. OpenSubtitles.com needs its account plus an API key, made on the same site. No key goes in the
+- **Accounts are the person's own**, typed in Account > Subtitles and kept in the Keychain; with
+  iCloud sync on they travel in the encrypted record, one entry per service. OpenSubtitles.com needs its account plus an API key, made on the same site. No key goes in the
   project, a commit, a log or an error.
 - **An added track's id is negative in the iOS `AetherPlayer`**, so it can never match a server stream id.
   Over HLS it is added after the load, because AVPlayer draws a declared one itself, without the delay;
@@ -1010,6 +1014,9 @@ which never names a backend.
   `MediaItemRef.isPlex` means the SELECTED server only, so an extra server's
   item takes the provider path; never test `hasPrefix("plex:")` to mean
   "the Plex server".
+- **A title page must not wait twice for what is known.** `TitleMemory` (RivuletCore/Client) keeps the last 30 pages, so
+  one opened again is whole at once while the server is asked behind; it is forgotten with the profile, the adult lock and
+  every watch state change. `KnownShows` spares Jellyfin and Emby the request that only told a show from a season.
 - **A new feature is a protocol requirement plus one implementation per provider.**
   When a decision point names Jellyfin, generalize it onto the seam.
 - Server floor is 10.10 (`JellyfinSession.minimumVersion`), tested on 12.1. No
@@ -1059,7 +1066,9 @@ An Xtream subscription's films and series are a fourth backend, `XtreamMediaProv
 - **A download's address holds the login**: it is built at each start, never kept in the record or logged. The record keeps
   the title's `AdultMark`, so a file stays behind the adult lock, and hidden until its place is known.
 - **The lists are whole or nothing** (tens of thousands of titles): `XtreamCatalog` keeps them in Caches, reads them
-  again after a day, and sorts and searches on the device. Details are one request per title, never looped over a list.
+  again after a day, and sorts and searches on the device. The text stays in a mapped file (`XtreamTitleTable`): never
+  turn a whole list into `XtreamTitle`s. They are not read at launch: `XtreamCatalog.Summary` keeps the counts
+  and what the adult lock needs. Details are one request per title, never looped over a list.
 - **Pornography is hidden from the start, code or no code** (`AdultLock`, apart from the folders' `FolderLockStore`): the
   channels in `LiveTVDataStore.channels`, the films and series in `XtreamCatalog`'s shelves, which every list and search
   reads. `AdultContent` finds it by the panel's `is_adult` mark and the folder's name, never by an age rating; the
@@ -1124,6 +1133,15 @@ tvOS's, and the other two are SwiftUI in `RivuletiOS/Photos/` and `RivuletMac/Ph
   - Server limits: HEIC is not indexed (0 of 4), `isFolder` is not an `/Items` parameter, and
     the legacy `X-Emby-Token` header answers 401 (the client sends `Authorization: MediaBrowser`).
 
+### Home at launch (iOS and Mac)
+
+`BrowseStore` opens on the last launch's Home (`HomeSnapshot`: each server's rows, the personal rows, the hero's trending
+titles) while the servers are asked again, so neither Home nor the splash waits for a server that is slow or down.
+`openSavedHome()` runs before the first frame, and the splash leaves once its mosaic is assembled.
+`HomeSnapshot.shown` decides who may see it: the same person, and only servers still signed in with the same account.
+It is encrypted (`SealedFiles`), because a picture's address can hold a token. `hasRefreshed` and `contentError` still
+speak of the servers alone.
+
 ### Folders
 
 A video library can be browsed as it sits on disk, on all three apps. `MediaLibrary.offersFolders(on:)`
@@ -1147,7 +1165,8 @@ owner steps (developer portal, CloudKit schema deploy, profiles) are in
   conforms to `SyncMergeable` and is encoded with `SyncMerge.encode`: unsorted JSON never settles.
 - **Credentials ride one CloudKit record, encrypted with `encryptedValues`.**
   `AccountVault` holds the record, `AccountSyncCoordinator` runs a cycle, and the
-  kinds (`SyncedAccountKind`: Plex, Live TV, backup guides, Jellyfin, Emby) live in RivuletCore beside
+  kinds (`SyncedAccountKind`: Plex, Live TV, backup guides, Jellyfin, Emby, Seerr,
+  MDBList, TMDB, subtitle services) live in RivuletCore beside
   their sessions. A new account type is one kind registered in `CloudSync.accountKinds`,
   not a per-app hook. Adoption verifies the token with one authenticated call first.
 - **Sign-out asks "this device only" or "all devices" when the account is shared**
@@ -1347,6 +1366,10 @@ as if it is on, in one short sentence where possible; never "On does X, Off does
 A picker's description says how its options differ.
 
 ### Image Loading
+
+On iOS every picture goes through `IOSArtworkCache`, which decodes it straight to the size it is shown at. A server sizes
+its own; a picture no server can size carries its tile's box in the URL's fragment (`ArtworkSizing.boxed`, IPTV posters):
+three swipes through 2000x3000 posters took 2.5 GB before that.
 
 UIKit surfaces load remote images through `ImageCacheManager` (Music: `MusicChrome.loadArtwork`).
 `.thumb`, the default tier, asks the server for a copy fitted inside 900 px (`ArtworkSizing` in

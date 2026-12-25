@@ -51,7 +51,7 @@ actor MacArtworkCache {
         let task = Task.detached(priority: .userInitiated) { () -> NSImage? in
             let fetched = url.isFileURL
                 ? (try? Data(contentsOf: url)).map { ($0, URLResponse()) }
-                : try? await Self.session.data(for: ArtworkRequest.request(for: url))
+                : try? await ArtworkRequest.data(for: url, session: Self.session)
             guard let (data, response) = fetched,
                   ((response as? HTTPURLResponse)?.statusCode ?? 200) < 400 else { return nil }
             if let image = Self.decode(data) { return image }

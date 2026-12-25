@@ -30,9 +30,18 @@ actor IOSArtworkCache {
     private init() {
         images.countLimit = 400
         images.totalCostLimit = 160 * 1024 * 1024
+        // They come back from disk: better a tile that fades in again than the app closed by the system.
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { [images] _ in
+            images.removeAllObjects()
+        }
     }
 
-    nonisolated func cachedImage(for url: URL, maxPixelSize: Int? = nil) -> UIImage? {
+    /// The longest side of any picture kept, as the photo viewer asks: the largest is 33 MB in memory.
+    private static let largestSide = 3840
+
+    nonisolated func cachedImage(for url: URL) -> UIImage? { cachedImage(for: url, maxPixelSize: nil) }
+
+    nonisolated func cachedImage(for url: URL, maxPixelSize: Int?) -> UIImage? {
         images.object(forKey: Self.key(url, maxPixelSize) as NSURL)
     }
 
@@ -50,13 +59,13 @@ actor IOSArtworkCache {
             // A downloaded poster reads straight from disk.
             let fetched = source.isFileURL
                 ? (try? Data(contentsOf: source)).map { ($0, URLResponse()) }
-                : try? await Self.session.data(for: ArtworkRequest.request(for: source))
+                : try? await ArtworkRequest.data(for: source, session: Self.session)
             guard let (data, response) = fetched,
                   ((response as? HTTPURLResponse)?.statusCode ?? 200) < 400 else {
                 return nil
             }
             // Decode here, off the main thread, instead of at first draw.
-            if let maxPixelSize, let small = Self.thumbnail(of: data, maxPixelSize: maxPixelSize) { return small }
+            if let sized = Self.thumbnail(of: data, for: source, maxPixelSize: maxPixelSize) { return sized }
             var image = UIImage(data: data)
             if image == nil {
                 image = await SVGRasterizer.decode(data, maxPixelSize: 512).map { UIImage(cgImage: $0) }
@@ -73,14 +82,18 @@ actor IOSArtworkCache {
         maxPixelSize.flatMap { URL(string: "#\($0)px", relativeTo: url)?.absoluteURL } ?? url
     }
 
-    private nonisolated static func thumbnail(of data: Data, maxPixelSize: Int) -> UIImage? {
+    /// Decoded straight to its size: the full picture never sits in memory.
+    private nonisolated static func thumbnail(of data: Data, for url: URL, maxPixelSize: Int?) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+              let height = properties[kCGImagePropertyPixelHeight] as? CGFloat else { return nil }
+        let side = maxPixelSize ?? ArtworkSizing.longestSide(filling: url, size: CGSize(width: width, height: height)) ?? largestSide
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: min(side, largestSide, Int(max(width, height))),
         ]
-        return CGImageSourceCreateWithData(data as CFData, nil)
-            .flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, options as CFDictionary) }
-            .map { UIImage(cgImage: $0) }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
 
     private func wait(for download: Download, url: URL) async -> UIImage? {
@@ -106,6 +119,23 @@ actor IOSArtworkCache {
         } else {
             downloads[url] = nil
             download.task.cancel()
+        }
+    }
+}
+
+/// Loads the pictures of a grid's next tiles while they are still below the screen, and gives up on those scrolled away.
+@MainActor final class ArtworkAhead {
+    private static let reach = 12
+    private var loads: [Int: Task<Void, Never>] = [:]
+
+    func appeared(_ index: Int, url: (Int) -> URL?) {
+        for (other, load) in loads where abs(other - index) > 2 * Self.reach {
+            load.cancel()
+            loads[other] = nil
+        }
+        for next in index + 1...index + Self.reach where loads[next] == nil {
+            guard let url = url(next), IOSArtworkCache.shared.cachedImage(for: url) == nil else { continue }
+            loads[next] = Task(priority: .utility) { _ = await IOSArtworkCache.shared.image(for: url) }
         }
     }
 }

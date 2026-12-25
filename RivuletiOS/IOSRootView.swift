@@ -182,7 +182,7 @@ struct IOSRootView: View {
         // Over the tab bar, sidebar and bars too, until its exit has played.
         .overlay {
             if !splashGone {
-                IOSLaunchSplash(finished: splashGate.isFinished) { splashGone = true }
+                IOSLaunchSplash(finished: splashGate.isFinished, onAssembled: splashGate.splashIsAssembled) { splashGone = true }
                     .ignoresSafeArea()
             }
         }
@@ -276,6 +276,7 @@ struct IOSRootView: View {
             sidebarPaths = [:]
             homePath = NavigationPath()
         }
+        .onChange(of: pagesID) { TitleMemory.shared.forget() }
         // The adult lock closed: what it hides may be on an open page.
         .onChange(of: adults.shield.isUp) { _, isUp in
             guard isUp else { return }

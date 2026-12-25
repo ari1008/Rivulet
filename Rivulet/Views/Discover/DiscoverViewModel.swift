@@ -76,15 +76,8 @@ final class DiscoverViewModel: ObservableObject {
     /// server, then the others, counting only libraries shown in the sidebar.
     func checkOwnership() async {
         let rows = TMDBDiscoverSection.allCases.map { items(for: $0) } + [forYou]
-        let registry = MediaProviderRegistry.shared
-        let providers = [registry.plexProvider].compactMap { $0 }
-            + ServerDataStore.shared.sources.compactMap { registry.provider(for: $0.providerID) }
-        let hidden = LibrarySettingsManager.shared.hiddenLibraryKeys
-        await ownership.check(rows.map { $0.map(TMDBMediaMapper.item) }, providers: providers) { item in
-            guard let library = item.libraryID else { return true }
-            // The selected server's libraries are keyed by section alone (`LibrarySettingsManager`).
-            return !hidden.contains(item.ref.isPlex ? library : "\(item.ref.providerID)/\(library)")
-        }
+        await ownership.check(rows.map { $0.map(TMDBMediaMapper.item) }, providers: SignedInServers.providers,
+                              isShown: SignedInServers.isShown)
         copies = ownership.copies
     }
 

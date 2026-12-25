@@ -61,15 +61,22 @@ actor IPTVProvider: LiveTVProvider {
     /// channel id. Surfaced via `channelLogosFromEPG()` so the data store can
     /// fill in artwork the M3U playlist didn't provide.
     private var cachedChannelLogos: [String: URL] = [:]
-    private var lastChannelFetch: Date?
+    private(set) var lastChannelFetch: Date?
     /// The Xtream account as last checked, for the streams it allows.
     private var xtreamInfo: XtreamAccountInfo?
     private var lastEPGFetch: Date?
 
     // Cache duration
-    private let channelCacheDuration: TimeInterval = 300  // 5 minutes
+    /// A subscription's list runs to tens of thousands of channels. A pull to refresh reads it again at any time.
+    private var channelCacheDuration: TimeInterval { sourceType == .xtream ? 3600 : 300 }
     // Feeds publish about daily; each refetch downloads and parses the whole file.
-    private let epgCacheDuration: TimeInterval = 6 * 3600
+    private let epgCacheDuration: TimeInterval = 12 * 3600
+    /// How long an old guide still shows while a new one is read behind it. Guides hold about a week.
+    private let staleGuideLifetime: TimeInterval = 72 * 3600
+    private var guideRenewal: Task<Void, Never>?
+    private var lastRenewalFailure: Date?
+    /// The guide kept from the last run is looked for once.
+    private var readsSavedGuide = true
 
     // Dispatcharr DVR lookups (IPTVProvider+DVR.swift). The API knows
     // channels by integer id and guide entries by the EPG source's tvg_id,
@@ -215,6 +222,14 @@ actor IPTVProvider: LiveTVProvider {
         return try await refreshChannels()
     }
 
+    /// Takes the channels kept from the last run for as fresh as they are, so a launch does not read them again.
+    /// A playlist whose first line gives the guide's address is read each time, to have it.
+    func adopt(_ saved: [UnifiedChannel], readAt: Date) {
+        guard cachedChannels.isEmpty, epgURL != nil, readAt <= Date() else { return }
+        cachedChannels = saved
+        lastChannelFetch = readAt
+    }
+
     func streamLimit() async -> Int? {
         if xtreamInfo == nil { xtreamInfo = try? await xtreamService?.verify() }
         return xtreamInfo?.maxConnections
@@ -297,14 +312,46 @@ actor IPTVProvider: LiveTVProvider {
             throw LiveTVProviderError.epgNotAvailable
         }
 
-        // Return cached if still valid
-        if let lastFetch = lastEPGFetch,
-           Date().timeIntervalSince(lastFetch) < epgCacheDuration,
-           let cachedGuide, !cachedGuide.isEmpty,
-           channels.allSatisfy({ cachedEPGChannelIds.contains($0.id) }) {
-            return cachedGuide.listings(for: channels.map(\.id), from: startDate, to: endDate)
+        let savedFile = SavedStationGuide.file(sourceId: sourceId, address: epgURL)
+        if readsSavedGuide {
+            readsSavedGuide = false
+            if cachedGuide == nil, let saved = SavedStationGuide(file: savedFile) {
+                cachedGuide = saved.guide
+                cachedEPGChannelIds = saved.channelIds
+                cachedChannelLogos = saved.logos
+                lastEPGFetch = saved.fetchedAt
+            }
         }
+        // Return cached if still valid
+        if let lastFetch = lastEPGFetch, let cachedGuide, !cachedGuide.isEmpty, coversEnough(of: channels) {
+            let age = Date().timeIntervalSince(lastFetch)
+            let known = age < staleGuideLifetime ? cachedGuide.listings(for: channels.map(\.id), from: startDate, to: endDate) : [:]
+            if age < epgCacheDuration { return known }
+            if !known.isEmpty {
+                renewGuide(for: channels, from: epgURL)
+                return known
+            }
+        }
+        return try await readGuide(for: channels, from: epgURL, startDate: startDate)
+            .listings(for: channels.map(\.id), from: startDate, to: endDate)
+    }
 
+    /// Reads the guide again behind the old one, then tells the store.
+    private func renewGuide(for channels: [UnifiedChannel], from epgURL: URL) {
+        let failedLately = lastRenewalFailure.map { Date().timeIntervalSince($0) < 900 } ?? false
+        guard guideRenewal == nil, !failedLately else { return }
+        guideRenewal = Task(priority: .utility) {
+            do {
+                _ = try await readGuide(for: channels, from: epgURL, startDate: Date())
+                await MainActor.run { NotificationCenter.default.post(name: .liveTVGuideRenewed, object: nil) }
+            } catch { lastRenewalFailure = Date() }
+            guideRenewal = nil
+        }
+    }
+
+    private func readGuide(for channels: [UnifiedChannel], from epgURL: URL, startDate: Date) async throws -> StationGuide {
+        // Channels kept from the last run come without the names their guide is matched by.
+        if guideCandidates.isEmpty, !cachedChannels.isEmpty { _ = try? await refreshChannels() }
         let candidates = Dictionary(channels.map { channel in
             (channel.id, guideCandidates[channel.id] ?? [channel.tvgId, channel.name].compactMap { $0 })
         }, uniquingKeysWith: { first, _ in first })
@@ -349,8 +396,16 @@ actor IPTVProvider: LiveTVProvider {
         cachedEPGChannelIds = Set(channels.map(\.id))
         cachedChannelLogos = channelLogos
         lastEPGFetch = Date()
+        let saved = SavedStationGuide(fetchedAt: Date(), guide: guide, channelIds: cachedEPGChannelIds, logos: channelLogos)
+        let savedFile = SavedStationGuide.file(sourceId: sourceId, address: epgURL)
+        if !guide.isEmpty { Task.detached(priority: .utility) { saved.write(to: savedFile) } }
+        return guide
+    }
 
-        return guide.listings(for: channels.map(\.id), from: startDate, to: endDate)
+    /// A big list gains or loses a few channels a day: those wait for the next guide.
+    private func coversEnough(of channels: [UnifiedChannel]) -> Bool {
+        let missing = channels.count { !cachedEPGChannelIds.contains($0.id) }
+        return missing * 50 <= channels.count
     }
 
     /// Channel logos discovered in the XMLTV data (keyed by unified channel id).
@@ -453,12 +508,20 @@ actor IPTVProvider: LiveTVProvider {
 
     // MARK: - Cache Management
 
-    func discardGuideCache() { lastEPGFetch = nil }
+    func discardGuideCache() {
+        lastEPGFetch = nil
+        readsSavedGuide = false
+    }
+
+    func discardGuideCache(olderThan age: TimeInterval) {
+        if Date().timeIntervalSince(lastEPGFetch ?? .distantPast) > age { discardGuideCache() }
+    }
 
     func clearCache() {
         cachedChannels = []
         cachedEPG = [:]
         cachedGuide = nil
+        readsSavedGuide = false
         lastChannelFetch = nil
         lastEPGFetch = nil
     }
@@ -518,4 +581,9 @@ actor IPTVProvider: LiveTVProvider {
 
         return true
     }
+}
+
+extension Notification.Name {
+    /// A source read its guide again behind the one on screen.
+    nonisolated static let liveTVGuideRenewed = Notification.Name("liveTVGuideRenewed")
 }

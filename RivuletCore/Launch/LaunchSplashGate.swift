@@ -10,7 +10,8 @@ import Foundation
 /// The splash leaves as soon as there is nothing left to wait for: no server signed in, a
 /// profile to choose, Home's rows loaded, an error, or a load that came back empty. With the
 /// hero on, loaded rows also wait for the hero's artwork (so it does not pop in after them),
-/// but never longer than `heroWaitCap`. `safetyTimeout` is the backstop.
+/// but never longer than `heroWaitCap`. When they are the last launch's (`BrowseStore.openedOnSavedHome`),
+/// the splash leaves once its own entrance has played. `safetyTimeout` is the backstop.
 ///
 /// The app makes one at launch, so a second window, or a root view rebuilt later, finds it
 /// finished and opens straight on Home.
@@ -82,6 +83,11 @@ final class LaunchSplashGate: ObservableObject {
         evaluate()
     }
 
+    /// The mosaic is whole on screen.
+    func splashIsAssembled() {
+        if browse.openedOnSavedHome { heroIsReady() }
+    }
+
     private func evaluate() {
         guard !isFinished else { return }
         let signals = Signals(hasServers: !browse.allProviders.isEmpty,
@@ -89,7 +95,7 @@ final class LaunchSplashGate: ObservableObject {
                               hasContent: browse.hasHomeContent,
                               hasError: browse.contentError != nil,
                               loadEnded: browse.hasRefreshed && !browse.isLoadingContent,
-                              heroEnabled: HeroSources.isEnabled,
+                              heroEnabled: HeroSources.isEnabled || browse.openedOnSavedHome,
                               heroReady: heroReady)
         switch Self.decide(signals) {
         case .wait:
