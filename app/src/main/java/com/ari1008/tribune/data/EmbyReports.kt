@@ -36,14 +36,14 @@ class EmbyReports(private val scope: CoroutineScope, private val server: MediaSe
 
     fun tick(report: PlaybackReport) { if (System.currentTimeMillis() - last >= EVERY_MS) now(report) }
 
-    /** [conversion] is the session of a conversion that nobody reads any more. */
-    fun stop(report: PlaybackReport?, conversion: String?) {
+    /** [conversion] is the session of a conversion that nobody reads any more. A song that ends changes nothing on the pages. */
+    fun stop(report: PlaybackReport?, conversion: String?, tellsPages: Boolean = true) {
         val wasHeard = report != null && started == report.playSessionId
         if (report != null) started = null
         send {
             if (wasHeard) {
                 runCatching { server.report(PlaybackEvent.STOPPED, report!!) }
-                server.changed()
+                if (tellsPages) server.changed()
             }
             if (conversion != null) runCatching { server.stopConversion(conversion) }
         }

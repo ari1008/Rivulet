@@ -33,6 +33,7 @@ class PlexServer(
     override var account = account; private set
     override val owner get() = "${account.serverId}|${account.userId}"
     override val downloads = PlexDownloads(this)
+    override val music by lazy { PlexMusic(this) }
     override val remembered = LruCache<String, Any>(60)
     private val _changes = MutableStateFlow(0)
     override val changes: StateFlow<Int> = _changes.asStateFlow()
@@ -40,7 +41,7 @@ class PlexServer(
 
     /** The address kept is often the one of home: away from there, nobody waits long for it. */
     private val http = http.newBuilder().connectTimeout(6, TimeUnit.SECONDS).build()
-    private val names = PlexRoute.names(device)
+    internal val names = PlexRoute.names(device)
     private val moving = Mutex()
     private var lastSearch = 0L
 
@@ -61,7 +62,7 @@ class PlexServer(
     private suspend fun once(method: String, path: String, query: Array<out Pair<String, String?>>): String = withContext(Dispatchers.IO) {
         val url = PlexRoute.address(path).toHttpUrl().newBuilder().apply { query.forEach { (n, v) -> if (v != null) addQueryParameter(n, v) } }.build()
         val request = Request.Builder().url(PlexRoute.real(url, PlexRoute.Way(PlexRoute.base(account.serverUrl), account.token)).newBuilder().removeAllQueryParameters("X-Plex-Token").build())
-            .method(method, if (method == "PUT") okhttp3.RequestBody.EMPTY else null).header("Accept", "application/json").header("X-Plex-Token", account.token)
+            .method(method, if (method == "PUT" || method == "POST") okhttp3.RequestBody.EMPTY else null).header("Accept", "application/json").header("X-Plex-Token", account.token)
         names.forEach { (n, v) -> request.header(n, v) }
         http.newCall(request.build()).await().use {
             when (it.code) {

@@ -10,7 +10,8 @@ import com.ari1008.tribune.catalog.CreditJob
 import com.ari1008.tribune.catalog.CreditedPerson
 import kotlinx.serialization.Serializable
 
-enum class Kind { MOVIE, SERIES, SEASON, EPISODE, VIDEO }
+/** [SONG] is a downloaded song; [MUSIC] and [PHOTOS] are only ever libraries. */
+enum class Kind { MOVIE, SERIES, SEASON, EPISODE, VIDEO, SONG, MUSIC, PHOTOS }
 
 /** A picture. A server draws its own at the size asked for; any other comes as it is. It needs no token, and a stale one would break it. */
 @Serializable
@@ -46,6 +47,8 @@ data class Title(
     /** An episode's own still, or a film's wide picture. */
     val still: Picture? = null,
     val logo: Picture? = null,
+    /** A downloaded song, which has an artist and an album that a title has no place for. */
+    val song: Song? = null,
 ) {
     /** The name a card shows: the series', for an episode. */
     val headline get() = if (kind == Kind.EPISODE) seriesName ?: name else name

@@ -78,7 +78,16 @@ const val TICKS_PER_MS = 10_000L
     val providerIds: Map<String, String?>? = null,
     val studios: List<EmbyStudio>? = null,
     val productionLocations: List<String>? = null,
+    // Music
+    val album: String? = null,
+    val albumId: String? = null,
+    val albumPrimaryImageTag: String? = null,
+    val albumArtist: String? = null,
+    val albumArtists: List<EmbyName>? = null,
+    val artistItems: List<EmbyName>? = null,
+    val normalizationGain: Double? = null,
 )
+@Serializable data class EmbyName(val id: String? = null, val name: String? = null)
 
 @Serializable data class EmbyStudio(val name: String? = null)
 @Serializable data class EmbyUserData(

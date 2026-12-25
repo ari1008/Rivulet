@@ -12,6 +12,7 @@ import okhttp3.Request
 interface MediaServer : TitleSource, CatalogSource {
     val account: Account
     val downloads: ServerDownloads
+    val music: MusicSource
     fun changed()
 
     suspend fun home(): Home

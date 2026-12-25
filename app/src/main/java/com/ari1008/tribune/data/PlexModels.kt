@@ -64,6 +64,7 @@ object PlexYes : KSerializer<Boolean> {
     @SerialName("Guid") val guids: List<PlexGuid> = emptyList(), @SerialName("Image") val images: List<PlexImage> = emptyList(),
     @SerialName("Marker") val markers: List<PlexMarker> = emptyList(), @SerialName("Media") val media: List<PlexMedia> = emptyList(),
     @SerialName("OnDeck") val onDeck: PlexNext? = null,
+    val librarySectionID: String? = null, val composite: String? = null, @Serializable(PlexYes::class) @SerialName("smart") val isSmart: Boolean = false,
 )
 
 @Serializable data class PlexMedia(
@@ -77,7 +78,7 @@ object PlexYes : KSerializer<Boolean> {
 @Serializable data class PlexStream(
     val id: Int = -1, val streamType: Int = 0, val codec: String? = null, val key: String? = null, val languageCode: String? = null, val languageTag: String? = null,
     val language: String? = null, val title: String? = null, val displayTitle: String? = null, val extendedDisplayTitle: String? = null,
-    val width: Int? = null, val height: Int? = null, val channels: Int? = null, val frameRate: Double? = null, val colorTrc: String? = null,
+    val width: Int? = null, val height: Int? = null, val channels: Int? = null, val frameRate: Double? = null, val colorTrc: String? = null, val gain: Double? = null,
     @Serializable(PlexYes::class) @SerialName("DOVIPresent") val isDolbyVision: Boolean = false,
     @Serializable(PlexYes::class) @SerialName("default") val isDefault: Boolean = false,
     @Serializable(PlexYes::class) @SerialName("forced") val isForced: Boolean = false,

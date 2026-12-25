@@ -36,6 +36,7 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
     val client = EmbyClient(account.serverUrl.asHttpUrl(), account.token, device, http, account.kind)
     val deviceId = device.id
     override val downloads = EmbyDownloads(this)
+    override val music by lazy { EmbyMusic(this) }
     /** Names the server and the account, on this device only. */
     override val owner get() = "${account.serverId}|${account.userId}"
     private val map = TitleMapper(client)
@@ -49,7 +50,8 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
     override val changes: StateFlow<Int> = _changes.asStateFlow()
     override fun changed() = _changes.update { it + 1 }
 
-    override suspend fun libraries(): List<Library> = client.get<ItemsResult>(if (isJellyfin) "UserViews" else "${user}Views").items.mapNotNull(map::library)
+    internal suspend fun views(): List<EmbyItem> = client.get<ItemsResult>(if (isJellyfin) "UserViews" else "${user}Views").items
+    override suspend fun libraries(): List<Library> = views().mapNotNull(map::library)
 
     /** A row that fails is left out; only a server that does not answer at all is an error. */
     override suspend fun home(): Home = coroutineScope {
