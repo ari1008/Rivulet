@@ -164,6 +164,10 @@ Standing exceptions:
   anything (guide, copies, country, recorder): `name` is what the viewer chose.
 - Folders locked with a code (`FolderLockStore`) are iOS only and stay on their device. `LiveTVDataStore.channels`
   leaves their channels out, so a page needs no check of its own; only recordings use `channel(withId:)`.
+- Reading only chosen countries and folders of the IPTV sources (`FolderChoice`, off by default) is set on iPhone and
+  iPad only, and stays on its device. `IPTVProvider` drops the other channels as it parses, so nothing after it knows
+  them; favorites, lists, recents and planned recordings are always kept. `LiveTVDataStore.sourceFolders` counts every
+  folder, read or not: `AdultContent` judges those, or a favorite of a folder that is not read would show.
 - The adult lock (`AdultLock`) is on iPhone and iPad only: tvOS and the Mac app have no page to open it, so they hide
   nothing (`isActive` stays false there).
 - Online subtitle search and picking a subtitle file are iOS only for now (see "Added subtitles").
