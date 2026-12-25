@@ -694,6 +694,9 @@ in the session (`LiveTVDataStore.fillHorizonHours`, raised by `elevatePreloadPri
 packed in memory (`StationGuide`, `PackedProgrammes`) and only the hours asked for become `UnifiedProgram`s; it is kept on the
 device (`SavedStationGuide`, 12 h) with the channels and when they were read (`LiveTVDiskCache.Lineup`), so a launch downloads
 and parses nothing that is recent. A guide between 12 and 72 h old shows at once while the next is read behind it (`.liveTVGuideRenewed`). Whole-lineup work runs off the main actor (`LiveTVDataStore.show`).
+Every write of `LiveTVDataStore.epg` makes every page rebuild its guide, so a guide already on the device is filled in one write
+(`fillStepHours`), and a page tells a new one by `epgGeneration`, never by walking it. On iOS a guide row points into the store's
+programmes (`IOSGuideRow`): never copy them per row.
 Two layouts: What's On (`LiveBrowseViewController`, the default) and the Guide (`GuideLayoutView`). Both play through `LiveTVAetherPlayerViewController` on the VOD glass rail. Multiview (`LiveMultiviewViewController`) runs **AetherPlayer** per slot (`MultiStreamViewModel` instantiates `AetherPlayer()`, each tile binds the engine surface), up to 4 concurrent slots. HDHomeRun delivers a direct stream; DVB tuners require a Plex transcode URL with full client-profile parameters (see Plex Live TV section below).
 **Start from Beginning (#444)** asks on any tune whose channel Plex is recording now (`LiveRecordingStart`, `LiveStartQuestion`; Plex direct-play grants only). The tune joins the recorder's session; its part key with `offset=0` lists every segment since the recording began, and the engine joins there with `liveJoinsAtPlaylistStart`. Such a session trails live by `liveLag` (the grant's edge `offset` plus the time spent asking), which each app subtracts from its rail clock; Go Live from it is a fresh join that does not ask again. A grab's airing is `Media[mediaIndex]`, not `Media.first`: a repeating programme lists every airing.
 **Xtream Codes** (`RivuletCore/IPTV/XtreamService.swift`) gives the live channels: account check on `player_api.php` with no `action`, channels from `get_live_streams` + `get_live_categories` (not `get.php`), guide from one bulk `xmltv.php`, streams `/live/<user>/<pass>/<id>.ts`. Panels mix ints and strings for the same field, so replies are walked by hand; never put a reply body in a log or error, `player_api.php` echoes the password. Never loop `get_short_epg` across channels: it gets users rate-banned. Films and series are in `XtreamService+Films.swift`, see "IPTV films and series".
@@ -1020,6 +1023,9 @@ which never names a backend.
   `MediaItemRef.isPlex` means the SELECTED server only, so an extra server's
   item takes the provider path; never test `hasPrefix("plex:")` to mean
   "the Plex server".
+- **A title page must not wait twice for what is known.** `TitleMemory` (RivuletCore/Client) keeps the last 30 pages, so
+  one opened again is whole at once while the server is asked behind; it is forgotten with the profile, the adult lock and
+  every watch state change. `KnownShows` spares Jellyfin and Emby the request that only told a show from a season.
 - **A new feature is a protocol requirement plus one implementation per provider.**
   When a decision point names Jellyfin, generalize it onto the seam.
 - Server floor is 10.10 (`JellyfinSession.minimumVersion`), tested on 12.1. No
@@ -1141,6 +1147,7 @@ tvOS's, and the other two are SwiftUI in `RivuletiOS/Photos/` and `RivuletMac/Ph
 `BrowseStore` opens on the last launch's Home (`HomeSnapshot`: each server's rows, the personal rows, the hero's trending
 titles) while the servers are asked again, so neither Home nor the splash waits for a server that is slow or down.
 `openSavedHome()` runs before the first frame, and the splash leaves once its mosaic is assembled.
+It is written a second after the first change, and when the app leaves the screen: an app closed early must have kept it too.
 `HomeSnapshot.shown` decides who may see it: the same person, and only servers still signed in with the same account.
 It is encrypted (`SealedFiles`), because a picture's address can hold a token. `hasRefreshed` and `contentError` still
 speak of the servers alone.

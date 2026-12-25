@@ -197,8 +197,9 @@ struct IOSLiveTVView: View {
 
     private func guide(_ sections: [ChannelSection]) -> some View {
         IOSLiveGuideView(
-            channels: sections.flatMap(\.channels),
+            channels: LiveTVPage.channels(of: sections),
             epg: store.epg,
+            epgRevision: store.epgGeneration,
             loadedThrough: store.epgLoadedThrough,
             recordingIds: store.recordingProgramIds(in: store.epg).union(deviceRecorder.programIds(in: store.epg)),
             jumpToken: jumpToken,
@@ -287,7 +288,7 @@ struct IOSLiveTVView: View {
 
     private func play(_ channel: UnifiedChannel) {
         let country = scope == .countries ? countryModel.lineup?.stations(around: channel) : nil
-        playback.playLive(channel, page: country ?? sections.flatMap(\.channels))
+        playback.playLive(channel, page: country ?? LiveTVPage.channels(of: sections))
     }
 
     private func menu(_ channel: UnifiedChannel, _ program: UnifiedProgram?) -> [[LiveMenuAction]] {

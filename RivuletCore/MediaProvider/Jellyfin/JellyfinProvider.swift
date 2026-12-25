@@ -22,6 +22,7 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
 
     let userID: String
     let client: JellyfinClient
+    private let shows = KnownShows()
 
     /// `now` is the clock the owned-id index ages by.
     private let now: @Sendable () -> Date
@@ -50,7 +51,10 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     private static let listFieldNames = "Overview,RecursiveItemCount,SortName,ParentId,MediaSourceCount,Genres,ProviderIds"
 
     func map(_ dtos: [JFItem]?) -> [MediaItem] {
-        (dtos ?? []).map { JellyfinMediaMapper.item($0, providerID: id, baseURL: baseURL) }
+        (dtos ?? []).map {
+            shows.note($0.id, type: $0.type, seriesID: $0.seriesId)
+            return JellyfinMediaMapper.item($0, providerID: id, baseURL: baseURL)
+        }
     }
 
     // MARK: - Browse
@@ -192,23 +196,32 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     /// through /Shows/{id}/Episodes because episodes outside a season folder
     /// belong to a virtual season that a ParentId query misses.
     func children(of itemRef: MediaItemRef) async throws -> [MediaItem] {
+        if shows.isShow(itemRef.itemID) { return try await seasons(of: itemRef.itemID) }
+        if let show = shows.show(ofSeason: itemRef.itemID) { return try await episodes(of: show, seasonID: itemRef.itemID) }
         let parent: JFItem = try await client.get("Items/\(itemRef.itemID)")
-        let result: JFQueryResult
         switch parent.type {
         case "Series":
-            result = try await client.get("Shows/\(itemRef.itemID)/Seasons", [Self.listFields])
-            // Specials after the last season (#534).
-            return SeasonOrder.specialsLast(map(result.items), seasonNumber: \.seasonNumber)
+            return try await seasons(of: itemRef.itemID)
         case "Season":
             guard let seriesID = parent.seriesId else { return [] }
-            result = try await client.get("Shows/\(seriesID)/Episodes", [
-                URLQueryItem(name: "seasonId", value: itemRef.itemID), Self.listFields
-            ])
+            return try await episodes(of: seriesID, seasonID: itemRef.itemID)
         default:
             return map(try await client.getAll("Items", [
                 URLQueryItem(name: "parentId", value: itemRef.itemID), Self.listFields
             ]))
         }
+    }
+
+    /// Specials after the last season (#534).
+    private func seasons(of showID: String) async throws -> [MediaItem] {
+        let result: JFQueryResult = try await client.get("Shows/\(showID)/Seasons", [Self.listFields])
+        return SeasonOrder.specialsLast(map(result.items), seasonNumber: \.seasonNumber)
+    }
+
+    private func episodes(of showID: String, seasonID: String) async throws -> [MediaItem] {
+        let result: JFQueryResult = try await client.get("Shows/\(showID)/Episodes", [
+            URLQueryItem(name: "seasonId", value: seasonID), Self.listFields
+        ])
         return map(result.items)
     }
 
@@ -261,21 +274,24 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     // MARK: - Detail
 
     func fullDetail(for itemRef: MediaItemRef) async throws -> MediaItemDetail {
+        // Asked beside the title, not after it, when it is known to be a show.
+        let isKnown = shows.isShow(itemRef.itemID)
+        async let early = isKnown ? nextEpisode(of: itemRef.itemID) : nil
         let dto: JFItem = try await client.get("Items/\(itemRef.itemID)")
         async let trailers = extras(itemRef.itemID, "LocalTrailers", count: dto.localTrailerCount)
         async let features = extras(itemRef.itemID, "SpecialFeatures", count: dto.specialFeatureCount)
-        var next: JFItem?
-        if dto.type == "Series" {
-            let up: JFQueryResult? = try? await client.get("Shows/NextUp", [
-                URLQueryItem(name: "seriesId", value: itemRef.itemID),
-                URLQueryItem(name: "limit", value: "1"),
-                Self.listFields
-            ])
-            next = up?.items?.first
-        }
+        var next = await early
+        if dto.type == "Series", !isKnown { next = await nextEpisode(of: itemRef.itemID) }
         return JellyfinMediaMapper.detail(dto, nextEpisode: next, trailers: await trailers,
                                           specialFeatures: await features,
                                           providerID: id, baseURL: baseURL, token: token)
+    }
+
+    private func nextEpisode(of showID: String) async -> JFItem? {
+        let up: JFQueryResult? = try? await client.get("Shows/NextUp", [
+            URLQueryItem(name: "seriesId", value: showID), URLQueryItem(name: "limit", value: "1"), Self.listFields
+        ])
+        return up?.items?.first
     }
 
     /// Local trailers or special features; asked only when the item counts some.
