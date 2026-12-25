@@ -10,7 +10,10 @@ final class LiveTVPageChannelsTests: XCTestCase {
     }
 
     func test_theSectionsChannelsComeEndToEnd() {
-        let sections = [ChannelSection(title: "A", channels: channels(["1", "2"])), ChannelSection(title: "B", channels: channels(["3"]))]
+        let sections = [["1", "2"], ["3"]].map { ChannelSection(scope: .list(id: $0[0]), title: $0[0], stations: channels($0).map(Station.init)) }
+        let page = LiveTVPageModel.Page(scope: .mine, sections: sections)
+        XCTAssertEqual(page.channels.map(\.id), ["1", "2", "3"])
+        XCTAssertEqual(page.headings, [0: "1", 2: "3"])
         XCTAssertEqual(LiveTVPage.channels(of: sections).map(\.id), ["1", "2", "3"])
         XCTAssertEqual(LiveTVPage.channels(of: Array(sections.prefix(1))).map(\.id), ["1", "2"])
         XCTAssertTrue(LiveTVPage.channels(of: []).isEmpty)

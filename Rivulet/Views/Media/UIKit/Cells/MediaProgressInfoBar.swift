@@ -41,6 +41,7 @@ final class MediaProgressInfoBar: UIView {
         progressBackground.clipsToBounds = true
         progressContainer.addSubview(progressBackground)
 
+        progressFill.backgroundColor = AppColors.progress
         progressFill.translatesAutoresizingMaskIntoConstraints = false
         // Square trailing end: only the track's clip rounds the fill.
         progressBackground.addSubview(progressFill)
@@ -92,13 +93,12 @@ final class MediaProgressInfoBar: UIView {
     static let leadingInset: CGFloat = 16
     static let centerFromBottom: CGFloat = 27.5
 
-    /// Glyph, label and bar fill go full white on the focused card. Call it
+    /// Glyph and label go full white on the focused card. Call it
     /// inside the focus animation coordinator.
     func setFocused(_ focused: Bool) {
         let text = UIColor.white.withAlphaComponent(focused ? 1 : 0.5)
         playIcon.tintColor = text
         infoLabel.textColor = text
-        progressFill.backgroundColor = focused ? .white : .tertiaryLabel
     }
 
     func configure(item: PlexMetadata) {

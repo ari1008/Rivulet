@@ -60,8 +60,7 @@ struct IOSDownloadsView: View {
                 )
             }
         }
-        .navigationTitle("Downloads")
-        .navigationBarTitleDisplayMode(.large)
+        .pageTitle(String(localized: "Downloads"))
         .toolbar {
             if showsAccount { IOSAccountToolbarItem() }
         }
@@ -159,74 +158,5 @@ private struct IOSDownloadRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(record.state == .completed ? "Plays"
             : isFailed ? "Retries the download" : record.state == .pausedByUser ? "Resumes the download" : "")
-    }
-}
-
-// MARK: - Detail button
-
-/// The detail page's download circle: Download, a progress ring, or a filled arrow with Play and Remove.
-struct IOSDownloadButton: View {
-    let item: MediaItem
-    @EnvironmentObject private var downloads: DownloadCenter
-    @EnvironmentObject private var plex: PlexSession
-    @EnvironmentObject private var browse: BrowseStore
-    @Environment(\.plexActions) private var actions
-
-    var body: some View {
-        if let record = downloads.record(for: item.ref) {
-            Menu {
-                Section(record.statusText) {
-                    switch record.state {
-                    case .completed:
-                        Button("Play", systemImage: "play.fill") { actions.play(item) }
-                    case .failed:
-                        Button("Retry Download", systemImage: "arrow.clockwise") { downloads.retry(recordID: record.id) }
-                    default:
-                        EmptyView()
-                    }
-                    Button(record.state.isSettled ? "Remove Download" : "Cancel Download",
-                           systemImage: "trash", role: .destructive) {
-                        downloads.delete(recordID: record.id)
-                    }
-                }
-            } label: {
-                icon(record).frame(width: 22, height: 22)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel("Download")
-            .accessibilityValue([record.statusText, record.percentText].compactMap { $0 }.joined(separator: ", "))
-        } else {
-            Button { actions.download(item) } label: {
-                Image(systemName: "arrow.down").frame(width: 22, height: 22)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .disabled(!browse.canDownload(item))
-            .accessibilityLabel("Download")
-        }
-    }
-
-    @ViewBuilder
-    private func icon(_ record: DownloadRecord) -> some View {
-        switch record.state {
-        case .completed:
-            // Not a checkmark: the watchlist button beside it uses one.
-            Image(systemName: "arrow.down.circle.fill")
-        case .failed:
-            Image(systemName: "exclamationmark")
-        default:
-            // The App Store's ring: track, filled arc, stop square.
-            ZStack {
-                Circle().stroke(.secondary.opacity(0.4), lineWidth: 2.5)
-                Circle()
-                    .trim(from: 0, to: record.progress ?? 0)
-                    .stroke(.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                RoundedRectangle(cornerRadius: 1.5).frame(width: 7, height: 7)
-            }
-            .frame(width: 19, height: 19)
-            .animation(.easeOut(duration: 0.3), value: record.progress)
-        }
     }
 }

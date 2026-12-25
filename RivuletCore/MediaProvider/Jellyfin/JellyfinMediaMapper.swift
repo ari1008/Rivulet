@@ -171,7 +171,8 @@ enum JellyfinMediaMapper {
             grandparentArtwork: grandparentArtwork,
             versionCount: dto.mediaSourceCount,
             genres: (dto.genres ?? []).isEmpty ? nil : dto.genres,
-            externalIDs: externalIDs(dto.providerIds).nilIfEmpty
+            externalIDs: externalIDs(dto.providerIds).nilIfEmpty,
+            addedAt: dto.dateCreated.flatMap(parseDate)
         )
     }
 

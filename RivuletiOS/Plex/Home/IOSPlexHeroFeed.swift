@@ -5,7 +5,7 @@ import SwiftUI
 
 /// A hero carousel over a stack of rows: Home, a library's Recommended page, and Discover.
 /// The caller applies `iosPlexHeroChrome` with the same `heroItems` so the bar steps aside for the hero.
-struct IOSPlexHeroFeed<Below: View>: View {
+struct IOSPlexHeroFeed<Above: View, Below: View>: View {
     let rows: [MediaHub]
     let heroItems: [MediaItem]
     var banners: [BrowseStore.FailedServer] = []
@@ -14,10 +14,13 @@ struct IOSPlexHeroFeed<Below: View>: View {
     var heroSettled = true
     /// Home's own cards under Continue Watching: Year in Review and the streaming services.
     var showsHomeCards = false
+    /// Over everything on an iPhone, where the titles put forward are cards: Home's shortcuts.
+    @ViewBuilder let above: Above
     /// Under the hub rows: Discover's own rows, which aren't hubs.
     @ViewBuilder let below: Below
     @EnvironmentObject private var browse: BrowseStore
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.launchHeroReady) private var launchHeroReady
     /// While the hero sits under the bar, the bar's scroll edge blur stays off.
     @State private var heroUnderBar = true
@@ -30,16 +33,22 @@ struct IOSPlexHeroFeed<Below: View>: View {
     @State private var collections: SmartCollections?
 
     var body: some View {
-        let hero = !heroItems.isEmpty
+        let cards = sizeClass == .compact
+        let hero = !heroItems.isEmpty && !cards
         GeometryReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 30) {
-                    if hero {
+                    if cards {
+                        above
+                        if !heroItems.isEmpty {
+                            IOSPlexFeaturedCards(items: heroItems, size: fullSize(proxy), selection: $heroSelection, onPageShown: reportsPage)
+                        }
+                    } else if hero {
                         // The scroll view keeps the top safe area (so pull to refresh sits below the bar);
                         // only the hero reaches up under it.
                         IOSPlexHomeHero(items: heroItems, size: fullSize(proxy), bleed: proxy.safeAreaInsets,
                                         selection: $heroSelection,
-                                        onPageShown: toldLaunch ? nil : { _ = shownHeroPages.insert($0) })
+                                        onPageShown: reportsPage)
                             .padding(.top, -proxy.safeAreaInsets.top)
                     }
                     ForEach(banners) { IOSServerFailureBanner(failure: $0) }
@@ -86,6 +95,11 @@ struct IOSPlexHeroFeed<Below: View>: View {
         }
     }
 
+    /// Nil once the launch splash has been told.
+    private var reportsPage: ((MediaItemRef) -> Void)? {
+        toldLaunch ? nil : { _ = shownHeroPages.insert($0) }
+    }
+
     @ViewBuilder
     private var homeCards: some View {
         yearInReviewCard
@@ -113,20 +127,37 @@ struct IOSPlexHeroFeed<Below: View>: View {
     }
 }
 
-extension IOSPlexHeroFeed where Below == EmptyView {
-    init(rows: [MediaHub], heroItems: [MediaItem], banners: [BrowseStore.FailedServer] = [],
-         refresh: @escaping () async -> Void, heroSettled: Bool = true, showsHomeCards: Bool = false) {
-        self.init(rows: rows, heroItems: heroItems, banners: banners, refresh: refresh, heroSettled: heroSettled,
-                  showsHomeCards: showsHomeCards, below: { EmptyView() })
+extension IOSPlexHeroFeed where Above == EmptyView {
+    init(rows: [MediaHub], heroItems: [MediaItem], refresh: @escaping () async -> Void, @ViewBuilder below: () -> Below) {
+        self.init(rows: rows, heroItems: heroItems, refresh: refresh, above: { EmptyView() }, below: below)
+    }
+}
+
+extension IOSPlexHeroFeed where Above == EmptyView, Below == EmptyView {
+    init(rows: [MediaHub], heroItems: [MediaItem], refresh: @escaping () async -> Void) {
+        self.init(rows: rows, heroItems: heroItems, refresh: refresh, above: { EmptyView() }, below: { EmptyView() })
     }
 }
 
 extension View {
-    /// With a hero the title goes and the bar turns clear over the artwork.
+    /// With a hero the title goes and the bar turns clear over the artwork. An iPhone keeps its title: there, the titles
+    /// put forward are cards under it.
     func iosPlexHeroChrome(hero: Bool, title: String) -> some View {
-        navigationTitle(hero ? "" : title)
-            .navigationBarTitleDisplayMode(hero ? .inline : .large)
+        modifier(IOSPlexHeroChrome(hasItems: hero, title: title))
+    }
+}
+
+private struct IOSPlexHeroChrome: ViewModifier {
+    let hasItems: Bool
+    let title: String
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        let hero = hasItems && sizeClass != .compact
+        content
+            .background(hero ? AnyShapeStyle(.clear) : AnyShapeStyle(AppTheme.background))
+            .pageTitle(hero ? "" : title, display: hero ? .inline : .inlineLarge)
             .toolbar(removing: hero ? .title : nil)
-            .toolbarBackgroundVisibility(hero ? .hidden : .automatic, for: .navigationBar)
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
     }
 }

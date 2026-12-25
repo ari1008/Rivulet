@@ -81,7 +81,7 @@ struct IOSFolderChoiceView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Apply", action: apply) }
+                ToolbarItem(placement: .confirmationAction) { Button("Apply", role: .confirm, action: apply) }
             }
         }
     }

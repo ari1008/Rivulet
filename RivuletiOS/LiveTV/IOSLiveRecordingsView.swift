@@ -71,7 +71,7 @@ struct IOSLiveRecordingsView: View {
         .overlay {
             if isLoading, upcoming.isEmpty, rules.isEmpty { ProgressView() }
         }
-        .navigationTitle("Recordings")
+        .pageTitle(String(localized: "Recordings"), display: .automatic)
         .task { await reload() }
         .refreshable { await reload() }
         .onChange(of: store.scheduledRecordings) { Task { rules = await store.recordingRules() } }

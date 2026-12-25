@@ -48,7 +48,8 @@ nonisolated struct XtreamMapper: Sendable {
             parentRef: nil, grandparentRef: nil, episodeNumber: nil, seasonNumber: nil, childProgress: nil,
             userState: Self.unwatched, artwork: Self.artwork(poster: title.poster, backdrop: title.backdrop),
             parentArtwork: nil, grandparentArtwork: nil,
-            externalIDs: title.tmdb.map { ["tmdb": $0] }, libraryID: kind.rawValue)
+            externalIDs: title.tmdb.map { ["tmdb": $0] }, libraryID: kind.rawValue,
+            addedAt: title.added > 0 ? Date(timeIntervalSince1970: TimeInterval(title.added)) : nil)
     }
 
     // MARK: Details

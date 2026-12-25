@@ -3777,6 +3777,16 @@
         }
       }
     },
+    "%lld versions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld versions"
+          }
+        }
+      }
+    },
     "%lldh" : {
       "localizations" : {
         "de" : {
@@ -5683,6 +5693,16 @@
         }
       }
     },
+    "All Countries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les pays"
+          }
+        }
+      }
+    },
     "All Devices" : {
       "localizations" : {
         "de" : {
@@ -5793,6 +5813,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有調諧器都在使用中。請停止其他串流後重試。"
+          }
+        }
+      }
+    },
+    "Also on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aussi sur %@"
           }
         }
       }
@@ -12540,6 +12570,16 @@
         }
       }
     },
+    "Countries and Folders" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pays et dossiers"
+          }
+        }
+      }
+    },
     "Create a free key at themoviedb.org/settings/api." : {
       "localizations" : {
         "fr" : {
@@ -14664,6 +14704,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在下載字幕…"
+          }
+        }
+      }
+    },
+    "Downloads" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargements"
           }
         }
       }
@@ -17774,46 +17824,6 @@
         }
       }
     },
-    "Favorite Channels" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lieblingssender"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Αγαπημένα κανάλια"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaînes favorites"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Избранные каналы"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "喜爱的频道"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "喜愛的頻道"
-          }
-        }
-      }
-    },
     "Favorite Movies" : {
       "localizations" : {
         "de" : {
@@ -17918,6 +17928,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我的最愛"
+          }
+        }
+      }
+    },
+    "Featured" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À la une"
           }
         }
       }
@@ -19734,6 +19754,26 @@
         }
       }
     },
+    "Good Evening" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonsoir"
+          }
+        }
+      }
+    },
+    "Good Evening %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonsoir %@"
+          }
+        }
+      }
+    },
     "Goof" : {
       "localizations" : {
         "de" : {
@@ -20182,6 +20222,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "天花板揚聲器"
+          }
+        }
+      }
+    },
+    "Hello" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonjour"
+          }
+        }
+      }
+    },
+    "Hello %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonjour %@"
           }
         }
       }
@@ -23014,6 +23074,16 @@
         }
       }
     },
+    "Libraries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothèques"
+          }
+        }
+      }
+    },
     "Library" : {
       "localizations" : {
         "de" : {
@@ -23255,6 +23325,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "直播"
+          }
+        }
+      }
+    },
+    "Live on Your Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En direct sur vos chaînes"
+          }
+        }
+      }
+    },
+    "Live Sport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sport en direct"
           }
         }
       }
@@ -25361,6 +25451,26 @@
         }
       }
     },
+    "My Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes chaînes"
+          }
+        }
+      }
+    },
+    "My List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ma liste"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "de" : {
@@ -26311,6 +26421,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚無我的最愛。按住電影或影集即可加入。"
+          }
+        }
+      }
+    },
+    "No Guide" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de guide"
           }
         }
       }
@@ -27391,6 +27511,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rien ce jour-là."
+          }
+        }
+      }
+    },
+    "Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenant"
           }
         }
       }
@@ -49036,6 +49166,26 @@
         }
       }
     },
+    "Tomorrow" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demain"
+          }
+        }
+      }
+    },
+    "Tonight" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce soir"
+          }
+        }
+      }
+    },
     "Too many requests. Try again in a moment." : {
       "localizations" : {
         "fr" : {
@@ -49980,6 +50130,16 @@
         }
       }
     },
+    "TV Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries"
+          }
+        }
+      }
+    },
     "Tvheadend" : {
       "localizations" : {
         "de" : {
@@ -50774,6 +50934,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從「%@」取消固定"
+          }
+        }
+      }
+    },
+    "Until %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu’à %@"
           }
         }
       }

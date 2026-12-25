@@ -62,6 +62,8 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
     let externalIDs: [String: String]?
     /// The library the item sits in, when the list said (Plex `librarySectionID`, Jellyfin and Emby title matches).
     var libraryID: String?
+    /// When it joined its library; nil when the list did not say.
+    var addedAt: Date?
 
     init(
         ref: MediaItemRef,
@@ -89,7 +91,8 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
         identity: [String]? = nil,
         genres: [String]? = nil,
         externalIDs: [String: String]? = nil,
-        libraryID: String? = nil
+        libraryID: String? = nil,
+        addedAt: Date? = nil
     ) {
         self.ref = ref
         self.kind = kind
@@ -117,6 +120,7 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
         self.genres = genres
         self.externalIDs = externalIDs
         self.libraryID = libraryID
+        self.addedAt = addedAt
     }
 }
 

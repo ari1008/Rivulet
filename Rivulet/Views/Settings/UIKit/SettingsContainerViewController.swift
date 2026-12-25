@@ -42,10 +42,9 @@ final class SettingsContainerViewController: UIViewController {
     /// Set for a standalone flow: Menu or a pop from its first page calls it.
     var onExit: (() -> Void)?
 
-    /// The pages' frosted wash of the last page's artwork. Off for a flow that brings its own
+    /// The pages' own background. Off for a flow that brings its own
     /// backdrop (the setup landing); set before the view loads.
     var drawsBackdrop = true
-    private let ambientView = AmbientBackdropView()
 
     /// The Settings tab follows the system appearance, as tvOS Settings does, though the app
     /// window is pinned dark. A standalone flow keeps the dark of what it sits over.
@@ -77,11 +76,6 @@ final class SettingsContainerViewController: UIViewController {
 
     @objc private func menuPressed() { pop() }
 
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        if drawsBackdrop { ambientView.setAmbient(url: AmbientBackdropView.lastURL) }
-    }
-
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         // The scene's traits are the system's; the window's dark override sits below it.
@@ -94,16 +88,14 @@ final class SettingsContainerViewController: UIViewController {
         }
     }
 
-    /// Home's background, layer for layer: black, the artwork wash with its vignette, the adaptive material.
+    /// Black under the adaptive material, which turns it light when the system is.
     private func installBackdrop() {
         view.backgroundColor = .black
         let frost = UIVisualEffectView(effect: UIBlurEffect(style: .regular))
-        for layer in [ambientView, frost] as [UIView] {
-            layer.isUserInteractionEnabled = false
-            layer.frame = view.bounds
-            layer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            view.addSubview(layer)
-        }
+        frost.isUserInteractionEnabled = false
+        frost.frame = view.bounds
+        frost.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(frost)
     }
 
     override func viewDidLayoutSubviews() {

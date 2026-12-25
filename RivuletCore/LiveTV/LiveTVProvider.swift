@@ -422,14 +422,7 @@ nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
     }
 
     /// Current progress (0.0 to 1.0) if currently airing
-    var currentProgress: Double? {
-        guard isCurrentlyAiring else { return nil }
-        let now = Date()
-        let elapsed = now.timeIntervalSince(startTime)
-        let total = endTime.timeIntervalSince(startTime)
-        guard total > 0 else { return nil }
-        return min(1.0, max(0.0, elapsed / total))
-    }
+    var currentProgress: Double? { progress(at: Date()) }
 
     /// Formatted time range (e.g., "8:00 PM - 9:00 PM")
     var timeRangeFormatted: String {

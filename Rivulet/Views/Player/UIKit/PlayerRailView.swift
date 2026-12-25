@@ -33,6 +33,8 @@ final class PlayerRailView: UIView {
         static let pillGap: CGFloat = 24
         static let subTabGap: CGFloat = 16
         static let titleToolGap: CGFloat = 32
+        static let footerGap: CGFloat = 30
+        static let footerMargin: CGFloat = 42
     }
 
     let subtitlesButton = TransportControlButton(
@@ -112,6 +114,15 @@ final class PlayerRailView: UIView {
     var onMultiview: (() -> Void)?
 
     private let (subtitleLabel, titleLabel) = PlayerRailView.makeTitleLabels()
+    private lazy var titleLeadings = [subtitleLabel, titleLabel].map {
+        $0.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.titleLeading)
+    }
+    /// Live TV only: the channel's logo, before the title.
+    private var titleMark: UIView?
+    /// Live TV only: the strip of channels under the pills.
+    private var footer: UIView?
+    /// Down from the pills enters the footer where it wants, not on what is nearest.
+    private let footerEntryGuide = UIFocusGuide()
     private let toolRow = UIStackView()
     /// Holds the tool row's room for the host's skip pill while the controls are up (#556).
     /// The pill is the host's view, laid over this; the slot itself draws nothing.
@@ -159,11 +170,9 @@ final class PlayerRailView: UIView {
 
         NSLayoutConstraint.activate([
             subtitleLabel.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.subtitleTop),
-            subtitleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.titleLeading),
             subtitleLabel.trailingAnchor.constraint(lessThanOrEqualTo: toolRow.leadingAnchor, constant: -Metrics.titleToolGap),
 
             titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.titleTop),
-            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.titleLeading),
             titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: toolRow.leadingAnchor, constant: -Metrics.titleToolGap),
 
             toolRow.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.toolTop),
@@ -178,7 +187,7 @@ final class PlayerRailView: UIView {
             insightsTabRow.centerYAnchor.constraint(equalTo: pillRow.centerYAnchor),
             insightsTabRow.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.sideInset),
             insightsTabRow.leadingAnchor.constraint(greaterThanOrEqualTo: pillRow.trailingAnchor, constant: Metrics.pillGap),
-        ])
+        ] + titleLeadings)
 
         subtitlesButton.onPress = { [weak self] in self?.onSubtitles?() }
         audioButton.onPress = { [weak self] in self?.onAudio?() }
@@ -273,6 +282,54 @@ final class PlayerRailView: UIView {
         subtitleLabel.isHidden = eyebrow == nil
     }
 
+    /// Puts `mark`, as wide as `width`, before the title.
+    func setTitleMark(_ mark: UIView, width: CGFloat) {
+        titleMark = mark
+        addSubview(mark)
+        NSLayoutConstraint.activate([
+            mark.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.sideInset),
+            mark.centerYAnchor.constraint(equalTo: topAnchor, constant: Metrics.titleTop + 8),
+        ])
+        titleLeadings.forEach { $0.constant = Self.sideInset + width + 28 }
+    }
+
+    /// Puts `footer` under the pills. The host makes the rail taller by `footerRoom(_:)` while it shows.
+    func setFooter(_ footer: UIView, height: CGFloat) {
+        self.footer = footer
+        footer.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(footer)
+        addLayoutGuide(footerEntryGuide)
+        NSLayoutConstraint.activate([
+            footer.topAnchor.constraint(equalTo: pillRow.bottomAnchor, constant: Metrics.footerGap),
+            footer.leadingAnchor.constraint(equalTo: leadingAnchor),
+            footer.trailingAnchor.constraint(equalTo: trailingAnchor),
+            footer.heightAnchor.constraint(equalToConstant: height),
+            footerEntryGuide.leadingAnchor.constraint(equalTo: leadingAnchor),
+            footerEntryGuide.trailingAnchor.constraint(equalTo: trailingAnchor),
+            footerEntryGuide.bottomAnchor.constraint(equalTo: footer.topAnchor),
+            footerEntryGuide.heightAnchor.constraint(equalToConstant: 8),
+        ])
+        footerEntryGuide.preferredFocusEnvironments = [footer]
+        updateFooter(holdsFocus: false)
+    }
+
+    /// What a footer of `height` adds to `railHeight`.
+    static func footerRoom(_ height: CGFloat) -> CGFloat {
+        Metrics.pillsTop + PlayerInfoPillButton.regularHeight + Metrics.footerGap + height + Metrics.footerMargin - railHeight
+    }
+
+    var isFooterHidden = false {
+        didSet { updateFooter(holdsFocus: false) }
+    }
+
+    /// Out of the focus system while a pane covers its place.
+    private func updateFooter(holdsFocus: Bool) {
+        guard let footer else { return }
+        footer.isHidden = isFooterHidden
+        footer.isUserInteractionEnabled = !isPaneOpen
+        footerEntryGuide.isEnabled = !holdsFocus && !isPaneOpen && !isFooterHidden
+    }
+
     func setLoading(_ loading: Bool) {
         toolRow.isHidden = loading
         pillRow.isHidden = loading
@@ -315,6 +372,7 @@ final class PlayerRailView: UIView {
     /// measured from AVKit.
     func setPaneLift(_ lift: CGFloat?, motion: UIViewPropertyAnimator) {
         isPaneOpen = lift != nil
+        updateFooter(holdsFocus: false)
         updatePillEntryGuide(focusInPills: false)
         // The whole rail moves, as AVKit's full-screen container does: rows
         // shifted outside the rail's own frame drop out of sideways focus search.
@@ -404,6 +462,8 @@ final class PlayerRailView: UIView {
         subtitleLabel.alpha = chrome
         toolRow.alpha = chrome
         titleLabel.alpha = chrome
+        titleMark?.alpha = chrome
+        footer?.alpha = chrome
     }
 
     // MARK: - Focus
@@ -469,6 +529,9 @@ final class PlayerRailView: UIView {
         super.didUpdateFocus(in: context, with: coordinator)
         if let next = context.nextFocusedView {
             updatePillEntryGuide(focusInPills: next.isDescendant(of: pillRow))
+            let isInFooter = footer.map(next.isDescendant) ?? false
+            updateFooter(holdsFocus: isInFooter)
+            if isInFooter { lastFocusedButton = footer }
         }
         if let next = context.nextFocusedView, next.isDescendant(of: self), next is UIControl {
             lastFocusedButton = next

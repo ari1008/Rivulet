@@ -8,6 +8,10 @@ extension EnvironmentValues {
     @Entry var openAccount: () -> Void = {}
     /// Shows the Downloads list. The root view sets it.
     @Entry var openDownloads: () -> Void = {}
+    /// Shows the Live TV tab. The root view sets it.
+    @Entry var openLiveTV: () -> Void = {}
+    /// Opens a library or a list of the Library tab. The root view sets it.
+    @Entry var openLibrary: (IOSLibrarySelection) -> Void = { _ in }
     /// Per-tab namespace for the poster-to-detail zoom. The root sets one per NavigationStack.
     @Entry var plexZoomNamespace: Namespace.ID? = nil
     /// Prefix for zoom source ids, so the same item in two rows (or the hero) has distinct sources.

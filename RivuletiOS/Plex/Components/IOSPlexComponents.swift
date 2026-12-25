@@ -13,13 +13,16 @@ struct IOSPlexImage: View {
     let url: URL?
     /// Shown when `url` will not load.
     let fallback: URL?
+    /// For art no server sizes: decoded no larger than this.
+    let maxPixelSize: Int?
     @State private var image: UIImage?
     @Environment(\.onArtworkShown) private var onArtworkShown
 
-    init(url: URL?, fallback: URL? = nil) {
+    init(url: URL?, fallback: URL? = nil, maxPixelSize: Int? = nil) {
         self.url = url
         self.fallback = fallback
-        _image = State(initialValue: url.flatMap(IOSArtworkCache.shared.cachedImage(for:)))
+        self.maxPixelSize = maxPixelSize
+        _image = State(initialValue: url.flatMap { IOSArtworkCache.shared.cachedImage(for: $0, maxPixelSize: maxPixelSize) })
     }
 
     var body: some View {
@@ -34,20 +37,20 @@ struct IOSPlexImage: View {
             .accessibilityHidden(true)
             .task(id: url) {
                 guard let url else { return }
-                if let cached = IOSArtworkCache.shared.cachedImage(for: url) {
+                if let cached = IOSArtworkCache.shared.cachedImage(for: url, maxPixelSize: maxPixelSize) {
                     image = cached
                     onArtworkShown?()
                     return
                 }
-                var fetched = await IOSArtworkCache.shared.image(for: url)
+                var fetched = await IOSArtworkCache.shared.image(for: url, maxPixelSize: maxPixelSize)
                 // A busy server drops some of a page's many requests: ask twice more before giving up.
                 for delay in [2, 6] where fetched == nil {
                     try? await Task.sleep(for: .seconds(delay))
                     guard !Task.isCancelled else { return }
-                    fetched = await IOSArtworkCache.shared.image(for: url)
+                    fetched = await IOSArtworkCache.shared.image(for: url, maxPixelSize: maxPixelSize)
                 }
                 if fetched == nil, !Task.isCancelled, let fallback, fallback != url {
-                    fetched = await IOSArtworkCache.shared.image(for: fallback)
+                    fetched = await IOSArtworkCache.shared.image(for: fallback, maxPixelSize: maxPixelSize)
                 }
                 guard let loaded = fetched, !Task.isCancelled else { return }
                 // Shown once its fade-in has finished, not when it starts.
@@ -150,7 +153,7 @@ struct IOSPlexResolvedLogo: View {
     }
 
     var body: some View {
-        let cached = browse.cachedLogoURL(for: item).flatMap(IOSArtworkCache.shared.cachedImage(for:))
+        let cached = browse.cachedLogoURL(for: item).flatMap { IOSArtworkCache.shared.cachedImage(for: $0) }
         let logo = cached ?? (loaded?.identity == sourceIdentity ? loaded?.image : nil)
         ZStack(alignment: alignment) {
             if let logo {
@@ -204,12 +207,7 @@ extension View {
     func plexWatchState(_ item: MediaItem) -> some View {
         overlay(alignment: .bottom) {
             if let fraction = item.progressBarFraction {
-                ProgressView(value: fraction)
-                    .tint(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.black.opacity(0.35), in: Capsule())
-                    .padding(6)
+                IOSProgressBar(fraction: fraction).padding(8)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -266,6 +264,8 @@ struct IOSPlexPosterCard: View {
     /// The width the image is requested at when `width` is nil (a grid column).
     var imageWidth: CGFloat? = nil
     var showsCaption = true
+    /// The server it is on, named where several servers' titles are mixed.
+    var server: String?
 
     private var ratio: CGFloat { item.isMusicItem ? 1 : 2 / 3 }
 
@@ -286,6 +286,7 @@ struct IOSPlexPosterCard: View {
             .modifier(TileSize(width: width, ratio: ratio))
             .plexWatchState(item)
             .overlay(alignment: .topTrailing) { editionBadge }
+            .overlay(alignment: .topLeading) { serverBadge }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .tileHover(cornerRadius: 10)
             .plexZoomSource(item)
@@ -305,7 +306,7 @@ struct IOSPlexPosterCard: View {
         .frame(width: width, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([item.showTitle, item.kind == .episode ? item.episodeCode : nil, edition]
+        .accessibilityLabel([item.showTitle, item.kind == .episode ? item.episodeCode : nil, edition, server]
             .compactMap { $0 }.joined(separator: ", "))
         .accessibilityValue(item.watchStateDescription)
     }
@@ -314,16 +315,25 @@ struct IOSPlexPosterCard: View {
     private var edition: String? { MediaItem.shortEdition(item.editionTitle) }
 
     @ViewBuilder
+    private var serverBadge: some View {
+        if let server { badge(server) }
+    }
+
+    private func badge(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.caption2.weight(.semibold))
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(.black.opacity(0.55), in: Capsule())
+            .padding(6)
+    }
+
+    @ViewBuilder
     private var editionBadge: some View {
         if let edition {
-            Text(edition)
-                .font(.caption2.weight(.semibold))
-                .lineLimit(1)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(.black.opacity(0.55), in: Capsule())
-                .padding(6)
+            badge(edition)
                 // Below the watched check, which shares this corner.
                 .padding(.top, item.progressBarFraction == nil && item.isWatched ? 22 : 0)
         }
@@ -350,7 +360,7 @@ struct IOSPlexContinueCard: View {
 
     /// The title rests leading on the floor and moves clear of faces and busy art, as on tvOS.
     private var placedLogo: some View {
-        let size = logoSize ?? browse.cachedLogoURL(for: item).flatMap(IOSArtworkCache.shared.cachedImage(for:))?.size
+        let size = logoSize ?? browse.cachedLogoURL(for: item).flatMap { IOSArtworkCache.shared.cachedImage(for: $0) }?.size
         let placed = ContinueWatchingTitlePlacer.titleRect(card: CGSize(width: width, height: height), signals: signals, logoSize: size)
         return IOSPlexResolvedLogo(
             item: item,
@@ -444,7 +454,7 @@ struct IOSPlexContinueCard: View {
                     .fill(.white.opacity(0.3))
                     .frame(width: 32, height: 4)
                     .overlay(alignment: .leading) {
-                        Capsule().fill(.white).frame(width: 32 * fraction)
+                        Capsule().fill(AppTheme.progress).frame(width: 32 * fraction)
                     }
             }
             Text(info)
@@ -709,6 +719,8 @@ struct IOSPlexRail<Tile: View>: View {
 /// fetched yet and draws as a placeholder; `slotAppeared` reports each index shown.
 struct IOSPlexPosterGrid: View {
     let slots: PagedSlots<MediaItem>.Slots
+    /// Names each title's server, once there are several.
+    var labels: ServerLabels?
     var slotAppeared: ((Int) -> Void)?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @ScaledMetric(relativeTo: .body) private var minimumWidth: CGFloat = 104
@@ -725,8 +737,9 @@ struct IOSPlexPosterGrid: View {
     }
 
     /// A fully loaded list that pages by calling `loadMore` when the last tile appears.
-    init(items: [MediaItem], loadMore: (() -> Void)?) {
+    init(items: [MediaItem], labels: ServerLabels? = nil, loadMore: (() -> Void)?) {
         slots = PagedSlots(items: items).slots
+        self.labels = labels
         slotAppeared = { [count = items.count] index in
             if index == count - 1 { loadMore?() }
         }
@@ -740,7 +753,9 @@ struct IOSPlexPosterGrid: View {
             ForEach(slots.indices, id: \.self) { index in
                 Group {
                     if let item = slots[index] {
-                        NavigationLink(value: item) { IOSPlexPosterCard(item: item, imageWidth: columnWidth) }
+                        NavigationLink(value: item) { 
+                            IOSPlexPosterCard(item: item, imageWidth: columnWidth, server: labels?.badge(providerID: item.ref.providerID))
+                        }
                             .buttonStyle(.plain)
                             .plexContextMenu(item)
                     } else {
@@ -849,7 +864,7 @@ struct IOSPlexErrorView: View {
                 .buttonStyle(.bordered)
             if offersDownloads, !downloads.visibleRecords.isEmpty {
                 Button("Go to Downloads", action: openDownloads)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.appProminent)
             }
         }
     }

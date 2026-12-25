@@ -16,6 +16,13 @@ nonisolated struct Station: Identifiable, Hashable, Sendable {
     var channel: UnifiedChannel { copies[0] }
 }
 
+nonisolated extension Station {
+    /// A channel standing for itself, outside the pages that gather copies.
+    init(_ channel: UnifiedChannel) {
+        self.init(id: channel.id, name: channel.name, copies: [channel], logos: [channel.logoURL].compactMap(\.self))
+    }
+}
+
 /// The channels of every source by country, each station once, in the order its viewers know.
 nonisolated struct CountryLineup: Sendable {
     struct Country: Identifiable, Sendable {
@@ -33,7 +40,7 @@ nonisolated struct CountryLineup: Sendable {
     let countries: [Country]
 
     /// The countries most viewers look for besides their own.
-    private static let popular = ["gb", "us"]
+    static let popular = ["gb", "us"]
 
     /// `home` are the viewer's own countries, shown first, then the popular ones. The others follow by name, the unknown last.
     init(channels: [UnifiedChannel], home: [String] = Self.homeCountries(), locale: Locale = .current) {
@@ -56,11 +63,6 @@ nonisolated struct CountryLineup: Sendable {
         countries = byName.sorted {
             $0.rank != $1.rank ? $0.rank < $1.rank : $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }.map(\.country)
-    }
-
-    /// The best copy of each station in this channel's country, in order. Nil for a channel that heads no station.
-    func stations(around channel: UnifiedChannel) -> [UnifiedChannel]? {
-        countries.lazy.map { $0.stations.map(\.channel) }.first { $0.contains { $0.id == channel.id } }
     }
 
     static func flag(of country: String) -> String {

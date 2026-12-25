@@ -174,6 +174,11 @@ final class PlayerProgressBarView: UIView {
         CGSize(width: UIView.noIntrinsicMetric, height: Metrics.viewHeight)
     }
 
+    /// Colors what was played. A tinted fill stays when focus is elsewhere.
+    var tint: UIColor? {
+        didSet { fill.backgroundColor = tint ?? Self.fillColor }
+    }
+
     private func setupViews() {
         clipsToBounds = false
 
@@ -407,7 +412,7 @@ final class PlayerProgressBarView: UIView {
         track.layer.cornerRadius = height / 2
         let fillX = width * CGFloat(isLive ? liveFillStart : 0)
         fill.frame = CGRect(x: fillX, y: 0, width: max(0, playheadX - fillX), height: height)
-        fill.alpha = isFocusDimmed ? 0 : 1
+        fill.alpha = isFocusDimmed && tint == nil ? 0 : 1
         ghost.alpha = isFocusDimmed ? 0 : 1
         ghost.isHidden = ghostProgress == nil
         ghost.frame = CGRect(x: fillX, y: 0, width: max(0, width * CGFloat(ghostProgress ?? 0) - fillX), height: height)

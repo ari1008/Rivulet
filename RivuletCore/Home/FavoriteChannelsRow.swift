@@ -11,14 +11,25 @@ nonisolated enum FavoriteChannelsRow {
 
     static let identifier = "rivulet.favorites.channels"
 
-    static var title: String { String(localized: "Favorite Channels") }
+    static var title: String { String(localized: "Live on Your Channels") }
 
     private static var shownKey: String { HomeSettingsScope.key("showHomeFavoriteChannels") }
 
-    static var isShown: Bool { UserDefaults.standard.bool(forKey: shownKey) }
+    /// Whether the row shows for who never chose. Each app registers its answer; off without one.
+    static let shownByDefaultKey = "showsHomeFavoriteChannelsByDefault"
+
+    static var isShown: Bool {
+        UserDefaults.standard.object(forKey: shownKey) as? Bool ?? UserDefaults.standard.bool(forKey: shownByDefaultKey)
+    }
 
     static func setShown(_ shown: Bool) {
         UserDefaults.standard.set(shown, forKey: shownKey)
+        NotificationCenter.default.post(name: HomeRowSettings.changedNotification, object: nil)
+    }
+
+    /// Back to the app's own choice.
+    static func reset() {
+        UserDefaults.standard.removeObject(forKey: shownKey)
         NotificationCenter.default.post(name: HomeRowSettings.changedNotification, object: nil)
     }
 }

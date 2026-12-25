@@ -48,7 +48,7 @@ struct IOSLibrarySettingsView: View {
                     }
                 }
             } footer: {
-                Text("The tab next to Home: Discover, your Watchlist, or any of your libraries.")
+                Text("The page next to Home: Discover, your Watchlist, or any of your libraries. On an iPhone with Live TV, it opens from the top of Home.")
             }
             Section {
                 Toggle("Playlists", isOn: $showPlaylists)

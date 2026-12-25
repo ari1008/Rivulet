@@ -86,7 +86,7 @@ final class LiveCardCell: UICollectionViewCell {
         detailLabel.textColor = UIColor.white.withAlphaComponent(0.72)
         progressTrack.backgroundColor = UIColor.white.withAlphaComponent(0.3)
         progressTrack.layer.cornerRadius = 2
-        progressFill.backgroundColor = .white
+        progressFill.backgroundColor = AppColors.progress
         progressFill.layer.cornerRadius = 2
 
         [pillBackground, pill, cornerLogo, titleLabel, detailLabel, progressTrack].forEach {

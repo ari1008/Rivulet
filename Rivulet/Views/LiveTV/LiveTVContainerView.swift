@@ -5,30 +5,48 @@
 //  LiveTVContainerView.swift
 //  Rivulet
 //
-//  Container view that switches between the Guide and What's On layouts
-//  based on user settings
+//  Container view that switches between the Live TV layouts based on user settings
 //
 
 import SwiftUI
 
 // MARK: - Live TV Layout Option
 
-/// Raw values are what `liveTVLayout` stores, so they never change; a saved
-/// "Channels" (a retired layout) falls back to the default.
+/// Raw values are what `liveTVLayout` stores, so they never change.
 enum LiveTVLayout: String, CaseIterable, CustomStringConvertible {
+    /// The channels in a list, beside what the focused one shows (UIKit).
+    case channels = "Channels"
     case guide = "Guide"
     /// Shelves of live cards, after the Apple TV app (UIKit).
     case browse = "Browse"
 
     var description: String {
         switch self {
+        case .channels: return String(localized: "Channels")
         case .guide: return String(localized: "Guide")
         case .browse: return String(localized: "What's On")
         }
     }
 
     /// With nothing saved, or a saved layout that no longer exists.
-    static let fallback: LiveTVLayout = .browse
+    static let fallback: LiveTVLayout = .channels
+
+    /// The stored one.
+    static var current: LiveTVLayout {
+        UserDefaults.standard.string(forKey: "liveTVLayout").flatMap(LiveTVLayout.init) ?? .fallback
+    }
+
+    /// SF Symbol name.
+    var icon: String {
+        switch self {
+        case .channels: "list.and.film"
+        case .guide: "list.bullet.rectangle"
+        case .browse: "square.grid.2x2"
+        }
+    }
+
+    /// Whether the page leaves the top of the screen to the shell's bar.
+    var hasTopBar: Bool { self == .channels }
 }
 
 // MARK: - Live TV Container View
@@ -37,16 +55,16 @@ struct LiveTVContainerView: View {
     /// Optional source ID to filter channels. nil = show all sources.
     var sourceIdFilter: String?
 
-    @AppStorage("liveTVLayout") private var liveTVLayoutRaw = LiveTVLayout.fallback.rawValue
+    @AppStorage("liveTVLayout") private var layout = LiveTVLayout.fallback
     @StateObject private var dataStore = LiveTVDataStore.shared
-
-    private var layout: LiveTVLayout {
-        LiveTVLayout(rawValue: liveTVLayoutRaw) ?? .fallback
-    }
 
     var body: some View {
         Group {
             switch layout {
+            case .channels:
+                LiveChannelPageBridge(sourceId: sourceIdFilter)
+                    .ignoresSafeArea()
+                    .id(sourceIdFilter ?? "all")
             case .guide:
                 GuideLayoutView(sourceIdFilter: sourceIdFilter)
             case .browse:
@@ -66,6 +84,17 @@ struct LiveTVContainerView: View {
             await dataStore.refreshIfStale()
         }
     }
+}
+
+/// Hosts the UIKit list of channels, as `LiveBrowseBridge` does its layout.
+private struct LiveChannelPageBridge: UIViewControllerRepresentable {
+    let sourceId: String?
+
+    func makeUIViewController(context: Context) -> LiveChannelPageViewController {
+        LiveChannelPageViewController(sourceId: sourceId) { UIHostingController(rootView: GuideLayoutView(sourceIdFilter: sourceId)) }
+    }
+
+    func updateUIViewController(_ page: LiveChannelPageViewController, context: Context) {}
 }
 
 /// Hosts the UIKit Browse layout. `.id` on the source rebuilds it when the

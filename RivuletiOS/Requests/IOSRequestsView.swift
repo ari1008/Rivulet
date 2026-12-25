@@ -24,7 +24,7 @@ struct IOSRequestsView: View {
         Group {
             if trimmedQuery.isEmpty { page } else { searchResults }
         }
-        .navigationTitle("Requests")
+        .pageTitle(String(localized: "Requests"), display: .automatic)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Movies and TV Shows to Request")
         .toolbar {
             if showsAccount { IOSAccountToolbarItem() }

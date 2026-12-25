@@ -567,7 +567,7 @@ enum SettingsContent {
     private static var liveTVLookRows: [SettingsRowItem] {
         viewerRows + [
             SettingsRowItem(id: "defaultLayout", title: "Default Layout",
-                            kind: .cycle(value: { (LiveTVLayout(rawValue: SettingsStore.string("liveTVLayout", default: LiveTVLayout.fallback.rawValue)) ?? .fallback).description },
+                            kind: .cycle(value: { LiveTVLayout.current.description },
                                          next: { cycleLiveTVLayout() }))
         ]
     }
@@ -851,8 +851,7 @@ enum SettingsContent {
 
     private static func cycleLiveTVLayout() {
         let all = LiveTVLayout.allCases
-        let cur = LiveTVLayout(rawValue: SettingsStore.string("liveTVLayout", default: LiveTVLayout.fallback.rawValue)) ?? .fallback
-        let i = all.firstIndex(of: cur) ?? 0
+        let i = all.firstIndex(of: .current) ?? 0
         SettingsStore.setString("liveTVLayout", all[(i + 1) % all.count].rawValue)
     }
 
@@ -1252,7 +1251,7 @@ enum SettingsContent {
                 HomeRowSettings.showAll()
                 HomeRowOrder.reset()
                 PersonalRows.favoriteKinds.forEach { PersonalRows.setShowsFavorites(false, $0) }
-                FavoriteChannelsRow.setShown(false)
+                FavoriteChannelsRow.reset()
                 HomePlaylistPins.removeAll()
                 (vc as? SettingsPageViewController)?.reloadRows()
             }
@@ -1308,7 +1307,7 @@ enum SettingsContent {
     }
 
     private static func favoriteChannelsRow(onReorder: ((Bool) -> Void)?) -> SettingsRowItem {
-        SettingsRowItem(id: "homeFavoriteChannels", title: "Favorite Channels", kind: .toggle(
+        SettingsRowItem(id: "homeFavoriteChannels", title: "Live on Your Channels", kind: .toggle(
             get: { FavoriteChannelsRow.isShown },
             set: { shown in
                 if shown { HomeRowOrder.placeLast(FavoriteChannelsRow.identifier, among: shownHomeRowKeys()) }

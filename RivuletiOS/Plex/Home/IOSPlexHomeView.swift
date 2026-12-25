@@ -9,6 +9,11 @@ import SwiftUI
 struct IOSPlexHomeView: View {
     @EnvironmentObject private var plex: PlexSession
     @EnvironmentObject private var browse: BrowseStore
+    @ObservedObject private var profiles = PlexUserProfileManager.shared
+    /// The page that lost its tab to Sport on an iPhone; Home then leads to it.
+    var secondTitle: String?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.openDownloads) private var openDownloads
     @State private var trending: [MediaItem] = []
     @State private var watchlist: [MediaItem] = []
     /// The hero's own lists have been fetched once, so an empty hero means none.
@@ -27,7 +32,11 @@ struct IOSPlexHomeView: View {
             } else if browse.hasHomeContent {
                 IOSPlexHeroFeed(rows: browse.homeRows, heroItems: hero ? heroItems : [],
                                 banners: browse.failedServers, refresh: { await browse.refresh() },
-                                heroSettled: heroFetched, showsHomeCards: true)
+                                heroSettled: heroFetched, showsHomeCards: true) {
+                    IOSHomeShortcuts(secondTitle: secondTitle)
+                } below: {
+                    IOSHomeIPTVRow()
+                }
             } else {
                 ScrollView {
                     placeholder.containerRelativeFrame([.horizontal, .vertical])
@@ -35,10 +44,17 @@ struct IOSPlexHomeView: View {
                 .refreshable { await browse.refresh() }
             }
         }
-        .iosPlexHeroChrome(hero: hero, title: String(localized: "Home"))
+        .iosPlexHeroChrome(hero: hero, title: greeting)
+        .homeShortcutDestinations()
         .toolbar {
+            // Nothing until something plays that can go to a television.
+            ToolbarItem(placement: .topBarTrailing) { IOSCastButton() }
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: IOSSportRoute.tonight) { Label("Tonight for You", systemImage: "moon.stars") }
+                if sizeClass == .compact {
+                    Button("Downloads", systemImage: "arrow.down.to.line", action: openDownloads)
+                } else {
+                    NavigationLink(value: IOSHomeShortcut.tonight) { Label("Tonight for You", systemImage: "moon.stars") }
+                }
             }
             IOSAccountToolbarItem()
         }
@@ -62,6 +78,11 @@ struct IOSPlexHomeView: View {
             guard showHero, HeroSources.isOn(.watchlist) else { return }
             Task { watchlist = await browse.watchlistHeroItems() }
         }
+    }
+
+    private var greeting: String {
+        DayGreeting.text(name: AccountName.resolve(plexProfile: profiles.selectedUser?.displayName, plexUser: plex.profileDisplayName,
+                                                   otherServerUsers: AccountName.otherServerUsers))
     }
 
     @ViewBuilder

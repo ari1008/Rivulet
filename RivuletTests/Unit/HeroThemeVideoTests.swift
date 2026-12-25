@@ -51,9 +51,9 @@ final class HeroThemeVideoTests: XCTestCase {
         XCTAssertTrue(fixture.playing)
         XCTAssertEqual(fixture.counter.lookups, 1)
 
-        fixture.hero.applyScrollOffset(920 - HeroBackdropView.meetY, shelfTop: 920)
+        fixture.hero.applyScrollOffset(400)
         XCTAssertFalse(fixture.playing, "Scrolled away")
-        fixture.hero.applyScrollOffset(0, shelfTop: 920)
+        fixture.hero.applyScrollOffset(0)
         await settle()
         XCTAssertTrue(fixture.playing)
         XCTAssertEqual(fixture.counter.lookups, 2)

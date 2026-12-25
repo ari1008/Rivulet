@@ -1187,7 +1187,7 @@ final class MediaDetailChromeView: UIView {
 
         let progressFill = UIView()
         progressFill.translatesAutoresizingMaskIntoConstraints = false
-        progressFill.backgroundColor = .white
+        progressFill.backgroundColor = AppColors.progress
         progressTrack.addSubview(progressFill)
         let fillWidth = progressFill.widthAnchor.constraint(equalToConstant: 0)
         playProgressFillWidth = fillWidth

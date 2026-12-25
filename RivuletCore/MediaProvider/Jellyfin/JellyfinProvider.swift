@@ -48,7 +48,7 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     /// "12/24 watched", and the parent image ids that list responses omit
     /// otherwise. Detail calls (GET /Items/{id}) return every field.
     static let listFields = URLQueryItem(name: "fields", value: listFieldNames)
-    private static let listFieldNames = "Overview,RecursiveItemCount,SortName,ParentId,MediaSourceCount,Genres,ProviderIds"
+    private static let listFieldNames = "Overview,RecursiveItemCount,SortName,ParentId,DateCreated,MediaSourceCount,Genres,ProviderIds"
 
     func map(_ dtos: [JFItem]?) -> [MediaItem] {
         (dtos ?? []).map {

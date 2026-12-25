@@ -14,10 +14,6 @@ private let heroLog = Logger(subsystem: "com.rivulet.app", category: "HeroOverla
 @MainActor
 final class HeroOverlayView: UIView {
 
-    /// Button row and dot row held off the hero's bottom edge, at Apple's measured rows (707.5 and 868 pt on a 1080 screen).
-    static let buttonRowBottomInset: CGFloat = 106.5
-    static let dotsBottomInset: CGFloat = 0
-
     // MARK: - Inputs
 
     private(set) var items: [PlexMetadata] = []
@@ -89,17 +85,17 @@ final class HeroOverlayView: UIView {
         pagingDotsBackground.isHidden = true
 
         NSLayoutConstraint.activate([
-            // Slide + buttons pinned bottom-left on the rows' margin, dots below them.
-            slideView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: MediaRowMetrics.rowLeading),
-            slideView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -120),
+            // Slide and buttons at the card's bottom left, dots under them.
+            slideView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side + HeroCardMetrics.inset),
+            slideView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -(HeroCardMetrics.side + HeroCardMetrics.inset)),
 
-            buttonRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: MediaRowMetrics.rowLeading),
-            buttonRow.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroOverlayView.buttonRowBottomInset),
+            buttonRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side + HeroCardMetrics.inset),
+            buttonRow.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroCardMetrics.bottomInset),
             buttonRow.topAnchor.constraint(equalTo: slideView.bottomAnchor, constant: 28),
-            buttonRow.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -120),
+            buttonRow.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -(HeroCardMetrics.side + HeroCardMetrics.inset)),
 
             pagingDotsBackground.centerXAnchor.constraint(equalTo: centerXAnchor),
-            pagingDotsBackground.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroOverlayView.dotsBottomInset),
+            pagingDotsBackground.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroCardMetrics.dotsBottomInset),
 
             pagingDots.topAnchor.constraint(equalTo: pagingDotsBackground.topAnchor, constant: 8),
             pagingDots.bottomAnchor.constraint(equalTo: pagingDotsBackground.bottomAnchor, constant: -8),
@@ -140,27 +136,14 @@ final class HeroOverlayView: UIView {
 
     // MARK: - Scroll
 
-    /// Apple's showcase transition: as the page scrolls from the hero (`p` 1)
-    /// to the shelves (`p` 0), the text and dots rise faster than the content.
-    func applyShowcase(_ p: CGFloat) {
-        let lift = CGAffineTransform(translationX: 0, y: -(1 - p) * Self.showcaseTextLift)
-        slideView.transform = lift
-        buttonRow.transform = lift
-        pagingDotsBackground.transform = lift
-        mediaItemOverlay?.applyShowcase(p)
-        let wasAtTop = showcasePercentage == 1
-        showcasePercentage = p
-        if wasAtTop != (p == 1) { updateAutoAdvanceTimer() }
+    /// Whether the page is scrolled to its top, with the whole card in sight.
+    var isAtRest = true {
+        didSet { if isAtRest != oldValue { updateAutoAdvanceTimer() } }
     }
-
-    /// Apple lifts 120 from a stack resting ~30 pt lower than ours; 80 puts the
-    /// buttons where Apple's sit on the first shelf (y ~120).
-    static let showcaseTextLift: CGFloat = 80
 
     // MARK: - Auto-advance
 
     private var focusInHero = false
-    private var showcasePercentage: CGFloat = 1
     private var autoAdvanceTimer: Timer?
 
     /// Longer than Apple's image-only 5 s: Apple's hero usually plays a trailer
@@ -178,7 +161,7 @@ final class HeroOverlayView: UIView {
     fileprivate func updateAutoAdvanceTimer() {
         autoAdvanceTimer?.invalidate()
         autoAdvanceTimer = nil
-        let running = pageCount > 1 && (focusInHero || showcasePercentage == 1)
+        let running = pageCount > 1 && (focusInHero || isAtRest)
         let duration = running ? Self.autoAdvanceInterval : nil
         pagingDots.setProgress(duration: duration)
         mediaItemOverlay?.setDotProgress(duration: duration)
@@ -581,16 +564,16 @@ final class MediaItemHeroOverlayView: UIView {
         pagingDotsBackground.isHidden = true
 
         NSLayoutConstraint.activate([
-            slideView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: MediaRowMetrics.rowLeading),
-            slideView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -120),
+            slideView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side + HeroCardMetrics.inset),
+            slideView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -(HeroCardMetrics.side + HeroCardMetrics.inset)),
 
-            buttonRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: MediaRowMetrics.rowLeading),
-            buttonRow.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroOverlayView.buttonRowBottomInset),
+            buttonRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side + HeroCardMetrics.inset),
+            buttonRow.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroCardMetrics.bottomInset),
             buttonRow.topAnchor.constraint(equalTo: slideView.bottomAnchor, constant: 28),
-            buttonRow.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -120),
+            buttonRow.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -(HeroCardMetrics.side + HeroCardMetrics.inset)),
 
             pagingDotsBackground.centerXAnchor.constraint(equalTo: centerXAnchor),
-            pagingDotsBackground.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroOverlayView.dotsBottomInset),
+            pagingDotsBackground.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroCardMetrics.dotsBottomInset),
 
             pagingDots.topAnchor.constraint(equalTo: pagingDotsBackground.topAnchor, constant: 8),
             pagingDots.bottomAnchor.constraint(equalTo: pagingDotsBackground.bottomAnchor, constant: -8),
@@ -650,16 +633,6 @@ final class MediaItemHeroOverlayView: UIView {
         // HeroButtonRowView.setSecondaryButtonsFocusable).
         let nextInside = context.nextFocusedView?.isDescendant(of: self) == true
         buttonRow.setSecondaryButtonsFocusable(nextInside)
-    }
-
-    // MARK: - Scroll
-
-    /// Same showcase lift as `HeroOverlayView.applyShowcase`.
-    func applyShowcase(_ p: CGFloat) {
-        let lift = CGAffineTransform(translationX: 0, y: -(1 - p) * HeroOverlayView.showcaseTextLift)
-        slideView.transform = lift
-        buttonRow.transform = lift
-        pagingDotsBackground.transform = lift
     }
 
     /// Per-item primary action (Discover): library-matched items get the

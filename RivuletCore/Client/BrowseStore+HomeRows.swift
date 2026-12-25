@@ -130,13 +130,13 @@ extension BrowseStore {
     var homeRows: [MediaHub] {
         var rows: [(key: String, hub: MediaHub)] = []
         if let cw = continueWatchingHub, isContinueWatchingShown { rows.append((HomeRowOrder.continueWatchingKey, cw)) }
-        for hub in shelves where !HomeRowSettings.isHidden(hiddenID(of: hub)) { rows.append((hiddenID(of: hub), hub)) }
-        for row in PersonalRows.homeRows(personalRows) { rows.append((row.identifier, personalHub(row))) }
         if FavoriteChannelsRow.isShown {
             // A place holder: each app draws the cards from `LiveTVDataStore`, and nothing while there are none.
             rows.append((FavoriteChannelsRow.identifier, MediaHub(id: FavoriteChannelsRow.identifier, providerID: "",
                                                                   title: FavoriteChannelsRow.title, style: .shelf, items: [])))
         }
+        for hub in shelves where !HomeRowSettings.isHidden(hiddenID(of: hub)) { rows.append((hiddenID(of: hub), hub)) }
+        for row in PersonalRows.homeRows(personalRows) { rows.append((row.identifier, personalHub(row))) }
         return HomeRowOrder.arrange(rows, key: \.key).map(\.hub)
     }
 
@@ -147,6 +147,10 @@ extension BrowseStore {
         if continueWatchingHub != nil {
             entries.append(HomeRowEntry(id: HomeRowOrder.continueWatchingKey, title: String(localized: "Continue Watching"),
                                            kind: .continueWatching, isOn: isContinueWatchingShown))
+        }
+        if LiveTVDataStore.shared.offersHomeFavorites {
+            entries.append(HomeRowEntry(id: FavoriteChannelsRow.identifier, title: FavoriteChannelsRow.title,
+                                        kind: .favoriteChannels, isOn: FavoriteChannelsRow.isShown))
         }
         for hub in shelves {
             let id = hiddenID(of: hub)
@@ -159,10 +163,6 @@ extension BrowseStore {
                 entries.append(HomeRowEntry(id: PersonalRows.favoritesIdentifier(kind), title: PersonalRows.favoritesTitle(kind),
                                                kind: .favorites(kind), isOn: PersonalRows.showsFavorites(kind)))
             }
-        }
-        if LiveTVDataStore.shared.offersHomeFavorites {
-            entries.append(HomeRowEntry(id: FavoriteChannelsRow.identifier, title: FavoriteChannelsRow.title,
-                                        kind: .favoriteChannels, isOn: FavoriteChannelsRow.isShown))
         }
         for pin in playlistEntries {
             let id = PersonalRows.playlistRowID(providerID: pin.providerID, playlistID: pin.playlistID)
@@ -209,7 +209,7 @@ extension BrowseStore {
         HomeRowSettings.showAll()
         HomeRowOrder.reset()
         PersonalRows.favoriteKinds.forEach { PersonalRows.setShowsFavorites(false, $0) }
-        FavoriteChannelsRow.setShown(false)
+        FavoriteChannelsRow.reset()
         HomePlaylistPins.removeAll()
     }
 }

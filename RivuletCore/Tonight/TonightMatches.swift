@@ -21,8 +21,8 @@ final class TonightMatches: ObservableObject {
 
     func load(_ follows: SportFollowStore, now: Date = Date()) async {
         let evening = TonightPlan.evening(of: now)
-        // A match under way since the afternoon counts too.
-        let span = DateInterval(start: evening.start.addingTimeInterval(-6 * 3600), end: evening.end)
+        // A match under way counts too, whatever the time of day.
+        let span = DateInterval(start: min(evening.start, now).addingTimeInterval(-6 * 3600), end: evening.end)
         let competitions = TonightPlan.competitions(teams: follows.teams, followed: follows.competitions)
         let found = await withTaskGroup(of: [SportEvent].self) { [feed] group in
             for competition in competitions {
@@ -33,6 +33,13 @@ final class TonightMatches: ObservableObject {
         guard !Task.isCancelled else { return }
         events = TonightPlan.matches(found.filter(follows.cares), in: evening, isMine: follows.hasFollowedTeam)
         await findChannels()
+    }
+
+    /// The first of them being played that a channel shows.
+    func onNow(at now: Date = Date()) -> LiveMatch? {
+        (events ?? []).lazy.compactMap { event in
+            event.liveChannel(among: self.broadcasts[event.id] ?? [], at: now).map { LiveMatch(event: event, channel: $0) }
+        }.first
     }
 
     /// Call again when the guide changes.

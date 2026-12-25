@@ -2918,6 +2918,16 @@
         }
       }
     },
+    "%lld versions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld versions"
+          }
+        }
+      }
+    },
     "%lldh" : {
       "localizations" : {
         "de" : {
@@ -4618,6 +4628,16 @@
         }
       }
     },
+    "All Countries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les pays"
+          }
+        }
+      }
+    },
     "All Devices" : {
       "localizations" : {
         "de" : {
@@ -4738,6 +4758,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有調諧器都在使用中。請停止其他串流後重試。"
+          }
+        }
+      }
+    },
+    "Also on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aussi sur %@"
           }
         }
       }
@@ -6930,6 +6960,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "演職人員"
+          }
+        }
+      }
+    },
+    "Categories" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catégories"
           }
         }
       }
@@ -9602,6 +9642,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de charger les demandes"
+          }
+        }
+      }
+    },
+    "Couldn't Load Watchlist" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger la liste de suivi"
           }
         }
       }
@@ -15560,46 +15610,6 @@
         }
       }
     },
-    "Favorite Channels" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lieblingssender"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Αγαπημένα κανάλια"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaînes favorites"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Избранные каналы"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "喜爱的频道"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "喜愛的頻道"
-          }
-        }
-      }
-    },
     "Favorite Movies" : {
       "localizations" : {
         "de" : {
@@ -16178,6 +16188,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "資料夾"
+          }
+        }
+      }
+    },
+    "Folders and Lists" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers et listes"
           }
         }
       }
@@ -17284,6 +17304,26 @@
         }
       }
     },
+    "Good Evening" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonsoir"
+          }
+        }
+      }
+    },
+    "Good Evening %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonsoir %@"
+          }
+        }
+      }
+    },
     "Guide" : {
       "localizations" : {
         "de" : {
@@ -17324,6 +17364,16 @@
         }
       }
     },
+    "Guide by Time" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guide par heure"
+          }
+        }
+      }
+    },
     "Guide data unavailable" : {
       "localizations" : {
         "de" : {
@@ -17360,6 +17410,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "節目表資料無法使用"
+          }
+        }
+      }
+    },
+    "Guide in Columns" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guide en colonnes"
           }
         }
       }
@@ -17430,6 +17490,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HDR10 基礎層"
+          }
+        }
+      }
+    },
+    "Hello" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonjour"
+          }
+        }
+      }
+    },
+    "Hello %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonjour %@"
           }
         }
       }
@@ -19861,6 +19941,26 @@
         }
       }
     },
+    "Live on Your Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En direct sur vos chaînes"
+          }
+        }
+      }
+    },
+    "Live Sport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sport en direct"
+          }
+        }
+      }
+    },
     "Live TV" : {
       "localizations" : {
         "de" : {
@@ -19897,6 +19997,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "電視直播"
+          }
+        }
+      }
+    },
+    "livetv.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Live TV"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En direct"
           }
         }
       }
@@ -20941,6 +21058,16 @@
         }
       }
     },
+    "Movies from Your IPTV" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films de votre IPTV"
+          }
+        }
+      }
+    },
     "Movies need at least one account, and each account adds more subtitles." : {
       "localizations" : {
         "fr" : {
@@ -21175,12 +21302,32 @@
         }
       }
     },
+    "My List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ma liste"
+          }
+        }
+      }
+    },
     "My Lists" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mes listes"
+          }
+        }
+      }
+    },
+    "My Space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mon espace"
           }
         }
       }
@@ -21839,6 +21986,16 @@
         }
       }
     },
+    "Next on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite sur %@"
+          }
+        }
+      }
+    },
     "No answer for %@. Pull down to try again." : {
       "localizations" : {
         "fr" : {
@@ -22213,6 +22370,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚無我的最愛"
+          }
+        }
+      }
+    },
+    "No Guide" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de guide"
           }
         }
       }
@@ -25435,6 +25602,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放第一集"
+          }
+        }
+      }
+    },
+    "Play from %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire depuis %@"
           }
         }
       }
@@ -31175,6 +31352,26 @@
         }
       }
     },
+    "See All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout voir"
+          }
+        }
+      }
+    },
+    "See All, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout voir, %@"
+          }
+        }
+      }
+    },
     "See what you watched this year" : {
       "localizations" : {
         "de" : {
@@ -32143,6 +32340,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Affiche les films et séries de votre abonnement IPTV dans une catégorie à part, et dans la recherche après les résultats de vos serveurs."
+          }
+        }
+      }
+    },
+    "Shows the programme's details" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche les détails du programme"
           }
         }
       }
@@ -36274,6 +36481,16 @@
         }
       }
     },
+    "The page next to Home: Discover, your Watchlist, or any of your libraries. On an iPhone with Live TV, it opens from the top of Home." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La page à côté de l’accueil : Découvrir, votre liste de suivi ou l’une de vos bibliothèques. Sur un iPhone avec la TV en direct, elle s’ouvre en haut de l’accueil."
+          }
+        }
+      }
+    },
     "The player searches every connected service at once. More services means more subtitles." : {
       "localizations" : {
         "fr" : {
@@ -39109,6 +39326,16 @@
         }
       }
     },
+    "Tomorrow" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demain"
+          }
+        }
+      }
+    },
     "Tonight" : {
       "localizations" : {
         "fr" : {
@@ -40535,6 +40762,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消靜音"
+          }
+        }
+      }
+    },
+    "Until %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu’à %@"
           }
         }
       }
@@ -43998,6 +44235,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "•"
+          }
+        }
+      }
+    },
+    "%lld seasons" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld season"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seasons"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld saison"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld saisons"
+                }
+              }
+            }
           }
         }
       }

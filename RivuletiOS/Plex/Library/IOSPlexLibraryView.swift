@@ -6,6 +6,7 @@ import SwiftUI
 /// What the Library tab's list has selected; the split view shows it beside the list,
 /// or pushes it at compact width.
 enum IOSLibrarySelection: Hashable {
+    case space
     case downloads
     case favorites
     case watchlist
@@ -27,9 +28,6 @@ struct IOSPlexLibrarySplitView: View {
     @EnvironmentObject private var browse: BrowseStore
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.tabBarPlacement) private var tabBarPlacement
-    @ObservedObject private var musicStore = MusicLibraries.shared
-    /// Music libraries Settings > Library has not hidden.
-    private var musicLibraries: [MediaLibrary] { browse.shownMusic(musicStore.libraries) }
 
     var body: some View {
         Group {
@@ -37,13 +35,10 @@ struct IOSPlexLibrarySplitView: View {
             // is set below it, its bar in a row of its own and the hero short of the top edge.
             if tabBarPlacement == .topBar { topBarStack } else { splitView }
         }
-        // Side by side, or under the top bar, the page is never left empty: a library
-        // hidden or gone clears the selection, and the first one takes its place.
-        .onChange(of: [sizeClass == .regular, browse.shownLibraries.isEmpty, musicLibraries.isEmpty, selection == nil], initial: true) {
-            if sizeClass == .regular, selection == nil,
-               let first = browse.shownLibraries.first.map(IOSLibrarySelection.library) ?? musicLibraries.first.map(IOSLibrarySelection.music) {
-                selection = first
-            }
+        // Side by side, or under the top bar, the page is never left empty: My Space takes the place of
+        // a library hidden or gone.
+        .onChange(of: sizeClass == .regular && selection == nil, initial: true) { _, isEmpty in
+            if isEmpty { selection = .space }
         }
         // Narrowed with a library beside the list: it stays in front, the list one step back.
         .onChange(of: sizeClass) { was, now in
@@ -85,21 +80,7 @@ struct IOSPlexLibrarySplitView: View {
     @ViewBuilder
     private func detail(topBar: Bool) -> some View {
         switch selection {
-        case .downloads: IOSDownloadsView(showsAccount: topBar)
-        case .favorites: IOSFavoritesView(showsAccount: topBar)
-        case .watchlist: IOSWatchlistView(showsAccount: topBar)
-        case .collections: IOSCollectionsView(showsAccount: topBar)
-        case .requests: IOSRequestsView(showsAccount: topBar)
-        case .iptv: IOSIPTVLibraryView(showsAccount: topBar)
-        case .library(let library): IOSLibraryPage(library: library, showsAccount: topBar)
-        case .music(let library): IOSMusicLibraryPage(library: library, showsAccount: topBar)
-        case .playlists(let providerID): IOSPlexPlaylistsView(providerID: providerID, showsAccount: topBar)
-        case nil where topBar:
-            // No list beside it to say why nothing is open: sign in, loading, or what failed.
-            ScrollView { IOSLibrariesStatus().containerRelativeFrame([.horizontal, .vertical]) }
-                .refreshable { await browse.refresh() }
-                .navigationTitle("Library")
-                .toolbar { IOSAccountToolbarItem() }
+        case let selection?: IOSLibrarySelectionPage(selection: selection, showsAccount: topBar)
         case nil: ContentUnavailableView("Choose a Library", systemImage: "rectangle.stack")
         }
     }
@@ -127,6 +108,7 @@ struct IOSLibraryMenu: View {
 
     private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
+            row(Text("My Space"), icon: "person.crop.rectangle.stack", .space)
             row(Text("Downloads"), icon: "arrow.down.circle", .downloads)
             if showFavorites, browse.offersFavorites {
                 row(Text("Favorites"), icon: "heart", .favorites)
@@ -210,6 +192,7 @@ struct IOSPlexLibrariesView: View {
     @AppStorage("showFavoritesTab") private var showFavorites = false
     @ObservedObject private var musicStore = MusicLibraries.shared
     @ObservedObject private var iptv = IPTVLibraries.shared
+    @Environment(\.isPagePart) private var isPagePart
     @State private var editing = false
     /// Music libraries Settings > Library has not hidden.
     private var musicLibraries: [MediaLibrary] { browse.shownMusic(musicStore.libraries) }
@@ -221,39 +204,7 @@ struct IOSPlexLibrariesView: View {
             } else {
                 List(selection: $selection) {
                     if !editing {
-                        Section {
-                            NavigationLink(value: IOSLibrarySelection.downloads) {
-                                Label("Downloads", systemImage: "arrow.down.circle")
-                            }
-                            // The tvOS sidebar's Favorites page, off until Account > Home turns it on.
-                            if showFavorites, browse.offersFavorites {
-                                NavigationLink(value: IOSLibrarySelection.favorites) {
-                                    Label("Favorites", systemImage: "heart")
-                                }
-                            }
-                            // The Plex account's Watchlist, as on tvOS.
-                            if plex.isSignedIn {
-                                NavigationLink(value: IOSLibrarySelection.watchlist) {
-                                    Label("Watchlist", systemImage: "bookmark")
-                                }
-                            }
-                            if !browse.collectionLibraries.isEmpty {
-                                NavigationLink(value: IOSLibrarySelection.collections) {
-                                    Label("Collections", systemImage: "square.stack")
-                                }
-                            }
-                            // Titles to ask the Seerr server for, once one is signed in under Account.
-                            if SeerrSession.shared.isSignedIn {
-                                NavigationLink(value: IOSLibrarySelection.requests) {
-                                    Label("Requests", systemImage: "tray.and.arrow.down")
-                                }
-                            }
-                            if !iptv.libraries.isEmpty {
-                                NavigationLink(value: IOSLibrarySelection.iptv) {
-                                    Label("IPTV Movies & Shows", systemImage: "popcorn")
-                                }
-                            }
-                        }
+                        Section { pages }
                     }
                     if !browse.hasServers {
                         IOSPlexConnectView().listRowBackground(Color.clear)
@@ -297,8 +248,7 @@ struct IOSPlexLibrariesView: View {
                 .refreshable { await browse.refresh() }
             }
         }
-        .navigationTitle("Library")
-        .navigationBarTitleDisplayMode(.large)
+        .pageTitle(String(localized: "Library"))
         .toolbar {
             // Shows, hides and orders the libraries, as Apple Music's Library Edit.
             if browse.hasServers {
@@ -307,8 +257,29 @@ struct IOSPlexLibrariesView: View {
                         .fontWeight(editing ? .semibold : .regular)
                 }
             }
-            IOSAccountToolbarItem()
+            if !isPagePart { IOSAccountToolbarItem() }
         }
+    }
+
+    /// The lists that are not a library. My Space holds this one as a part of it, beside a part for each of the others.
+    @ViewBuilder
+    private var pages: some View {
+        if !isPagePart {
+            page(Label("My Space", systemImage: "person.crop.rectangle.stack"), .space)
+            page(Label("Downloads", systemImage: "arrow.down.circle"), .downloads)
+            // The tvOS sidebar's Favorites page, off until Account > Home turns it on.
+            if showFavorites, browse.offersFavorites { page(Label("Favorites", systemImage: "heart"), .favorites) }
+            // The Plex account's Watchlist, as on tvOS.
+            if plex.isSignedIn { page(Label("Watchlist", systemImage: "bookmark"), .watchlist) }
+            if !browse.collectionLibraries.isEmpty { page(Label("Collections", systemImage: "square.stack"), .collections) }
+            // Titles to ask the Seerr server for, once one is signed in under Account.
+            if SeerrSession.shared.isSignedIn { page(Label("Requests", systemImage: "tray.and.arrow.down"), .requests) }
+        }
+        if !iptv.libraries.isEmpty { page(Label("IPTV Movies & Shows", systemImage: "popcorn"), .iptv) }
+    }
+
+    private func page(_ label: Label<Text, Image>, _ selection: IOSLibrarySelection) -> some View {
+        NavigationLink(value: selection) { label }
     }
 
     private var videoLibraries: [MediaLibrary] { browse.shownLibraries }

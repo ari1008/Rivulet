@@ -296,7 +296,8 @@ enum PlexMediaMapper {
             editionTitle: meta.editionTitle,
             genres: genres(meta),
             externalIDs: listExternalIDs(meta),
-            libraryID: meta.librarySectionID.map(String.init)
+            libraryID: meta.librarySectionID.map(String.init),
+            addedAt: meta.addedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         )
     }
 

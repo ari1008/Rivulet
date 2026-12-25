@@ -34,7 +34,7 @@ final class StationCell: UICollectionViewCell {
         programLabel.font = .systemFont(ofSize: 21)
         programLabel.textColor = UIColor.white.withAlphaComponent(0.6)
         progress.trackTintColor = UIColor.white.withAlphaComponent(0.2)
-        progress.progressTintColor = .white
+        progress.progressTintColor = AppColors.progress
 
         check.preferredSymbolConfiguration = .init(pointSize: 30, weight: .bold)
             .applying(UIImage.SymbolConfiguration(paletteColors: [.black, .white]))
@@ -115,18 +115,10 @@ final class StationCell: UICollectionViewCell {
         initialsLabel.isHidden = false
         logoView.image = nil
         logoTask?.cancel()
-        logoTask = Task { [weak self] in await self?.loadLogo(among: station.logos.prefix(3)) }
-    }
-
-    /// The first logo that loads, among the few the station's copies come with.
-    private func loadLogo(among urls: ArraySlice<URL>) async {
-        for url in urls {
-            let image = await ImageCacheManager.shared.image(for: url, quality: .thumb)?.legibleChannelLogo
-            if Task.isCancelled { return }
-            guard let image else { continue }
-            logoView.image = image
-            initialsLabel.isHidden = true
-            return
+        logoTask = Task { [weak self] in
+            guard let logo = await station.loadLogo(quality: .thumb)?.legibleChannelLogo, !Task.isCancelled else { return }
+            self?.logoView.image = logo
+            self?.initialsLabel.isHidden = true
         }
     }
 

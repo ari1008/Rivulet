@@ -5,11 +5,10 @@
 //  HeroBackdropView.swift
 //  Rivulet
 //
-//  The Home hero's full-bleed backdrop and scrim, behind the collection view.
-//  Motion and scrim are the Apple TV app's home hero (VideosUI, read on tvOS
-//  26.5): a page change slides the art over with the image at half the page's
-//  speed, and scrolling down lifts the backdrop until its bottom edge meets the
-//  first shelf, then it rides the content.
+//  The featured card's picture and scrim, behind the collection view. A page
+//  change slides the art over with the image at half the page's speed, as the
+//  Apple TV app's home hero does (VideosUI, read on tvOS 26.5); scrolling moves
+//  the card with the page.
 //
 
 import UIKit
@@ -87,11 +86,11 @@ final class HeroBackdropView: UIView {
 
     init(frame: CGRect = .zero, themeVideo: ThemeVideoBackdropView? = nil) {
         self.themeVideo = themeVideo ?? ThemeVideoBackdropView()
-        // Apple's home hero scrim (`MediaShowcasingGradientLayout`, stage):
-        // constant black, no per-image darkening.
+        // Dark on the left, under the text; then Apple's home hero scrim
+        // (`MediaShowcasingGradientLayout`, stage). Constant, no per-image darkening.
         scrimLayers = [
-            Self.gradient(.axial, from: CGPoint(x: 0, y: 0.6), to: CGPoint(x: 0.41, y: 0.5),
-                          alphas: [0.14, 0], locations: nil),
+            Self.gradient(.axial, from: CGPoint(x: 0, y: 0.5), to: CGPoint(x: 0.6, y: 0.5),
+                          alphas: [0.75, 0], locations: nil),
             Self.gradient(.axial, from: CGPoint(x: 0.5, y: 0), to: CGPoint(x: 0.5, y: 1),
                           alphas: [0, 0, 0.02, 0.09, 0.18, 0.27, 0.36, 0.45],
                           locations: [0, 0.64, 0.71, 0.78, 0.84, 0.91, 0.95, 1.0]),
@@ -117,8 +116,11 @@ final class HeroBackdropView: UIView {
     }
 
     private func setUp() {
-        backgroundColor = .black
+        backgroundColor = AppColors.surface
         isUserInteractionEnabled = false
+        clipsToBounds = true
+        layer.cornerRadius = HeroCardMetrics.cornerRadius
+        layer.cornerCurve = .continuous
 
         // Placeholder gradient (dark grey -> nearly-black) shows before the
         // first image resolves. Sits beneath both pages.
@@ -295,32 +297,11 @@ final class HeroBackdropView: UIView {
         previousPage.imageView.image = nil
     }
 
-    /// Scroll-driven lift (Apple's showcase scroll, `s` = scroll past rest):
-    /// the backdrop rises faster than the content until its bottom edge meets
-    /// the first shelf, then moves with it. `shelfTop` is where the first shelf
-    /// rests at offset 0.
-    func applyScrollOffset(_ offset: CGFloat, shelfTop: CGFloat) {
-        transform = CGAffineTransform(translationX: 0, y: -Self.scrollLift(offset, shelfTop: shelfTop, height: bounds.height))
-        isShowcased = Self.showcasePercentage(offset, shelfTop: shelfTop) > 0
+    /// Follows the page as it scrolls. The theme video stops once half of the card is gone.
+    func applyScrollOffset(_ offset: CGFloat) {
+        transform = CGAffineTransform(translationX: 0, y: -max(0, offset))
+        isShowcased = offset < HeroCardMetrics.height / 2
         updateThemeVideoSuspension()
-    }
-
-    /// Where the backdrop's bottom meets the floor line. Apple ends the catch-up
-    /// at the offset that centres the first row (`d1`, 0x726a8c); y 325 is that
-    /// point on Home, measured from the TV app.
-    static let meetY: CGFloat = 325
-
-    nonisolated static func scrollLift(_ offset: CGFloat, shelfTop: CGFloat, height: CGFloat) -> CGFloat {
-        let s = max(0, offset)
-        let travel = max(1, shelfTop - meetY)      // Apple's T
-        let catchUp = max(0, height - shelfTop)     // Apple's A
-        return s + catchUp * min(1, s / travel)
-    }
-
-    /// Apple's showcase percentage: 1 at rest, 0 once the shelf has caught up.
-    nonisolated static func showcasePercentage(_ offset: CGFloat, shelfTop: CGFloat) -> CGFloat {
-        let travel = max(1, shelfTop - meetY)
-        return min(1, max(0, (1 - max(0, offset) / travel)))
     }
 }
 

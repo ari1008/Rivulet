@@ -5,7 +5,7 @@
 //  LiveBrowseViewController.swift
 //  Rivulet
 //
-//  What's On, the default Live TV layout, after the Apple TV app: shelves of
+//  What's On, a Live TV layout after the Apple TV app: shelves of
 //  16:9 cards under a header describing the focused one. One playback session
 //  moves between full screen, the header's corner player and multiview.
 //
@@ -18,9 +18,7 @@ final class LiveBrowseViewController: UIViewController {
     private let sourceIdFilter: String?
 
     // Header
-    private let backdrop = UIImageView()
-    private let backdropFade = CAGradientLayer()
-    private let backdropSideFade = CAGradientLayer()
+    private let backdrop = LiveBackdropView()
     private let eyebrowLabel = UILabel()
     private let titleLabel = UILabel()
     private let detailLabel = UILabel()
@@ -57,9 +55,6 @@ final class LiveBrowseViewController: UIViewController {
     private var shelvesStale = false
     /// Real rows have landed; until then the page shows `LiveShelf.placeholders`.
     private var hasBuiltShelves = false
-    private var backdropTask: Task<Void, Never>?
-    private var measureTask: Task<Void, Never>?
-    private var backdropURL: URL?
     /// Something full screen is over the page (the player, multiview, the
     /// recordings list). Leaving for one of those is not leaving Live TV, so
     /// the corner player is not stopped for it.
@@ -93,7 +88,7 @@ final class LiveBrowseViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(white: 0.06, alpha: 1)
+        view.backgroundColor = AppColors.background
         setUpHeader()
         setUpShelves()
 
@@ -174,15 +169,6 @@ final class LiveBrowseViewController: UIViewController {
         }
     }
 
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        backdropFade.frame = backdrop.bounds
-        backdropSideFade.frame = backdrop.bounds
-        CATransaction.commit()
-    }
-
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
         if pendingMiniPlayerFocus { return [miniPlayer] }
         if pendingTopRowFocus, let top = collectionView?.cellForItem(at: IndexPath(item: 0, section: 0)) {
@@ -203,21 +189,8 @@ final class LiveBrowseViewController: UIViewController {
     // MARK: - Header
 
     private func setUpHeader() {
-        backdrop.contentMode = .scaleAspectFill
-        backdrop.clipsToBounds = true
-        backdrop.alpha = 0
         backdrop.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(backdrop)
-
-        // Fades into the page at the bottom and under the text on the left.
-        let page = UIColor(white: 0.06, alpha: 1)
-        backdropFade.colors = [page.withAlphaComponent(0).cgColor, page.cgColor]
-        backdropFade.locations = [0.45, 1]
-        backdropSideFade.colors = [page.cgColor, page.withAlphaComponent(0).cgColor]
-        backdropSideFade.startPoint = CGPoint(x: 0, y: 0.5)
-        backdropSideFade.endPoint = CGPoint(x: 0.7, y: 0.5)
-        backdrop.layer.addSublayer(backdropSideFade)
-        backdrop.layer.addSublayer(backdropFade)
 
         eyebrowLabel.font = .systemFont(ofSize: 24, weight: .bold)
         titleLabel.font = .systemFont(ofSize: 56, weight: .bold)
@@ -322,41 +295,7 @@ final class LiveBrowseViewController: UIViewController {
         }
         summaryLabel.text = summary
 
-        let art = EPGImageClassifier.shared.wideArt(for: program) ?? item.recording?.posterURL
-        setBackdrop(art)
-        measureTask?.cancel()
-        // An icon with no declared size shows once it measures wide.
-        guard art == nil, let icon = program?.iconURL,
-              EPGImageClassifier.shared.kind(for: icon) == nil else { return }
-        measureTask = Task { [weak self] in
-            let kind = await EPGImageClassifier.shared.classify(icon) {
-                await ImageCacheManager.shared.image(for: icon)?.size
-            }
-            guard let self, !Task.isCancelled, kind == .landscape else { return }
-            self.setBackdrop(icon)
-        }
-    }
-
-    /// Crossfade to `url`, after focus has settled so a fast sweep along a
-    /// shelf does not load every card's art.
-    private func setBackdrop(_ url: URL?) {
-        guard url != backdropURL else { return }
-        backdropURL = url
-        backdropTask?.cancel()
-        guard let url else {
-            UIView.animate(withDuration: 0.3) { self.backdrop.alpha = 0 }
-            return
-        }
-        backdropTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            let image = await ImageCacheManager.shared.image(for: url)
-            guard let self, !Task.isCancelled, self.backdropURL == url else { return }
-            UIView.transition(with: self.backdrop, duration: 0.35, options: .transitionCrossDissolve) {
-                self.backdrop.image = image
-                self.backdrop.alpha = image == nil ? 0 : 0.9
-            }
-        }
+        backdrop.show(program, orElse: item.recording?.posterURL)
     }
 
     // MARK: - Shelves

@@ -101,6 +101,7 @@ struct RivuletiOSApp: App {
                 .environmentObject(plex)
                 .environmentObject(plex.browse)
                 .environmentObject(DownloadCenter.shared)
+                .preferredColorScheme(.dark)
         }
     }
 

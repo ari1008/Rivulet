@@ -23,7 +23,7 @@ struct IOSPlexConnectView: View {
                 Text("Choose a profile to load your Plex libraries.")
             } actions: {
                 Button("Choose Profile") { choosingProfile = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.appProminent)
             }
             .sheet(isPresented: $choosingProfile) { IOSProfilePickerSheet() }
         } else {
@@ -33,7 +33,7 @@ struct IOSPlexConnectView: View {
                 Text("Sign in to watch your Plex libraries on iPhone and iPad.")
             } actions: {
                 Button("Sign In") { showingSignIn = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.appProminent)
             }
             .sheet(isPresented: $showingSignIn) { IOSPlexConnectionSheet().iosSessionObjects(plex) }
         }
@@ -79,14 +79,14 @@ struct IOSShellArtwork<Placeholder: View>: View {
     var body: some View {
         // Cached art draws on the first frame, so a toolbar avatar rebuilt on every page never flashes.
         ZStack {
-            if let image = image ?? url.flatMap(IOSArtworkCache.shared.cachedImage(for:)) {
+            if let image = image ?? url.flatMap { IOSArtworkCache.shared.cachedImage(for: $0) } {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 placeholder()
             }
         }
         .task(id: url) {
-            image = url.flatMap(IOSArtworkCache.shared.cachedImage(for:))
+            image = url.flatMap { IOSArtworkCache.shared.cachedImage(for: $0) }
             guard image == nil, let url, let loaded = await IOSArtworkCache.shared.image(for: url), !Task.isCancelled else { return }
             image = loaded
         }
@@ -202,7 +202,7 @@ struct IOSPlexConnectionSheet: View {
                                 Label("Open plex.tv/link", systemImage: "safari")
                                     .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.glassProminent)
+                            .buttonStyle(.appProminent)
                         }
                         Button { UIPasteboard.general.string = code } label: {
                             Label("Copy Code", systemImage: "doc.on.doc")
@@ -233,7 +233,7 @@ struct IOSPlexConnectionSheet: View {
             Text(message)
         } actions: {
             Button("Try Again") { Task { await plex.retrySignIn() } }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.appProminent)
         }
     }
 }

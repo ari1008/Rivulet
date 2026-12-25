@@ -564,10 +564,6 @@ final class PlexHomeViewController: UIViewController {
     private let watchlistService = PlexWatchlistService.shared
     private let recommendationService = PersonalizedRecommendationService.shared
 
-    /// Backmost ambient wash, diffused by the frost above it; latched once per screen
-    /// (see updateAmbientIfNeeded()).
-    private var ambientView: AmbientBackdropView!
-    private var backgroundBlurView: UIVisualEffectView!
     private var backdropView: HeroBackdropView!
     private var collectionView: UICollectionView!
     private lazy var nativeScroll = NativeFocusScrollCoordinator(scrollView: collectionView)
@@ -834,12 +830,8 @@ final class PlexHomeViewController: UIViewController {
         super.viewDidLoad()
         if case .library = mode { StartupTimer.mark("PlexHomeVC.viewDidLoad (library)") }
         else { StartupTimer.mark("PlexHomeVC.viewDidLoad (home)") }
-        // No opaque base behind `backgroundBlurView`, so the blur samples what is behind the home. Search
-        // keeps the clear root too: an opaque fill reads as a darker panel against the system surround.
-        view.backgroundColor = .clear
-        // Collection page: presented over the library through
-        // BlurFadeAnimator, which assumes an opaque page.
-        if isDrillInPage { view.backgroundColor = .black }
+        // Search keeps a clear root: an opaque fill reads as a darker panel against the system surround.
+        if case .search = mode { view.backgroundColor = .clear } else { view.backgroundColor = AppColors.background }
 
         Perf.event(.homeFirstRender, message: "viewDidLoad start")
 
@@ -2388,15 +2380,6 @@ final class PlexHomeViewController: UIViewController {
     // MARK: - Backdrop
 
     private func configureBackdrop() {
-        // The three background layers, back to front: the ambient artwork wash,
-        // the frosted material that diffuses it, and the hero art. All are
-        // allocated up front so references elsewhere stay valid even when the
-        // surface doesn't use them.
-        ambientView = AmbientBackdropView()
-        ambientView.translatesAutoresizingMaskIntoConstraints = false
-        backgroundBlurView = UIVisualEffectView(effect: UIBlurEffect(style: .regular))
-        backgroundBlurView.translatesAutoresizingMaskIntoConstraints = false
-        backgroundBlurView.isUserInteractionEnabled = false
         backdropView = HeroBackdropView()
         backdropView.translatesAutoresizingMaskIntoConstraints = false
         // Gate the startup splash on the hero image: it reports when the first
@@ -2405,43 +2388,15 @@ final class PlexHomeViewController: UIViewController {
             self?.markHeroReady()
         }
 
-        // Search has NO ambient wash, frosted base, or hero — it renders on a
-        // flat opaque surface inside the system search container. Keep
-        // all three background layers OUT of the hierarchy entirely (they stay
-        // allocated so the rest of the code's references are valid, just never
-        // parented), so none can paint an image into the search surface.
+        // Search has no hero. The view stays allocated, so the references to it are valid, but is never parented.
         if case .search = mode { return }
-
-        // Backmost: the ambient wash — a single artwork image the frosted
-        // material (next layer) diffuses into an Apple TV -style color field.
-        // Latched once per screen by updateAmbientIfNeeded().
-        view.addSubview(ambientView)
-        NSLayoutConstraint.activate([
-            ambientView.topAnchor.constraint(equalTo: view.topAnchor),
-            ambientView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            ambientView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            ambientView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-        ])
-
-        // Frost in front of the ambient: a standard tvOS material that adapts
-        // to light/dark and diffuses the wash. The hero art (added next, in
-        // front) bleeds full-screen at the top and translates up on scroll;
-        // past it this surface shows instead of black. Static and
-        // non-interactive. Visible even when the hero is off.
-        view.addSubview(backgroundBlurView)
-        NSLayoutConstraint.activate([
-            backgroundBlurView.topAnchor.constraint(equalTo: view.topAnchor),
-            backgroundBlurView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            backgroundBlurView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            backgroundBlurView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-        ])
 
         view.addSubview(backdropView)
         NSLayoutConstraint.activate([
-            backdropView.topAnchor.constraint(equalTo: view.topAnchor),
-            backdropView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            backdropView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            backdropView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+            backdropView.topAnchor.constraint(equalTo: view.topAnchor, constant: HeroCardMetrics.top),
+            backdropView.heightAnchor.constraint(equalToConstant: HeroCardMetrics.height),
+            backdropView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: HeroCardMetrics.side),
+            backdropView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -HeroCardMetrics.side)
         ])
         backdropView.isHidden = !showHomeHero
     }
@@ -2468,10 +2423,6 @@ final class PlexHomeViewController: UIViewController {
     private func setHeroBackdrop(url: URL?, item: MediaItemRef? = nil, paging: HeroPageDirection? = nil,
                                  titleCheck: HeroTitleCheck? = nil) {
         backdropView.setBackdrop(url: url, item: item, host: self, paging: paging, titleCheck: titleCheck)
-        // The ambient wash tracks the hero: same artwork, diffused by the
-        // frosted material in front of it. Every hero page change lands here,
-        // so this is the only place the wash needs driving.
-        ambientView.setAmbient(url: url)
         if url == nil {
             markHeroReady()
         }
@@ -3186,7 +3137,7 @@ final class PlexHomeViewController: UIViewController {
 
     private func makeHeroSectionLayout() -> NSCollectionLayoutSection {
         let itemSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1),
-                                              heightDimension: .absolute(Self.heroHeight))
+                                              heightDimension: .absolute(HeroCardMetrics.bottom))
         let item = NSCollectionLayoutItem(layoutSize: itemSize)
         let group = NSCollectionLayoutGroup.horizontal(layoutSize: itemSize, subitems: [item])
         let section = NSCollectionLayoutSection(group: group)
@@ -3194,17 +3145,9 @@ final class PlexHomeViewController: UIViewController {
         // is measured from the panel edge). Insets stay zero — the overlay
         // cell already owns its own vertical composition.
         section.contentInsetsReference = .none
-        // The first row starts under the hero's bottom edge, where Apple's does.
-        section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: Self.heroShelfGap, trailing: 0)
+        section.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: HeroCardMetrics.shelfGap, trailing: 0)
         return section
     }
-
-    /// The hero section: the screen less 200 pt. The first shelf starts 4 pt inside its bottom edge
-    /// (negative gap), which puts the first row title at Apple's y 887.5 on a 1080 pt screen.
-    private static var heroHeight: CGFloat { max(400, UIScreen.main.bounds.height - 200) }
-    private static let heroShelfGap: CGFloat = -4
-    /// The line the backdrop's bottom catches up with, 80 pt above the first shelf's top.
-    private static var heroBackdropFloor: CGFloat { heroHeight + heroShelfGap - 80 }
 
     /// Nothing covers Home, so a hero page change would be seen. Checks the
     /// window's root: the carousel and player present from the shell, not here.
@@ -4079,7 +4022,6 @@ final class PlexHomeViewController: UIViewController {
         // Shelf rows keep a single diffable identity, so content growth /
         // refresh inside a row must be pushed to the visible cells by hand.
         updateVisibleShelfRows()
-        updateAmbientIfNeeded()
         // Cold launch: the hero cell materializes only after this apply's
         // layout pass — re-assert the launch focus once it exists.
         DispatchQueue.main.async { [weak self] in
@@ -4850,37 +4792,6 @@ final class PlexHomeViewController: UIViewController {
             Task { await self?.watchlistService.remove(guid: guid) }
         }
         presentTileMenu(sections: [[info, remove]])
-    }
-
-    /// Seed the ambient wash on surfaces that have no hero to drive it (hero
-    /// switched off, or none loaded). Uses the first featured row's first item
-    /// and runs once. When a hero IS present it owns the wash — every page
-    /// change recolors it via `setHeroBackdrop(url:)` — so this backs off.
-    private func updateAmbientIfNeeded() {
-        guard !ambientView.hasAmbient else { return }
-        // Collection page: the collection's own art when it has some (12 of
-        // 112 on the measured server), else its first loaded member. Never
-        // Home's rows, which are not on this page.
-        if let collection = drillInItem {
-            let member = sectionsSnapshot.first { !$0.items.isEmpty }?.items.first?.heroBackdropRequest()
-            guard let url = collection.heroBackdropRequest().backdropURL
-                    ?? member?.backdropURL ?? member?.thumbnailURL else { return }
-            ambientView.setAmbient(url: url)
-            return
-        }
-        // Discover's hero is MediaItem-backed (`heroMediaItems`); everywhere
-        // else it's `heroItems`. Either one means a hero owns the wash.
-        let heroSection = sectionsSnapshot.first(where: { $0.kind == .hero })
-        let hasHero = !heroItems.isEmpty || !(heroSection?.heroMediaItems.isEmpty ?? true)
-        if showHomeHero, hasHero { return }
-
-        // MediaItem artwork URLs are already fully qualified, so no
-        // server/auth args are needed.
-        let firstItem = sectionsSnapshot.first(where: { !$0.items.isEmpty })?.items.first
-            ?? dataStore.homeItems.first?.items.first
-        guard let firstItem else { return }
-        let request = firstItem.heroBackdropRequest()
-        ambientView.setAmbient(url: request.backdropURL ?? request.thumbnailURL)
     }
 
     private func computeSections() -> [HomeSectionData] {
@@ -6922,19 +6833,15 @@ final class PlexHomeViewController: UIViewController {
     /// The offset a focused row rests at. Focus moves and the preview-dismiss
     /// restore both use it, so a restored row never shifts once focus lands.
     ///
-    /// The first row under the hero collapses the hero to a fixed band: a
-    /// slice of the hero's bottom (metadata, action row, dots) stays on screen,
-    /// so the hero rests at the SAME offset whether row 1 is Continue Watching
-    /// or a poster row (centring it instead moved the hero ~84pt between them).
+    /// The first row under the hero stays where it is while all of it shows there.
     /// Deeper rows centre, like the SwiftUI version's `scrollTo(anchor: .center)`.
     private func restingOffsetY(forSection sectionIndex: Int) -> CGFloat? {
         guard sectionsSnapshot.indices.contains(sectionIndex) else { return nil }
         let target: CGFloat
         if let heroIndex = heroSectionIndex, sectionIndex == heroIndex + 1 {
-            guard let heroAttrs = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: heroIndex))
+            guard let attrs = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: sectionIndex))
             else { return nil }
-            // Ends the showcase transition here: backdrop floor at meetY, row title at ~390, as Apple's.
-            target = heroAttrs.frame.minY + Self.heroBackdropFloor - HeroBackdropView.meetY
+            target = HeroCardMetrics.restingOffset(shelfBottom: attrs.frame.maxY, viewport: collectionView.bounds.height)
         } else {
             guard let attrs = collectionView.layoutAttributesForItem(at: IndexPath(item: 0, section: sectionIndex))
             else { return nil }
@@ -8004,11 +7911,9 @@ extension PlexHomeViewController: UICollectionViewDelegate {
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard scrollView === collectionView else { return }
         let offset = scrollView.contentOffset.y
-        let shelfTop = Self.heroBackdropFloor
-        backdropView.applyScrollOffset(offset, shelfTop: shelfTop)
-        let showcase = HeroBackdropView.showcasePercentage(offset, shelfTop: shelfTop)
+        backdropView.applyScrollOffset(offset)
         for case let heroCell as HeroOverlayCell in collectionView.visibleCells {
-            heroCell.overlay.applyShowcase(showcase)
+            heroCell.overlay.isAtRest = offset <= 0
         }
     }
 
@@ -8063,7 +7968,9 @@ extension PlexHomeViewController: UICollectionViewDelegate {
             }
             return
         }
-        postFocusBelowTop(nextSectionIndex > topSectionIndex)
+        // The first shelf under the hero shows without scrolling, and the bar on top stays with the hero.
+        let rest = nextSectionIndex == heroSectionIndex.map { $0 + 1 } ? restingOffsetY(forSection: nextSectionIndex) : nil
+        postFocusBelowTop(nextSectionIndex > topSectionIndex && rest != 0)
         isOnSystemIndexBar = false
         // Kept AFTER focus leaves the page, so a press hand-off can still say
         // which row it came from. `focusedSectionForHandoff` is nil by then.
