@@ -96,10 +96,10 @@ class PlexMusic(private val server: PlexServer) : MusicSource {
         val media = item.media.firstOrNull { formats.reads(sound(it)?.codec) } ?: item.media.firstOrNull() ?: throw ServerError.NotPlayable()
         val gain = sound(media)?.gain
         if (!convert && formats.reads(sound(media)?.codec)) {
-            val address = PlexRoute.address(media.parts.firstOrNull()?.key ?: throw ServerError.NotPlayable()).toHttpUrl().newBuilder().addQueryParameter("X-Plex-Session-Identifier", session).build()
+            val address = server.address(media.parts.firstOrNull()?.key ?: throw ServerError.NotPlayable()).toHttpUrl().newBuilder().addQueryParameter("X-Plex-Session-Identifier", session).build()
             return SongStream(address.toString(), false, media.id, session, gain)
         }
-        val address = PlexRoute.address("music/:/transcode/universal/start.m3u8").toHttpUrl().newBuilder().apply {
+        val address = server.address("music/:/transcode/universal/start.m3u8").toHttpUrl().newBuilder().apply {
             (server.names + listOf(
                 "path" to "/library/metadata/$songId", "mediaIndex" to "${item.media.indexOf(media)}", "partIndex" to "0", "offset" to "0", "protocol" to "hls", "fastSeek" to "1",
                 "directPlay" to "0", "directStream" to "0", "directStreamAudio" to "0", "audioCodec" to "aac", "audioBitrate" to "320", "audioChannels" to "2", "context" to "streaming", "location" to "lan",

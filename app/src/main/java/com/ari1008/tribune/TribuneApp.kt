@@ -27,6 +27,7 @@ import com.ari1008.tribune.catalog.PlatformSource
 import com.ari1008.tribune.catalog.StreamingGuide
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.AccountStore
+import com.ari1008.tribune.data.AllServers
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.data.EmbySignIn
 import com.ari1008.tribune.data.Identity
@@ -36,9 +37,13 @@ import com.ari1008.tribune.data.PlexRoute
 import com.ari1008.tribune.data.PlexServer
 import com.ari1008.tribune.data.PlexSignIn
 import com.ari1008.tribune.data.ServerKind
+import com.ari1008.tribune.data.ServerTag
+import com.ari1008.tribune.data.SignedIn
+import com.ari1008.tribune.data.TaggedServer
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.data.Vault
+import com.ari1008.tribune.data.owner
 import com.ari1008.tribune.data.thisDevice
 import com.ari1008.tribune.downloads.DownloadCenter
 import com.ari1008.tribune.films.IptvFilms
@@ -77,10 +82,13 @@ import com.ari1008.tribune.widgets.WidgetFeed
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 
@@ -193,14 +201,18 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val asked = MutableStateFlow<Page?>(null)
 
     private val _server = MutableStateFlow<MediaServer?>(null)
+    /** Every server signed in to, as one; null when there is none. */
     val server = _server.asStateFlow()
+    private var signedIn = SignedIn()
+    /** What keeps several servers together, for as long as they are the same ones. */
+    private var together: CoroutineScope? = null
 
     override fun onCreate() {
         super.onCreate()
         // The player writes stream addresses in its errors, and those hold the token.
         Log.setLogLevel(Log.LOG_LEVEL_OFF)
-        _server.value = accounts.load()?.let(::open)
-        catalog.follow(_server.value)
+        signedIn = accounts.load()
+        gather()
         tracking.retryPending()
         downloads.start()
         recordings.start()
@@ -208,26 +220,43 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         widgets.start()
     }
 
-    private fun open(account: Account): MediaServer = when (account.kind) {
-        ServerKind.PLEX -> PlexServer(account, device, http, plexRoute) { known -> plexSignIn.again(known)?.also { found -> if (_server.value?.account === known) accounts.save(found) } }.also { background.launch { it.settle() } }
-        else -> EmbyServer(account, device, http)
+    private fun open(account: Account, tag: ServerTag?): MediaServer {
+        val server = when (account.kind) {
+            ServerKind.PLEX -> PlexServer(account, device, http, plexRoute, tag) { known -> plexSignIn.again(known)?.also { withContext(Dispatchers.Main) { keep(signedIn.updated(it)) } } }.also { background.launch { it.settle() } }
+            else -> EmbyServer(account, device, http)
+        }
+        return if (tag == null) server else TaggedServer(server, tag)
     }
 
-    fun signedIn(account: Account) {
-        accounts.save(account)
-        _server.value = open(account)
+    private fun keep(accounts: SignedIn) { signedIn = accounts; this.accounts.save(accounts) }
+
+    /** Makes one server of all those signed in to. Those already open stay as they are, but for [fresh]. */
+    private fun gather(fresh: String? = null) {
+        val open = _server.value?.parts.orEmpty().filter { it.owner != fresh }.associateBy { it.owner }
+        val servers = signedIn.accounts.map { open[it.owner] ?: open(it, signedIn.tag(it.owner)) }
+        together?.cancel()
+        together = null
+        _server.value = if (servers.size < 2) servers.firstOrNull() else AllServers(servers, CoroutineScope(SupervisorJob(background.coroutineContext[Job]) + Dispatchers.Main.immediate).also { together = it })
         catalog.follow(_server.value)
     }
 
-    fun signOut() {
-        val leaving = _server.value ?: return
+    /** Beside the servers already there, or in the place of the old sign-in to the same one. */
+    fun signedIn(account: Account) {
+        keep(signedIn.with(account))
+        gather(fresh = account.owner)
+    }
+
+    /** [leaving] is one of the server's parts. */
+    fun signOut(leaving: MediaServer) {
         music.stop()
-        accounts.save(null)
-        _server.value = null
-        catalog.follow(null)
+        keep(signedIn.without(leaving.owner))
+        gather()
         background.launch(Dispatchers.IO) { CatalogFiles(cacheDir.resolve("catalog")).remove(leaving.owner) }
         // The server may be off: the device is signed out either way.
-        if (!Belongings.isShared(this)) background.launch { runCatching { if (leaving.account.kind == ServerKind.PLEX) plexSignIn.signOut(leaving.account) else leaving.signOut() } }
+        if (!Belongings.isShared(this)) background.launch { runCatching { 
+            // Two Plex servers may share the one sign-in to plex.tv.
+            if (leaving.account.kind != ServerKind.PLEX) leaving.signOut() else if (signedIn.accounts.none { it.kind == ServerKind.PLEX }) plexSignIn.signOut(leaving.account)
+         } }
     }
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)

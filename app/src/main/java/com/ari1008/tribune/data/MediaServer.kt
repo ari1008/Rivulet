@@ -6,6 +6,8 @@ package com.ari1008.tribune.data
 import com.ari1008.tribune.alerts.LikedTitle
 import com.ari1008.tribune.catalog.CatalogSource
 import com.ari1008.tribune.downloads.Conversion
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import okhttp3.Request
 
 /** A server the person signed in to, whatever its make. What plays is told in Emby's words, which Jellyfin shares and Plex is put into. */
@@ -15,6 +17,17 @@ interface MediaServer : TitleSource, CatalogSource {
     val music: MusicSource
     val photos: PhotoSource
     fun changed()
+
+    /** The servers behind it: itself alone, unless it stands for several. */
+    override val parts: List<MediaServer> get() = listOf(this)
+    /** The server that has a title, a library, a song or a photo. */
+    fun of(id: String): MediaServer = this
+    /** What to call one of [parts]. */
+    fun label(of: MediaServer): String = of.account.serverName
+    /** The servers that did not answer last time, when others did. */
+    val silent: StateFlow<List<String>> get() = NONE_SILENT
+    /** The same title on the other servers. */
+    suspend fun copies(title: Title): List<TitleCopy> = emptyList()
 
     suspend fun home(): Home
     /** The collections the server keeps, such as a saga. */
@@ -42,6 +55,8 @@ interface MediaServer : TitleSource, CatalogSource {
     suspend fun stopConversion(session: String)
     suspend fun signOut()
 }
+
+private val NONE_SILENT = MutableStateFlow(emptyList<String>())
 
 enum class PlaybackEvent { STARTED, PROGRESS, STOPPED }
 

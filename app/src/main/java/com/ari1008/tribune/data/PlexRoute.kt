@@ -9,6 +9,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Where the Plex server is right now. It is reached at one address at home and another away, and wants its token even for
@@ -16,20 +17,24 @@ import java.io.IOException
  */
 class PlexRoute : Interceptor {
     class Way(val base: HttpUrl, val token: String)
-    @Volatile var way: Way? = null
+    private val ways = ConcurrentHashMap<String, Way>()
+    /** [host] stands for one server, as there may be several. */
+    operator fun set(host: String, way: Way) { ways[host] = way }
+    operator fun get(host: String): Way? = ways[host]
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val asked = chain.request()
-        if (asked.url.host != HOST) return chain.proceed(asked)
-        val now = way ?: throw IOException("No Plex server")
+        if (!asked.url.host.endsWith(HOST)) return chain.proceed(asked)
+        val now = ways[asked.url.host] ?: throw IOException("No Plex server")
         // The answer keeps the address asked for: the next pieces of a stream are found from it.
         return chain.proceed(asked.newBuilder().url(real(asked.url, now)).build()).newBuilder().request(asked).build()
     }
 
     companion object {
         const val HOST = "plex.invalid"
+        fun host(tag: String?) = if (tag == null) HOST else "$tag.$HOST"
         /** An address of the server as the app keeps it. */
-        fun address(path: String) = "http://$HOST/${path.trimStart('/')}"
+        fun address(path: String, host: String = HOST) = "http://$host/${path.trimStart('/')}"
 
         internal fun real(url: HttpUrl, way: Way): HttpUrl {
             val width = url.queryParameter("MaxWidth")

@@ -60,6 +60,8 @@ class CatalogPage(val entries: List<CatalogEntry>, val total: Int, /** How many 
 interface CatalogSource {
     /** Names the server and the account on it: two accounts see different titles. */
     val owner: String
+    /** Each is read, kept and brought up to date apart. */
+    val parts: List<CatalogSource> get() = listOf(this)
     suspend fun libraries(): List<Library>
     suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage
 }

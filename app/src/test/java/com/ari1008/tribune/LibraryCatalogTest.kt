@@ -62,6 +62,20 @@ class LibraryCatalogTest {
         assertEquals("Anna", again.entries[7].credits.single().person.name)
         assertNotNull(again.entries[7].credits.single().person.picture)
     }
+    @Test fun `each server is kept apart, and one that is off keeps its titles`() = runBlocking {
+        class Both(override val parts: List<Server>) : CatalogSource by parts[0] { override val owner = parts.joinToString("+") { it.owner } }
+        val first = Server(40); val second = Server(30, "t|u")
+        catalog().apply { follow(first); waitForReading() }
+        first.asked.clear()
+        val catalog = catalog().apply { follow(Both(listOf(first, second))); waitForReading() }
+        assertEquals(70, catalog.entries.size)
+        // What was read of the first before there was a second still serves.
+        assertEquals(listOf(0 to 1), first.asked)
+        clock += 16 * 60_000; second.refusals = 100
+        catalog.refresh(); catalog.waitForReading()
+        assertEquals(70, catalog.entries.size)
+        assertTrue(catalog.state.value.isUnfinished)
+    }
     @Test fun `read again when the count or the hour says so`() = runBlocking {
         val server = Server(40)
         val catalog = catalog().apply { follow(server); waitForReading() }

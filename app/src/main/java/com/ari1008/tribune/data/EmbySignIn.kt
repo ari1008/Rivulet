@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit
     /** Plex's own account, which finds the server again when its address changes. */
     val plexToken: String? = null,
 )
-enum class ServerKind { EMBY, JELLYFIN, PLEX }
+enum class ServerKind(val title: String) { EMBY("Emby"), JELLYFIN("Jellyfin"), PLEX("Plex") }
 
 /** What Emby Connect can answer besides [ServerError]. */
 sealed class ConnectError : Exception() {

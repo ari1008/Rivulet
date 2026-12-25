@@ -72,7 +72,7 @@ class PlexTest {
     private val route = PlexRoute()
     private val http = OkHttpClient.Builder().addInterceptor(route).build()
     private fun account(url: String = address, token: String = "secret") = Account(url, "m1", "Salon", "u1", "Ana", token, ServerKind.PLEX, "tv")
-    private fun server(account: Account = account(), locate: suspend (Account) -> Account? = { null }) = PlexServer(account, device, http, route, locate)
+    private fun server(account: Account = account(), locate: suspend (Account) -> Account? = { null }) = PlexServer(account, device, http, route, locate = locate)
     private val signIn get() = PlexSignIn(OkHttpClient(), OkHttpClient(), device, "$address/api/v2/".toHttpUrl(), waitMs = 1)
     private val profile = DeviceProfile(
         directPlayProfiles = listOf(DirectPlayProfile("Video", "mkv,mp4", "h264,hevc", "aac")), transcodingProfiles = listOf(TranscodingProfile(videoCodec = "h264,hevc", audioCodec = "aac")),
@@ -148,7 +148,7 @@ class PlexTest {
         assertEquals(listOf("Films"), moved.libraries().map { it.name })
         moved.libraries()
         assertEquals(1, searches)
-        assertEquals("$address/", route.way!!.base.toString())
+        assertEquals("$address/", route[PlexRoute.HOST]!!.base.toString())
     }
     @Test fun `a server that is off is not searched for at each request`() {
         var searches = 0

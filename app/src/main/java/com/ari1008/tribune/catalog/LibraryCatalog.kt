@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The films and series of the server, kept on the device so that a search answers as fast as it is typed and the
+ * The films and series of the servers, kept on the device so that a search answers as fast as it is typed and the
  * collections need no server. Read from disk at launch, then brought up to date.
  */
 class LibraryCatalog(
@@ -41,7 +41,8 @@ class LibraryCatalog(
     )
     data class Progress(val library: String, val read: Int, val total: Int)
 
-    private class Shown(val snapshot: CatalogSnapshot, var entries: List<CatalogEntry>, val index: CatalogIndex?)
+    /** [parts] by the owner of each server's libraries. */
+    private class Shown(val parts: Map<String, CatalogSnapshot>, var entries: List<CatalogEntry>, val index: CatalogIndex?)
 
     private val _state = MutableStateFlow(State())
     val state = _state.asStateFlow()
@@ -90,6 +91,8 @@ class LibraryCatalog(
         return answer.await()
     }
     val entries: List<CatalogEntry> get() = shown?.entries.orEmpty()
+    /** The films and series someone is credited on, by their name: each server has its own number for them. */
+    suspend fun withPerson(name: String): List<Title> = withContext(Dispatchers.Default) { entries.filter { e -> e.credits.any { it.person.name == name } }.sortedByDescending { it.title.year ?: 0 }.map { it.title } }
 
     /** Where the titles stream, newest first. Only the pages that show it need it, so they ask. */
     fun updateStreaming() {
@@ -111,10 +114,20 @@ class LibraryCatalog(
     }
 
     private suspend fun read(from: CatalogSource) {
-        if (shown == null) withContext(Dispatchers.IO) { files.load(from.owner) }?.let { show(it) }
-        val libraries = try { from.libraries() } catch (e: CancellationException) { throw e } catch (_: Exception) { return _state.update { it.copy(isUnfinished = true) } }
-        if (libraries.isEmpty()) return
-        val old = shown?.snapshot?.libraries.orEmpty().associateBy { it.id }
+        if (shown == null) withContext(Dispatchers.IO) { from.parts.mapNotNull { part -> files.load(part.owner)?.let { part.owner to it } }.toMap() }.let { if (it.isNotEmpty()) show(it) }
+        // One that is off keeps what the device knows of it.
+        val hasFailed = from.parts.map { readPart(it) }.any { !it }
+        if (!hasFailed) checkedAt = now()
+        _state.update { it.copy(progress = null, isUnfinished = hasFailed) }
+        withContext(Dispatchers.IO) { files.removeOld() }
+    }
+
+    /** False when the server did not give everything. */
+    private suspend fun readPart(from: CatalogSource): Boolean {
+        val libraries = try { from.libraries() } catch (e: CancellationException) { throw e } catch (_: Exception) { return false }
+        if (libraries.isEmpty()) return true
+        val known = shown?.parts?.get(from.owner)
+        val old = known?.libraries.orEmpty().associateBy { it.id }
         val fresh = ArrayList<CatalogSnapshot.Shelf>()
         var hasChanged = old.keys != libraries.mapTo(HashSet()) { it.id }
         var hasFailed = false
@@ -129,7 +142,7 @@ class LibraryCatalog(
             val result = download(library, from, stored?.takeIf { isFirst }, if (hasFailed) 1 else ATTEMPTS) { part ->
                 if (!isFirst) return@download
                 _state.update { it.copy(progress = Progress(library.name, part.entries.size, part.total)) }
-                if (shown != null && now() - savedAt < saveEvery) return@download
+                if (shown?.parts?.containsKey(from.owner) == true && now() - savedAt < saveEvery) return@download
                 keep(CatalogSnapshot(fresh + part + libraries.drop(i + 1).mapNotNull { old[it.id] }), from)
                 savedAt = now()
             }
@@ -137,9 +150,8 @@ class LibraryCatalog(
             if (result.isWhole || isFirst) { fresh += result; hasChanged = true } else fresh += stored!!
         }
         if (hasChanged && fresh.any { it.isWhole || it.entries.isNotEmpty() }) keep(CatalogSnapshot(fresh), from)
-        if (!hasFailed) checkedAt = now()
-        _state.update { it.copy(progress = null, isUnfinished = hasFailed) }
-        withContext(Dispatchers.IO) { files.removeOld() }
+        _state.update { it.copy(progress = null) }
+        return !hasFailed
     }
 
     /** Titles get edited and watched: past some hours a library is read again even when it counts as many. */
@@ -175,17 +187,17 @@ class LibraryCatalog(
     }
 
     private suspend fun keep(snapshot: CatalogSnapshot, from: CatalogSource) {
-        show(snapshot)
+        show(shown?.parts.orEmpty() + (from.owner to snapshot))
         withContext(Dispatchers.IO) { runCatching { files.save(snapshot, from.owner) } }
     }
 
-    private suspend fun show(snapshot: CatalogSnapshot) {
-        val entries = withContext(Dispatchers.Default) { snapshot.entries }
+    private suspend fun show(parts: Map<String, CatalogSnapshot>) {
+        val entries = withContext(Dispatchers.Default) { parts.values.flatMap { it.entries } }
         // The collections need no index, which takes longer than all the rest.
-        if (shown == null) { shown = Shown(snapshot, entries, null); changed() }
+        if (shown == null) { shown = Shown(parts, entries, null); changed() }
         val index = withContext(Dispatchers.Default) { CatalogIndex(entries) }
         currentCoroutineContextActive()
-        shown = Shown(snapshot, entries, index)
+        shown = Shown(parts, entries, index)
         _state.update { it.copy(titles = it.titles + 1, search = it.search + 1) }
     }
     private suspend fun currentCoroutineContextActive() = kotlin.coroutines.coroutineContext.ensureActive()

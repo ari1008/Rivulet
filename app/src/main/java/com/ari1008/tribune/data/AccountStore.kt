@@ -63,8 +63,10 @@ class Vault(context: Context) {
 }
 
 class AccountStore(private val vault: Vault) {
-    fun load(): Account? = vault.read("emby")?.let { runCatching { EmbyJson.decodeFromString<Account>(it) }.getOrNull() }
-    fun save(account: Account?) = vault.write("emby", account?.let { EmbyJson.encodeToString(it) })
+    /** Before there could be several servers, the only one was kept alone. */
+    fun load(): SignedIn = vault.read("servers")?.let { runCatching { EmbyJson.decodeFromString<SignedIn>(it) }.getOrNull() }
+        ?: vault.read("emby")?.let { runCatching { EmbyJson.decodeFromString<Account>(it) }.getOrNull() }?.let { SignedIn().with(it) } ?: SignedIn()
+    fun save(all: SignedIn) { vault.write("servers", EmbyJson.encodeToString(all)); vault.write("emby", null) }
 }
 
 /** An id of this install, not of the hardware, and the name the person gave the device. */

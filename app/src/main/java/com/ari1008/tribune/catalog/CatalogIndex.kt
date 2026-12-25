@@ -4,7 +4,9 @@
 package com.ari1008.tribune.catalog
 
 import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.ServerTag
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.data.TitleCopies
 
 /** What a search finds. */
 data class SearchHits(
@@ -21,8 +23,10 @@ data class SearchHits(
     fun merging(answer: List<Title>): SearchHits {
         val fresh = answer.associateBy { it.id }
         val here = titles.mapTo(HashSet()) { it.id }
-        return copy(titles = titles.map { fresh[it.id] ?: it } + answer.filter { it.id !in here })
+        return copy(titles = titles.map { fresh[it.id] ?: it } + answer.filter { it.id !in here }).once()
     }
+    /** With what several servers have shown a single time. */
+    fun once() = copy(titles = TitleCopies.once(titles), people = people.filterIndexed { i, one -> people.take(i).none { it.name == one.name && ServerTag.nameOn(it.id) != ServerTag.nameOn(one.id) } }, genres = genres.map { it.copy(titles = TitleCopies.once(it.titles)) })
 }
 
 /** One server's titles, ready to search without asking it. */

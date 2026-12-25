@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
 
 /** Everything Tribune asks a Plex server. [locate] finds it again when it no longer answers where it was. */
 class PlexServer(
-    account: Account, private val device: Device, http: OkHttpClient, private val route: PlexRoute, private val locate: suspend (Account) -> Account? = { null },
+    account: Account, private val device: Device, http: OkHttpClient, private val route: PlexRoute, tag: ServerTag? = null, private val locate: suspend (Account) -> Account? = { null },
 ) : MediaServer {
     override var account = account; private set
     override val owner get() = "${account.serverId}|${account.userId}"
@@ -46,8 +46,11 @@ class PlexServer(
     private val moving = Mutex()
     private var lastSearch = 0L
 
+    private val host = PlexRoute.host(tag?.name)
+    internal fun address(path: String) = PlexRoute.address(path, host)
+
     init { way() }
-    private fun way() { route.way = PlexRoute.Way(PlexRoute.base(account.serverUrl), account.token) }
+    private fun way() { route[host] = PlexRoute.Way(PlexRoute.base(account.serverUrl), account.token) }
 
     // Requests
 
@@ -61,7 +64,7 @@ class PlexServer(
     }
 
     private suspend fun once(method: String, path: String, query: Array<out Pair<String, String?>>): String = withContext(Dispatchers.IO) {
-        val url = PlexRoute.address(path).toHttpUrl().newBuilder().apply { query.forEach { (n, v) -> if (v != null) addQueryParameter(n, v) } }.build()
+        val url = address(path).toHttpUrl().newBuilder().apply { query.forEach { (n, v) -> if (v != null) addQueryParameter(n, v) } }.build()
         val request = Request.Builder().url(PlexRoute.real(url, PlexRoute.Way(PlexRoute.base(account.serverUrl), account.token)).newBuilder().removeAllQueryParameters("X-Plex-Token").build())
             .method(method, if (method == "PUT" || method == "POST") okhttp3.RequestBody.EMPTY else null).header("Accept", "application/json").header("X-Plex-Token", account.token)
         names.forEach { (n, v) -> request.header(n, v) }
@@ -193,12 +196,12 @@ class PlexServer(
     // Playback
 
     /** The pieces of a title last asked for: an address is made of the file's own path, which a source has no room for. */
-    private val parts = ConcurrentHashMap<String, PlexPart>()
-    private fun keep(item: PlexItem) { if (parts.size > 60) parts.clear(); for (media in item.media) media.parts.firstOrNull()?.let { parts["${item.ratingKey}|${media.id}"] = it } }
-    private fun part(titleId: String, version: String?): PlexPart? = parts["$titleId|$version"] ?: parts.entries.firstOrNull { version == null && it.key.startsWith("$titleId|") }?.value
+    private val files = ConcurrentHashMap<String, PlexPart>()
+    private fun keep(item: PlexItem) { if (files.size > 60) files.clear(); for (media in item.media) media.parts.firstOrNull()?.let { files["${item.ratingKey}|${media.id}"] = it } }
+    private fun part(titleId: String, version: String?): PlexPart? = files["$titleId|$version"] ?: files.entries.firstOrNull { version == null && it.key.startsWith("$titleId|") }?.value
 
     override suspend fun skips(id: String): List<SkipRange> = PlexMapper.skips(item(id))
-    override fun resolve(serverRelative: String) = PlexRoute.address(serverRelative)
+    override fun resolve(serverRelative: String) = address(serverRelative)
     override val isReachedByAppOnly get() = true
 
     override suspend fun playback(id: String, ask: (userId: String) -> PlaybackInfoRequest): PlaybackInfo {
@@ -242,7 +245,7 @@ class PlexServer(
         // Asked for a stream before it has decided on one, the server refuses, or never starts.
         val decision = get("video/:/transcode/universal/decision", *query.toTypedArray())
         if ((decision.generalDecisionCode ?: 0) >= 2000 && (decision.transcodeDecisionCode ?: 2000) >= 2000) throw ServerError.NotPlayable()
-        val address = PlexRoute.address("video/:/transcode/universal/start.m3u8").toHttpUrl().newBuilder().apply { query.forEach { (n, v) -> addQueryParameter(n, v) } }.build()
+        val address = this.address("video/:/transcode/universal/start.m3u8").toHttpUrl().newBuilder().apply { query.forEach { (n, v) -> addQueryParameter(n, v) } }.build()
         return source.copy(
             supportsTranscoding = true, transcodingUrl = "${address.encodedPath}?${address.encodedQuery}",
             // A text inside the file is out of the app's reach once the file is converted.
@@ -251,14 +254,14 @@ class PlexServer(
     }
 
     override fun fileUrl(titleId: String, source: EmbySource, session: String?): String =
-        PlexRoute.address(part(titleId, source.id)?.key ?: throw ServerError.NotPlayable()).toHttpUrl().newBuilder().apply { if (session != null) addQueryParameter("X-Plex-Session-Identifier", session) }.build().toString()
+        address(part(titleId, source.id)?.key ?: throw ServerError.NotPlayable()).toHttpUrl().newBuilder().apply { if (session != null) addQueryParameter("X-Plex-Session-Identifier", session) }.build().toString()
 
     override fun subtitleUrl(titleId: String, source: EmbySource, index: Int): String =
-        PlexRoute.address(part(titleId, source.id)?.streams?.firstOrNull { it.id == index }?.key ?: throw ServerError.NotFound()).toHttpUrl().newBuilder().setQueryParameter("encoding", "utf-8").build().toString()
+        address(part(titleId, source.id)?.streams?.firstOrNull { it.id == index }?.key ?: throw ServerError.NotFound()).toHttpUrl().newBuilder().setQueryParameter("encoding", "utf-8").build().toString()
     /** Sent as it is on the disk. */
     override fun subtitleType(stream: EmbyStream) = when (stream.codec) { "ass", "ssa" -> "text/x-ssa"; "vtt", "webvtt" -> "text/vtt"; else -> super.subtitleType(stream) }
 
-    override fun file(titleId: String, version: String?): Request.Builder = Request.Builder().url(PlexRoute.address(part(titleId, version)?.key ?: throw ServerError.NotFound()))
+    override fun file(titleId: String, version: String?): Request.Builder = Request.Builder().url(address(part(titleId, version)?.key ?: throw ServerError.NotFound()))
 
     override suspend fun report(event: PlaybackEvent, report: PlaybackReport) {
         val state = if (event == PlaybackEvent.STOPPED) "stopped" else if (report.isPaused) "paused" else "playing"
