@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// The part of the guide to show, picked above its columns.
+/// A part of the guide to jump to.
 nonisolated enum GuidePeriod: Hashable, Sendable {
     case now
     case tonight
@@ -25,24 +25,23 @@ nonisolated enum GuidePeriod: Hashable, Sendable {
         .filter { $0 > now && $0 < end }
     }
 
-    /// What one channel shows then, and which programme to open on.
-    func listing(of guide: [UnifiedProgram], now: Date, calendar: Calendar = .current) -> (programmes: [UnifiedProgram], opening: UnifiedProgram?) {
-        let programmes: [UnifiedProgram], opening: Date?
+    /// The hour to go to; nil for the current time.
+    func start(now: Date, calendar: Calendar = .current) -> Date? {
         switch self {
-        case .now:
-            programmes = guide.filter { $0.endTime > now }
-            opening = nil
-        case .tonight:
-            programmes = guide.filter { $0.endTime > now }
-            opening = Self.evening(of: now, calendar: calendar)
-        case .day(let start):
-            // Television's day runs from morning to morning.
-            let morning = calendar.date(byAdding: .hour, value: 6, to: start) ?? start
-            let next = calendar.date(byAdding: .day, value: 1, to: morning) ?? morning
-            programmes = guide.filter { $0.endTime > max(morning, now) && $0.startTime < next }
-            opening = Self.evening(of: start, calendar: calendar)
+        case .now: nil
+        case .tonight: Self.evening(of: now, calendar: calendar)
+        case .day(let start): Self.evening(of: start, calendar: calendar)
         }
-        return (programmes, opening.flatMap { date in programmes.first { $0.endTime > date } } ?? programmes.first)
+    }
+
+    /// The one a moment of the guide belongs to.
+    static func containing(_ date: Date, now: Date, calendar: Calendar = .current) -> GuidePeriod {
+        guard date > now, calendar.startOfDay(for: date) > calendar.startOfDay(for: now) else {
+            // From half past eight on, now is the evening.
+            guard let evening = evening(of: now, calendar: calendar), now < evening, date >= evening else { return .now }
+            return .tonight
+        }
+        return .day(calendar.startOfDay(for: date))
     }
 
     func title(now: Date = Date(), calendar: Calendar = .current) -> String {

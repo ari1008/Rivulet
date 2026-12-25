@@ -6,8 +6,9 @@ import SwiftUI
 /// The guide by time. It follows the whole store, so the page around it does not have to.
 struct IOSTimeGuide: View {
     let page: LiveTVPageModel.Page
-    let jumpToken: Int
+    let jump: IOSGuideJump
     let actions: IOSLiveActions
+    let reached: (GuidePeriod) -> Void
     @ObservedObject private var store = LiveTVDataStore.shared
     @ObservedObject private var deviceRecorder = DeviceRecorder.shared
 
@@ -18,9 +19,11 @@ struct IOSTimeGuide: View {
             epgRevision: store.epgGeneration,
             loadedThrough: store.epgLoadedThrough,
             recordingIds: store.recordingProgramIds(in: store.epg).union(deviceRecorder.programIds(in: store.epg)),
-            jumpToken: jumpToken,
+            jump: jump,
             actions: IOSLiveGuideView.Actions(play: actions.play, details: actions.details) { LiveMenu.uiMenu(actions.menu($0, $1)) },
-            headings: page.headings
+            // One section needs no name: the page's title gives it.
+            headings: page.sections.count > 1 ? page.headings : [:],
+            reached: reached
         )
         .ignoresSafeArea(edges: .bottom)
     }

@@ -15,10 +15,6 @@ final class GuidePeriodTests: XCTestCase {
         calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute))!
     }
 
-    private func program(_ id: String, _ start: Date, _ end: Date) -> UnifiedProgram {
-        UnifiedProgram(id: id, channelId: "c", title: id, startTime: start, endTime: end)
-    }
-
     func testOffersTheEveningThenEachDayTheGuideReaches() {
         XCTAssertEqual(GuidePeriod.all(from: at(10, 14), through: at(12, 12), calendar: calendar), [.now, .tonight, .day(at(11, 0))])
     }
@@ -28,31 +24,21 @@ final class GuidePeriodTests: XCTestCase {
         XCTAssertEqual(GuidePeriod.all(from: at(10, 21), through: at(10, 21), calendar: calendar), [.now])
     }
 
-    func testNowOpensOnWhatIsOn() {
-        let guide = [program("gone", at(10, 12), at(10, 13)), program("on", at(10, 13), at(10, 15)), program("next", at(10, 15), at(10, 16))]
-        let listing = GuidePeriod.now.listing(of: guide, now: at(10, 14), calendar: calendar)
-        XCTAssertEqual(listing.programmes.map(\.id), ["on", "next"])
-        XCTAssertEqual(listing.opening?.id, "on")
+    func testEachOpensOnItsEvening() {
+        XCTAssertNil(GuidePeriod.now.start(now: at(10, 14), calendar: calendar))
+        XCTAssertEqual(GuidePeriod.tonight.start(now: at(10, 14), calendar: calendar), at(10, 20, 30))
+        XCTAssertEqual(GuidePeriod.day(at(12, 0)).start(now: at(10, 14), calendar: calendar), at(12, 20, 30))
     }
 
-    func testTonightOpensOnTheEveningWithTheAfternoonAbove() {
-        let guide = [program("on", at(10, 13), at(10, 20)), program("film", at(10, 20), at(10, 22)), program("late", at(10, 22), at(10, 23))]
-        let listing = GuidePeriod.tonight.listing(of: guide, now: at(10, 14), calendar: calendar)
-        XCTAssertEqual(listing.programmes.map(\.id), ["on", "film", "late"])
-        XCTAssertEqual(listing.opening?.id, "film")
-    }
-
-    func testADayRunsFromMorningToMorning() {
-        let guide = [program("night", at(11, 2), at(11, 6)), program("morning", at(11, 6), at(11, 20)),
-                     program("film", at(11, 20), at(12, 1)), program("after", at(12, 1), at(12, 6)), program("next", at(12, 6), at(12, 8))]
-        let listing = GuidePeriod.day(at(11, 0)).listing(of: guide, now: at(10, 14), calendar: calendar)
-        XCTAssertEqual(listing.programmes.map(\.id), ["morning", "film", "after"])
-        XCTAssertEqual(listing.opening?.id, "film")
-    }
-
-    func testAGuideThatStopsBeforeTheEveningOpensAtItsStart() {
-        let guide = [program("on", at(10, 13), at(10, 15))]
-        XCTAssertEqual(GuidePeriod.tonight.listing(of: guide, now: at(10, 14), calendar: calendar).opening?.id, "on")
-        XCTAssertNil(GuidePeriod.now.listing(of: [], now: at(10, 14), calendar: calendar).opening)
+    func testAMomentBelongsToTheChoiceThatShowsIt() {
+        func period(_ date: Date, now: Date) -> GuidePeriod { GuidePeriod.containing(date, now: now, calendar: calendar) }
+        XCTAssertEqual(period(at(10, 12), now: at(10, 14)), .now)
+        XCTAssertEqual(period(at(10, 20), now: at(10, 14)), .now)
+        XCTAssertEqual(period(at(10, 20, 30), now: at(10, 14)), .tonight)
+        XCTAssertEqual(period(at(11, 0), now: at(10, 14)), .day(at(11, 0)))
+        // There is no Tonight to pick once it has begun.
+        XCTAssertEqual(period(at(10, 22), now: at(10, 21)), .now)
+        // Just after midnight, the two hours of history are yesterday's.
+        XCTAssertEqual(period(at(10, 23), now: at(11, 0, 30)), .now)
     }
 }

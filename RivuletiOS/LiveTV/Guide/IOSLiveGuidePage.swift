@@ -3,20 +3,13 @@
 
 import SwiftUI
 
-/// How the guide lays out its channels.
-enum IOSGuideStyle: String {
-    /// One channel per column, with pictures.
-    case columns
-    /// One channel per line, along the hours.
-    case time
-}
-
-/// The guide of the page it was opened from.
+/// The guide of the page it was opened from: one channel per line, along the hours.
 struct IOSLiveGuidePage: View {
     @ObservedObject var model: LiveTVPageModel
-    @AppStorage("iosGuideStyle") private var style = IOSGuideStyle.columns
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// The one on screen, whether picked or scrolled to.
     @State private var period = GuidePeriod.now
-    @State private var jumpToken = 0
+    @State private var jump = IOSGuideJump()
     @State private var isSearching = false
     @State private var query = ""
     /// The channels the query matches; nil without one.
@@ -34,8 +27,9 @@ struct IOSLiveGuidePage: View {
             VStack(spacing: 0) {
                 if isSearching {
                     IOSGuideSearchField(query: $query) { isSearching = false; query = "" }
-                } else if style == .columns {
-                    IOSGuidePeriods(selection: $period)
+                } else if verticalSizeClass == .regular {
+                    // On its side, a phone keeps its height for the channels: the day above them has the same choices.
+                    IOSGuidePeriods(selection: $period) { jump = IOSGuideJump(period: $0, count: jump.count + 1) }
                 }
                 content(actions)
             }
@@ -49,6 +43,8 @@ struct IOSLiveGuidePage: View {
         .task(id: Search(query: query, scope: model.scope, channels: model.current?.channels.count ?? 0)) { await search() }
         // These pages have no guide of their own.
         .onAppear { if [.whatsOn, .countries].contains(model.scope) { model.scope = .allChannels } }
+        // Another page opens at the current time.
+        .onChange(of: model.scope) { period = .now }
     }
 
     @ViewBuilder
@@ -59,7 +55,7 @@ struct IOSLiveGuidePage: View {
                 ContentUnavailableView.search(text: query)
             } else {
                 // Another page starts from its top, at the current time.
-                guide(shown, actions).id(page.scope)
+                IOSTimeGuide(page: shown, jump: jump, actions: actions) { period = $0 }.id(page.scope)
             }
         } else if model.isCatchingUp {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -67,14 +63,6 @@ struct IOSLiveGuidePage: View {
             IOSNoFavoritesView { model.scope = .allChannels }.frame(maxHeight: .infinity)
         } else {
             ContentUnavailableView("No Channels", systemImage: "list.bullet")
-        }
-    }
-
-    @ViewBuilder
-    private func guide(_ page: LiveTVPageModel.Page, _ actions: IOSLiveActions) -> some View {
-        switch style {
-        case .columns: IOSGuideColumns(sections: page.sections, period: period, actions: actions)
-        case .time: IOSTimeGuide(page: page, jumpToken: jumpToken, actions: actions)
         }
     }
 
@@ -90,17 +78,10 @@ struct IOSLiveGuidePage: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if style == .time {
-                Button("Jump to Now", systemImage: "clock") { jumpToken += 1 }
-            }
             Button("Search", systemImage: "magnifyingglass") { isSearching = true }
             let isMine = model.scope == .mine
             Button(isMine ? "All Channels" : "My Channels", systemImage: isMine ? "star.fill" : "star") {
                 model.scope = isMine ? .allChannels : .mine
-            }
-            Button(style == .columns ? "Guide by Time" : "Guide in Columns",
-                   systemImage: style == .columns ? "calendar.day.timeline.left" : "rectangle.split.3x1") {
-                style = style == .columns ? .time : .columns
             }
         }
     }
@@ -109,12 +90,13 @@ struct IOSLiveGuidePage: View {
 /// The parts of the guide to jump to, as far as it is loaded.
 private struct IOSGuidePeriods: View {
     @Binding var selection: GuidePeriod
+    let jump: (GuidePeriod) -> Void
     @ObservedObject private var store = LiveTVDataStore.shared
 
     var body: some View {
         let now = Date()
         let periods = GuidePeriod.all(from: now, through: store.epgLoadedThrough ?? now)
-        IOSChipBar(values: periods, selection: selection, title: { $0.title(now: now) }) { selection = $0 }
+        IOSChipBar(values: periods, selection: selection, title: { $0.title(now: now) }) { selection = $0; jump($0) }
             .padding(.bottom, 8)
             // Half past eight has passed, or it is another day.
             .onChange(of: periods) { if !periods.contains(selection) { selection = .now } }

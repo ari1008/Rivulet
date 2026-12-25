@@ -30,10 +30,10 @@ struct IOSLiveGuideBuildTests {
         return result
     }
 
-    private func view(_ chans: [UnifiedChannel], perChannel: Int, jump: Int = 0) -> IOSLiveGuideView {
+    private func view(_ chans: [UnifiedChannel], perChannel: Int, jump: IOSGuideJump = .init()) -> IOSLiveGuideView {
         IOSLiveGuideView(channels: chans, epg: epg(chans, perChannel: perChannel), epgRevision: 0,
                          loadedThrough: base.addingTimeInterval(Double(perChannel) * 1800),
-                         recordingIds: [], jumpToken: jump,
+                         recordingIds: [], jump: jump,
                          actions: .init(play: { _ in }, details: { _ in }, menu: { _, _ in UIMenu() }))
     }
 

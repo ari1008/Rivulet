@@ -17364,16 +17364,6 @@
         }
       }
     },
-    "Guide by Time" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guide par heure"
-          }
-        }
-      }
-    },
     "Guide data unavailable" : {
       "localizations" : {
         "de" : {
@@ -17410,16 +17400,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "節目表資料無法使用"
-          }
-        }
-      }
-    },
-    "Guide in Columns" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guide en colonnes"
           }
         }
       }
@@ -19080,46 +19060,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入房間"
-          }
-        }
-      }
-    },
-    "Jump to Now" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zur aktuellen Zeit"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Μετάβαση στο τώρα"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aller à maintenant"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "К живому эфиру"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "跳到现在"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "跳到現在"
           }
         }
       }

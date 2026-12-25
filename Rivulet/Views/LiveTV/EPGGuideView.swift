@@ -1613,6 +1613,9 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
         elapsedLayer.backgroundColor = UIColor(white: 1, alpha: 0.07).cgColor
         elapsedLayer.isHidden = true
         card.layer.insertSublayer(elapsedLayer, at: 0)
+        progressLayer.backgroundColor = UIColor(AppTheme.progress).cgColor
+        progressLayer.isHidden = true
+        card.layer.addSublayer(progressLayer)
 
         titleLabel.font = .systemFont(ofSize: 23, weight: .semibold)
         titleLabel.textColor = UIColor(EPGTheme.textPrimary)
@@ -1654,6 +1657,8 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
     required init?(coder: NSCoder) { fatalError() }
 
     private let elapsedLayer = CALayer()
+    /// The same share of a programme that is on, in red along the bottom edge.
+    private let progressLayer = CALayer()
     private var pastWidth: CGFloat = 0
 
     override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
@@ -1673,6 +1678,8 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
         let w = min(pastWidth, bounds.width)
         elapsedLayer.frame = CGRect(x: 0, y: 0, width: max(w, 0), height: bounds.height)
         elapsedLayer.isHidden = w <= 0.5
+        progressLayer.frame = CGRect(x: 0, y: bounds.height - 5, width: max(w, 0), height: 5)
+        progressLayer.isHidden = w <= 0.5 || w >= bounds.width
         CATransaction.commit()
     }
 
@@ -2019,6 +2026,9 @@ final class CornerView: UICollectionReusableView {
         label.font = .systemFont(ofSize: 20, weight: .bold)
         label.textColor = .white
         label.textAlignment = .center
+        // "TODAY" is longer in other languages.
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.6
         label.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(label)
 
@@ -2031,6 +2041,7 @@ final class CornerView: UICollectionReusableView {
             box.heightAnchor.constraint(equalToConstant: boxH),
             label.centerXAnchor.constraint(equalTo: box.centerXAnchor),
             label.centerYAnchor.constraint(equalTo: box.centerYAnchor),
+            label.widthAnchor.constraint(lessThanOrEqualTo: box.widthAnchor, constant: -8),
         ])
     }
     required init?(coder: NSCoder) { fatalError() }

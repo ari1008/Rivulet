@@ -4,6 +4,12 @@
 import SwiftUI
 import UIKit
 
+/// A moment picked above the guide. The count tells the same one picked again.
+struct IOSGuideJump: Equatable {
+    var period = GuidePeriod.now
+    var count = 0
+}
+
 /// The programme grid. A UICollectionView virtualizes both axes; the channel
 /// column, time ruler and now line are pinned supplementary views.
 /// The window runs from two hours ago to the loaded guide (8 days at most).
@@ -20,10 +26,12 @@ struct IOSLiveGuideView: UIViewRepresentable {
     let epgRevision: Int
     let loadedThrough: Date?
     let recordingIds: Set<String>
-    let jumpToken: Int
+    let jump: IOSGuideJump
     let actions: Actions
     /// A heading above a row, by the row's index in `channels`.
     var headings: [Int: String] = [:]
+    /// Told as a scroll by hand goes from one period to another.
+    var reached: (GuidePeriod) -> Void = { _ in }
 
     func makeCoordinator() -> IOSLiveGuideCoordinator { IOSLiveGuideCoordinator() }
 
@@ -167,7 +175,8 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
     private(set) var rows: [IOSGuideRow] = []
     private var recordingIds: Set<String> = []
     private var headings: [Int: String] = [:]
-    private var jumpToken = 0
+    private var lastJump = IOSGuideJump()
+    private var period = GuidePeriod.now
     private var hasPositioned = false
     /// The start of the installed rows. `desiredStart` is what the next build uses.
     fileprivate private(set) var windowStart = Date()
@@ -209,9 +218,9 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
         let last = self.guide
         self.guide = guide
         if last.map({ Self.showsOtherRows($0, guide) }) ?? true { rebuild() }
-        if guide.jumpToken != jumpToken {
-            jumpToken = guide.jumpToken
-            jumpToNow(animated: true)
+        if guide.jump != lastJump {
+            lastJump = guide.jump
+            jump(to: guide.jump.period)
         }
     }
 
@@ -309,7 +318,22 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
             rebuild()
             collectionView.layoutIfNeeded()
         }
-        jump(to: Self.floorToHalfHour(Date()), animated: animated)
+        // Past the half hour, a quarter of an hour of it stays: what is about to end can still be read.
+        jump(to: Self.floorToHalfHour(Date().addingTimeInterval(-15 * 60)), animated: animated)
+    }
+
+    private func jump(to period: GuidePeriod) {
+        self.period = period
+        if let start = period.start(now: Date()) { jump(to: start, animated: true) } else { jumpToNow(animated: true) }
+    }
+
+    /// Only what a finger moved: a jump over three days would light each on its way.
+    private func reportPeriod() {
+        guard collectionView.isTracking || collectionView.isDecelerating else { return }
+        let reached = GuidePeriod.containing(dateAtLeftEdge(), now: Date())
+        guard reached != period else { return }
+        period = reached
+        guide?.reached(reached)
     }
 
     private func jump(to date: Date, animated: Bool) {
@@ -320,13 +344,12 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
 
     /// Now, the coming evening, then each day the guide reaches, from its evening too: that is when people watch.
     private func dayMenu() -> [UIMenuElement] {
-        let now = UIAction(title: String(localized: "Now"), image: UIImage(systemName: "clock")) { [weak self] _ in self?.jumpToNow(animated: true) }
-        let evenings = GuidePeriod.evenings(from: Date(), through: windowEnd).map { evening in
-            let title = Calendar.current.isDateInToday(evening) ? String(localized: "Tonight")
-                : evening.formatted(.dateTime.weekday(.wide).day().month(.wide)).localizedCapitalized
-            return UIAction(title: title) { [weak self] _ in self?.jump(to: evening, animated: true) }
+        GuidePeriod.all(from: Date(), through: windowEnd).map { period in
+            UIAction(title: period.title()) { [weak self] _ in
+                self?.jump(to: period)
+                self?.guide?.reached(period)
+            }
         }
-        return [now, UIMenu(options: .displayInline, children: evenings)]
     }
 
     /// Back after hours: the old window starts in the past, so move to Now.
@@ -448,6 +471,7 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
                                                          at: IndexPath(item: 0, section: 0)) as? IOSLiveGuideCornerView {
             corner.configure(date: dateAtLeftEdge())
         }
+        reportPeriod()
     }
 
     /// Settles on half-hour columns, like the ruler.
@@ -704,9 +728,9 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let summaryLabel = UILabel()
-    /// The colour of its genre, down the leading edge.
-    private let genreBar = UIView()
-    /// How much of the airing has gone by.
+    private let stack = UIStackView()
+    /// How much of the airing has gone by, along the bottom edge.
+    private let track = UIView()
     private let elapsedView = UIView()
     private let recordingDot = UIView()
     private var textLeading: NSLayoutConstraint!
@@ -719,25 +743,27 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
         contentView.layer.cornerRadius = 8
         contentView.layer.cornerCurve = .continuous
         contentView.clipsToBounds = true
-        contentView.addSubview(elapsedView)
-        contentView.addSubview(genreBar)
+        track.backgroundColor = UIColor(AppTheme.progressTrack)
+        elapsedView.backgroundColor = UIColor(AppTheme.progress)
+        contentView.addSubview(track)
+        track.addSubview(elapsedView)
 
         titleLabel.font = GuideFonts.font(.footnote, size: 13, weight: .semibold)
         subtitleLabel.font = GuideFonts.font(.caption1, size: 11.5, weight: .regular)
-        subtitleLabel.textColor = .secondaryLabel
+        subtitleLabel.textColor = UIColor(AppTheme.secondaryText)
         summaryLabel.font = GuideFonts.font(.caption1, size: 11.5, weight: .regular)
-        summaryLabel.textColor = .tertiaryLabel
+        summaryLabel.textColor = UIColor(AppTheme.secondaryText)
         for label in [titleLabel, subtitleLabel, summaryLabel] {
             label.adjustsFontForContentSizeCategory = true
             label.lineBreakMode = .byTruncatingTail
         }
-        let stack = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel, summaryLabel])
+        for label in [titleLabel, subtitleLabel, summaryLabel] { stack.addArrangedSubview(label) }
         stack.axis = .vertical
         stack.spacing = 1
         stack.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(stack)
 
-        recordingDot.backgroundColor = .systemRed
+        recordingDot.backgroundColor = UIColor(AppTheme.progress)
         recordingDot.layer.cornerRadius = 3.5
         recordingDot.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(recordingDot)
@@ -770,8 +796,6 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
         subtitleLabel.isHidden = subtitle.isEmpty
         recordingDot.isHidden = !isRecording
         summaryLabel.text = program?.description
-        genreBar.backgroundColor = LiveGenre.from(program?.category)?.guideColor
-        genreBar.isHidden = genreBar.backgroundColor == nil
         setNeedsLayout()
 
         let airing = program?.isCurrentlyAiring ?? true
@@ -787,6 +811,11 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
         super.apply(layoutAttributes)
         guard let attributes = layoutAttributes as? IOSLiveGuideAttributes else { return }
         textLeading.constant = Self.textInset + min(attributes.hiddenLeading, max(0, bounds.width - 40))
+        // Half an hour is narrow on a phone, so a title may take two lines; in less than that, they would cut its words.
+        let room = attributes.size.width - textLeading.constant - 12
+        titleLabel.numberOfLines = room < 58 ? 1 : 2
+        // An end of programme too short for a word.
+        stack.isHidden = room < 30
         if attributes.isPast != isPast {
             isPast = attributes.isPast
             updateColors()
@@ -795,8 +824,9 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        genreBar.frame = CGRect(x: 0, y: 0, width: 3, height: bounds.height)
-        elapsedView.frame = CGRect(x: 0, y: 0, width: bounds.width * (program?.currentProgress ?? 0), height: bounds.height)
+        track.isHidden = program?.isCurrentlyAiring != true
+        track.frame = CGRect(x: 0, y: bounds.height - 3, width: bounds.width, height: 3)
+        elapsedView.frame = CGRect(x: 0, y: 0, width: bounds.width * (program?.currentProgress ?? 0), height: 3)
         // A third line only where it does not crowd the first two.
         summaryLabel.isHidden = program?.description?.isEmpty != false || bounds.height < 78 || bounds.width < 150
     }
@@ -805,30 +835,16 @@ private final class IOSLiveGuideProgramCell: UICollectionViewCell {
 
     private func updateColors() {
         contentView.backgroundColor = isHighlighted
-            ? .systemGray4
+            ? UIColor(AppTheme.raisedSurface)
             : (isPast ? UIColor(AppTheme.surface).withAlphaComponent(0.45) : UIColor(AppTheme.surface))
-        titleLabel.textColor = isPast ? .secondaryLabel : .label
-        elapsedView.backgroundColor = .tintColor.withAlphaComponent(0.16)
-        genreBar.alpha = isPast ? 0.4 : 1
-    }
-}
-
-private extension LiveGenre {
-    var guideColor: UIColor {
-        switch self {
-        case .sports: .systemGreen
-        case .news: .systemRed
-        case .kids: .systemYellow
-        case .movies: .systemPurple
-        case .documentaries: .systemTeal
-        case .music: .systemPink
-        case .entertainment: .systemOrange
-        }
+        titleLabel.textColor = UIColor(isPast ? AppTheme.secondaryText : AppTheme.text)
     }
 }
 
 private final class IOSLiveGuideChannelView: UICollectionReusableView {
     private let box = UIView()
+    /// White, as on the other pages: many logos are black.
+    private let plate = UIView()
     private let logoView = UIImageView()
     private let nameLabel = UILabel()
     private let numberLabel = UILabel()
@@ -838,23 +854,29 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = UIColor(AppTheme.background)
-        box.backgroundColor = .secondarySystemBackground
+        box.backgroundColor = UIColor(AppTheme.surface)
         box.layer.cornerRadius = 8
         box.layer.cornerCurve = .continuous
         box.translatesAutoresizingMaskIntoConstraints = false
         addSubview(box)
 
+        plate.backgroundColor = .white
+        plate.layer.cornerRadius = 6
+        plate.layer.cornerCurve = .continuous
         logoView.contentMode = .scaleAspectFit
+        logoView.translatesAutoresizingMaskIntoConstraints = false
+        plate.addSubview(logoView)
         nameLabel.font = GuideFonts.font(.caption1, size: 11.5, weight: .semibold)
         nameLabel.textAlignment = .center
+        nameLabel.textColor = UIColor(AppTheme.text)
         nameLabel.adjustsFontSizeToFitWidth = true
         nameLabel.minimumScaleFactor = 0.8
         numberLabel.font = GuideFonts.font(.caption2, size: 10.5, weight: .medium)
-        numberLabel.textColor = .secondaryLabel
+        numberLabel.textColor = UIColor(AppTheme.secondaryText)
         numberLabel.textAlignment = .center
         for label in [nameLabel, numberLabel] { label.adjustsFontForContentSizeCategory = true }
 
-        let stack = UIStackView(arrangedSubviews: [logoView, nameLabel, numberLabel])
+        let stack = UIStackView(arrangedSubviews: [plate, nameLabel, numberLabel])
         stack.axis = .vertical
         stack.spacing = 2
         stack.alignment = .center
@@ -870,17 +892,14 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
             stack.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -6),
             stack.centerYAnchor.constraint(equalTo: box.centerYAnchor),
             stack.topAnchor.constraint(greaterThanOrEqualTo: box.topAnchor, constant: 4),
-            logoView.heightAnchor.constraint(equalTo: box.heightAnchor, multiplier: 0.42),
-            logoView.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            plate.heightAnchor.constraint(equalTo: box.heightAnchor, multiplier: 0.44),
+            plate.widthAnchor.constraint(equalTo: plate.heightAnchor, multiplier: 1.7),
+            plate.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
+            logoView.topAnchor.constraint(equalTo: plate.topAnchor, constant: 2),
+            logoView.bottomAnchor.constraint(equalTo: plate.bottomAnchor, constant: -2),
+            logoView.leadingAnchor.constraint(equalTo: plate.leadingAnchor, constant: 4),
+            logoView.trailingAnchor.constraint(equalTo: plate.trailingAnchor, constant: -4),
         ])
-
-        logoView.layer.shadowColor = UIColor.white.cgColor
-        logoView.layer.shadowRadius = 1.5
-        logoView.layer.shadowOffset = .zero
-        updateHalo()
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: IOSLiveGuideChannelView, _: UITraitCollection) in
-            self.updateHalo()
-        }
 
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         isAccessibilityElement = true
@@ -898,8 +917,6 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
         let details = [channel.channelNumber.map(String.init), ChannelName(channel.providerName).quality?.label].compactMap { $0 }
         numberLabel.text = details.joined(separator: " · ")
         numberLabel.isHidden = details.isEmpty
-        // Sky Sport channels differ by their last word: the free line goes to the name.
-        nameLabel.numberOfLines = details.isEmpty ? 3 : 2
         accessibilityLabel = channel.numberAndName
         accessibilityValue = nowTitle
 
@@ -916,19 +933,15 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
 
     private func show(logo: UIImage?) {
         logoView.image = logo
-        logoView.isHidden = logo == nil
-        nameLabel.isHidden = logo != nil
+        plate.isHidden = logo == nil
+        // Sky Sport channels differ by their last word: without a logo the name takes its room.
+        nameLabel.numberOfLines = logo != nil ? 1 : numberLabel.isHidden ? 3 : 2
     }
 
     override func prepareForReuse() {
         super.prepareForReuse()
         logoTask?.cancel()
         show(logo: nil)
-    }
-
-    /// Keeps black wordmarks legible on the dark fill.
-    private func updateHalo() {
-        logoView.layer.shadowOpacity = traitCollection.userInterfaceStyle == .dark ? 0.6 : 0
     }
 
     @objc private func tapped() { onTap?() }
@@ -1048,10 +1061,11 @@ private final class IOSLiveGuideNowView: UICollectionReusableView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         let dot = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
-        dot.backgroundColor = .systemRed
+        dot.backgroundColor = UIColor(AppTheme.progress)
         dot.layer.cornerRadius = 5
         let line = UIView()
-        line.backgroundColor = .systemRed
+        // It runs over the titles.
+        line.backgroundColor = UIColor(AppTheme.progress).withAlphaComponent(0.5)
         addSubview(line)
         addSubview(dot)
     }
