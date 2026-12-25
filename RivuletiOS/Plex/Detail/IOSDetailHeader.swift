@@ -14,6 +14,8 @@ struct IOSDetailHeader: View {
     @State private var inView = true
 
     private var isWide: Bool { size.width > size.height }
+    /// An iPad or Mac window, both sides: the title as large as Home's.
+    private var isLarge: Bool { min(size.width, size.height) > 600 }
     private var height: CGFloat { max(isWide ? min(size.width * 9 / 16, size.height * 0.6) : size.height * 0.42, 300) }
 
     var body: some View {
@@ -47,8 +49,9 @@ struct IOSDetailHeader: View {
 
     private var title: some View {
         VStack(alignment: .leading, spacing: 6) {
-            IOSPlexResolvedLogo(item: item, fallbackTitle: item.showTitle, maxWidth: min(360, size.width * 0.75), maxHeight: isWide ? 110 : 90,
-                                fallbackFont: .largeTitle.bold(), alignment: .bottomLeading, textAlignment: .leading)
+            IOSPlexResolvedLogo(item: item, fallbackTitle: item.showTitle, maxWidth: min(isLarge ? 460 : 360, size.width * 0.75),
+                                maxHeight: isLarge ? 130 : isWide ? 110 : 90,
+                                fallbackFont: isLarge ? .system(size: 60, weight: .bold) : .largeTitle.bold(), alignment: .bottomLeading, textAlignment: .leading)
             if item.kind == .episode {
                 Text([item.episodeCode, item.displayTitle].compactMap(\.self).joined(separator: " · ")).font(.headline)
             }

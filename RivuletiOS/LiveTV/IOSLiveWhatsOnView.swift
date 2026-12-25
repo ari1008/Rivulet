@@ -185,14 +185,24 @@ private struct IOSLiveCardArt: View {
     private var program: UnifiedProgram? { item.program }
 
     var body: some View {
-        IOSLiveArtwork(channel: item.channel, program: program, fallback: item.recording?.posterURL)
+        IOSLiveArtwork(channel: item.channel, program: program, fallback: item.recording?.posterURL, showsLogo: ringed == nil)
             .overlay(alignment: .topTrailing) { pill.padding(8) }
             .overlay(alignment: .bottom) {
-                if item.kind == .channel, let fraction = program?.progress(at: now) {
-                    IOSProgressBar(fraction: fraction).padding(10)
+                VStack(alignment: .leading, spacing: 8) {
+                    if let ringed {
+                        IOSChannelRing(station: Station(ringed), progress: program?.progress(at: now), size: 44)
+                    }
+                    if item.kind == .channel, let fraction = program?.progress(at: now) {
+                        IOSProgressBar(fraction: fraction)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
             }
     }
+
+    /// The channel whose logo sits on the picture.
+    private var ringed: UnifiedChannel? { item.kind == .recording || item.isPlaceholder ? nil : item.channel }
 
     @ViewBuilder
     private var pill: some View {

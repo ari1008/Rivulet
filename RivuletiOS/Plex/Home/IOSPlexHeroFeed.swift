@@ -81,7 +81,7 @@ struct IOSPlexHeroFeed<Above: View, Below: View>: View {
                 toldLaunch = true
                 launchHeroReady()
             }
-            .iosPlexAmbient(hero ? heroItems.first { $0.ref == heroSelection } ?? heroItems.first : nil)
+            .background(AppTheme.background)
         }
         .loadsYearInReview(into: $yearInReviewOnHome, when: showsHomeCards)
         .loadsSmartCollections(into: $collections, when: showsHomeCards)
