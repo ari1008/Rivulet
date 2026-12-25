@@ -18,14 +18,19 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.session.MediaSession
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.SkipRange
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.subtitles.SubtitleFile
+import com.ari1008.tribune.subtitles.SubtitleQuery
+import com.ari1008.tribune.subtitles.SubtitleSearch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A sound track or a subtitle, as the player's list shows it. */
 data class Track(val index: Int, val name: String?)
@@ -82,16 +87,70 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     val beside = BesideText(scope) { player.currentPosition }
 
     /** One subtitle at a time, from the title or from this device. */
-    fun pickSubtitle(index: Int?) { beside.choose(null); chooseSubtitle(index) }
-    fun pickBeside(id: String) { if (subtitleIndex != null) chooseSubtitle(null); beside.choose(id) }
+    fun pickSubtitle(index: Int?) {
+        beside.choose(null); chooseSubtitle(index)
+        key?.let { app.added.select(it, null) }
+        applyDelay()
+    }
+    fun pickBeside(id: String) {
+        if (subtitleIndex != null) chooseSubtitle(null)
+        beside.choose(id)
+        key?.let { app.added.select(it, id) }
+        applyDelay()
+    }
+
+    // The delay belongs to one subtitle: another file has its own timing.
+    private val track get() = beside.chosen ?: subtitleIndex?.let { "own:$it" }
+    private fun applyDelay() { showDelay(track?.let { t -> key?.let { app.added.of(it).delays[t] } } ?: 0) }
+    private fun showDelay(ms: Long) { beside.delayMs = ms; shift.ms = ms }
     /** Above zero shows them later. */
-    fun delaySubtitles(ms: Long) { beside.delayMs = ms; shift.ms = ms }
+    fun delaySubtitles(ms: Long) {
+        val kept = ms.coerceIn(-MAX_DELAY_MS, MAX_DELAY_MS)
+        showDelay(kept)
+        app.added.delay(key ?: return, track ?: return, kept)
+    }
+
+    // Subtitles the person adds
+
+    /** Names the title for what is added to it, the same streamed or downloaded. */
+    private var key: String? = null
+    protected abstract fun owner(title: Title): String?
+    protected open val versionId: String? get() = null
+    /** Null when the file cannot be read again: a subscription may allow a single stream. */
+    protected open suspend fun fileHash(title: Title): String? = null
+    /** What is found online for this title. Nothing is asked before its page opens. */
+    var search by mutableStateOf<SubtitleSearch?>(null); private set
+
+    fun addSubtitle(file: SubtitleFile, name: String, language: String?, onlineId: String? = null) {
+        val key = key ?: return
+        val added = app.added.add(key, file, name, language, onlineId)
+        beside.also(listOf(BesideFile(added.id, app.added.file(key, added), added.name, added.language, isAdded = true)))
+        pickBeside(added.id)
+    }
+
+    fun removeSubtitle(id: String) { beside.remove(id); key?.let { app.added.remove(it, id) }; applyDelay() }
+
+    /** What the services are asked. A server that does not answer still leaves the title's name. */
+    suspend fun subtitleQuery(languages: List<String>): SubtitleQuery? {
+        val playing = title ?: return null
+        val server = app.server.value ?: return null
+        val known = withTimeoutOrNull(5_000) { runCatching { app.source(server, playing.id).identity(playing, versionId) }.getOrNull() } ?: Identity.of(playing) ?: return null
+        return SubtitleQuery(known, withTimeoutOrNull(5_000) { runCatching { fileHash(playing) }.getOrNull() }, languages)
+    }
 
     protected fun begin(title: Title) {
         beside.clear(); shift.ms = 0
         this.title = title
+        val key = owner(title)?.let { "$it|${title.id}" }.also { key = it }
+        search = SubtitleSearch(scope, app.subtitles.languages, { app.subtitles.sources }, ::subtitleQuery, { file, from, name -> addSubtitle(file, name, from.language, from.id) })
         audioIndex = null; subtitleIndex = null; next = null; skips = emptyList(); finished = false; isSilent = false
         durationMs = title.runtimeMs
+        if (key != null) {
+            val added = app.added.of(key)
+            beside.also(added.files.map { BesideFile(it.id, app.added.file(key, it), it.name, it.language, isAdded = true) })
+            added.selected?.let(beside::choose)
+            applyDelay()
+        }
     }
 
     abstract fun open(title: Title, versionId: String?, fromStart: Boolean)
@@ -151,5 +210,5 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
         player.release()
     }
 
-    private companion object { const val SEEK_MS = 10_000L }
+    private companion object { const val SEEK_MS = 10_000L; const val MAX_DELAY_MS = 15_000L }
 }

@@ -35,6 +35,8 @@ import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.SkipRange
 import com.ari1008.tribune.data.TICKS_PER_MS
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.subtitles.MovieHash
+import com.ari1008.tribune.subtitles.of
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +81,10 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val server: EmbySe
         scope.launch { next = runCatching { server.after(title) }.getOrNull() }
     }
 
+    override val versionId get() = opening?.source?.id ?: sourceId
+    override fun owner(title: Title) = server.owner
+    override suspend fun fileHash(title: Title) = MovieHash.of(app.http) { server.file(title.id, versionId) }
+
     override fun retry() { load(positionMs, convert = opening?.converted ?: false) }
 
     /** Asks the server how to read the title and starts at [startMs]. */
@@ -93,7 +99,7 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val server: EmbySe
                 opening = ready
                 if (first) {
                     audioIndex = ready.source.defaultAudioStreamIndex ?: ready.source.mediaStreams.firstOrNull { it.type == "Audio" }?.index
-                    subtitleIndex = ready.source.defaultSubtitleStreamIndex?.takeIf { it >= 0 }
+                    subtitleIndex = ready.source.defaultSubtitleStreamIndex?.takeIf { it >= 0 && beside.chosen == null }
                 }
                 sounds = ready.source.mediaStreams.filter { it.type == "Audio" && !it.isExternal }
                 audioTracks = sounds.map { it.track() }

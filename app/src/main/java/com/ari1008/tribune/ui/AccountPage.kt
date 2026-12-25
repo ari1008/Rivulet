@@ -55,6 +55,9 @@ fun AccountPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
         }
         LiveSection(app)
         FilmsSection(app, navigator)
+        Text(stringResource(R.string.subtitles), Modifier.padding(top = 16.dp), style = Type.section)
+        Text(stringResource(R.string.online_about), color = Palette.secondary)
+        ActionButton(stringResource(R.string.online_services), { navigator.open(Page.Subtitles) }, Modifier.remembersFocus("subtitles"), Icons.subtitles)
         Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)
         Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)
         Text(stringResource(R.string.open_source), color = Palette.secondary, style = Type.small)

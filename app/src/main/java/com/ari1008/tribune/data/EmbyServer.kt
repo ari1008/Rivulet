@@ -83,6 +83,26 @@ class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : Tit
         "SortBy" to "ProductionYear,SortName", "SortOrder" to "Descending", FIELDS,
     ).items.map(map::title)
 
+    override suspend fun identity(title: Title, version: String?): Identity? {
+        val known = Identity.of(title) ?: return null
+        val item: EmbyItem = client.get("$userItems/${title.id}")
+        val source = item.mediaSources?.firstOrNull { it.id == version } ?: item.mediaSources?.firstOrNull()
+        val own = Ids.of(item.providerIds)
+        // An episode comes without its series' ids, which most services search by.
+        val series = title.seriesId?.takeIf { title.kind == Kind.EPISODE }?.let { id -> runCatching { client.get<EmbyItem>("$userItems/$id") }.getOrNull() }
+        return known.copy(
+            year = if (known.episode == null) known.year else series?.productionYear, ids = if (known.episode == null) own else Ids.of(series?.providerIds),
+            episode = known.episode?.copy(ids = own),
+            // Emby names a source after its file when it does not tell the path.
+            fileName = source?.path?.substringAfterLast('/')?.substringAfterLast('\\') ?: source?.name,
+            framesPerSecond = source?.mediaStreams?.firstOrNull { it.type == "Video" }?.realFrameRate,
+        )
+    }
+
+    /** The original file, to read a part of. */
+    fun file(titleId: String, version: String?) =
+        client.request("Videos/$titleId/stream", listOfNotNull("static" to "true", version?.let { "MediaSourceId" to it }))
+
     override suspend fun detail(id: String): TitleDetail = map.detail(client.get("$userItems/$id", "Fields" to "ChildCount"))
 
     /** Special episodes (season 0) go last. */

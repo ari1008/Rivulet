@@ -72,6 +72,8 @@ class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFi
         scope.launch { next = runCatching { films.after(title) }.getOrNull() }
     }
 
+    override fun owner(title: Title) = films.owner
+
     override fun retry() = load(positionMs)
 
     private fun load(startMs: Long) {

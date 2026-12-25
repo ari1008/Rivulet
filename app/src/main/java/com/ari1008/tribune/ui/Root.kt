@@ -64,6 +64,8 @@ sealed interface Page {
     @Serializable data object Adults : Page
     /** What is kept on this device. */
     @Serializable data object Downloads : Page
+    /** The accounts with the subtitle services. */
+    @Serializable data object Subtitles : Page
     @Serializable data class Detail(val id: String) : Page
     @Serializable data class Person(val id: String, val name: String) : Page
     @Serializable data class Play(val id: String, val version: String? = null, val fromStart: Boolean = false) : Page
@@ -135,6 +137,7 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     Page.Search -> SearchPage(app, server, navigator)
                     Page.Account -> AccountPage(app, server, navigator)
                     Page.Downloads -> DownloadsPage(app, server, navigator)
+                    Page.Subtitles -> SubtitlesPage(app, navigator)
                     Page.Adults -> AdultPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)
@@ -185,9 +188,11 @@ private fun TopBar(tab: Tab?, navigator: Navigator, modifier: Modifier) {
     Row(modifier.then(enter).background(Palette.surface.copy(alpha = 0.92f), CircleShape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
         TABS.forEach { item ->
             val here = item == tab
-            Pressable({ if (!here || navigator.top != item.page) navigator.tab(item.page) }, if (here) Modifier.focusRequester(current) else Modifier, CircleShape, grows = false, label = stringResource(item.label)) {
-                val ink = if (here) Palette.onWhite else Palette.text
-                Box(Modifier.background(if (here) Color.White else Color.Transparent).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) {
+            Pressable({ if (!here || navigator.top != item.page) navigator.tab(item.page) }, if (here) Modifier.focusRequester(current) else Modifier, CircleShape, grows = false, label = stringResource(item.label)) { focused ->
+                // On a TV white is where the remote is, as for the chips.
+                val white = if (LocalMetrics.current.isTv) focused else here
+                val ink = if (white) Palette.onWhite else Palette.text
+                Box(Modifier.background(if (white) Color.White else if (here) Palette.raised else Color.Transparent).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) {
                     if (item.page == Page.Search || item.page == Page.Account) Icon(item.icon, null, Modifier.size(20.dp), ink)
                     else Text(stringResource(item.label), color = ink, style = Type.label)
                 }

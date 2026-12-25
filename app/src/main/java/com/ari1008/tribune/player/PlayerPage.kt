@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,11 +29,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -88,7 +84,6 @@ import com.ari1008.tribune.ui.LocalMetrics
 import com.ari1008.tribune.ui.Message
 import com.ari1008.tribune.ui.Page
 import com.ari1008.tribune.ui.Palette
-import com.ari1008.tribune.ui.Pressable
 import com.ari1008.tribune.ui.RoundButton
 import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.episodeCode
@@ -136,7 +131,7 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
     LaunchedEffect(controls, uses, playback.isPlaying, choosing) {
         if (controls && playback.isPlaying && !choosing) { delay(4000); controls = false }
     }
-    BackHandler(choosing || (tv && controls && playback.isPlaying)) { if (choosing) choosing = false else controls = false }
+    BackHandler(!choosing && (tv && controls && playback.isPlaying)) { controls = false }
 
     val picture = remember { FocusRequester() }
     val playButton = remember { FocusRequester() }
@@ -183,7 +178,7 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
             Controls(playback, playButton, onClose, onTracks = { choosing = true }, small.open)
         }
         if (playback.skip != null && !controls && !small.isOpen) SkipButton(playback, Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(32.dp))
-        if (choosing && !small.isOpen) TrackPanel(playback) { choosing = false }
+        if (choosing && !small.isOpen) TrackPanel(app, playback) { choosing = false }
     }
 }
 
@@ -281,40 +276,6 @@ private fun ScrubBar(playback: TitlePlayback) {
 internal fun clock(ms: Long): String {
     val s = ms / 1000
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
-}
-
-@Composable
-private fun TrackPanel(playback: TitlePlayback, onClose: () -> Unit) {
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).pointerInput(Unit) { detectTapGestures { onClose() } }, Alignment.CenterEnd) {
-        LazyColumn(Modifier.width(340.dp).fillMaxHeight().background(Palette.surface).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item { Text(stringResource(R.string.audio), Modifier.padding(8.dp), style = Type.section) }
-            items(playback.audioTracks.size) { i ->
-                val track = playback.audioTracks[i]
-                Choice(name(track), track.index == playback.audioIndex, if (i == 0) Modifier.focusRequester(first) else Modifier) { playback.chooseAudio(track.index) }
-            }
-            item { Text(stringResource(R.string.subtitles), Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp), style = Type.section) }
-            item { Choice(stringResource(R.string.subtitles_off), playback.subtitleIndex == null && playback.beside.chosen == null, if (playback.audioTracks.isEmpty()) Modifier.focusRequester(first) else Modifier) { playback.pickSubtitle(null) } }
-            items(playback.subtitles.size) { i ->
-                val track = playback.subtitles[i]
-                Choice(name(track), track.index == playback.subtitleIndex) { playback.pickSubtitle(track.index) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun name(track: Track) = track.name ?: stringResource(R.string.track_unknown, track.index + 1)
-
-@Composable
-private fun Choice(text: String, selected: Boolean, modifier: Modifier = Modifier, onPick: () -> Unit) {
-    Pressable(onPick, modifier.fillMaxWidth(), grows = false) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Box(Modifier.size(20.dp)) { if (selected) Icon(Icons.check, null, tint = Palette.text) }
-            Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = if (selected) Type.label else Type.body)
-        }
-    }
 }
 
 /** No bars, no sleep while it plays, and a phone turned on its side. */

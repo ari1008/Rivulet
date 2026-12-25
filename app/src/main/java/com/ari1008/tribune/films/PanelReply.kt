@@ -27,7 +27,7 @@ data class PanelTitle(
 data class PanelAbout(
     val overview: String? = null, val poster: String? = null, val backdrop: String? = null, val year: Int? = null,
     val ageRating: String? = null, val rating: Double? = null, val genres: List<String> = emptyList(),
-    val cast: List<String> = emptyList(), val directors: List<String> = emptyList(),
+    val cast: List<String> = emptyList(), val directors: List<String> = emptyList(), val tmdb: Int? = null,
 )
 
 data class PanelFile(val container: String?, val durationMs: Long, val height: Int?)
@@ -96,6 +96,7 @@ object PanelReply {
         info.text("plot") ?: info.text("description"), picture(info["cover_big"]) ?: picture(info["movie_image"]) ?: picture(info["cover"]),
         picture(info["backdrop_path"]), released(info), info.text("mpaa_rating") ?: info.text("age"), rating(info),
         names(info.text("genre"), ',', '/'), names(info.text("cast") ?: info.text("actors"), ','), names(info.text("director"), ','),
+        (info.number("tmdb_id") ?: info.number("tmdb"))?.toInt()?.takeIf { it > 0 },
     )
 
     private fun file(info: JsonObject, container: String?): PanelFile {

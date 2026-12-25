@@ -16,7 +16,10 @@ import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.downloads.Download
+import com.ari1008.tribune.subtitles.MovieHash
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Plays a title kept on this device, with or without a network. */
 @OptIn(UnstableApi::class)
@@ -40,6 +43,10 @@ class DownloadPlayback(context: Context, app: TribuneApp, private val owner: Str
         beside.also(ready.subtitles.map { BesideFile(it.file, app.downloads.side(it), it.name, it.language) })
         load(if (fromStart) 0 else title.positionMs)
     }
+
+    override val versionId get() = download?.sourceId
+    override fun owner(title: Title) = owner
+    override suspend fun fileHash(title: Title) = withContext(Dispatchers.IO) { download?.takeIf { !it.isPanel }?.let(app.downloads::file)?.let(MovieHash::of) }
 
     override fun playNext() {
         val following = next ?: return

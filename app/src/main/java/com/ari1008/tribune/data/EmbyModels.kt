@@ -68,6 +68,7 @@ const val TICKS_PER_MS = 10_000L
     val parentLogoImageTag: String? = null,
     val seriesPrimaryImageTag: String? = null,
     val mediaSources: List<EmbySource>? = null,
+    val providerIds: Map<String, String?>? = null,
 )
 
 @Serializable data class EmbyUserData(
@@ -91,6 +92,7 @@ const val TICKS_PER_MS = 10_000L
     val itemId: String? = null,
     val name: String? = null,
     val container: String? = null,
+    val path: String? = null,
     val size: Long? = null,
     val bitrate: Long? = null,
     val runTimeTicks: Long? = null,
@@ -117,6 +119,7 @@ const val TICKS_PER_MS = 10_000L
     val width: Int? = null,
     val height: Int? = null,
     val channels: Int? = null,
+    val realFrameRate: Double? = null,
     val extendedVideoType: String? = null,
 )
 

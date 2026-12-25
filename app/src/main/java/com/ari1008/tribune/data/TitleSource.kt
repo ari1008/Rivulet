@@ -25,6 +25,9 @@ interface TitleSource {
     suspend fun setPlayed(id: String, played: Boolean)
     suspend fun setFavorite(id: String, favorite: Boolean)
 
+    /** What the services outside know the title by. [version] is the one playing. */
+    suspend fun identity(title: Title, version: String? = null): Identity? = Identity.of(title)
+
     suspend fun after(episode: Title): Title? {
         val all = episodes(episode.seriesId ?: return null)
         return all.getOrNull(all.indexOfFirst { it.id == episode.id }.takeIf { it >= 0 }?.plus(1) ?: return null)

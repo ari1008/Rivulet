@@ -27,6 +27,9 @@ import com.ari1008.tribune.data.Vault
 import com.ari1008.tribune.data.thisDevice
 import com.ari1008.tribune.live.LiveTv
 import com.ari1008.tribune.live.SubscriptionLine
+import com.ari1008.tribune.subtitles.AddedSubtitles
+import com.ari1008.tribune.subtitles.SubtitleAccounts
+import com.ari1008.tribune.subtitles.SubtitleHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,6 +56,13 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** The one stream a subscription often allows, and who has it. */
     val line = SubscriptionLine()
     val downloads by lazy { DownloadCenter(this, this, background) }
+
+    private val services by lazy {
+        // A key rides in some addresses, so nothing is kept, and a redirection must stay encrypted.
+        SubtitleHttp(http.newBuilder().callTimeout(15, TimeUnit.SECONDS).followSslRedirects(false).testServices(this).build())
+    }
+    val subtitles by lazy { SubtitleAccounts(vault, services) }
+    val added by lazy { AddedSubtitles(filesDir.resolve("subtitles")) }
 
     /** Who a title belongs to, from its id alone. */
     fun source(server: EmbyServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server

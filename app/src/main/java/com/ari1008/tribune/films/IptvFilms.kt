@@ -6,6 +6,8 @@ package com.ari1008.tribune.films
 import android.content.Context
 import android.util.LruCache
 import androidx.core.content.edit
+import com.ari1008.tribune.data.Identity
+import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Library
 import com.ari1008.tribune.data.Picture
@@ -236,6 +238,17 @@ class IptvFilms(context: Context, private val live: LiveTv, private val adults: 
             TitleDetail(episode, emptyList(), versions(series(panelId.series).episodes.firstOrNull { it.id == panelId.id }?.file))
         }
         is PanelId.Season, null -> throw ServerError.NotFound()
+    }
+
+    /** A panel's names are its own: the number of the database, when it has it, says more. */
+    override suspend fun identity(title: Title, version: String?): Identity? {
+        val known = Identity.of(title)?.let { it.copy(name = PanelReply.splitYear(PanelReply.withoutTag(it.name)).first) } ?: return null
+        val about = when (val id = PanelId.of(title.id)) {
+            is PanelId.Film -> film(id.id).about
+            is PanelId.Episode -> series(id.series).about
+            else -> null
+        }
+        return known.copy(ids = Ids(tmdb = about?.tmdb), year = known.year ?: about?.year)
     }
 
     private fun versions(file: PanelFile?) = listOfNotNull(file?.height?.let { Version("", "", it, false) })

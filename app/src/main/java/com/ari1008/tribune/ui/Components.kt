@@ -73,6 +73,7 @@ import com.ari1008.tribune.data.Picture
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.live.LiveError
+import com.ari1008.tribune.subtitles.SubtitleError
 
 /** Which item of a page the remote was on, so that coming back lands on it again. */
 val LocalFocusMemory = compositionLocalOf<MutableState<String?>?> { null }
@@ -313,5 +314,11 @@ fun explain(error: Throwable): String = when (error) {
     is LiveError.NotAList -> stringResource(R.string.error_live_list)
     is LiveError.LineBusy -> stringResource(R.string.error_live_busy)
     is LiveError.Unreachable, is LiveError.Http -> stringResource(R.string.error_live_unreachable)
+    is SubtitleError.Unreachable -> stringResource(R.string.online_unreachable)
+    is SubtitleError.WrongAccount -> stringResource(R.string.online_wrong_account)
+    is SubtitleError.DailyLimit -> stringResource(R.string.online_daily_limit)
+    is SubtitleError.TooMany -> stringResource(R.string.online_too_many)
+    is SubtitleError.Http -> stringResource(R.string.online_http, error.status)
+    is SubtitleError.Unreadable -> stringResource(R.string.online_unreadable)
     else -> stringResource(R.string.error_other)
 }

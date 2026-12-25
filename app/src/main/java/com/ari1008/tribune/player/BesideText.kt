@@ -25,7 +25,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** A subtitle kept on this device: saved with a download, found online or picked by the person. */
-data class BesideFile(val id: String, val file: File, val name: String?, val language: String?)
+data class BesideFile(val id: String, val file: File, val name: String?, val language: String?,
+    /** Added by the person, who can take it away. */
+    val isAdded: Boolean = false)
 
 /** What is on screen between two moments. */
 class TimedCues(val startMs: Long, val endMs: Long, val cues: List<Cue>)
