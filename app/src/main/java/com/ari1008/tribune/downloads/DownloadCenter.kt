@@ -307,7 +307,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         val server = app.server.value ?: throw ServerError.Unreachable()
         if (download.file == null) { plan(server, download); download = _all.value.firstOrNull { it.id == id } ?: return }
         val conversion = download.job
-        if (conversion == null) { fetch(id, server.downloads.original(download.title.id, download.sourceId)); return done(id) }
+        if (conversion == null) { server.downloads.ready(download.title.id, download.sourceId); fetch(id, server.downloads.original(download.title.id, download.sourceId)); return done(id) }
 
         val progress = server.downloads.progress(conversion)
         if (progress != null) {

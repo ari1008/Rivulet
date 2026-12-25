@@ -25,6 +25,10 @@ interface MediaServer : TitleSource, CatalogSource {
     suspend fun playback(id: String, ask: (userId: String) -> PlaybackInfoRequest): PlaybackInfo
     fun fileUrl(titleId: String, source: EmbySource, session: String?): String
     fun subtitleUrl(titleId: String, source: EmbySource, index: Int): String
+    /** What the file at [subtitleUrl] is written in. */
+    fun subtitleType(stream: EmbyStream): String = "application/x-subrip"
+    /** Its addresses mean something to this app alone: a TV has to be handed the film by this device. */
+    val isReachedByAppOnly: Boolean get() = false
     /** An address the server gave without its host. */
     fun resolve(serverRelative: String): String
     /** The original file, to read a part of. */
@@ -46,6 +50,8 @@ class DownloadPlan(val title: Title, val sources: List<EmbySource>, val skips: L
 interface ServerDownloads {
     suspend fun isAllowed(): Boolean
     suspend fun plan(id: String): DownloadPlan
+    /** Called before the others for a title that was planned long ago. */
+    suspend fun ready(titleId: String, sourceId: String?) = Unit
     /** The file as it is, in as many pieces as needed. */
     fun original(titleId: String, sourceId: String?): Request.Builder
     fun subtitle(titleId: String, source: EmbySource, index: Int): Request.Builder

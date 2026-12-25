@@ -86,7 +86,7 @@ class EmbyCastSource(
 
     override val item = CastItem(
         title.headline, if (title.kind == Kind.EPISODE) listOfNotNull(title.seasonNumber?.let { s -> title.number?.let { "S$s E$it" } }, title.name.ifEmpty { null }).joinToString(" · ") else title.year?.toString(),
-        (title.poster ?: title.still)?.sized(600), isLive = false,
+        (title.poster ?: title.still)?.sized(600)?.takeIf { !server.isReachedByAppOnly }, isLive = false,
     )
     /** Known still once it has ended. */
     override var durationMs = title.runtimeMs; private set
@@ -116,7 +116,7 @@ class EmbyCastSource(
             audioIndex = source.defaultAudioStreamIndex ?: audioTracks.firstOrNull()?.index
             subtitleIndex = source.defaultSubtitleStreamIndex?.takeIf { it >= 0 }
         }
-        return CastStream(server.resolve(address), from)
+        return CastStream(server.resolve(address), from, needsRelay = server.isReachedByAppOnly)
     }
 
     private fun EmbyStream.track() = Track(index, displayTitle ?: title ?: language)

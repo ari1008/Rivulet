@@ -32,6 +32,10 @@ import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.EmbySignIn
 import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.PlexRoute
+import com.ari1008.tribune.data.PlexServer
+import com.ari1008.tribune.data.PlexSignIn
+import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.data.Vault
@@ -82,7 +86,8 @@ import okio.Path.Companion.toOkioPath
 /** What lives as long as the app: the network, the sign-in and the work that must outlive a screen. */
 @androidx.annotation.OptIn(UnstableApi::class)
 class TribuneApp : Application(), SingletonImageLoader.Factory {
-    val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    private val plexRoute = PlexRoute()
+    val http: OkHttpClient = OkHttpClient.Builder().addInterceptor(plexRoute).connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     val background = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val device by lazy { thisDevice(this) }
     internal val vault by lazy { Vault(this) }
@@ -178,6 +183,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** Who a title belongs to, from its id alone. */
     fun source(server: MediaServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server
     val signIn by lazy { EmbySignIn(http, device) }
+    val plexSignIn by lazy { PlexSignIn(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).testServices(this).build(), http, device) }
 
     /** A page asked for from outside the app, by a notification. */
     val asked = MutableStateFlow<Page?>(null)
@@ -198,7 +204,10 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         widgets.start()
     }
 
-    private fun open(account: Account): MediaServer = EmbyServer(account, device, http)
+    private fun open(account: Account): MediaServer = when (account.kind) {
+        ServerKind.PLEX -> PlexServer(account, device, http, plexRoute) { known -> plexSignIn.again(known)?.also { found -> if (_server.value?.account === known) accounts.save(found) } }.also { background.launch { it.settle() } }
+        else -> EmbyServer(account, device, http)
+    }
 
     fun signedIn(account: Account) {
         accounts.save(account)
@@ -213,7 +222,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         catalog.follow(null)
         background.launch(Dispatchers.IO) { CatalogFiles(cacheDir.resolve("catalog")).remove(leaving.owner) }
         // The server may be off: the device is signed out either way.
-        if (!Belongings.isShared(this)) background.launch { runCatching { leaving.signOut() } }
+        if (!Belongings.isShared(this)) background.launch { runCatching { if (leaving.account.kind == ServerKind.PLEX) plexSignIn.signOut(leaving.account) else leaving.signOut() } }
     }
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)

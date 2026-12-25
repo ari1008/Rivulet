@@ -703,4 +703,13 @@
     <string name="error_code_expired">That code expired. Try again.</string>
     <string name="quick_connect">Jellyfin: Quick Connect</string>
     <string name="quick_connect_code">On a device already signed in to Jellyfin, open Quick Connect in the user menu and type this code.</string>
+    <string name="plex_about">Plex gives a code to type on its site. Your password is never typed here.</string>
+    <string name="plex_start">Sign in with Plex</string>
+    <string name="plex_who">Who is watching?</string>
+    <string name="plex_pin">%1$s is protected by a PIN.</string>
+    <string name="plex_pin_hint">Four-digit PIN</string>
+    <string name="error_plex_unavailable">plex.tv does not answer. Try again in a moment.</string>
+    <string name="error_plex_no_servers">This Plex account has no server.</string>
+    <string name="error_plex_unreachable">Your Plex server does not answer. Check that it is on.</string>
+    <string name="error_plex_pin">This PIN is not the right one.</string>
 </resources>

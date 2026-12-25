@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 private data class Opening(val url: String, val source: EmbySource, val session: String?, val converted: Boolean)
 
 /**
- * Plays one title after another from an Emby server. Reads the file as it is whenever the device can, and
+ * Plays one title after another from a server. Reads the file as it is whenever the device can, and
  * asks the server to convert when it cannot, or when reading it turned out to fail.
  */
 @OptIn(UnstableApi::class)
@@ -136,7 +136,7 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val server: MediaS
         // One text file at a time: each one listed would be fetched before the picture starts.
         val beside = chosen?.takeIf { it.isTextSubtitleStream && (it.isExternal || ready.converted) }?.let {
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(server.subtitleUrl(playing.id, ready.source, it.index)))
-                .setMimeType(MimeTypes.APPLICATION_SUBRIP).setLanguage(it.language).setId(SIDE_FILE).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+                .setMimeType(server.subtitleType(it)).setLanguage(it.language).setId(SIDE_FILE).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
         }
         val item = MediaItem.Builder().setUri(ready.url)
             .setMimeType(if (ready.converted) MimeTypes.APPLICATION_M3U8 else null)

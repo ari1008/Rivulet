@@ -27,6 +27,8 @@ import java.util.concurrent.TimeUnit
     val serverUrl: String, val serverId: String, val serverName: String, val userId: String, val userName: String, val token: String,
     /** An account kept before there was a choice is Emby's. */
     val kind: ServerKind = ServerKind.EMBY,
+    /** Plex's own account, which finds the server again when its address changes. */
+    val plexToken: String? = null,
 )
 enum class ServerKind { EMBY, JELLYFIN, PLEX }
 

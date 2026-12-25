@@ -46,6 +46,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -61,15 +62,23 @@ import androidx.compose.ui.unit.dp
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.ConnectServer
+import com.ari1008.tribune.data.PlexDevice
+import com.ari1008.tribune.data.PlexError
+import com.ari1008.tribune.data.PlexMember
+import com.ari1008.tribune.data.PlexPin
+import com.ari1008.tribune.data.PlexSignIn
 import com.ari1008.tribune.transfer.ReceiveForm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** Emby Connect first, since nobody has an address to type there, or a server's own address. */
+private enum class Way { CONNECT, ADDRESS, PLEX }
+
+/** Emby Connect first, since nobody has an address to type there, a server's own address, or Plex. */
 @Composable
 fun SignInPage(app: TribuneApp) {
-    var byAddress by rememberSaveable { mutableStateOf(false) }
+    var way by rememberSaveable { mutableStateOf(Way.CONNECT) }
+    val byAddress = way == Way.ADDRESS
     var address by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     // Never saved: Android would write it to the disk.
@@ -124,10 +133,12 @@ fun SignInPage(app: TribuneApp) {
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(stringResource(R.string.sign_in_connect), !byAddress, { byAddress = false; error = null })
-                Chip(stringResource(R.string.sign_in_address), byAddress, { byAddress = true; error = null })
+                Chip(stringResource(R.string.sign_in_connect), way == Way.CONNECT, { way = Way.CONNECT; error = null })
+                Chip(stringResource(R.string.sign_in_address), byAddress, { way = Way.ADDRESS; error = null })
+                Chip("Plex", way == Way.PLEX, { way = Way.PLEX; error = null })
             }
-            Column(Modifier.widthIn(max = 420.dp).padding(top = 16.dp), Arrangement.spacedBy(10.dp)) {
+            if (way == Way.PLEX) Column(Modifier.widthIn(max = 420.dp).padding(top = 16.dp)) { PlexForm(app) }
+            else Column(Modifier.widthIn(max = 420.dp).padding(top = 16.dp), Arrangement.spacedBy(10.dp)) {
                 if (byAddress) Field(address, { address = it }, stringResource(R.string.field_address), KeyboardType.Uri)
                 Field(name, { name = it }, stringResource(if (byAddress) R.string.field_username else R.string.field_email),
                     if (byAddress) KeyboardType.Text else KeyboardType.Email, ContentType.Username)
@@ -139,6 +150,77 @@ fun SignInPage(app: TribuneApp) {
         Spacer(Modifier.height(26.dp))
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
         error?.let { Text(explain(it), Modifier.widthIn(max = 420.dp).padding(top = 14.dp), Palette.progress, textAlign = TextAlign.Center) }
+    }
+}
+
+/** Plex's own way in: a code typed on plex.tv, then who is watching and which server, when there is a choice. */
+@Composable
+private fun PlexForm(app: TribuneApp) {
+    var pin by remember { mutableStateOf<PlexPin?>(null) }
+    var token by remember { mutableStateOf<String?>(null) }
+    var members by remember { mutableStateOf<List<PlexMember>>(emptyList()) }
+    var locked by remember { mutableStateOf<PlexMember?>(null) }
+    var digits by remember { mutableStateOf("") }
+    var servers by remember { mutableStateOf<List<PlexDevice>>(emptyList()) }
+    var error by remember { mutableStateOf<Throwable?>(null) }
+    var work by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    val browser = LocalUriHandler.current
+    val isTv = LocalMetrics.current.isTv
+
+    fun attempt(what: suspend () -> Unit) {
+        if (work?.isActive == true) return
+        error = null
+        work = scope.launch { try { what() } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e; pin = null } finally { work = null } }
+    }
+    suspend fun open(server: PlexDevice) = app.signedIn(app.plexSignIn.account(server, token!!))
+    suspend fun choose() {
+        val found = app.plexSignIn.servers(token!!)
+        members = emptyList(); locked = null
+        when (found.size) { 0 -> throw PlexError.NoServers(); 1 -> open(found[0]); else -> servers = found }
+    }
+    fun enter(member: PlexMember) = attempt { token = app.plexSignIn.enter(member, digits, token!!); choose() }
+    fun start() = attempt {
+        servers = emptyList(); members = emptyList(); locked = null; digits = ""
+        val made = app.plexSignIn.code()
+        pin = made
+        token = app.plexSignIn.approved(made)
+        pin = null
+        members = app.plexSignIn.members(token!!).takeIf { it.size > 1 }.orEmpty()
+        if (members.isEmpty()) choose()
+    }
+
+    val shown = pin
+    val asked = locked
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+        when {
+            shown != null -> {
+                Text(stringResource(R.string.tracking_type_code, "plex.tv/link"), color = Palette.secondary, textAlign = TextAlign.Center)
+                Text(shown.code.uppercase(), style = Type.hero)
+                Text(stringResource(R.string.tracking_waiting, "Plex"), color = Palette.secondary)
+                if (!isTv) ActionButton(stringResource(R.string.tracking_open, "Plex"), { runCatching { browser.openUri(PlexSignIn.page(shown.code)) } }, Modifier.fillMaxWidth(), main = true)
+                ActionButton(stringResource(R.string.cancel), { work?.cancel(); pin = null }, Modifier.fillMaxWidth())
+            }
+            asked != null -> {
+                Text(stringResource(R.string.plex_pin, asked.title), color = Palette.secondary, textAlign = TextAlign.Center)
+                Field(digits, { digits = it.filter(Char::isDigit).take(4) }, stringResource(R.string.plex_pin_hint), KeyboardType.NumberPassword, last = true, onDone = { enter(asked) })
+                ActionButton(stringResource(R.string.sign_in), { enter(asked) }, Modifier.fillMaxWidth(), main = true, enabled = digits.length == 4 && work == null)
+                ActionButton(stringResource(R.string.cancel), { locked = null; digits = ""; error = null }, Modifier.fillMaxWidth())
+            }
+            members.isNotEmpty() -> {
+                Text(stringResource(R.string.plex_who), style = Type.section)
+                members.forEach { member -> ActionButton(member.title, { if (member.hasPin) { digits = ""; error = null; locked = member } else enter(member) }, Modifier.fillMaxWidth(), enabled = work == null) }
+            }
+            servers.isNotEmpty() -> {
+                Text(stringResource(R.string.choose_server), style = Type.section)
+                servers.forEach { server -> ActionButton(server.name, { attempt { open(server) } }, Modifier.fillMaxWidth(), enabled = work == null) }
+            }
+            else -> {
+                Text(stringResource(R.string.plex_about), color = Palette.secondary, textAlign = TextAlign.Center)
+                ActionButton(stringResource(if (work != null) R.string.signing_in else R.string.plex_start), ::start, Modifier.fillMaxWidth(), main = true, enabled = work == null)
+            }
+        }
+        error?.let { Text(explain(it), color = Palette.progress, textAlign = TextAlign.Center) }
     }
 }
 

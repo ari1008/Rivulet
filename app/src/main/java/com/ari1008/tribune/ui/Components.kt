@@ -71,6 +71,7 @@ import com.ari1008.tribune.cast.CastError
 import com.ari1008.tribune.data.ConnectError
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Picture
+import com.ari1008.tribune.data.PlexError
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.Title
@@ -314,6 +315,10 @@ fun explain(error: Throwable): String = when (error) {
     is ConnectError.NoServers -> stringResource(R.string.error_connect_no_servers)
     is ConnectError.ServerUnreachable -> stringResource(R.string.error_connect_unreachable)
     is ConnectError.NotLinked -> stringResource(R.string.error_connect_not_linked)
+    is PlexError.Unavailable -> stringResource(R.string.error_plex_unavailable)
+    is PlexError.NoServers -> stringResource(R.string.error_plex_no_servers)
+    is PlexError.ServerUnreachable -> stringResource(R.string.error_plex_unreachable)
+    is PlexError.WrongPin -> stringResource(R.string.error_plex_pin)
     is LiveError.WrongLogin -> stringResource(R.string.error_live_login)
     is LiveError.Expired -> stringResource(R.string.error_live_expired)
     is LiveError.Blocked -> stringResource(R.string.error_live_blocked)
