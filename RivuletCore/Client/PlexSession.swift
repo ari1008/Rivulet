@@ -112,6 +112,7 @@ final class PlexSession: ObservableObject {
             state = .connected
             PlexExtraServers.shared.refreshForAccount()
         }
+        browse.openSavedHome()
         Task { await refresh() }
     }
 

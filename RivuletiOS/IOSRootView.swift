@@ -179,7 +179,7 @@ struct IOSRootView: View {
         // Over the tab bar, sidebar and bars too, until its exit has played.
         .overlay {
             if !splashGone {
-                IOSLaunchSplash(finished: splashGate.isFinished) { splashGone = true }
+                IOSLaunchSplash(finished: splashGate.isFinished, onAssembled: splashGate.splashIsAssembled) { splashGone = true }
                     .ignoresSafeArea()
             }
         }

@@ -77,10 +77,10 @@ final class LaunchMosaicTests: XCTestCase {
     }
 
     /// A launch that is ready at once waits for the entrance, so it must stay short.
-    func test_theSplashAddsNoMoreThanASecond() {
+    func test_theSplashAddsNoMoreThanSevenTenthsOfASecond() {
         typealias Timing = LaunchSplashAnimation.Timing
-        XCTAssertLessThanOrEqual(Timing.assembled, 0.75 + 1e-9)
-        XCTAssertLessThanOrEqual(Timing.assembled + Timing.exit, 1 + 1e-9)
+        XCTAssertLessThanOrEqual(Timing.assembled, 0.5 + 1e-9)
+        XCTAssertLessThanOrEqual(Timing.assembled + Timing.exit, 0.7 + 1e-9)
         XCTAssertLessThan(Timing.reducedFade.end, Timing.assembled)
     }
 
