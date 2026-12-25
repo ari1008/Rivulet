@@ -60,7 +60,7 @@
     <string name="sign_out_question">Se déconnecter de ce serveur sur cet appareil ?</string>
     <string name="version">Version %1$s</string>
     <string name="about">Tribune est une app non officielle et non commerciale, tirée de Rivulet de Bain Gurley, sous licence PolyForm Noncommercial 1.0.0.\nhttps://polyformproject.org/licenses/noncommercial/1.0.0\n\nRequired Notice: Copyright (C) 2025-2026 Bain Gurley</string>
-    <string name="open_source">Faite avec Jetpack Compose, Media3, OkHttp, Coil, les bibliothèques kotlinx et les icônes Material de Google, sous licence Apache 2.0.</string>
+    <string name="open_source">Faite avec Jetpack Compose, Media3, OkHttp, Coil, les bibliothèques kotlinx et les icônes Material de Google, sous licence Apache 2.0. Le son Dolby, DTS et MP2 est décodé par FFmpeg 6.0.2, sous licence LGPL 2.1 ; de quoi le reconstruire se trouve avec le code de Tribune sur GitHub.</string>
     <string name="pause">Pause</string>
     <string name="next_episode">Épisode suivant</string>
     <string name="skip_intro">Passer l\'intro</string>

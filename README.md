@@ -7,6 +7,7 @@ Une seule application pour les smartphones, les tablettes et Android TV, à part
 - **Musique** de ton serveur : artistes, albums, playlists, genres, file d'attente, paroles synchronisées, téléchargements, et lecture qui continue écran éteint.
 - **Photos** de ton serveur : dossiers, souvenirs, favoris, plein écran avec zoom, diaporama.
 - **Télé en direct** depuis un abonnement Xtream ou une liste M3U que tu as déjà, avec un guide où l'heure avance de gauche à droite. Une seule chaîne est ouverte à la fois, car beaucoup d'abonnements n'en permettent pas plus. Avec un abonnement à plusieurs connexions, jusqu'à quatre chaînes côte à côte.
+- **Son lu partout** : Tribune apporte ses propres décodeurs (Dolby Digital, Dolby Digital Plus, TrueHD, DTS, MP2, ALAC) pour les appareils qui ne les ont pas.
 - **Chaînes rangées par pays**, avec leurs copies réunies : si une chaîne coupe, une autre copie prend le relais. Listes personnelles, chaînes renommées, dossiers verrouillés par un code, choix des dossiers à lire, guides de secours.
 - **Sport** : les matchs, scores et classements de 26 compétitions, avec les chaînes de ton guide qui les diffusent. Équipes suivies, scores masqués jusqu'à la fin du replay, score en notification, alerte dix minutes avant un match sur une chaîne en français ou en anglais.
 - **Nouvelles saisons et suites** des titres de tes favoris, avec une alerte le jour de la sortie.
@@ -39,6 +40,12 @@ Il faut le SDK Android (plateforme 37.2) et un JDK 17 ou plus récent.
 ./gradlew testDebugUnitTest
 ```
 
+Les décodeurs de son s'essaient sur un appareil branché :
+
+```bash
+./gradlew connectedDebugAndroidTest
+```
+
 ## Tes identifiants
 
 Ils restent sur l'appareil, chiffrés avec une clé du système. Aucun identifiant, aucune clé et aucune adresse de serveur ne se trouve dans ce dépôt, et l'application ne les écrit pas dans ses journaux.
@@ -50,3 +57,5 @@ Tribune est une application non officielle et non commerciale, tirée de [Rivule
 Required Notice: Copyright (C) 2025-2026 Bain Gurley
 
 Bibliothèques : Jetpack Compose, Media3, OkHttp, Coil, kotlinx et les icônes Material de Google, sous licence Apache 2.0.
+
+Décodeurs de son : [FFmpeg](https://ffmpeg.org) 6.0.2, sous licence LGPL 2.1 (`native/sound/COPYING.LGPLv2.1`), sans aucune partie GPL, relié par le module FFmpeg de Media3 (Apache 2.0). `native/sound/build.sh` télécharge cette version exacte et refait les bibliothèques de `app/src/main/jniLibs` ; on peut y mettre son propre FFmpeg.

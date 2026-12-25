@@ -60,7 +60,7 @@
     <string name="sign_out_question">Sign out of this server on this device?</string>
     <string name="version">Version %1$s</string>
     <string name="about">Tribune is an unofficial, noncommercial app based on Rivulet by Bain Gurley, under the PolyForm Noncommercial 1.0.0 license.\nhttps://polyformproject.org/licenses/noncommercial/1.0.0\n\nRequired Notice: Copyright (C) 2025-2026 Bain Gurley</string>
-    <string name="open_source">Built with Jetpack Compose, Media3, OkHttp, Coil and kotlinx libraries, and Google\'s Material Icons, all under the Apache License 2.0.</string>
+    <string name="open_source">Built with Jetpack Compose, Media3, OkHttp, Coil and kotlinx libraries, and Google\'s Material Icons, all under the Apache License 2.0. Dolby, DTS and MP2 sound is decoded by FFmpeg 6.0.2, under the LGPL 2.1; its build script comes with Tribune’s code on GitHub.</string>
     <string name="pause">Pause</string>
     <string name="next_episode">Next Episode</string>
     <string name="skip_intro">Skip Intro</string>
