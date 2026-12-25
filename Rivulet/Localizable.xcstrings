@@ -5673,6 +5673,16 @@
         }
       }
     },
+    "All Countries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les pays"
+          }
+        }
+      }
+    },
     "All Devices" : {
       "localizations" : {
         "de" : {
@@ -12564,6 +12574,16 @@
         }
       }
     },
+    "Countries and Folders" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pays et dossiers"
+          }
+        }
+      }
+    },
     "Create a free key at themoviedb.org/settings/api." : {
       "localizations" : {
         "fr" : {
@@ -17886,6 +17906,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我的最愛"
+          }
+        }
+      }
+    },
+    "Featured" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À la une"
           }
         }
       }
@@ -26359,6 +26389,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚無我的最愛。按住電影或影集即可加入。"
+          }
+        }
+      }
+    },
+    "No Guide" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de guide"
           }
         }
       }

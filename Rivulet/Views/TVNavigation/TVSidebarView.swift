@@ -33,6 +33,7 @@ struct TVSidebarView: View {
     @StateObject private var nestedNavState = NestedNavigationState()
     @StateObject private var deepLinkHandler = DeepLinkHandler.shared
     @StateObject private var nowPlayingFeed = SidebarNowPlayingFeed()
+    @AppStorage("liveTVLayout") private var liveTVLayout = LiveTVLayout.fallback
     @AppStorage("combineLiveTVSources") private var combineLiveTVSources = true
     @AppStorage("showDiscoverTab") private var showDiscoverTab = true
     @AppStorage("showWatchlistTab") private var showWatchlistTab = true
@@ -90,9 +91,8 @@ struct TVSidebarView: View {
                                              otherServerUsers: AccountName.otherServerUsers)
     }
 
-    /// The collapsed pill sits top-left, over the guide's info bar, which puts
-    /// it on top of the focused programme's poster. Hide it here rather than
-    /// pushing the whole guide down to clear it.
+    /// The guide and What's On start at the top of the screen, where the pill
+    /// would sit on the focused programme. They hide it.
     private var isLiveTVSelected: Bool {
         if case .liveTV = selectedTab { return true }
         return false
@@ -192,7 +192,7 @@ struct TVSidebarView: View {
         RootShellHost(
             selection: tabSelection,
             interactionBlocked: nestedNavState.isNested || nestedNavState.isSettingsSubPage,
-            pillSuppressed: isLiveTVSelected || isSearchSelected,
+            pillSuppressed: (isLiveTVSelected && !liveTVLayout.hasTopBar) || isSearchSelected,
             collapseRequest: sidebarCollapseRequest,
             profilePanelOpen: showProfileSwitcher,
             profileRowRequest: sidebarProfileRowRequest,
