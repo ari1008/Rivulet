@@ -487,6 +487,9 @@ protocol LiveTVProvider: Sendable {
     /// Forgets how recently the guide was fetched, so the next `fetchEPG` asks the server.
     func discardGuideCache() async
 
+    /// The same, unless it was fetched within `age`.
+    func discardGuideCache(olderThan age: TimeInterval) async
+
     /// How many streams the subscription allows at a time; nil when the source does not say.
     func streamLimit() async -> Int?
 }
@@ -494,6 +497,7 @@ protocol LiveTVProvider: Sendable {
 extension LiveTVProvider {
     /// Default: nothing cached.
     func discardGuideCache() async {}
+    func discardGuideCache(olderThan age: TimeInterval) async {}
 
     /// Default: unknown.
     func streamLimit() async -> Int? { nil }

@@ -690,6 +690,10 @@ fetched through each provider's own session for the same reason, never a URL for
 #### Live TV
 The guide fills 24 hours ahead at launch and the full 8 days once a Live TV screen has appeared
 in the session (`LiveTVDataStore.fillHorizonHours`, raised by `elevatePreloadPriority`).
+**A subscription can list 50,000 channels and a million programmes, and a 4 GB iPad kills the app at 3 GB.** So a guide stays
+packed in memory (`StationGuide`, `PackedProgrammes`) and only the hours asked for become `UnifiedProgram`s; it is kept on the
+device (`SavedStationGuide`, 12 h) with the channels and when they were read (`LiveTVDiskCache.Lineup`), so a launch downloads
+and parses nothing that is recent. Whole-lineup work runs off the main actor (`LiveTVDataStore.show`).
 Two layouts: What's On (`LiveBrowseViewController`, the default) and the Guide (`GuideLayoutView`). Both play through `LiveTVAetherPlayerViewController` on the VOD glass rail. Multiview (`LiveMultiviewViewController`) runs **AetherPlayer** per slot (`MultiStreamViewModel` instantiates `AetherPlayer()`, each tile binds the engine surface), up to 4 concurrent slots. HDHomeRun delivers a direct stream; DVB tuners require a Plex transcode URL with full client-profile parameters (see Plex Live TV section below).
 **Start from Beginning (#444)** asks on any tune whose channel Plex is recording now (`LiveRecordingStart`, `LiveStartQuestion`; Plex direct-play grants only). The tune joins the recorder's session; its part key with `offset=0` lists every segment since the recording began, and the engine joins there with `liveJoinsAtPlaylistStart`. Such a session trails live by `liveLag` (the grant's edge `offset` plus the time spent asking), which each app subtracts from its rail clock; Go Live from it is a fresh join that does not ask again. A grab's airing is `Media[mediaIndex]`, not `Media.first`: a repeating programme lists every airing.
 **Xtream Codes** (`RivuletCore/IPTV/XtreamService.swift`) gives the live channels: account check on `player_api.php` with no `action`, channels from `get_live_streams` + `get_live_categories` (not `get.php`), guide from one bulk `xmltv.php`, streams `/live/<user>/<pass>/<id>.ts`. Panels mix ints and strings for the same field, so replies are walked by hand; never put a reply body in a log or error, `player_api.php` echoes the password. Never loop `get_short_epg` across channels: it gets users rate-banned. Films and series are in `XtreamService+Films.swift`, see "IPTV films and series".
@@ -1054,7 +1058,8 @@ An Xtream subscription's films and series are a fourth backend, `XtreamMediaProv
 - **A download's address holds the login**: it is built at each start, never kept in the record or logged. The record keeps
   the title's `AdultMark`, so a file stays behind the adult lock, and hidden until its place is known.
 - **The lists are whole or nothing** (tens of thousands of titles): `XtreamCatalog` keeps them in Caches, reads them
-  again after a day, and sorts and searches on the device. Details are one request per title, never looped over a list.
+  again after a day, and sorts and searches on the device. They are not read at launch: `XtreamCatalog.Summary` keeps the counts
+  and what the adult lock needs. Details are one request per title, never looped over a list.
 - **Pornography is hidden from the start, code or no code** (`AdultLock`, apart from the folders' `FolderLockStore`): the
   channels in `LiveTVDataStore.channels`, the films and series in `XtreamCatalog`'s shelves, which every list and search
   reads. `AdultContent` finds it by the panel's `is_adult` mark and the folder's name, never by an age rating; the

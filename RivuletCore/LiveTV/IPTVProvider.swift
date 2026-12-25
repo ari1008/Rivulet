@@ -61,15 +61,18 @@ actor IPTVProvider: LiveTVProvider {
     /// channel id. Surfaced via `channelLogosFromEPG()` so the data store can
     /// fill in artwork the M3U playlist didn't provide.
     private var cachedChannelLogos: [String: URL] = [:]
-    private var lastChannelFetch: Date?
+    private(set) var lastChannelFetch: Date?
     /// The Xtream account as last checked, for the streams it allows.
     private var xtreamInfo: XtreamAccountInfo?
     private var lastEPGFetch: Date?
 
     // Cache duration
-    private let channelCacheDuration: TimeInterval = 300  // 5 minutes
+    /// A subscription's list runs to tens of thousands of channels. A pull to refresh reads it again at any time.
+    private var channelCacheDuration: TimeInterval { sourceType == .xtream ? 3600 : 300 }
     // Feeds publish about daily; each refetch downloads and parses the whole file.
-    private let epgCacheDuration: TimeInterval = 6 * 3600
+    private let epgCacheDuration: TimeInterval = 12 * 3600
+    /// The guide kept from the last run is looked for once.
+    private var readsSavedGuide = true
 
     // Dispatcharr DVR lookups (IPTVProvider+DVR.swift). The API knows
     // channels by integer id and guide entries by the EPG source's tvg_id,
@@ -215,6 +218,14 @@ actor IPTVProvider: LiveTVProvider {
         return try await refreshChannels()
     }
 
+    /// Takes the channels kept from the last run for as fresh as they are, so a launch does not read them again.
+    /// A playlist whose first line gives the guide's address is read each time, to have it.
+    func adopt(_ saved: [UnifiedChannel], readAt: Date) {
+        guard cachedChannels.isEmpty, epgURL != nil, readAt <= Date() else { return }
+        cachedChannels = saved
+        lastChannelFetch = readAt
+    }
+
     func streamLimit() async -> Int? {
         if xtreamInfo == nil { xtreamInfo = try? await xtreamService?.verify() }
         return xtreamInfo?.maxConnections
@@ -297,14 +308,25 @@ actor IPTVProvider: LiveTVProvider {
             throw LiveTVProviderError.epgNotAvailable
         }
 
+        let savedFile = SavedStationGuide.file(sourceId: sourceId, address: epgURL)
+        if readsSavedGuide {
+            readsSavedGuide = false
+            if cachedGuide == nil, let saved = SavedStationGuide(file: savedFile) {
+                cachedGuide = saved.guide
+                cachedEPGChannelIds = saved.channelIds
+                cachedChannelLogos = saved.logos
+                lastEPGFetch = saved.fetchedAt
+            }
+        }
         // Return cached if still valid
         if let lastFetch = lastEPGFetch,
            Date().timeIntervalSince(lastFetch) < epgCacheDuration,
-           let cachedGuide, !cachedGuide.isEmpty,
-           channels.allSatisfy({ cachedEPGChannelIds.contains($0.id) }) {
+           let cachedGuide, !cachedGuide.isEmpty, coversEnough(of: channels) {
             return cachedGuide.listings(for: channels.map(\.id), from: startDate, to: endDate)
         }
 
+        // Channels kept from the last run come without the names their guide is matched by.
+        if guideCandidates.isEmpty, !cachedChannels.isEmpty { _ = try? await refreshChannels() }
         let candidates = Dictionary(channels.map { channel in
             (channel.id, guideCandidates[channel.id] ?? [channel.tvgId, channel.name].compactMap { $0 })
         }, uniquingKeysWith: { first, _ in first })
@@ -349,8 +371,16 @@ actor IPTVProvider: LiveTVProvider {
         cachedEPGChannelIds = Set(channels.map(\.id))
         cachedChannelLogos = channelLogos
         lastEPGFetch = Date()
+        let saved = SavedStationGuide(fetchedAt: Date(), guide: guide, channelIds: cachedEPGChannelIds, logos: channelLogos)
+        if !guide.isEmpty { Task.detached(priority: .utility) { saved.write(to: savedFile) } }
 
         return guide.listings(for: channels.map(\.id), from: startDate, to: endDate)
+    }
+
+    /// A big list gains or loses a few channels a day: those wait for the next guide.
+    private func coversEnough(of channels: [UnifiedChannel]) -> Bool {
+        let missing = channels.count { !cachedEPGChannelIds.contains($0.id) }
+        return missing * 50 <= channels.count
     }
 
     /// Channel logos discovered in the XMLTV data (keyed by unified channel id).
@@ -453,12 +483,20 @@ actor IPTVProvider: LiveTVProvider {
 
     // MARK: - Cache Management
 
-    func discardGuideCache() { lastEPGFetch = nil }
+    func discardGuideCache() {
+        lastEPGFetch = nil
+        readsSavedGuide = false
+    }
+
+    func discardGuideCache(olderThan age: TimeInterval) {
+        if Date().timeIntervalSince(lastEPGFetch ?? .distantPast) > age { discardGuideCache() }
+    }
 
     func clearCache() {
         cachedChannels = []
         cachedEPG = [:]
         cachedGuide = nil
+        readsSavedGuide = false
         lastChannelFetch = nil
         lastEPGFetch = nil
     }

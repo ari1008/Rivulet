@@ -34,15 +34,23 @@ actor LiveTVDiskCache {
     private let readKey: @Sendable () -> SymmetricKey?
     private lazy var key = readKey()
 
-    init(directory: URL = .cachesDirectory.appending(path: "LiveTV", directoryHint: .isDirectory),
+    nonisolated static let defaultDirectory = URL.cachesDirectory.appending(path: "LiveTV", directoryHint: .isDirectory)
+
+    init(directory: URL = LiveTVDiskCache.defaultDirectory,
          key: @escaping @Sendable () -> SymmetricKey? = LiveTVDiskCache.keychainKey) {
         self.directory = directory
         readKey = key
     }
 
-    func channels() -> [UnifiedChannel] { read([UnifiedChannel].self, "channels") ?? [] }
+    struct Lineup: Codable, Sendable {
+        var channels: [UnifiedChannel] = []
+        /// When each source was last read, by its id.
+        var readAt: [String: Date] = [:]
+    }
 
-    func save(_ channels: [UnifiedChannel]) { write(channels, "channels") }
+    func lineup() -> Lineup { read(Lineup.self, "channels") ?? Lineup() }
+
+    func save(_ lineup: Lineup) { write(lineup, "channels") }
 
     /// The saved guide, unless all of it is over.
     func guide(now: Date = Date()) -> Guide? {

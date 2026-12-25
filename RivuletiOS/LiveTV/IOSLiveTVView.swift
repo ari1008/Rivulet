@@ -311,7 +311,7 @@ struct IOSLiveTVView: View {
 
     private func reloadEverything() async {
         await store.refreshChannels()
-        await store.loadEPG(startDate: Date(), hours: LiveTVDataStore.refreshWindowHours)
+        await store.refreshGuides()
         await store.refreshScheduledRecordings()
     }
 }

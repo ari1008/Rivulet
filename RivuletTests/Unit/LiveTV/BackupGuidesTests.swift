@@ -52,6 +52,21 @@ final class BackupGuidesTests: XCTestCase {
         await reader.read(guides, for: channels, from: now, to: now.addingTimeInterval(7200), now: date ?? now)
     }
 
+    func test_theNextLaunchReadsTheGuideFromTheDevice() async throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let channels = [channel("a", "FR: TF1 HD")]
+        let reader = BackupGuideReader(directory: directory) { _, _ in Self.guide("TF1.fr", name: "TF1", title: "One") }
+        _ = await read(reader, [first], channels)
+        let file = SavedStationGuide.file(sourceId: first.id, address: first.url, in: directory)
+        for _ in 0..<200 where !FileManager.default.fileExists(atPath: file.path()) { try await Task.sleep(for: .milliseconds(10)) }
+
+        let next = BackupGuideReader(directory: directory) { _, _ in throw URLError(.notConnectedToInternet) }
+        let reading = await read(next, [first], channels)
+        XCTAssertEqual(reading.listings["a"]?.map(\.title), ["One"])
+        XCTAssertTrue(reading.failures.isEmpty)
+    }
+
     func test_theSecondGuideFillsWhatTheFirstLacks() async {
         let reader = BackupGuideReader { url, _ in
             url.host() == "one.invalid" ? Self.guide("TF1.fr", name: "TF1", title: "One")
