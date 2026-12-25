@@ -43,6 +43,9 @@ actor LiveTVDiskCache {
         var channels: [UnifiedChannel] = []
         /// When each source was last read, by its id.
         var readAt: [String: Date] = [:]
+        /// By source id too. Nil in what an earlier version saved.
+        var folders: [String: [FolderTally]]?
+        var choices: [String: FolderChoice]?
     }
 
     func lineup() -> Lineup { files.read(Lineup.self, "channels") ?? Lineup() }

@@ -164,6 +164,10 @@ Standing exceptions:
   anything (guide, copies, country, recorder): `name` is what the viewer chose.
 - Folders locked with a code (`FolderLockStore`) are iOS only and stay on their device. `LiveTVDataStore.channels`
   leaves their channels out, so a page needs no check of its own; only recordings use `channel(withId:)`.
+- Reading only chosen countries and folders of the IPTV sources (`FolderChoice`, off by default) is set on iPhone and
+  iPad only, and stays on its device. `IPTVProvider` drops the other channels as it parses, so nothing after it knows
+  them; favorites, lists, recents and planned recordings are always kept. `LiveTVDataStore.sourceFolders` counts every
+  folder, read or not: `AdultContent` judges those, or a favorite of a folder that is not read would show.
 - The adult lock (`AdultLock`) is on iPhone and iPad only: tvOS and the Mac app have no page to open it, so they hide
   nothing (`isActive` stays false there).
 - Online subtitle search and picking a subtitle file are iOS only for now (see "Added subtitles").
@@ -933,6 +937,11 @@ what `90bfd2b` reverted), iOS and Mac in `BrowseStore`. The hide lifts after the
 refetch, so a card the server kept comes back. An episode's card waits for the
 server and becomes the next episode in one change. Never guess a successor or
 rewrite the row from the player's position.
+
+**A start waits only for the stream.** Skip markers are read once the video is opening (`markersPending`,
+`PlayerBackend.markers(for:)`), a provider's play session opens beside it (`ProviderBackend.openings`: only its reports wait),
+and Auto measures a server once in 10 minutes (`RecentLinkSpeed`, forgotten when Auto steps down). Each of these cost a round trip
+or more before the picture. Do not await anything new between the press and the load.
 
 **The server counts a finished play itself.** PMS marks a title watched, clears its
 resume point and adds a play once a timeline passes its played threshold or first

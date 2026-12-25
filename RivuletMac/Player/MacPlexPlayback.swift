@@ -51,6 +51,7 @@ final class MacPlexPlayback: ObservableObject {
     private var reloadTask: Task<Void, Never>?
     private var longStallTask: Task<Void, Never>?
     private var transcodeStartWatch: Task<Void, Never>?
+    private var markersTask: Task<Void, Never>?
     private lazy var timeline: PlaybackTimeline = {
         let timeline = PlaybackTimeline(reports: playbackReports, position: { [weak self] in self?.player.currentTime ?? 0 }) { [weak self] state, time in
             guard let self, !self.isPlayingCinemaExtra else { return { nil } }
@@ -171,6 +172,7 @@ final class MacPlexPlayback: ObservableObject {
         reloadTask?.cancel()
         longStallTask?.cancel()
         transcodeStartWatch?.cancel()
+        markersTask?.cancel()
         timeline.transportChanged(.other)
         releaseThumbnails()
         let finish = finishItem(at: player.currentTime)
@@ -196,6 +198,7 @@ final class MacPlexPlayback: ObservableObject {
     private func load(keepingTransport: Bool = false, startsItem: Bool = false) async {
         guard canLoad else { return }
         let loadingRequest = request
+        readMarkers()
         stallTracker.noteSeekOrLoad(at: .now)
         timeline.begin()
         let session = playbackReports.session
@@ -321,6 +324,7 @@ final class MacPlexPlayback: ObservableObject {
                 kept.measuredKbps = next.measuredKbps
                 kept.measuredAt = next.measuredAt
                 request = kept
+                readMarkers()
                 return
             }
             // Plex reads the part's selection when the session starts, which is the first fetch.
@@ -400,6 +404,7 @@ final class MacPlexPlayback: ObservableObject {
     private func stepDown() {
         guard !request.isStacked, let step = QualityDecision.stepDown(from: request.plan, sourceKbps: request.sourceKbps) else { return }
         stallTracker.noteStepDown()
+        RecentLinkSpeed.shared.forget()
         print("[Quality] Stalling, stepping down to \(step.label)")
         reload(quality: .auto, plan: .transcode(step))
     }
@@ -850,6 +855,19 @@ final class MacPlexPlayback: ObservableObject {
     }
 
     // MARK: - Markers
+
+    /// The start does not wait for the skip markers: they join the title once read.
+    private func readMarkers() {
+        markersTask?.cancel()
+        guard request.markersPending else { return }
+        let asked = request, plex = plex
+        markersTask = Task { [weak self] in
+            let markers = await plex.markers(for: asked)
+            guard let self, !Task.isCancelled, request.id == asked.id else { return }
+            request.markers = markers
+            request.markersPending = false
+        }
+    }
 
     var activeMarker: PlexMarker? {
         let time = player.currentTime

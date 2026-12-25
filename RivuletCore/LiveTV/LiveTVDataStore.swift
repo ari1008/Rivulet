@@ -27,12 +27,14 @@ class LiveTVDataStore: ObservableObject {
             guard !isShowingPrepared else { return }
             let adults = AdultLock.shared
             if adults.isActive {
-                adults.note(Self.adultContent(of: lineup), from: "channels")
+                adults.note(Self.adultContent(of: lineup, in: sourceFolders), from: "channels")
             }
             showLineup(names: ChannelNameStore.shared.saved, hidden: FolderLockStore.shared.hidden, adults: adults.shield)
         }
     }
     private var isShowingPrepared = false
+    /// Every folder of each IPTV source, those the viewer does not read included (`FolderChoice`).
+    @Published private(set) var sourceFolders: [String: [FolderTally]] = [:]
     private var lineupChanges: AnyCancellable?
 
     /// Current EPG data (channelId -> programs)
@@ -345,7 +347,7 @@ class LiveTVDataStore: ObservableObject {
     /// shows of it change together, under the locks as they are at that moment.
     private func show(_ new: [UnifiedChannel], if isStillWanted: @MainActor () -> Bool = { true }) async {
         if AdultLock.shared.isActive {
-            let found = await Task.detached { Self.adultContent(of: new) }.value
+            let found = await Task.detached { [sourceFolders] in Self.adultContent(of: new, in: sourceFolders) }.value
             guard isStillWanted() else { return }
             AdultLock.shared.note(found, from: "channels")
         }
@@ -362,9 +364,33 @@ class LiveTVDataStore: ObservableObject {
         channels = shown
     }
 
-    private nonisolated static func adultContent(of lineup: [UnifiedChannel]) -> AdultContent.Found {
-        AdultContent.found(in: lineup.lazy.filter { !$0.sourceType.followsServer }
-            .map { (folders: $0.folder.map { [$0] } ?? [], isAdult: $0.isAdult == true) })
+    /// Judged on whole folders: of one that is not read, a favorite may be all the lineup has.
+    nonisolated static func adultContent(of lineup: [UnifiedChannel], in folders: [String: [FolderTally]]) -> AdultContent.Found {
+        let others = FolderReader.folders(of: lineup.filter { !$0.sourceType.followsServer && folders[$0.sourceId] == nil })
+        let tallies = [others, folders].flatMap { $0.values.joined() }
+        return AdultContent.found(counts: Dictionary(tallies.map { ($0.folder, ($0.channels, $0.adult)) }, uniquingKeysWith: { first, _ in first }))
+    }
+
+    /// True when a source's folders changed.
+    @discardableResult
+    private func noteFolders() async -> Bool {
+        var folders: [String: [FolderTally]] = [:]
+        for (id, provider) in providers {
+            guard let read = await (provider as? IPTVProvider)?.folders, !read.isEmpty else { continue }
+            folders[id] = read
+        }
+        // A source that failed keeps what is known of it.
+        let new = sourceFolders.merging(folders) { $1 }.filter { providers[$0.key] != nil }
+        guard new != sourceFolders else { return false }
+        sourceFolders = new
+        return true
+    }
+
+    /// Reads the sources again after the viewer chose other folders.
+    func readChosenFolders() async {
+        for provider in providers.values { await (provider as? IPTVProvider)?.discardGuideCache() }
+        await refreshChannels()
+        await loadEPG(startDate: Date(), hours: Self.refreshWindowHours, force: true)
     }
 
     /// Behind the folders' code or the adult lock.
@@ -399,12 +425,19 @@ class LiveTVDataStore: ObservableObject {
         let sources = savedSourceIds
         let kept = saved.channels.filter { sources.contains($0.sourceId) }
         guard !kept.isEmpty else { return }
+        // An earlier version saved no folders, and read them all.
+        let read = saved.folders ?? [:]
+        let missing = await Task.detached { FolderReader.folders(of: kept.filter { read[$0.sourceId] == nil }) }.value
+        let folders = read.filter { sources.contains($0.key) }.merging(missing) { first, _ in first }
+        guard lineup.isEmpty, lastChannelsLoad == nil else { return }
+        sourceFolders = folders
         await show(kept) { lineup.isEmpty && lastChannelsLoad == nil && savedSourceIds == sources }
         guard !lineup.isEmpty, lastChannelsLoad == nil else { return }
         showsSavedChannels = true
         for (id, channels) in Dictionary(grouping: kept, by: \.sourceId) {
             guard let readAt = saved.readAt[id] else { continue }
-            await (providers[id] as? IPTVProvider)?.adopt(channels, readAt: readAt)
+            let rules = FolderRules(choice: saved.choices?[id] ?? FolderChoice(), kept: FolderChoiceStore.shared.rules.kept)
+            await (providers[id] as? IPTVProvider)?.adopt(channels, readAt: readAt, folders: folders[id] ?? [], rules: rules)
         }
         channelsReadAt = saved.readAt
         guard let guide = await guide, epg.isEmpty, lastEPGLoad == nil else { return }
@@ -420,14 +453,18 @@ class LiveTVDataStore: ObservableObject {
         let saved = providers.filter { sources.contains($0.key) }.compactMapValues { $0 as? IPTVProvider }
         guard !sources.isEmpty else { return }
         Task { [diskCache] in
-            var readAt: [String: Date] = [:]
-            for (id, provider) in saved { readAt[id] = await provider.lastChannelFetch }
+            var readAt: [String: Date] = [:], folders: [String: [FolderTally]] = [:], choices: [String: FolderChoice] = [:]
+            for (id, provider) in saved {
+                readAt[id] = await provider.lastChannelFetch
+                folders[id] = await provider.folders
+                choices[id] = await provider.readRules.choice
+            }
             // The same lists as on disk: a launch or a visit that read nothing.
             guard readAt != channelsReadAt else { return }
             channelsReadAt = readAt
-            await Task.detached(priority: .utility) {
-                await diskCache.save(.init(channels: channels.filter { sources.contains($0.sourceId) }, readAt: readAt))
-            }.value
+            let lineup = LiveTVDiskCache.Lineup(channels: channels.filter { sources.contains($0.sourceId) },
+                                                readAt: readAt, folders: folders, choices: choices)
+            await Task.detached(priority: .utility) { await diskCache.save(lineup) }.value
         }
     }
 
@@ -697,6 +734,7 @@ class LiveTVDataStore: ObservableObject {
         KeychainHelper.delete(Self.playlistURLKey(sourceId: id))
         KeychainHelper.delete(Self.guideURLKey(sourceId: id))
         FolderLockStore.shared.forget(sourceId: id)
+        FolderChoiceStore.shared.forget(sourceId: id)
         AdultLock.shared.forget(sourceId: id, isLast: !providers.contains { $0.key != id && $0.value is IPTVProvider } && withheldIPTVProviders.isEmpty)
         dropSources([id])
         saveSources()
@@ -712,6 +750,7 @@ class LiveTVDataStore: ObservableObject {
             Task { await diskCache.clear() }
         }
         for id in ids { providers.removeValue(forKey: id) }
+        sourceFolders = sourceFolders.filter { !ids.contains($0.key) }
         // Collected before the channels go, or there is nothing left to purge.
         let removed = Set(lineup.lazy.filter { ids.contains($0.sourceId) }.map(\.id))
         lineup.removeAll { ids.contains($0.sourceId) }
@@ -1305,7 +1344,8 @@ class LiveTVDataStore: ObservableObject {
             guard !Task.isCancelled else { return }
 
             // Nothing to redraw when the sources gave what is on screen.
-            if await self.lineup != merged.channels {
+            let hasNewFolders = await self.noteFolders()
+            if await self.lineup != merged.channels || hasNewFolders {
                 await self.show(merged.channels) { !Task.isCancelled }
             }
             guard !Task.isCancelled else { return }
@@ -1354,6 +1394,7 @@ class LiveTVDataStore: ObservableObject {
             await Self.fetchAndMergeChannels(from: providerEntries, refreshing: true) { await self.channelsOnceRestored() }
         }.value
 
+        await noteFolders()
         await show(merged.channels)
         if merged.answered {
             showsSavedChannels = false

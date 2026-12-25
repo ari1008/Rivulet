@@ -7,6 +7,7 @@ import SwiftUI
 struct IOSLiveTVSettingsView: View {
     @ObservedObject private var store = LiveTVDataStore.shared
     @State private var showingAddSource = false
+    @State private var choosingFolders = false
     @AppStorage(ChannelFailover.enabledKey) private var switchesCopies = true
 
     var body: some View {
@@ -31,6 +32,7 @@ struct IOSLiveTVSettingsView: View {
             IOSIPTVLibrariesSection()
 
             if store.sources.contains(where: { !$0.sourceType.followsServer }) {
+                IOSFolderChoiceSection(isChoosing: $choosingFolders)
                 Section { NavigationLink("Adult Content") { IOSAdultContentView() } }
             }
 
@@ -52,6 +54,7 @@ struct IOSLiveTVSettingsView: View {
         }
         .navigationTitle("Live TV")
         .sheet(isPresented: $showingAddSource) { IOSLiveAddSourceSheet() }
+        .sheet(isPresented: $choosingFolders) { IOSFolderChoiceView() }
     }
 }
 
