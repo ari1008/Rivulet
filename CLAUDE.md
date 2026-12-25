@@ -133,7 +133,7 @@ Rivulet/                # The tvOS app — everything below.
 │   ├── Discover/       # DiscoverViewModel (SwiftUI Discover* views removed; UIKit home renders Discover)
 │   ├── LiveTV/         # EPGGuideView + GuideLayoutView (56-style guide), LiveChannelSidebarView (the channel list),
 │   │                   #   LiveTVAetherPlayerViewController (UIKit live rail), LiveTVContainerView,
-│   │                   #   MultiStreamViewModel; UIKit/: LiveBrowseViewController ("What's On"),
+│   │                   #   MultiStreamViewModel; UIKit/: Channels/ (the channel page), LiveBrowseViewController ("What's On"),
 │   │                   #   LiveMultiviewViewController, LiveCardCell, LiveMiniPlayerView
 │   ├── Settings/       # SettingsDescriptors, SettingsModels, PlexAuthView
 │   │   └── UIKit/      # SettingsContainer/Page VCs, SettingsCell, SettingsPageModels (canonical)
@@ -386,6 +386,11 @@ sidebar.
   stays the tab authority. The shell reports intent through `onTabChange`, and
   `TVSidebarView`'s selection binding pushes the result back. The rows come from
   `ShellSidebarModel.sections`, which is pure and unit-tested.
+- **The top bar holds the main places** (`ShellTopBarView`: Home, Live TV, Sport,
+  Library, Search), on their own pages only (`ShellTopBarModel`, pure and
+  unit-tested). Up from the top of a page lands on it through `topEdgeGuide`;
+  Library opens the sidebar, which still lists everything. Pages start under
+  `ShellPillMetrics.contentClearance`, which clears the bar and the pill.
 - **The profile row is not a tab.** Selecting `.account` never becomes
   `selectedTab`: with more than one profile it presents `ProfileSwitcherPopup`
   (the profile panel), and while that is up the collapsed pill names the user.
@@ -690,7 +695,7 @@ fetched through each provider's own session for the same reason, never a URL for
 #### Live TV
 The guide fills 24 hours ahead at launch and the full 8 days once a Live TV screen has appeared
 in the session (`LiveTVDataStore.fillHorizonHours`, raised by `elevatePreloadPriority`).
-Two layouts: What's On (`LiveBrowseViewController`, the default) and the Guide (`GuideLayoutView`). Both play through `LiveTVAetherPlayerViewController` on the VOD glass rail. Multiview (`LiveMultiviewViewController`) runs **AetherPlayer** per slot (`MultiStreamViewModel` instantiates `AetherPlayer()`, each tile binds the engine surface), up to 4 concurrent slots. HDHomeRun delivers a direct stream; DVB tuners require a Plex transcode URL with full client-profile parameters (see Plex Live TV section below).
+Three layouts (`LiveTVLayout`): Channels (`LiveChannelPageViewController`, the default: chips over a list of channels, with the focused one's programme beside it), What's On (`LiveBrowseViewController`) and the Guide (`GuideLayoutView`). All play through `LiveTVAetherPlayerViewController` on the VOD glass rail, made taller by a strip of the channels around the one on screen (`LiveChannelStripView`, from `ChannelSurf`; the rail's `setFooter`). Page Up/Down walks the same channels. Multiview (`LiveMultiviewViewController`) runs **AetherPlayer** per slot (`MultiStreamViewModel` instantiates `AetherPlayer()`, each tile binds the engine surface), up to 4 concurrent slots. HDHomeRun delivers a direct stream; DVB tuners require a Plex transcode URL with full client-profile parameters (see Plex Live TV section below).
 **Start from Beginning (#444)** asks on any tune whose channel Plex is recording now (`LiveRecordingStart`, `LiveStartQuestion`; Plex direct-play grants only). The tune joins the recorder's session; its part key with `offset=0` lists every segment since the recording began, and the engine joins there with `liveJoinsAtPlaylistStart`. Such a session trails live by `liveLag` (the grant's edge `offset` plus the time spent asking), which each app subtracts from its rail clock; Go Live from it is a fresh join that does not ask again. A grab's airing is `Media[mediaIndex]`, not `Media.first`: a repeating programme lists every airing.
 **Xtream Codes** (`RivuletCore/IPTV/XtreamService.swift`) gives the live channels: account check on `player_api.php` with no `action`, channels from `get_live_streams` + `get_live_categories` (not `get.php`), guide from one bulk `xmltv.php`, streams `/live/<user>/<pass>/<id>.ts`. Panels mix ints and strings for the same field, so replies are walked by hand; never put a reply body in a log or error, `player_api.php` echoes the password. Never loop `get_short_epg` across channels: it gets users rate-banned. Films and series are in `XtreamService+Films.swift`, see "IPTV films and series".
 iOS reads the same `LiveTVDataStore` and saved sources and adds sources through the same `LiveTVSourceConnector`. Dispatcharr API keys and M3U playlist/guide URLs (which often embed credentials) live in the Keychain (`liveTVSourceToken_`, `liveTVSourceM3U_`, `liveTVSourceEPG_` + source id); the saved source JSON keeps one only if the Keychain write fails. An M3U source id is a hash of its URL (`m3uSourceId`), never the URL itself; older URL-keyed sources are re-keyed on launch with their saved channel ids renamed.
@@ -845,8 +850,8 @@ functions over those signals in the same file (`cost`, `chooseSlot`, `choose`,
   (`PauseScreenView`) does not read its artwork: its logo has a fixed place.
 - **Top Shelf logo**: `TopShelfImageCompositor.placement` runs the same `choose`
   over its own candidate rects.
-- **The Home hero does not read its artwork.** Its scrim is the Apple TV app's,
-  constant black on every image (`HeroBackdropView`); do not bring back a
+- **The Home hero does not read its artwork.** It is a card (`HeroCardMetrics`)
+  with a scrim of constant black on every image (`HeroBackdropView`); do not bring back a
   brightness-driven boost (#342: it read as a dim filter next to Apple's).
 - **Vision needs the CPU pin in the simulator.** The simulator can only build
   Vision's models on the CPU; without `setComputeDevice` under

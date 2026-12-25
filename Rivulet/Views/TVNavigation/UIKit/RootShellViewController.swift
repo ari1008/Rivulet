@@ -123,7 +123,7 @@ final class RootShellViewController: UIViewController {
         loadingPill.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(loadingPill)
         NSLayoutConstraint.activate([
-            loadingPill.topAnchor.constraint(equalTo: view.topAnchor, constant: 40),
+            loadingPill.topAnchor.constraint(equalTo: topBar.bottomAnchor, constant: 12),
             loadingPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
         ])
 
