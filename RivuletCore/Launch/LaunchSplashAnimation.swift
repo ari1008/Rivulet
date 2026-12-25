@@ -44,16 +44,16 @@ final class LaunchSplashAnimation {
         }
 
         /// The small tiles, in `LaunchMosaic.tiles` order.
-        static let tiles = LaunchMosaic.tiles.indices.map { Move(start: 0.05 + 0.07 * Double($0), duration: 0.28) }
-        static let screen = Move(start: 0.31, duration: 0.27)
-        static let play = Move(start: 0.53, duration: 0.22)
+        static let tiles = LaunchMosaic.tiles.indices.map { Move(start: 0.02 + 0.045 * Double($0), duration: 0.2) }
+        static let screen = Move(start: 0.2, duration: 0.2)
+        static let play = Move(start: 0.33, duration: 0.17)
         /// The mosaic is whole. An exit asked for sooner waits for this, so it bounds what the splash can
         /// add to a launch.
         static let assembled = play.end
         /// The whole mosaic's fade under Reduce Motion.
         static let reducedFade = Move(start: 0.05, duration: 0.35)
         /// Home is ready when the exit starts, so it is short.
-        static let exit: CFTimeInterval = 0.25
+        static let exit: CFTimeInterval = 0.2
     }
 
     private enum Layout {
@@ -77,6 +77,8 @@ final class LaunchSplashAnimation {
     private let screen = LaunchSplashAnimation.layer(for: LaunchMosaic.screen)
     private let play = CAShapeLayer()
     private let reduceMotion: Bool
+    /// Called once the entrance has played.
+    var onAssembled: () -> Void = {}
 
     private var hasStarted = false
     private var isFinishing = false
@@ -134,7 +136,10 @@ final class LaunchSplashAnimation {
 
         guard !hasStarted, !isFinishing else { return }
         hasStarted = true
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in self?.onAssembled() }
         start()
+        CATransaction.commit()
     }
 
     // MARK: - Entrance

@@ -549,6 +549,9 @@ class LiveTVDataStore: ObservableObject {
                 await self?.refreshIfStale()
             }
         }
+        NotificationCenter.default.addObserver(forName: .liveTVGuideRenewed, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in await self?.loadEPG(startDate: Date(), hours: Self.refreshWindowHours) }
+        }
     }
 
     // MARK: - Source Management

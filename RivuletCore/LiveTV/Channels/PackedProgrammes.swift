@@ -12,16 +12,22 @@ nonisolated struct PackedProgrammes: Codable, Sendable {
         let packed: Data
     }
 
-    private static let programmesPerBlock = 24
+    static let programmesPerBlock = 24
     /// XML text cannot hold these characters.
     private static let field: UInt8 = 0x1F, record: UInt8 = 0x1E
 
     private let channelId: String
-    private let blocks: [Block]
+    private var blocks: [Block] = []
 
-    init(_ programmes: [XMLTVParser.ParsedProgram], channelId: String) {
+    var isEmpty: Bool { blocks.isEmpty }
+
+    init(_ programmes: [XMLTVParser.ParsedProgram] = [], channelId: String) {
         self.channelId = channelId
-        blocks = stride(from: 0, to: programmes.count, by: Self.programmesPerBlock).compactMap { start in
+        append(programmes)
+    }
+
+    mutating func append(_ programmes: [XMLTVParser.ParsedProgram]) {
+        blocks += stride(from: 0, to: programmes.count, by: Self.programmesPerBlock).compactMap { start in
             let part = programmes[start..<min(start + Self.programmesPerBlock, programmes.count)]
             guard let from = part.map(\.start).min(), let to = part.map(\.stop).max() else { return nil }
             let text = Data(part.map(Self.written).joined(separator: "\u{1E}").utf8)

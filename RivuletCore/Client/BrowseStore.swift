@@ -74,8 +74,6 @@ final class BrowseStore: ObservableObject {
     private let loader = HomeFeedLoader()
     private let heroSources = HomeHeroSources()
     private let snapshots = HomeSnapshotStore()
-    /// The last launch's Home, read while the app starts.
-    private var launchSnapshot: Task<HomeSnapshot?, Never>?
     private var snapshotSave: Task<Void, Never>?
     /// Home opened on what the last launch kept, so nothing on it waits for a server.
     private(set) var openedOnSavedHome = false
@@ -98,7 +96,6 @@ final class BrowseStore: ObservableObject {
     var personalTask: Task<Void, Never>?
 
     init() {
-        launchSnapshot = Task.detached(priority: .userInitiated) { [snapshots] in await snapshots.load() }
         loader.onChange = { [weak self] home in self?.apply(home) }
         loader.hiddenLibraries = hiddenSidebarLibraries
         loader.onSecondaryFinished = { [weak self] in
@@ -179,20 +176,12 @@ final class BrowseStore: ObservableObject {
 
     func refresh() async {
         let (selected, secondary) = providersInPlay
-        let providers = (selected.map { [$0] } ?? []) + secondary
-        labels = ServerLabels(providers: providers)
-        hasServers = !providers.isEmpty
+        let providers = allProviders
+        openSavedHome()
         guard !providers.isEmpty else { return clearContent() }
         refreshGeneration += 1
         let generation = refreshGeneration
-        let current = Self.signature(selected: selected, secondary: secondary)
         isLoadingContent = true
-        if current != signature {
-            signature = current
-            resetForNewSession()
-            await restoreHome()
-            guard generation == refreshGeneration else { return }
-        }
         defer {
             if generation == refreshGeneration {
                 isLoadingContent = false
@@ -422,14 +411,18 @@ final class BrowseStore: ObservableObject {
         Dictionary(allProviders.map { ($0.id, LibraryCatalog.accountKey($0)) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// Fills an empty Home with what was kept for these servers and this person, until the servers answer.
-    private func restoreHome() async {
-        let read = launchSnapshot ?? Task { [snapshots] in await snapshots.load() }
-        launchSnapshot = nil
-        let session = signature
-        guard let saved = await read.value, session == signature, loader.servers.isEmpty, !PlexUserProfileManager.shared.needsProfileSelection,
-              let home = saved.shown(to: snapshotOwner, accounts: snapshotAccounts) else { return }
+    /// Follows the servers in play. New ones start on what was kept for them and this person, until they answer.
+    /// Called before the first frame too, so a launch draws Home at once: the file is small and read in milliseconds.
+    func openSavedHome() {
         let (selected, secondary) = providersInPlay
+        labels = ServerLabels(providers: allProviders)
+        hasServers = !allProviders.isEmpty
+        let current = Self.signature(selected: selected, secondary: secondary)
+        guard hasServers, current != signature else { return }
+        signature = current
+        resetForNewSession()
+        guard !PlexUserProfileManager.shared.needsProfileSelection, !PlexAuthManager.shared.isContentWithheld,
+              let home = snapshots.load()?.shown(to: snapshotOwner, accounts: snapshotAccounts) else { return }
         isRestoring = true
         defer { isRestoring = false }
         heroSources.restore(trending: home.trending, servers: providerOrder)

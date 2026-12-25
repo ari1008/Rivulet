@@ -12,9 +12,16 @@ extension XtreamService {
     /// Every film, or every series, with the categories that hold them. A category list that fails
     /// only costs the categories.
     func shelf(_ kind: XtreamShelf.Kind) async throws -> XtreamShelf {
-        let titles = try await json(action(kind == .films ? "get_vod_streams" : "get_series"))
+        let titles = try await titles(kind)
         let categories = try? await json(action(kind == .films ? "get_vod_categories" : "get_series_categories"))
-        return Self.shelf(kind, titles: titles, categories: categories)
+        return Self.shelf(titles: titles, categories: categories)
+    }
+
+    private func titles(_ kind: XtreamShelf.Kind) async throws -> [XtreamTitle] {
+        let (data, status) = try await reply(action(kind == .films ? "get_vod_streams" : "get_series"))
+        if status == 200, let titles = JSONPieces.map(data, { Self.title(kind, from: $0) }) { return titles }
+        // Anything but a list: the error it stands for, or an empty shelf.
+        return Self.titles(kind, from: try Self.parse(data, status: status))
     }
 
     func film(id: String) async throws -> XtreamFilm {
@@ -41,9 +48,17 @@ extension XtreamService {
     // MARK: Lists
 
     nonisolated static func shelf(_ kind: XtreamShelf.Kind, titles: Any, categories: Any?) -> XtreamShelf {
+        shelf(titles: self.titles(kind, from: titles), categories: categories)
+    }
+
+    private nonisolated static func titles(_ kind: XtreamShelf.Kind, from list: Any) -> [XtreamTitle] {
+        (list as? [[String: Any]] ?? []).compactMap { title(kind, from: $0) }
+    }
+
+    private nonisolated static func shelf(titles: [XtreamTitle], categories: Any?) -> XtreamShelf {
         var seen = Set<String>()
         return XtreamShelf(
-            titles: (titles as? [[String: Any]] ?? []).compactMap { title(kind, from: $0) }.filter { seen.insert($0.id).inserted },
+            titles: titles.filter { seen.insert($0.id).inserted },
             categories: (categories as? [[String: Any]] ?? []).compactMap { category in
                 guard let id = string(category["category_id"]), let name = string(category["category_name"]) else { return nil }
                 return XtreamCategory(id: id, name: name)

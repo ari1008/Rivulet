@@ -11,11 +11,9 @@ nonisolated struct StationGuide: Codable, Sendable {
 
     /// `candidates`: each channel's possible guide ids and names, as `ParseResult.guideIds` takes.
     init(_ result: XMLTVParser.ParseResult, candidates: [String: [String]]) {
-        guideIds = result.guideIds(for: candidates).filter { result.programs[$0.value]?.isEmpty == false }
+        guideIds = result.guideIds(for: candidates).filter { result.packed[$0.value]?.isEmpty == false }
         let used = Set(guideIds.values)
-        programs = Dictionary(uniqueKeysWithValues: used.compactMap { id in
-            result.programs[id].map { (id, PackedProgrammes($0, channelId: id)) }
-        })
+        programs = result.packed.filter { used.contains($0.key) }
     }
 
     var isEmpty: Bool { guideIds.isEmpty }

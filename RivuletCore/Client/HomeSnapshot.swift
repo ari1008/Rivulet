@@ -42,7 +42,7 @@ actor HomeSnapshotStore {
         files = SealedFiles(directory: directory, key: key)
     }
 
-    func load() -> HomeSnapshot? { files.read(HomeSnapshot.self, Self.name) }
+    nonisolated func load() -> HomeSnapshot? { files.read(HomeSnapshot.self, Self.name) }
 
     func save(_ snapshot: HomeSnapshot) { files.write(snapshot, Self.name) }
 

@@ -141,12 +141,16 @@ actor XtreamService {
     }
 
     func json(_ url: URL, progress: LoadingReport? = nil) async throws -> Any {
+        let (data, status) = try await reply(url, progress: progress)
+        return try Self.parse(data, status: status)
+    }
+
+    func reply(_ url: URL, progress: LoadingReport? = nil) async throws -> (data: Data, status: Int) {
         let (data, response) = try await BoundedDownload.data(for: URLRequest(url: url),
                                                               limit: BoundedDownload.playlistLimit,
                                                               configuration: session.configuration,
                                                               progress: progress)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
-        return try Self.parse(data, status: status)
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 200)
     }
 
     // MARK: Decoding

@@ -10,7 +10,8 @@ import Foundation
 /// The splash leaves as soon as there is nothing left to wait for: no server signed in, a
 /// profile to choose, Home's rows loaded, an error, or a load that came back empty. With the
 /// hero on, loaded rows also wait for the hero's artwork (so it does not pop in after them),
-/// but never longer than `heroWaitCap`, or `savedHeroWaitCap` when the rows are the last launch's (`HomeSnapshot`). `safetyTimeout` is the backstop.
+/// but never longer than `heroWaitCap`. When they are the last launch's (`BrowseStore.openedOnSavedHome`),
+/// the splash leaves once its own entrance has played. `safetyTimeout` is the backstop.
 ///
 /// The app makes one at launch, so a second window, or a root view rebuilt later, finds it
 /// finished and opens straight on Home.
@@ -46,8 +47,6 @@ final class LaunchSplashGate: ObservableObject {
     static let safetyTimeout: Duration = .seconds(15)
     /// The same cap tvOS gives the hero (`ContentView.heroWaitCap`).
     static let heroWaitCap: Duration = .milliseconds(3500)
-    /// Home opened on what the last launch kept: its artwork is on the device, or fades in later.
-    static let savedHeroWaitCap: Duration = .milliseconds(400)
 
     /// Turns true once; the host then plays the splash's exit.
     @Published private(set) var isFinished: Bool
@@ -84,6 +83,11 @@ final class LaunchSplashGate: ObservableObject {
         evaluate()
     }
 
+    /// The mosaic is whole on screen.
+    func splashIsAssembled() {
+        if browse.openedOnSavedHome { heroIsReady() }
+    }
+
     private func evaluate() {
         guard !isFinished else { return }
         let signals = Signals(hasServers: !browse.allProviders.isEmpty,
@@ -91,7 +95,7 @@ final class LaunchSplashGate: ObservableObject {
                               hasContent: browse.hasHomeContent,
                               hasError: browse.contentError != nil,
                               loadEnded: browse.hasRefreshed && !browse.isLoadingContent,
-                              heroEnabled: HeroSources.isEnabled,
+                              heroEnabled: HeroSources.isEnabled || browse.openedOnSavedHome,
                               heroReady: heroReady)
         switch Self.decide(signals) {
         case .wait:
@@ -100,9 +104,8 @@ final class LaunchSplashGate: ObservableObject {
             finish("ready \(signals)")
         case .waitForHero:
             guard heroCap == nil else { return }
-            let cap = browse.openedOnSavedHome ? Self.savedHeroWaitCap : Self.heroWaitCap
             heroCap = Task { [weak self] in
-                try? await Task.sleep(for: cap)
+                try? await Task.sleep(for: Self.heroWaitCap)
                 guard !Task.isCancelled else { return }
                 self?.finish("hero wait cap")
             }
