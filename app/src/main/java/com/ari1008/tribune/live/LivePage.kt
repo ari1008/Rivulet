@@ -192,6 +192,8 @@ private fun LiveContent(app: TribuneApp, live: LiveTv, state: LiveState, navigat
     Column(Modifier.fillMaxSize().underBar()) {
         if (!m.isTv) Row(Modifier.fillMaxWidth().padding(horizontal = m.margin).padding(bottom = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Text(stringResource(R.string.tab_live), Modifier.weight(1f), style = Type.page)
+            if (m.isPhone) RoundButton(Icons.trophy, stringResource(R.string.sport), { navigator.open(Page.Sport) })
+            else if (state.allowsMultiview) RoundButton(Icons.tiles, stringResource(R.string.multiview), { navigator.open(Page.Multiview()) })
             RoundButton(Icons.search, stringResource(R.string.live_find), { choosing = true })
             RoundButton(Icons.record, stringResource(R.string.recordings), { navigator.open(Page.Recordings) })
             RoundButton(if (asGuide) Icons.list else Icons.calendar, stringResource(if (asGuide) R.string.live_as_list else R.string.live_guide), { asGuide = !asGuide })
@@ -202,6 +204,7 @@ private fun LiveContent(app: TribuneApp, live: LiveTv, state: LiveState, navigat
                 if (m.isTv) {
                     item("guide") { Chip(stringResource(if (asGuide) R.string.live_as_list else R.string.live_guide), false, { asGuide = !asGuide }) }
                     item("recordings") { Chip(stringResource(R.string.recordings), false, { navigator.open(Page.Recordings) }, Modifier.remembersFocus("recordings"), Icons.record) }
+                    if (state.allowsMultiview) item("multiview") { Chip(stringResource(R.string.multiview), false, { navigator.open(Page.Multiview()) }, Modifier.remembersFocus("multiview"), Icons.tiles) }
                     item("find") { Chip(stringResource(R.string.live_find), false, { choosing = true }) }
                 }
                 if (state.favorites.isNotEmpty()) item("mine") { Chip(stringResource(R.string.live_mine), shown == MY_CHANNELS, { group = MY_CHANNELS }) }

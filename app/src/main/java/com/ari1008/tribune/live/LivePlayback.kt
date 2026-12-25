@@ -50,14 +50,18 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     private val recorded: (Channel) -> DataSource.Factory? = { null },
     /** The other copies of a station, and whether they may take over by themselves. */
     private val copies: suspend (Channel) -> List<Channel> = { emptyList() }, private val switches: () -> Boolean = { false },
+    /** One of several on screen: only the one that is heard may ask the system for the sound, or they would silence each other. */
+    isTile: Boolean = false,
 ) : Player.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val player: ExoPlayer = ExoPlayer.Builder(context)
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+        .setAudioAttributes(SOUND, !isTile)
         .setHandleAudioBecomingNoisy(true)
         .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 30_000, 1_000, 2_500).build())
         .build()
-    private val session = MediaSession.Builder(context, player).setId("tribune-live-${System.nanoTime()}").build()
+    private val session = if (isTile) null else MediaSession.Builder(context, player).setId("tribune-live-${System.nanoTime()}").build()
+
+    fun mute(isMuted: Boolean) { player.volume = if (isMuted) 0f else 1f; player.setAudioAttributes(SOUND, !isMuted) }
 
     /** The channel that was picked, and the copy of it that plays. */
     var picked by mutableStateOf<Channel?>(null); private set
@@ -227,9 +231,9 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     fun release() {
         scope.cancel()
         line.release(this)
-        session.release()
+        session?.release()
         player.release()
     }
 
-    private companion object { val WAITS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 12_000L); val BUSY = setOf(429, 456, 458) }
+    private companion object { val SOUND: AudioAttributes = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(); val WAITS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 12_000L); val BUSY = setOf(429, 456, 458) }
 }

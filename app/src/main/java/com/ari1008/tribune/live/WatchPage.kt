@@ -187,6 +187,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
                             else RoundButton(Icons.record, stringResource(R.string.record), { recording = channel to on })
                             if (on != null && own == null && channel.keeps(on, System.currentTimeMillis())) RoundButton(Icons.replay, stringResource(R.string.live_from_start), { onOpen(Page.Play("${ReplayId(channel.replayId, on.start, on.stop, on.title)}")) })
                             if (copies.size > 1 && own == null) RoundButton(Icons.quality, stringResource(R.string.live_quality), { qualities = true })
+                            if (state.allowsMultiview) RoundButton(Icons.tiles, stringResource(R.string.multiview), { onOpen(Page.Multiview(listOf(picked.id))) })
                             if (!tv) {
                                 RoundButton(Icons.up, stringResource(R.string.live_previous), { step(-1) })
                                 RoundButton(Icons.down, stringResource(R.string.live_following), { step(1) })
