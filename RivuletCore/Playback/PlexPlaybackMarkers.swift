@@ -58,12 +58,14 @@ enum PlexPlaybackMarkers {
         return await IntroDBClient().markers(imdbID: imdbID, season: season, episode: episode, duration: duration)
     }
 
+    static var asksCommunity: Bool { UserDefaults.standard.bool(forKey: "useIntroDB") }
+
     /// Plex's markers for `item`, with IntroDB's when the user opted in.
     static func markers(
         for item: PlexMetadata, serverURL: String, token: String, network: PlexNetworkManager
     ) async -> [PlexMarker] {
         let plex = item.Marker ?? []
-        guard UserDefaults.standard.bool(forKey: "useIntroDB") else { return merged(plex: plex, community: []) }
+        guard asksCommunity else { return merged(plex: plex, community: []) }
         let community = await community(for: item, serverURL: serverURL, token: token, network: network)
         return merged(plex: plex, community: community)
     }

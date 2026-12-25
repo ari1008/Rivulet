@@ -927,6 +927,11 @@ refetch, so a card the server kept comes back. An episode's card waits for the
 server and becomes the next episode in one change. Never guess a successor or
 rewrite the row from the player's position.
 
+**A start waits only for the stream.** Skip markers are read once the video is opening (`markersPending`,
+`PlayerBackend.markers(for:)`), a provider's play session opens beside it (`ProviderBackend.openings`: only its reports wait),
+and Auto measures a server once in 10 minutes (`RecentLinkSpeed`, forgotten when Auto steps down). Each of these cost a round trip
+or more before the picture. Do not await anything new between the press and the load.
+
 **The server counts a finished play itself.** PMS marks a title watched, clears its
 resume point and adds a play once a timeline passes its played threshold or first
 credits marker (measured on 1.43; a position under about a minute is never stored).

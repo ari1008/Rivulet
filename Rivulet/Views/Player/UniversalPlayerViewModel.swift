@@ -3834,10 +3834,17 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         guard let server = URL(string: serverURL),
               let direct = ContentRouter.buildDirectPlayURL(context: ContentRoutingContext(
                 metadata: probe, serverURL: server, authToken: authToken)) else { return nil }
+        if let recent = RecentLinkSpeed.reading(for: direct.url) {
+            lastThroughput = recent
+            return recent.kbps
+        }
         let kbps = await ThroughputProbe.measure(
             url: direct.url, headers: rivuletDirectPlayHeaders(),
             data: { try await PlexNetworkManager.shared.openEndedData(for: $0, delegate: $1) })
-        if let kbps { lastThroughput = (kbps, Date()) }
+        if let kbps {
+            lastThroughput = (kbps, Date())
+            RecentLinkSpeed.note(kbps, for: direct.url)
+        }
         diagnostics.step("throughput_probe", detail: kbps.map { "\($0) kbps" } ?? "failed")
         return kbps
     }
@@ -3879,6 +3886,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         longStallTask?.cancel()
         longStallTask = nil
         stallTracker.noteStepDown()
+        RecentLinkSpeed.forget()
         // The watchdog's seek-and-kick would race the reload.
         cancelAetherStallWatchdog()
         enqueueStreamWork { vm in

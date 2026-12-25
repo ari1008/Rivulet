@@ -56,6 +56,7 @@ struct ProviderBackendReportingTests {
         let queue = PlaybackReportQueue()
         if slowOperation != "first-report-start" {
             await backend.openPlaySession(request)
+            while reporter.events.isEmpty { await Task.yield() }
         } else {
             await backend.reportProgress(for: request, time: 10, state: "playing")
         }

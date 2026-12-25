@@ -263,15 +263,13 @@ final class PlexSession: ObservableObject {
         let (serverURL, token) = try configuration(serverID: full.serverID)
         guard full.streamKey != nil else { throw PlexSessionError.noPlayableURL }
 
-        let markers = await PlexPlaybackMarkers.markers(for: full, serverURL: serverURL, token: token, network: network)
-
         let resume = full.resumeSeconds
         let resumes = full.durationSeconds > 0
             ? WatchProgressPolicy.hasResumePoint(offsetSeconds: resume, runtimeSeconds: full.durationSeconds)
             : WatchProgressPolicy.hasResumePoint(offsetSeconds: resume)
-        return try await stream(
+        var request = try await stream(
             full,
-            markers: markers,
+            markers: PlexPlaybackMarkers.merged(plex: full.Marker ?? [], community: []),
             serverURL: serverURL,
             token: token,
             version: version,
@@ -280,6 +278,12 @@ final class PlexSession: ObservableObject {
             measurement: previous?.freshMeasurement,
             startTime: startOffset ?? (resumes && !fromBeginning ? resume : nil)
         )
+        request.markersPending = PlexPlaybackMarkers.asksCommunity
+        return request
+    }
+
+    func markers(for request: PlexPlaybackRequest) async -> [PlexMarker] {
+        await PlexPlaybackMarkers.markers(for: request.item, serverURL: request.serverURL, token: request.token, network: network)
     }
 
     /// The playing title again at `time`, keeping its version. `plan` skips the
@@ -296,7 +300,7 @@ final class PlexSession: ObservableObject {
             media.insert(media.removeFirst(), at: request.mediaIndex)
             item.Media = media
         }
-        return try await stream(
+        var next = try await stream(
             item,
             markers: request.markers,
             serverURL: request.serverURL,
@@ -307,6 +311,8 @@ final class PlexSession: ObservableObject {
             measurement: request.freshMeasurement,
             startTime: time > 1 ? time : nil
         )
+        next.markersPending = request.markersPending
+        return next
     }
 
     /// Picks the version and Original vs a capped transcode, then builds the URL.
@@ -328,10 +334,15 @@ final class PlexSession: ObservableObject {
         if forced == nil, measurement == nil, QualityDecision.needsProbe(setting: quality, isRelay: isRelay),
            let key = VersionRanking.select(version, in: media).media.first?.Part?.first?.key,
            let probeURL = Self.directPlayURL(serverURL: serverURL, token: token, partKey: key) {
-            // Detached: the probe's read loop must not run on the main actor.
-            let kbps = await ThroughputProbe.measure(
-                url: probeURL, data: { try await PlexNetworkManager.shared.openEndedData(for: $0, delegate: $1) })
-            measurement = (kbps, Date())
+            if let recent = RecentLinkSpeed.reading(for: probeURL) {
+                measurement = recent
+            } else {
+                // Detached: the probe's read loop must not run on the main actor.
+                let kbps = await ThroughputProbe.measure(
+                    url: probeURL, data: { try await PlexNetworkManager.shared.openEndedData(for: $0, delegate: $1) })
+                measurement = (kbps, Date())
+                if let kbps { RecentLinkSpeed.note(kbps, for: probeURL) }
+            }
         }
         let cap = forced.map { $0.step?.kbps } ?? QualityDecision.capKbps(
             setting: quality, measuredKbps: measurement?.kbps, isRelay: isRelay)
@@ -481,7 +492,7 @@ nonisolated struct PlexPlaybackRequest: Identifiable, Sendable {
     var item: PlexMetadata
     let url: URL
     let headers: [String: String]
-    let markers: [PlexMarker]
+    var markers: [PlexMarker]
     let serverURL: String
     let token: String
     /// The choice that produced this request; `plan` is what it plays as.
@@ -504,10 +515,12 @@ nonisolated struct PlexPlaybackRequest: Identifiable, Sendable {
     var downloadProviderID: String? = nil
     /// Set for a Jellyfin or Emby item: `item` is then a display shim and this is the real stream.
     var providerPlayback: ProviderPlayback? = nil
+    /// Markers are still to be asked for: a start never waits for them.
+    var markersPending = false
 
     /// A throughput reading young enough for Up Next and reloads to reuse.
     var freshMeasurement: (kbps: Int?, at: Date)? {
-        guard let measuredAt, Date().timeIntervalSince(measuredAt) < 600 else { return nil }
+        guard let measuredAt, Date().timeIntervalSince(measuredAt) < RecentLinkSpeed.lifetime else { return nil }
         return (measuredKbps, measuredAt)
     }
 }

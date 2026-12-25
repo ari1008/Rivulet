@@ -13,6 +13,8 @@ final class ProviderBackend: PlayerBackend {
     /// Titles the player can be asked about again (Up Next, playlist entries), by item id.
     private var items: [String: MediaItem] = [:]
     private let ledger = ProviderReportLedger()
+    /// The sessions being opened, by report key: the video does not wait for one, its reports do.
+    private var openings: [String: Task<Void, Never>] = [:]
     private let reportTimeout: Duration
 
     init(provider: any MediaProvider, reportTimeout: Duration = PlaybackReportTimeout.duration,
@@ -28,7 +30,8 @@ final class ProviderBackend: PlayerBackend {
 
     // MARK: - Starting
 
-    /// `item` as a request: the stream and extras from its provider, the quality decision, the resume point.
+    /// `item` as a request: the stream from its provider, the quality decision, the resume point.
+    /// The markers come after the start (`markers(for:)`).
     func firstPlayback(of item: MediaItem, fromBeginning: Bool, sourceID: String? = nil,
                        quality: StreamingQuality? = nil,
                        throughput: (kbps: Int, at: Date)? = nil,
@@ -36,10 +39,19 @@ final class ProviderBackend: PlayerBackend {
         register([item])
         let playback = try await ProviderPlayback.prepare(
             item: item, provider: provider, version: sourceID.map(VersionChoice.source) ?? .best,
-            quality: quality, throughput: throughput, fromBeginning: fromBeginning, explicitStartOffset: startOffset)
+            quality: quality, throughput: throughput, fromBeginning: fromBeginning, explicitStartOffset: startOffset,
+            awaitingExtras: false)
         let start = startOffset ?? ProviderPlayback.startOffset(detailOffset: playback.detail.item.userState.viewOffset,
                                                                 fromBeginning: fromBeginning)
-        return try await request(from: playback, startTime: start, picks: nil)
+        var request = try await request(from: playback, startTime: start, picks: nil)
+        request.markersPending = true
+        return request
+    }
+
+    func markers(for request: PlexPlaybackRequest) async -> [PlexMarker] {
+        guard let playback = request.providerPlayback else { return request.markers }
+        return ProviderPlaybackMetadata.markers(
+            from: await provider.playbackExtras(for: playback.item.ref, sourceID: playback.stream.source.id))
     }
 
     func upNextPlayback(for item: PlexMetadata, quality: StreamingQuality?,
@@ -66,7 +78,7 @@ final class ProviderBackend: PlayerBackend {
                           at time: TimeInterval, streams: TrackPicks?) async throws -> PlexPlaybackRequest {
         guard let playback = request.providerPlayback else { throw MediaProviderError.notFound }
         let next = try await playback.reloaded(quality: quality, plan: plan, at: time, tracks: streams)
-        return try await self.request(from: next, startTime: time > 1 ? time : nil, picks: streams)
+        return try await self.request(from: next, startTime: time > 1 ? time : nil, picks: streams, replacing: request)
     }
 
     func requestWithNewSubtitle(_ request: PlexPlaybackRequest, known: Set<Int>,
@@ -78,13 +90,14 @@ final class ProviderBackend: PlayerBackend {
         playback.detail = detail
         let picks = TrackPicks(audio: nil, subtitle: .track(trackID))
         let next = try await playback.reloaded(quality: request.quality, plan: request.plan, at: time, tracks: picks)
-        return (try await self.request(from: next, startTime: time > 1 ? time : nil, picks: picks), trackID)
+        return (try await self.request(from: next, startTime: time > 1 ? time : nil, picks: picks, replacing: request), trackID)
     }
 
     /// The player's request for `playback`. A transcode starts on the tracks the saved intents pick
     /// (`picks` when the player made a choice), since a provider burns or selects them at session start.
+    /// `previous` is the same title's request, whose markers carry over.
     private func request(from playback: ProviderPlayback, startTime: TimeInterval?,
-                         picks: TrackPicks?) async throws -> PlexPlaybackRequest {
+                         picks: TrackPicks?, replacing previous: PlexPlaybackRequest? = nil) async throws -> PlexPlaybackRequest {
         var playback = playback
         var source = playback.stream.source
         var picks = picks
@@ -115,7 +128,7 @@ final class ProviderBackend: PlayerBackend {
             item: shim,
             url: url,
             headers: playback.stream.headers,
-            markers: shim.Marker ?? [],
+            markers: previous?.markers ?? [],
             serverURL: "",
             token: "",
             quality: playback.quality.choice,
@@ -127,7 +140,8 @@ final class ProviderBackend: PlayerBackend {
             measuredAt: playback.quality.throughput?.at,
             startTime: startTime,
             directPlaySessionID: isTranscode ? nil : sessionID,
-            providerPlayback: playback
+            providerPlayback: playback,
+            markersPending: previous?.markersPending ?? false
         )
     }
 
@@ -145,6 +159,7 @@ final class ProviderBackend: PlayerBackend {
             return nil
         }
         guard let playback = request.providerPlayback else { return nil }
+        await openings[reportKey(request)]?.value
         try? await PlaybackReportTimeout.run(for: reportTimeout) { @MainActor in
             await self.ledger.report(self.reportKey(request), make: { self.reporter(for: playback) }, state: state, time: time)
         }
@@ -153,8 +168,12 @@ final class ProviderBackend: PlayerBackend {
 
     func openPlaySession(_ request: PlexPlaybackRequest) async -> ServerRefusal? {
         guard let playback = request.providerPlayback else { return nil }
-        try? await PlaybackReportTimeout.run(for: reportTimeout) { @MainActor in
-            await self.ledger.open(self.reportKey(request), make: { self.reporter(for: playback) }, position: request.startTime ?? 0)
+        let key = reportKey(request)
+        openings[key] = Task {
+            try? await PlaybackReportTimeout.run(for: reportTimeout) { @MainActor in
+                await self.ledger.open(key, make: { self.reporter(for: playback) }, position: request.startTime ?? 0)
+            }
+            openings[key] = nil
         }
         return nil
     }
@@ -163,6 +182,7 @@ final class ProviderBackend: PlayerBackend {
     /// so the server frees what it holds without moving the resume point.
     func stopTranscode(_ request: PlexPlaybackRequest) async {
         guard let playback = request.providerPlayback else { return }
+        await openings[reportKey(request)]?.value
         try? await PlaybackReportTimeout.run(for: reportTimeout) { @MainActor in
             await self.ledger.stop(self.reportKey(request), make: { self.reporter(for: playback) }, fallback: request.startTime ?? 0)
         }
