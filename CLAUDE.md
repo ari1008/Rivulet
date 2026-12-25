@@ -1166,6 +1166,19 @@ It is written a second after the first change, and when the app leaves the scree
 It is encrypted (`SealedFiles`), because a picture's address can hold a token. `hasRefreshed` and `contentError` still
 speak of the servers alone.
 
+### Films and series as one list (iOS)
+
+`MergedTitlesModel` lists every film or every series of all libraries (`BrowseStore.films` and `.series`, kept while the
+app is open). It shows at once what the device has: the top of the list as last seen (`SealedFiles`, one file for each
+person, account, set of libraries and sort), then every title of `LibraryCatalog`. The servers' answers take the place of
+those titles page by page, so nothing shown is taken away while they are asked. Each library is asked apart: one silent for
+15 s is left out until it answers, and if none answers the page says so and offers to try again. The catalog's
+download lets these requests pass first (`holdDownload`).
+
+`do { return (id, try await work()) } catch { return (id, ...) }` returns the wrong id in an optimized build (Swift 6.4.4), which
+Debug tests cannot see: write `(id, await Result { try await work() })`. A lint rule refuses it. The neighbouring forms without a
+`do` were checked and are sound. Run the unit tests once with `SWIFT_OPTIMIZATION_LEVEL=-O` before an installation.
+
 ### Folders
 
 A video library can be browsed as it sits on disk, on all three apps. `MediaLibrary.offersFolders(on:)`

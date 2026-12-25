@@ -216,6 +216,15 @@ final class SeerrFeedTests: XCTestCase {
         XCTAssertFalse(SeerrSession(defaults: defaults).isSignedIn)
     }
 
+    func test_thePageKeepsItsContentForThisAccountOnly() async throws {
+        let session = try await signedIn()
+        let feed = session.feed
+        await feed.load(session)
+        XCTAssertTrue(session.feed.hasLoaded)
+        session.signOut()
+        XCTAssertFalse(session.feed.hasLoaded)
+    }
+
     func test_load_namesEachRequestAndSkipsFailedShelves() async throws {
         let session = try await signedIn()
         server.respond("GET /request", """

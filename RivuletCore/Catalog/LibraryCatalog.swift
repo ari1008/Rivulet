@@ -55,6 +55,9 @@ final class LibraryCatalog: ObservableObject {
     let guide: StreamingGuide?
     private var keyObserver: AnyCancellable?
     private var catalogs: [String: Loaded] = [:]
+    private var openings: [String: Task<Void, Never>] = [:]
+    /// How many requests the viewer waits for.
+    private var waiting = 0
     private var syncing: Task<Void, Never>?
     /// What `syncing` was started for.
     private var syncedLibraries: [String: [MediaLibrary]] = [:]
@@ -72,6 +75,8 @@ final class LibraryCatalog: ObservableObject {
     /// Counts are asked at most this often.
     private static let checkInterval: TimeInterval = 15 * 60
     private static let pageSize = 300
+    /// The download never stops for longer, however many pages the viewer opens.
+    private static let longestWait: Duration = .seconds(30)
     /// A page a slow server fails to send in time is asked again, shorter, this many times in all.
     private static let pageAttempts = 3
     private let retryDelay: Duration
@@ -142,6 +147,43 @@ final class LibraryCatalog: ObservableObject {
         }
     }
 
+    // MARK: - A library's list
+
+    /// The first titles of a library in this order, from the device alone. Nil until it holds them all.
+    func titles(in library: MediaLibrary, of provider: any MediaProvider, sort: LibrarySortOption, limit: Int) async -> [MediaItem]? {
+        guard provider.kind != .iptv else { return nil }
+        await open(provider)
+        guard let catalog = catalogs[provider.id], catalog.key == Self.accountKey(provider),
+              let position = catalog.libraries.firstIndex(where: { $0.library.id == library.id }),
+              catalog.libraries[position].library.isComplete else { return nil }
+        let start = catalog.libraries[..<position].reduce(0) { $0 + $1.count }
+        let entries = catalog.entries[start..<start + catalog.libraries[position].count]
+        return await Self.offMain {
+            Array(entries.map(\.item).sorted { MergedTitles.precedes($0, $1, sort: sort) }.prefix(limit))
+        }
+    }
+
+    /// Something the viewer waits for is asked of a server: the download, which can wait, lets it pass.
+    func holdDownload() { waiting += 1 }
+    func resumeDownload() { waiting -= 1 }
+
+    private func giveWay() async {
+        let start = ContinuousClock.now
+        while waiting > 0, !Task.isCancelled, ContinuousClock.now - start < Self.longestWait { try? await Task.sleep(for: .milliseconds(200)) }
+    }
+
+    /// Reads what the disk has of this server, once.
+    private func open(_ provider: any MediaProvider) async {
+        guard catalogs[provider.id] == nil else { return }
+        let (files, key) = (files, Self.accountKey(provider))
+        let opening = openings[key] ?? Task {
+            if let stored = await Self.offMain({ files.load(key) }) { await show(stored, providerID: provider.id, key: key) }
+            openings[key] = nil
+        }
+        openings[key] = opening
+        await opening.value
+    }
+
     // MARK: - Keeping up to date
 
     /// Loads and refreshes these servers' catalogs in the background; others are let go. While one
@@ -185,10 +227,7 @@ final class LibraryCatalog: ObservableObject {
         unfinished.formIntersection(keys.keys)
         let files = files
         for provider in providers {
-            let key = Self.accountKey(provider)
-            if catalogs[provider.id] == nil, let stored = await Self.offMain({ files.load(key) }), !Task.isCancelled {
-                await show(stored, providerID: provider.id, key: key)
-            }
+            await open(provider)
             let videos = libraries.filter { $0.providerID == provider.id && [.movies, .shows, .mixed].contains($0.kind) }
             // No libraries is a server that has not answered, not an empty one.
             if !videos.isEmpty { await refresh(provider, libraries: videos) }
@@ -275,6 +314,7 @@ final class LibraryCatalog: ObservableObject {
         var limit = Self.pageSize
         var failures = 0
         while let offset = result.nextOffset, !Task.isCancelled {
+            await giveWay()
             guard let page = try? await provider.catalogEntries(in: library, page: Page(offset: offset, limit: limit)) else {
                 failures += 1
                 guard failures < attempts else { break }

@@ -8,26 +8,19 @@ import SwiftUI
 struct IOSAllTitlesView: View {
     let kind: MediaLibrary.LibraryKind
     @EnvironmentObject private var browse: BrowseStore
+
+    var body: some View { IOSAllTitlesList(kind: kind, model: kind == .movies ? browse.films : browse.series) }
+}
+
+private struct IOSAllTitlesList: View {
+    let kind: MediaLibrary.LibraryKind
+    @ObservedObject var model: MergedTitlesModel
+    @EnvironmentObject private var browse: BrowseStore
     @ObservedObject private var iptv = IPTVLibraries.shared
     @ObservedObject private var viewers = ViewerStore.shared
     @ObservedObject private var adults = AdultLock.shared
     @AppStorage("iosAllTitlesOrigin") private var pickedOrigin = TitleOrigin.servers
     @AppStorage("iosAllTitlesSort") private var sort = LibrarySortOption.addedAtDesc
-    @StateObject private var model = MergedTitlesModel()
-    @State private var loaded: Query?
-
-    private struct Query: Equatable {
-        let libraries: [MediaLibrary]
-        let sort: LibrarySortOption
-        let viewer: String
-        var revision = 0
-        let shield: Int
-
-        /// The same titles, one of them marked since.
-        func isSameList(as other: Query?) -> Bool {
-            other?.libraries == libraries && other?.sort == sort && other?.viewer == viewer && other?.shield == shield
-        }
-    }
 
     private var origins: [TitleOrigin] { TitleOrigin.allCases.filter { !libraries($0).isEmpty } }
     private var origin: TitleOrigin { origins.contains(pickedOrigin) ? pickedOrigin : origins.first ?? .servers }
@@ -36,9 +29,7 @@ struct IOSAllTitlesView: View {
         (origin == .iptv ? iptv.libraries : browse.shownLibraries).filter { $0.kind == kind }
     }
 
-    private var query: Query {
-        Query(libraries: libraries(origin), sort: sort, viewer: "\(viewers.activeID)", revision: browse.watchStateRevision, shield: adults.shield.hashValue)
-    }
+    private var request: MergedTitlesModel.Request { browse.titleList(libraries(origin), sort: sort, shield: adults.shield) }
 
     var body: some View {
         ScrollView {
@@ -46,31 +37,24 @@ struct IOSAllTitlesView: View {
             if model.titles.isEmpty {
                 placeholder.frame(maxWidth: .infinity, minHeight: 320)
             } else {
-                IOSPlexPosterGrid(items: model.titles, labels: origin == .servers ? browse.labels : nil) { Task { await model.loadMore() } }
+                IOSPlexPosterGrid(items: model.titles, labels: origin == .servers ? browse.labels : nil, loadMore: model.loadMore)
                     .padding(.bottom, 24)
             }
         }
-        .refreshable { await load(keepingPlace: true) }
-        .task(id: query) {
-            guard loaded != query else { return }
-            await load(keepingPlace: query.isSameList(as: loaded))
-        }
+        .refreshable { await model.refresh() }
+        // Before the first frame, so that a list kept on the device is on it.
+        .onAppear(perform: show)
+        .onChange(of: request, show)
     }
 
-    private func load(keepingPlace: Bool) async {
-        let query = query
-        await model.load(query.libraries, sort: query.sort, keepingPlace: keepingPlace, provider: browse.provider(for:))
-        if !Task.isCancelled { loaded = query }
-    }
+    private func show() { model.show(request, catalog: browse.catalog, provider: browse.provider(for:)) }
 
     @ViewBuilder
     private var placeholder: some View {
-        if let failure = model.failure {
-            IOSPlexErrorView(title: "Couldn't Load Library", message: failure, offersDownloads: true) { await load(keepingPlace: false) }
-        } else if loaded == nil || model.isLoading {
-            ProgressView()
-        } else {
-            ContentUnavailableView("No Items", systemImage: "film.stack")
+        switch model.state {
+        case .loading, .titles: ProgressView()
+        case .failed(let reason): IOSPlexErrorView(title: "Couldn't Load Library", message: reason, offersDownloads: true) { await model.refresh() }
+        case .empty: ContentUnavailableView("No Items", systemImage: "film.stack")
         }
     }
 

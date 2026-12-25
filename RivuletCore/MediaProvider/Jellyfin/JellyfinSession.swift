@@ -116,11 +116,13 @@ enum JellyfinSession {
         let address = normalizedServerURL(typed)
         let client = JellyfinClient(baseURL: address, token: nil, transport: transport)
         do {
-            return (client, try await checkedServer(client))
+            let info = try await checkedServer(client)
+            return (client, info)
         } catch JellyfinSignInError.notJellyfin where address.lastPathComponent != "jellyfin" {
             let nested = JellyfinClient(baseURL: address.appending(path: "jellyfin"), token: nil, transport: transport)
             do {
-                return (nested, try await checkedServer(nested))
+                let info = try await checkedServer(nested)
+                return (nested, info)
             } catch let error as JellyfinSignInError {
                 throw error
             } catch {

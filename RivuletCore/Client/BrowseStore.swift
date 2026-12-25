@@ -75,6 +75,13 @@ final class BrowseStore: ObservableObject {
     private let heroSources = HomeHeroSources()
     private let snapshots = HomeSnapshotStore()
     private let snapshotSave = SoonSave(delay: .seconds(1))
+    private let titleListFiles = SealedFiles(directory: .cachesDirectory.appending(path: "TitleLists", directoryHint: .isDirectory),
+                                             key: { SealedFiles.keychainKey("homeSnapshotKey") })
+    /// The favorites last read, so their page opens on them.
+    var lastFavorites: [MediaItem]?
+    /// Every film and every series, kept while the app is open: both come back as they were left.
+    private(set) lazy var films = MergedTitlesModel(files: titleListFiles)
+    private(set) lazy var series = MergedTitlesModel(files: titleListFiles)
     /// Home opened on what the last launch kept, so nothing on it waits for a server.
     private(set) var openedOnSavedHome = false
     private var isRestoring = false
@@ -309,7 +316,12 @@ final class BrowseStore: ObservableObject {
     func clearContent() {
         resetForNewSession()
         // Signed out of everything. A profile still to be chosen may be the one the saved Home belongs to.
-        if !PlexUserProfileManager.shared.needsProfileSelection { Task { await snapshots.clear() } }
+        if !PlexUserProfileManager.shared.needsProfileSelection {
+            titleListFiles.clear()
+            Task { await snapshots.clear() }
+        }
+        films.forget()
+        series.forget()
         catalog.sync(providers: [], libraries: [])
         signature = ""
         libraries = []
@@ -330,6 +342,7 @@ final class BrowseStore: ObservableObject {
     private func resetForNewSession() {
         snapshotSave.cancel()
         favoriteOverrides = [:]
+        lastFavorites = nil
         loader.reset()
         heroSources.reset()
         personalTask?.cancel()
@@ -410,6 +423,14 @@ final class BrowseStore: ObservableObject {
 
     private var snapshotAccounts: [String: String] {
         Dictionary(allProviders.map { ($0.id, LibraryCatalog.accountKey($0)) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// These libraries' titles as one list, for the person watching.
+    func titleList(_ libraries: [MediaLibrary], sort: LibrarySortOption, shield: AdultShield) -> MergedTitlesModel.Request {
+        let accounts = snapshotAccounts
+        let servers = Set(libraries.map(\.providerID)).sorted().map { accounts[$0] ?? $0 }
+        return MergedTitlesModel.Request(libraries: libraries, sort: sort, owner: ([snapshotOwner] + servers).joined(separator: "|"),
+                                         shield: shield.hashValue, revision: watchStateRevision)
     }
 
     /// Follows the servers in play. New ones start on what was kept for them and this person, until they answer.
