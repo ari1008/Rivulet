@@ -60,6 +60,7 @@ import com.ari1008.tribune.sport.SportsHub
 import com.ari1008.tribune.subtitles.AddedSubtitles
 import com.ari1008.tribune.subtitles.SubtitleAccounts
 import com.ari1008.tribune.subtitles.SubtitleHttp
+import com.ari1008.tribune.transfer.Belongings
 import com.ari1008.tribune.tracking.Scrobbler
 import com.ari1008.tribune.tracking.TokenStore
 import com.ari1008.tribune.tracking.Tracked
@@ -83,7 +84,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     val background = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val device by lazy { thisDevice(this) }
-    private val vault by lazy { Vault(this) }
+    internal val vault by lazy { Vault(this) }
     private val accounts by lazy { AccountStore(vault) }
     val adults by lazy { AdultLock(getSharedPreferences("adult", Context.MODE_PRIVATE), LockCode(vault, "adultCode")) }
     /** The folders the person shut away, behind a code of their own. */
@@ -123,7 +124,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** The person's keys for the services that ask for nothing else. */
     val keys by lazy { ServiceKeys(vault, serviceHttp) }
     /** The person's Seerr, at the address they typed. */
-    val requests by lazy { RequestCenter(vault, ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()), background, { keys.mdbList }) }
+    val requests by lazy { RequestCenter(vault, ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()), background, { keys.mdbList }, { Belongings.isShared(this) }) }
     val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.client) } }
 
     /** The person's Trakt and Simkl accounts, and what they said of what they watched. */
@@ -211,7 +212,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         catalog.follow(null)
         background.launch(Dispatchers.IO) { CatalogFiles(cacheDir.resolve("catalog")).remove(leaving.owner) }
         // The server may be off: the device is signed out either way.
-        background.launch { runCatching { leaving.signOut() } }
+        if (!Belongings.isShared(this)) background.launch { runCatching { leaving.signOut() } }
     }
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)

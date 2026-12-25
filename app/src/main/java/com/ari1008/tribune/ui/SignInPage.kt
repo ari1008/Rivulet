@@ -35,17 +35,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.ConnectServer
+import com.ari1008.tribune.transfer.ReceiveForm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -126,6 +127,8 @@ fun SignInPage(app: TribuneApp) {
                 ActionButton(stringResource(if (busy) R.string.signing_in else R.string.sign_in), ::submit, Modifier.fillMaxWidth(), main = true, enabled = ready)
             }
         }
+        Spacer(Modifier.height(26.dp))
+        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
         error?.let { Text(explain(it), Modifier.widthIn(max = 420.dp).padding(top = 14.dp), Palette.progress, textAlign = TextAlign.Center) }
     }
 }

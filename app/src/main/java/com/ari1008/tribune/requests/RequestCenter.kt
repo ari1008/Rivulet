@@ -29,7 +29,7 @@ import kotlinx.serialization.encodeToString
 data class SeerrAccount(val address: String, val serverName: String, val userId: Int, val userName: String, val credential: SeerrCredential)
 
 /** The person's Seerr, and what the Requests page last showed, so that it opens on it. */
-class RequestCenter(private val vault: Vault, private val http: ServiceHttp, private val scope: CoroutineScope, private val mdbList: () -> MdbList?, private val now: () -> Long = System::currentTimeMillis) {
+class RequestCenter(private val vault: Vault, private val http: ServiceHttp, private val scope: CoroutineScope, private val mdbList: () -> MdbList?, /** Another device uses the same sign-in. */ private val isShared: () -> Boolean = { false }, private val now: () -> Long = System::currentTimeMillis) {
     enum class Method { MEDIA_SERVER, SEERR, KEY }
     class Requested(val request: SeerrRequest, val title: SeerrTitle)
     data class Feed(
@@ -73,7 +73,7 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
         val isKey = account.value?.credential?.isKey == true
         keep(null)
         // A key is the server's own: it stays valid.
-        if (!isKey) scope.launch { runCatching { leaving?.signOut() } }
+        if (!isKey && !isShared()) scope.launch { runCatching { leaving?.signOut() } }
     }
     private fun keep(account: SeerrAccount?) {
         vault.write(SAVED, account?.let { ServiceJson.encodeToString(it) })

@@ -79,6 +79,12 @@ fun AccountPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
         Text(stringResource(R.string.tracking), Modifier.padding(top = 16.dp), style = Type.section)
         Text(stringResource(R.string.tracking_about), color = Palette.secondary)
         ActionButton(stringResource(R.string.tracking_open_page), { navigator.open(Page.Tracking) }, Modifier.remembersFocus("tracking"), Icons.eye)
+        Text(stringResource(R.string.transfer), Modifier.padding(top = 16.dp), style = Type.section)
+        Text(stringResource(R.string.transfer_about), color = Palette.secondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionButton(stringResource(R.string.transfer_send_short), { navigator.open(Page.SendSettings) }, Modifier.remembersFocus("send"))
+            ActionButton(stringResource(R.string.transfer_receive_short), { navigator.open(Page.ReceiveSettings) }, Modifier.remembersFocus("receive"))
+        }
         WidgetButtons()
         Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)
         Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)

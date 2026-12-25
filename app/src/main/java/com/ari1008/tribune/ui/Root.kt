@@ -81,6 +81,8 @@ import com.ari1008.tribune.sport.TeamPage
 import com.ari1008.tribune.tonight.TonightPage
 import com.ari1008.tribune.tracking.RatingSheet
 import com.ari1008.tribune.tracking.TrackingPage
+import com.ari1008.tribune.transfer.ReceiveForm
+import com.ari1008.tribune.transfer.SendPage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -133,6 +135,9 @@ sealed interface Page {
     @Serializable data class Requests(val search: String? = null) : Page
     @Serializable data class Wanted(val key: TitleKey) : Page
     @Serializable data object SeerrAccount : Page
+    /** This device's settings, given to another. */
+    @Serializable data object SendSettings : Page
+    @Serializable data object ReceiveSettings : Page
     /** Who shares the app. */
     @Serializable data object People : Page
     /** Trakt, Simkl and Letterboxd. */
@@ -267,6 +272,8 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     is Page.Requests -> RequestsPage(app, page.search, navigator)
                     is Page.Wanted -> WantedPage(app, server, page.key, navigator)
                     Page.SeerrAccount -> SeerrAccountPage(app, navigator)
+                    Page.SendSettings -> SendPage(app, navigator)
+                    Page.ReceiveSettings -> FormPage(stringResource(R.string.transfer_receive), navigator) { ReceiveForm(app) }
                     Page.People -> PeoplePage(app, navigator)
                     Page.Tracking -> TrackingPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)

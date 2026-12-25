@@ -39,6 +39,10 @@ class Vault(context: Context) {
         saved.edit { putString(name, Base64.encodeToString(sealed, Base64.NO_WRAP)) }
     }
 
+    fun names(): Set<String> = saved.all.keys.toSet()
+    /** Waits until everything is on the disk: the app is about to stop. */
+    @Suppress("ApplySharedPref") fun flush() { saved.edit().commit() }
+
     /** Null when nothing was kept, or when the system lost the key: the person signs in again. */
     fun read(name: String): String? {
         val sealed = Base64.decode(saved.getString(name, null) ?: return null, Base64.NO_WRAP)

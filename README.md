@@ -12,6 +12,12 @@ Une seule application pour les smartphones, les tablettes et Android TV, à part
 - **Téléchargements** des films et des épisodes sur le téléphone et la tablette, avec pause et reprise. Ceux de l'abonnement laissent la place à ce que tu regardes.
 - **Sous-titres en ligne** (Subvault, SubDL, SubSource, OpenSubtitles.com) avec tes propres comptes, ou pris dans un fichier, et décalage réglable.
 - **Enregistrement** d'une chaîne, une fois ou chaque semaine : sur l'appareil, même écran éteint ou application fermée, ou sur ton propre [Dispatcharr](https://github.com/Dispatcharr/Dispatcharr), qui enregistre avec l'appareil éteint. On peut regarder la chaîne pendant qu'elle s'enregistre, avec une seule connexion ouverte.
+- **Collections, recherche instantanée et « Ce soir »** : sagas, recherche qui pardonne les fautes de frappe, idées selon le temps que tu as, notes de Rotten Tomatoes, IMDb et autres avec tes propres clés gratuites.
+- **Demandes** à ton Jellyseerr ou Overseerr, sans quitter l'application.
+- **Trakt, Simkl et Letterboxd** : ce que tu regardes, tes étoiles et tes « j'aime ».
+- **Widgets** sur le téléphone et la tablette (à regarder, ajouts récents, tes équipes) et rangée « Continuer à regarder » sur l'accueil d'Android TV.
+- **Plusieurs personnes**, chacune avec ses équipes, ses chaînes favorites, ses listes et ses comptes de suivi.
+- **D'un appareil à l'autre** : réglages et connexions copiés par le réseau de la maison, chiffrés, avec un code à comparer sur les deux écrans. Rien à taper sur la télé.
 - **Chromecast** pour les films, les séries et les chaînes, depuis le téléphone et la tablette.
 - **Image dans l'image** sur le téléphone et la tablette.
 - **Contenus pornographiques masqués dès le départ**, dans les chaînes, les films, les séries et la recherche, derrière un code qui ne sert qu'à eux.
