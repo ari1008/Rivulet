@@ -20,23 +20,31 @@ import com.ari1008.tribune.alerts.PublicReleaseSource
 import com.ari1008.tribune.cast.CastBrowser
 import com.ari1008.tribune.cast.CastController
 import com.ari1008.tribune.cast.CastService
+import com.ari1008.tribune.catalog.CatalogFiles
+import com.ari1008.tribune.catalog.FilmAwards
+import com.ari1008.tribune.catalog.LibraryCatalog
+import com.ari1008.tribune.catalog.PlatformSource
+import com.ari1008.tribune.catalog.StreamingGuide
 import com.ari1008.tribune.data.Account
-import com.ari1008.tribune.data.TitleSource
-import com.ari1008.tribune.downloads.DownloadCenter
-import com.ari1008.tribune.films.IptvFilms
-import com.ari1008.tribune.films.PanelId
-import com.ari1008.tribune.locks.AdultLock
-import com.ari1008.tribune.locks.FolderLock
-import com.ari1008.tribune.locks.LockCode
 import com.ari1008.tribune.data.AccountStore
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.data.EmbySignIn
+import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.data.Vault
 import com.ari1008.tribune.data.thisDevice
+import com.ari1008.tribune.downloads.DownloadCenter
+import com.ari1008.tribune.films.IptvFilms
+import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.live.LiveTv
 import com.ari1008.tribune.live.SubscriptionLine
+import com.ari1008.tribune.locks.AdultLock
+import com.ari1008.tribune.locks.FolderLock
+import com.ari1008.tribune.locks.LockCode
 import com.ari1008.tribune.recording.RecordingCenter
 import com.ari1008.tribune.recording.ServerRecorder
+import com.ari1008.tribune.services.Ratings
+import com.ari1008.tribune.services.ServiceHttp
+import com.ari1008.tribune.services.ServiceKeys
 import com.ari1008.tribune.sport.BroadcastGuide
 import com.ari1008.tribune.sport.SportStore
 import com.ari1008.tribune.sport.SportsDirectory
@@ -47,6 +55,7 @@ import com.ari1008.tribune.subtitles.AddedSubtitles
 import com.ari1008.tribune.subtitles.SubtitleAccounts
 import com.ari1008.tribune.subtitles.SubtitleHttp
 import com.ari1008.tribune.ui.Page
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,7 +64,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
-import java.util.concurrent.TimeUnit
 
 /** What lives as long as the app: the network, the sign-in and the work that must outlive a screen. */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -92,6 +100,19 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val subtitles by lazy { SubtitleAccounts(vault, services) }
     val added by lazy { AddedSubtitles(filesDir.resolve("subtitles")) }
 
+    private val serviceHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(25, TimeUnit.SECONDS).testServices(this).build()) }
+    /** The person's keys for the services that ask for nothing else. */
+    val keys by lazy { ServiceKeys(vault, serviceHttp) }
+    val ratings by lazy { Ratings { listOfNotNull(keys.mdbList) } }
+
+    /** The server's films and series, on the device: the instant search and the collections. */
+    val catalog by lazy {
+        val region = resources.configuration.locales[0].country.ifEmpty { "FR" }
+        val guide = StreamingGuide(cacheDir.resolve("streaming-$region.json"), background) { keys.tmdb?.let { tmdb -> PlatformSource { isFilm, id -> tmdb.platforms(isFilm, id, region) } } }
+        val awards by lazy { runCatching { FilmAwards.read(assets.open("film_awards.json").bufferedReader().use { it.readText() }) }.getOrDefault(FilmAwards()) }
+        LibraryCatalog(CatalogFiles(cacheDir.resolve("catalog")), guide, { awards }, background)
+    }
+
     // Sport
 
     private val sportHttp by lazy { http.newBuilder().callTimeout(25, TimeUnit.SECONDS).testServices(this).build() }
@@ -120,6 +141,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         // The player writes stream addresses in its errors, and those hold the token.
         Log.setLogLevel(Log.LOG_LEVEL_OFF)
         _server.value = accounts.load()?.let(::open)
+        catalog.follow(_server.value)
         downloads.start()
         recordings.start()
         alerts.start()
@@ -130,12 +152,15 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     fun signedIn(account: Account) {
         accounts.save(account)
         _server.value = open(account)
+        catalog.follow(_server.value)
     }
 
     fun signOut() {
         val leaving = _server.value ?: return
         accounts.save(null)
         _server.value = null
+        catalog.follow(null)
+        background.launch(Dispatchers.IO) { CatalogFiles(cacheDir.resolve("catalog")).remove(leaving.owner) }
         // The server may be off: the device is signed out either way.
         background.launch { runCatching { leaving.signOut() } }
     }

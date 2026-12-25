@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,17 +31,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.catalog.PlatformShelf
+import com.ari1008.tribune.catalog.rememberCollections
+import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.Home
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Library
 import com.ari1008.tribune.data.Sort
-import com.ari1008.tribune.data.EmbyServer
-import com.ari1008.tribune.data.Home
 import com.ari1008.tribune.data.Title
 
 @Composable
@@ -51,15 +53,16 @@ fun HomePage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
     val value = home.value
     when {
         value != null && value.rows.isEmpty() && value.resume.isEmpty() -> Message(stringResource(R.string.empty_home), action = stringResource(R.string.retry), onAction = home::retry)
-        value != null -> HomeContent(value, panel, navigator)
+        value != null -> HomeContent(app, value, panel, navigator)
         home.error != null -> NoAnswer(app, server, home.error!!, home::retry, navigator)
         else -> Waiting()
     }
 }
 
 @Composable
-private fun HomeContent(home: Home, panel: List<Title>, navigator: Navigator) {
+private fun HomeContent(app: TribuneApp, home: Home, panel: List<Title>, navigator: Navigator) {
     val m = LocalMetrics.current
+    val collections by rememberCollections(app)
     val open = { title: Title -> navigator.open(Page.Detail(title.id)) }
     PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         if (m.isPhone) item("bar") {
@@ -69,6 +72,12 @@ private fun HomeContent(home: Home, panel: List<Title>, navigator: Navigator) {
             }
         }
         home.featured?.let { title -> item("featured") { Featured(title, navigator) } }
+        item("shortcuts") {
+            Shelf(Modifier.padding(top = 14.dp), gap = 8.dp, vertical = 0.dp) {
+                item { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }, Modifier.remembersFocus("tonight"), Icons.calendar) }
+                item { Chip(stringResource(R.string.collections), false, { navigator.open(Page.Collections) }, Modifier.remembersFocus("collections"), Icons.tiles) }
+            }
+        }
         if (home.resume.isNotEmpty()) item("resume") {
             // Straight to the picture: this row is for carrying on.
             TitleRow("resume", stringResource(R.string.continue_watching), home.resume, wide = true) { navigator.open(Page.Play(it.id)) }
@@ -76,6 +85,7 @@ private fun HomeContent(home: Home, panel: List<Title>, navigator: Navigator) {
         items(home.rows, key = { it.library.id }) { row ->
             TitleRow(row.library.id, stringResource(R.string.recently_added, row.library.name), row.titles, wide = false, onOpen = open)
         }
+        collections?.platforms?.takeIf { it.isNotEmpty() }?.let { platforms -> item("platforms") { PlatformShelf(app, platforms, navigator) } }
         // Apart from the server's rows, and named for what it is.
         if (panel.isNotEmpty()) item(PANEL_FILMS) { TitleRow(PANEL_FILMS, stringResource(R.string.iptv_newest), panel, wide = false, onOpen = open) }
     } }

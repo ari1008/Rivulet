@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as TribuneApp).run { background.launch { alerts.refresh() }; background.launch { scores.cameForward() } }
+        (application as TribuneApp).run { catalog.refresh(); background.launch { alerts.refresh() }; background.launch { scores.cameForward() } }
     }
 
     /** While a TV plays, the keys on the side of the phone are its volume. */

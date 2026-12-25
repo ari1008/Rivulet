@@ -48,13 +48,17 @@ import com.ari1008.tribune.alerts.AlertsPage
 import com.ari1008.tribune.cast.CastAway
 import com.ari1008.tribune.cast.CastBar
 import com.ari1008.tribune.cast.CastPage
+import com.ari1008.tribune.catalog.CollectionKind
+import com.ari1008.tribune.catalog.CollectionPage
+import com.ari1008.tribune.catalog.CollectionsPage
+import com.ari1008.tribune.catalog.SagaPage
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.live.CatchUpPage
 import com.ari1008.tribune.live.LiveFoldersPage
 import com.ari1008.tribune.live.LivePage
-import com.ari1008.tribune.live.MultiviewPage
 import com.ari1008.tribune.live.LiveSettingsPage
+import com.ari1008.tribune.live.MultiviewPage
 import com.ari1008.tribune.live.ReplayId
 import com.ari1008.tribune.live.WatchPage
 import com.ari1008.tribune.player.PlayerPage
@@ -69,6 +73,7 @@ import com.ari1008.tribune.sport.SportEvent
 import com.ari1008.tribune.sport.SportPage
 import com.ari1008.tribune.sport.SportTeam
 import com.ari1008.tribune.sport.TeamPage
+import com.ari1008.tribune.tonight.TonightPage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -109,6 +114,14 @@ sealed interface Page {
     @Serializable data object Subtitles : Page
     /** The remote control of what plays on a Chromecast. */
     @Serializable data object Cast : Page
+    /** The titles sorted by service, mood, award, person… */
+    @Serializable data object Collections : Page
+    @Serializable data class Collection(val kind: CollectionKind) : Page
+    /** A collection the server keeps. */
+    @Serializable data class Saga(val id: String, val name: String) : Page
+    @Serializable data object Tonight : Page
+    /** The accounts with the services that rate titles or know where they stream. */
+    @Serializable data object Services : Page
     @Serializable data class Detail(val id: String) : Page
     @Serializable data class Person(val id: String, val name: String) : Page
     @Serializable data class Play(val id: String, val version: String? = null, val atMs: Long? = null, /** The match whose score may show once this was seen to its end. */ val reveals: String? = null) : Page
@@ -223,6 +236,11 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     is Page.CatchUp -> CatchUpPage(app, page.channel, navigator)
                     Page.LiveSettings -> LiveSettingsPage(app, navigator)
                     Page.LiveFolders -> LiveFoldersPage(app, navigator)
+                    Page.Collections -> CollectionsPage(app, server, navigator)
+                    is Page.Collection -> CollectionPage(app, page.kind, navigator)
+                    is Page.Saga -> SagaPage(server, page, navigator)
+                    Page.Tonight -> TonightPage(app, server, navigator)
+                    Page.Services -> ServicesPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)
                     is Page.Play, is Page.Watch, is Page.Multiview, Page.Cast -> Unit

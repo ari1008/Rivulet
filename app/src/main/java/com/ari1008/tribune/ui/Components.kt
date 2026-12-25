@@ -75,6 +75,7 @@ import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.live.LiveError
 import com.ari1008.tribune.recording.DispatcharrError
+import com.ari1008.tribune.services.ServiceError
 import com.ari1008.tribune.subtitles.SubtitleError
 
 /** Which item of a page the remote was on, so that coming back lands on it again. */
@@ -322,6 +323,11 @@ fun explain(error: Throwable): String = when (error) {
     is SubtitleError.TooMany -> stringResource(R.string.online_too_many)
     is SubtitleError.Http -> stringResource(R.string.online_http, error.status)
     is SubtitleError.Unreadable -> stringResource(R.string.online_unreadable)
+    is ServiceError.Unreachable -> stringResource(R.string.service_unreachable)
+    is ServiceError.WrongAccount -> stringResource(R.string.service_wrong_account)
+    is ServiceError.Limit -> stringResource(R.string.service_limit)
+    is ServiceError.Http -> stringResource(R.string.service_http, error.status)
+    is ServiceError.Unreadable -> stringResource(R.string.service_unreadable)
     is DispatcharrError.Unreachable -> stringResource(R.string.dispatcharr_unreachable)
     is DispatcharrError.WrongPassword -> stringResource(R.string.dispatcharr_wrong_password)
     is DispatcharrError.KeyRefused -> stringResource(R.string.dispatcharr_key_refused)

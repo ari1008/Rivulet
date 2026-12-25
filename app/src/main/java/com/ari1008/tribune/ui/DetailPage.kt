@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,16 +39,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Person
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleDetail
+import com.ari1008.tribune.data.TitleSource
+import com.ari1008.tribune.services.Rating
 import kotlinx.coroutines.launch
 
 @Composable
@@ -75,6 +79,11 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
     }
     val seasonId = season
     val episodes = if (seriesId != null && seasonId != null) rememberLoaded(source, "episodes:$seasonId") { source.episodes(seriesId, seasonId) }.value.orEmpty() else emptyList()
+    LaunchedEffect(title) { app.catalog.replace(title) }
+    val keys by app.keys.keys.collectAsStateWithLifecycle()
+    val ratings by produceState(emptyList<Rating>(), title.id, keys) {
+        if (title.kind == Kind.MOVIE || title.kind == Kind.SERIES) value = runCatching { source.identity(title) }.getOrNull()?.let { app.ratings.of(title.kind == Kind.MOVIE, it.ids) }.orEmpty()
+    }
     val similar = rememberLoaded(source, "similar:${title.id}") { if (title.kind == Kind.EPISODE) emptyList() else source.similar(title.id) }.value.orEmpty()
     var version by rememberSaveable(title.id) { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
@@ -82,6 +91,7 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
     Box(Modifier.fillMaxSize()) {
         PageScroll { LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 32.dp)) {
             item("top") { Top(app, source, detail, nextUp ?: episodes.firstOrNull(), version, navigator) }
+            if (ratings.isNotEmpty()) item("ratings") { RatingsRow(ratings) }
             if (detail.versions.size > 1) item("versions") {
                 Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
                     SectionTitle(stringResource(R.string.versions))
@@ -107,6 +117,18 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
             if (similar.isNotEmpty()) item("similar") { TitleRow("similar", stringResource(R.string.similar), similar, wide = false) { navigator.open(Page.Detail(it.id)) } }
         } }
         if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.background.copy(alpha = 0.6f))
+    }
+}
+
+/** Every review score of the title, side by side. */
+@Composable
+fun RatingsRow(ratings: List<Rating>) {
+    val locale = LocalConfiguration.current.locales[0]
+    FlowRow(Modifier.padding(horizontal = LocalMetrics.current.margin, vertical = 10.dp), Arrangement.spacedBy(24.dp), Arrangement.spacedBy(10.dp)) {
+        for (rating in ratings) Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Text(rating.text(locale), style = Type.section)
+            Text(rating.source.about?.let { stringResource(it) } ?: rating.source.title, color = Palette.secondary, style = Type.small)
+        }
     }
 }
 
