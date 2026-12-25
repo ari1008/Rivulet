@@ -512,6 +512,11 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         }
 
         streamLoadTask = Task { @MainActor in
+            guard await LiveTVDataStore.shared.mayStart(channel, ask: ask) else {
+                if !Task.isCancelled { dismissPlayer() }
+                return
+            }
+            guard !Task.isCancelled else { return }
             // Resolve performs the Plex tune step for cloud-EPG/DVB channels;
             // other sources pass straight through.
             joinTelemetry = LiveJoinTelemetry()
@@ -550,9 +555,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             joinsLiveWithoutAsking = false
             var fromStart: LiveRecordingStart?
             if asksForStart, let recordingStart {
-                isAskingForStart = true
-                if await askStartsFromBeginning(recordingStart.recording) { fromStart = recordingStart }
-                isAskingForStart = false
+                if await ask(LiveStartQuestion(recording: recordingStart.recording)) { fromStart = recordingStart }
             }
             if Task.isCancelled { finishJoinTelemetry { $0.abandoned() }; return }
             self.recordingStart = fromStart
@@ -1021,8 +1024,8 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         startOver = current.flatMap { ChannelReplay(program: $0, on: channel) }
         railView.setStartOverAvailable(startOver != nil)
         railView.setRecordState(
-            available: store.canRecord(channel) && current != nil,
-            isRecording: current.map { store.activeRecording(for: $0) != nil } ?? false
+            available: store.canRecord(current, on: channel),
+            isRecording: store.activeRecording(for: current, on: channel) != nil
         )
         updateScoresMatch(current)
 
@@ -1909,22 +1912,18 @@ final class LiveTVAetherPlayerViewController: UIViewController {
 
     // MARK: - Recording
 
-    /// Start from Beginning or Watch Live, for a recording in progress (#444).
-    /// Menu answers Watch Live.
-    private func askStartsFromBeginning(_ recording: LiveTVScheduledRecording) async -> Bool {
-        let question = LiveStartQuestion(recording: recording)
-        let alert = UIAlertController(title: String(localized: "Recording in Progress"),
-                                      message: recording.title, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "Start from Beginning"), style: .default) { _ in
-            question.answer(startsFromBeginning: true)
-        })
-        alert.addAction(UIAlertAction(title: String(localized: "Watch Live"), style: .cancel) { _ in
-            question.answer(startsFromBeginning: false)
-        })
-        let startsFromBeginning = await question.ask { present(alert, animated: true) }
+    /// Start from Beginning or Watch Live, for a recording in progress (#444), or whether to
+    /// watch at a recording's expense. Menu answers no.
+    private func ask(_ question: LiveStartQuestion) async -> Bool {
+        isAskingForStart = true
+        defer { isAskingForStart = false }
+        let alert = UIAlertController(title: LiveStartQuestion.title, message: question.message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: question.yes, style: .default) { _ in question.answer(true) })
+        alert.addAction(UIAlertAction(title: question.no, style: .cancel) { _ in question.answer(false) })
+        let answer = await question.ask { present(alert, animated: true) }
         // Cancelled while asking (Back, background): the alert is still up.
         if alert.presentingViewController != nil, !alert.isBeingDismissed { alert.dismiss(animated: false) }
-        return startsFromBeginning
+        return answer
     }
 
     /// The programme on screen right now (behind live, that is an earlier one).
@@ -1940,11 +1939,12 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     /// own panel rather than a modal over the player.
     private func presentRecordPanel() {
         let store = LiveTVDataStore.shared
-        guard let program = programOnScreen(), store.canRecord(channel) else { return }
+        let program = programOnScreen()
         let channel = self.channel
+        guard store.canRecord(program, on: channel) else { return }
 
-        if let recording = store.activeRecording(for: program) {
-            var rows = [CardTrackListView.Row(title: String(localized: "Cancel Recording"), subtitle: program.title,
+        if let recording = store.activeRecording(for: program, on: channel) {
+            var rows = [CardTrackListView.Row(title: String(localized: "Cancel Recording"), subtitle: recording.title,
                                               trackId: 0, isSelected: false)]
             if recording.ruleIsSeries {
                 rows.append(CardTrackListView.Row(title: String(localized: "Cancel Series"), subtitle: String(localized: "Stop recording \(recording.title)"),
@@ -1977,6 +1977,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
                 self?.presentMessagePanel(title: "Can't Record", message: error.localizedDescription)
                 return
             }
+            let notice = await store.recordingNotice(for: program, on: channel, isPlaying: true)
             guard let self, self.channel.id == channel.id else { return }
             guard !options.isEmpty else {
                 self.presentMessagePanel(title: "Can't Record",
@@ -1984,9 +1985,9 @@ final class LiveTVAetherPlayerViewController: UIViewController {
                 return
             }
             let rows = options.enumerated().map { index, option in
-                CardTrackListView.Row(title: option.title, subtitle: nil, trackId: index, isSelected: false)
+                CardTrackListView.Row(title: option.title, subtitle: index == 0 ? notice : nil, trackId: index, isSelected: false)
             }
-            let list = CardTrackListView(header: program.title, rows: rows) { [weak self] choice in
+            let list = CardTrackListView(header: program?.title ?? channel.name, rows: rows) { [weak self] choice in
                 self?.activePanel?.dismissPanel()
                 guard let choice, choice < options.count else { return }
                 Task { @MainActor [weak self] in

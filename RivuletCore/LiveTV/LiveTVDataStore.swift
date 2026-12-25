@@ -1804,6 +1804,11 @@ class LiveTVDataStore: ObservableObject {
     /// Drives the guide's recording marks and the Recordings page; refreshed
     /// when a Live TV surface appears and after every change made here.
     @Published private(set) var scheduledRecordings: [LiveTVScheduledRecording] = []
+    /// Why the recordings shown may be out of date: a source didn't answer.
+    @Published private(set) var recordingsIssue: String?
+    private(set) var recordingsCheckedAt = Date.distantPast
+    /// Recordings the viewer chose to put at risk, so they are asked once (`recordingAtRisk`).
+    var recordingsPutAtRisk: Set<String> = []
 
     private func recordingProvider(for sourceId: String) -> (any LiveTVRecordingProvider)? {
         providers[sourceId].flatMap(Self.recorder)
@@ -1826,24 +1831,39 @@ class LiveTVDataStore: ObservableObject {
         !recordingProviders.isEmpty
     }
 
-    /// Whether `channel`'s source can record.
-    func canRecord(_ channel: UnifiedChannel) -> Bool {
-        recordingProvider(for: channel.sourceId) != nil
+    /// The Dispatcharr server that records the channels of other sources.
+    var sharedRecorder: IPTVProvider? {
+        providers.values.lazy.compactMap { $0 as? IPTVProvider }.filter(\.isRecorderOnly).min { $0.sourceId < $1.sourceId }
     }
 
-    /// The ways `channel`'s source can record `program`.
-    func recordOptions(for program: UnifiedProgram, on channel: UnifiedChannel) async throws -> [LiveTVRecordOption] {
-        guard let provider = recordingProvider(for: channel.sourceId) else {
-            throw LiveTVRecordingError.notSupported
-        }
+    /// What records `channel`: its own source, or else the shared recorder for a channel both know.
+    private func recorder(for channel: UnifiedChannel) -> (any LiveTVRecordingProvider)? {
+        recordingProvider(for: channel.sourceId) ?? (channel.xtreamStreamId == nil ? nil : sharedRecorder)
+    }
+
+    /// Whether `program` can be recorded or, with nil, `channel` from now on, which only Dispatcharr does.
+    func canRecord(_ program: UnifiedProgram?, on channel: UnifiedChannel) -> Bool {
+        guard let recorder = recorder(for: channel) else { return false }
+        guard let program else { return recorder.sourceType == .dispatcharr }
+        return program.endTime > Date()
+    }
+
+    /// The ways to record `program` or, with nil, `channel` from now on.
+    func recordOptions(for program: UnifiedProgram?, on channel: UnifiedChannel) async throws -> [LiveTVRecordOption] {
+        guard let provider = recorder(for: channel) else { throw LiveTVRecordingError.notSupported }
+        guard let program else { return Self.durationOptions }
         return try await provider.recordOptions(for: program, on: channel)
     }
 
-    func record(_ option: LiveTVRecordOption, program: UnifiedProgram, on channel: UnifiedChannel) async throws {
-        guard let provider = recordingProvider(for: channel.sourceId) else {
+    func record(_ option: LiveTVRecordOption, program: UnifiedProgram?, on channel: UnifiedChannel) async throws {
+        guard let provider = recorder(for: channel) else { throw LiveTVRecordingError.notSupported }
+        if let program {
+            try await provider.record(option, program: program, on: channel)
+        } else if let provider = provider as? IPTVProvider, let minutes = Int(option.payload) {
+            try await provider.record(channel, minutes: minutes)
+        } else {
             throw LiveTVRecordingError.notSupported
         }
-        try await provider.record(option, program: program, on: channel)
         await refreshScheduledRecordings()
     }
 
@@ -1854,14 +1874,20 @@ class LiveTVDataStore: ObservableObject {
 
     nonisolated static func activeRecording(for program: UnifiedProgram,
                                 in recordings: [LiveTVScheduledRecording]) -> LiveTVScheduledRecording? {
-        recordings.first { ($0.status == .scheduled || $0.status == .recording) && $0.covers(program) }
+        recordings.first { $0.isActive && $0.covers(program) }
+    }
+
+    /// The recording of `program` or, with nil, the one `channel` is being recorded by now.
+    func activeRecording(for program: UnifiedProgram?, on channel: UnifiedChannel) -> LiveTVScheduledRecording? {
+        if let program { return activeRecording(for: program) }
+        return scheduledRecordings.first { $0.channelId == channel.id && $0.isRunning() }
     }
 
     /// Ids of the guide programmes set to record, for the guide's marks. Only
     /// the channels a recording names are looked at, so this stays cheap on
     /// a large lineup.
     func recordingProgramIds(in guide: [String: [UnifiedProgram]]) -> Set<String> {
-        let active = scheduledRecordings.filter { $0.status == .scheduled || $0.status == .recording }
+        let active = scheduledRecordings.filter(\.isActive)
         guard !active.isEmpty else { return [] }
         var ids = Set<String>()
         for (channelId, recordings) in Dictionary(grouping: active, by: { $0.channelId ?? "" })
@@ -1877,17 +1903,48 @@ class LiveTVDataStore: ObservableObject {
         let recorders = recordingProviders
         guard !recorders.isEmpty else {
             if !scheduledRecordings.isEmpty { scheduledRecordings = [] }
+            if recordingsIssue != nil { recordingsIssue = nil }
             return
         }
         var all: [LiveTVScheduledRecording] = []
-        for provider in recorders {
-            // One source failing must not blank the others' recordings.
-            if let recordings = try? await provider.scheduledRecordings() {
-                all.append(contentsOf: recordings)
+        var issue: String?
+        await withTaskGroup(of: (String, Result<[LiveTVScheduledRecording], any Error>).self) { group in
+            for provider in recorders {
+                group.addTask {
+                    do { return (provider.sourceId, .success(try await provider.scheduledRecordings())) } catch {
+                        return (provider.sourceId, .failure(error))
+                    }
+                }
+            }
+            for await (sourceId, answer) in group {
+                switch answer {
+                case .success(let recordings): all += recordings
+                case .failure(let error):
+                    // One that doesn't answer keeps what it last said, and blanks nobody else's.
+                    all += scheduledRecordings.filter { $0.sourceId == sourceId }
+                    if !isCancellationError(error) { issue = error.localizedDescription }
+                }
             }
         }
-        all.sort { $0.startTime < $1.startTime }
+        all = namingChannels(all).sorted { $0.startTime < $1.startTime }
         if all != scheduledRecordings { scheduledRecordings = all }
+        if issue != recordingsIssue { recordingsIssue = issue }
+        recordingsCheckedAt = Date()
+    }
+
+    /// Ties the recordings made on Dispatcharr's own page to the channels of the lineup, by the subscription's stream id.
+    private func namingChannels(_ recordings: [LiveTVScheduledRecording]) -> [LiveTVScheduledRecording] {
+        let wanted = Set(recordings.lazy.filter { $0.isActive && $0.channelId == nil }.compactMap(\.xtreamStreamId))
+        guard !wanted.isEmpty else { return recordings }
+        var ids: [Int: String] = [:]
+        for channel in lineup {
+            if let stream = channel.xtreamStreamId, wanted.contains(stream), ids[stream] == nil { ids[stream] = channel.id }
+        }
+        return recordings.map { recording in
+            var recording = recording
+            if recording.channelId == nil { recording.channelId = recording.xtreamStreamId.flatMap { ids[$0] } }
+            return recording
+        }
     }
 
     func cancel(_ recording: LiveTVScheduledRecording) async throws {

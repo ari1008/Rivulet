@@ -215,6 +215,10 @@ final class MacLivePlayback: ObservableObject, MacPlaybackSession {
         recordingStart = nil
         windowSeeker.cancelPending()
         let channel = channel
+        guard await store.mayStart(channel, ask: ask) else {
+            if !Task.isCancelled { notice = LiveStartQuestion.declined }
+            return
+        }
         guard let stream = await tuner.tune(channel) else {
             if !Task.isCancelled { notice = tuner.notice }
             return
@@ -223,9 +227,7 @@ final class MacLivePlayback: ObservableObject, MacPlaybackSession {
         joinsLiveWithoutAsking = false
         var fromStart: LiveRecordingStart?
         if asksForStart, let recordingStart = stream.recordingStart {
-            let question = LiveStartQuestion(recording: recordingStart.recording)
-            if await question.ask(present: { startQuestion = question }) { fromStart = recordingStart }
-            if startQuestion === question { startQuestion = nil }
+            if await ask(LiveStartQuestion(recording: recordingStart.recording)) { fromStart = recordingStart }
             guard !Task.isCancelled else { return }
         }
         recordingStart = fromStart
@@ -239,6 +241,11 @@ final class MacLivePlayback: ObservableObject, MacPlaybackSession {
             await tuner.loadFailed(stream, channel: channel)
             if !Task.isCancelled { notice = tuner.notice }
         }
+    }
+
+    private func ask(_ question: LiveStartQuestion) async -> Bool {
+        defer { if startQuestion === question { startQuestion = nil } }
+        return await question.ask { startQuestion = question }
     }
 
     /// Now Playing follows the programme across its boundaries.

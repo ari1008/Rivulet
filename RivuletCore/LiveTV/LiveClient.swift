@@ -48,37 +48,54 @@ extension UnifiedProgram {
 final class LiveRecorder: ObservableObject {
     struct Offer: Identifiable {
         let id = UUID()
-        let program: UnifiedProgram
+        /// Nil records the channel from now on.
+        let program: UnifiedProgram?
         let channel: UnifiedChannel
         let options: [LiveTVRecordOption]
+        /// What the recording gets in the way of.
+        var notice: String?
+        /// The channel can also be recorded on this device, where the app does that.
+        var allowsThisDevice = false
+
+        var title: String { String(localized: "Record \(program?.displayTitle ?? channel.name)") }
     }
 
     struct Failure: Identifiable {
         let id = UUID()
         let title: String
         let message: String
+        /// What this device can record while the recorder doesn't answer.
+        var forThisDevice: LiveProgrammeSelection?
     }
 
     @Published var offer: Offer?
     @Published var failure: Failure?
     @Published private(set) var isLoadingOptions = false
 
+    /// This one belongs to a player, so a channel is playing.
+    var isInPlayer = false
+
     private var store: LiveTVDataStore { .shared }
 
-    /// Loads the source's record options and asks which one.
-    func offerRecording(_ program: UnifiedProgram, on channel: UnifiedChannel) {
+    /// Loads the ways to record `program` or, with nil, `channel` from now on, and asks which one.
+    func offerRecording(_ program: UnifiedProgram?, on channel: UnifiedChannel) {
         isLoadingOptions = true
         Task {
             defer { isLoadingOptions = false }
+            let isElsewhere = store.recordsElsewhere(channel)
             do {
                 let options = try await store.recordOptions(for: program, on: channel)
                 if options.isEmpty {
                     failure = Failure(title: String(localized: "Can't Record"), message: String(localized: "The server offered no way to record this programme."))
                 } else {
-                    offer = Offer(program: program, channel: channel, options: options)
+                    let notice = await store.recordingNotice(for: program, on: channel,
+                                                             isPlaying: isInPlayer || SubscriptionLine.shared.isTaken)
+                    offer = Offer(program: program, channel: channel, options: options, notice: notice,
+                                  allowsThisDevice: isElsewhere)
                 }
             } catch {
-                failure = Failure(title: String(localized: "Can't Record"), message: error.localizedDescription)
+                failure = Failure(title: String(localized: "Can't Record"), message: error.localizedDescription,
+                                  forThisDevice: isElsewhere ? LiveProgrammeSelection(channel: channel, program: program) : nil)
             }
         }
     }
@@ -152,8 +169,8 @@ enum LiveMenu {
         }
 
         var recordGroup: [LiveMenuAction] = []
-        if let program, program.endTime > Date(), store.canRecord(channel) {
-            if let recording = store.activeRecording(for: program) {
+        if store.canRecord(program, on: channel) {
+            if let recording = store.activeRecording(for: program, on: channel) {
                 recordGroup.append(LiveMenuAction(
                     id: "cancel",
                     title: recording.status == .recording ? String(localized: "Stop Recording") : String(localized: "Cancel Recording"),
@@ -169,7 +186,8 @@ enum LiveMenu {
                     ) { recorder.cancelSeries(of: recording) })
                 }
             } else {
-                recordGroup.append(LiveMenuAction(id: "record", title: String(localized: "Record…"), systemImage: "record.circle") {
+                recordGroup.append(LiveMenuAction(id: "record", title: store.recordsElsewhere(channel) ? String(localized: "Record on Dispatcharr…") : String(localized: "Record…"),
+                                                  systemImage: "record.circle") {
                     recorder.offerRecording(program, on: channel)
                 })
             }

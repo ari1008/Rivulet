@@ -73,19 +73,21 @@ struct IOSLiveWideArt: ViewModifier {
 }
 
 extension View {
-    /// The record choices dialog and the failure alert for `recorder`.
-    func liveRecorder(_ recorder: LiveRecorder) -> some View {
-        modifier(IOSLiveRecorderPresenter(recorder: recorder))
+    /// The record choices dialog and the failure alert for `recorder`. `recordHere` opens this device's own
+    /// recording, offered beside a server's.
+    func liveRecorder(_ recorder: LiveRecorder, recordHere: ((UnifiedChannel, UnifiedProgram?) -> Void)? = nil) -> some View {
+        modifier(IOSLiveRecorderPresenter(recorder: recorder, recordHere: recordHere))
     }
 }
 
 private struct IOSLiveRecorderPresenter: ViewModifier {
     @ObservedObject var recorder: LiveRecorder
+    let recordHere: ((UnifiedChannel, UnifiedProgram?) -> Void)?
 
     func body(content: Content) -> some View {
         content
             .confirmationDialog(
-                recorder.offer.map { String(localized: "Record \($0.program.displayTitle)") } ?? "",
+                recorder.offer?.title ?? "",
                 isPresented: Binding(get: { recorder.offer != nil }, set: { if !$0 { recorder.offer = nil } }),
                 titleVisibility: .visible,
                 presenting: recorder.offer
@@ -93,12 +95,20 @@ private struct IOSLiveRecorderPresenter: ViewModifier {
                 ForEach(offer.options) { option in
                     Button(option.title) { recorder.record(option, offer: offer) }
                 }
+                if let recordHere, offer.allowsThisDevice {
+                    Button("Record on This Device") { recordHere(offer.channel, offer.program) }
+                }
+            } message: { offer in
+                if let notice = offer.notice { Text(notice) }
             }
             .alert(
                 recorder.failure?.title ?? "",
                 isPresented: Binding(get: { recorder.failure != nil }, set: { if !$0 { recorder.failure = nil } }),
                 presenting: recorder.failure
-            ) { _ in
+            ) { failure in
+                if let recordHere, let selection = failure.forThisDevice {
+                    Button("Record on This Device") { recordHere(selection.channel, selection.program) }
+                }
                 Button("OK", role: .cancel) {}
             } message: { failure in
                 Text(failure.message)

@@ -46,7 +46,7 @@ struct IOSLiveProgrammeSheet: View {
             }
         }
         .modifier(IOSLiveWideArt(program: program, url: $wideArt))
-        .liveRecorder(recorder)
+        .liveRecorder(recorder) { recordingDraft = IOSRecordingDraft(channel: $0, program: $1) }
         .deviceRecordingSheet($recordingDraft)
         .presentationDetents(sizeClass == .regular ? [.large] : [.medium, .large])
         .presentationSizing(.form)
@@ -114,9 +114,17 @@ struct IOSLiveProgrammeSheet: View {
                 }
                 .buttonStyle(.glass)
             }
-            HStack(spacing: 10) {
+            if store.recordsElsewhere(channel), canStillRecord {
                 recordButton
-                favoriteButton
+                HStack(spacing: 10) {
+                    recordHereButton("Record on This Device")
+                    favoriteButton
+                }
+            } else {
+                HStack(spacing: 10) {
+                    recordButton
+                    favoriteButton
+                }
             }
         }
         .controlSize(.large)
@@ -124,8 +132,8 @@ struct IOSLiveProgrammeSheet: View {
 
     @ViewBuilder
     private var recordButton: some View {
-        if let program, program.endTime > Date(), store.canRecord(channel) {
-            if let recording = store.activeRecording(for: program) {
+        if store.canRecord(program, on: channel) {
+            if let recording = store.activeRecording(for: program, on: channel) {
                 Menu {
                     Button(recording.status == .recording ? "Stop Recording" : "Cancel Recording",
                            systemImage: "stop.circle", role: .destructive) { recorder.cancel(recording) }
@@ -144,19 +152,25 @@ struct IOSLiveProgrammeSheet: View {
                 Button {
                     recorder.offerRecording(program, on: channel)
                 } label: {
-                    Label("Record", systemImage: "record.circle").frame(maxWidth: .infinity)
+                    Label(store.recordTitle(for: channel), systemImage: "record.circle").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glass)
                 .disabled(recorder.isLoadingOptions)
             }
-        } else if program.map({ $0.endTime > Date() }) ?? true {
-            Button {
-                recordingDraft = IOSRecordingDraft(channel: channel, program: program)
-            } label: {
-                Label("Record", systemImage: "record.circle").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glass)
+        } else if canStillRecord {
+            recordHereButton("Record")
         }
+    }
+
+    private var canStillRecord: Bool { program.map { $0.endTime > Date() } ?? true }
+
+    private func recordHereButton(_ title: LocalizedStringKey) -> some View {
+        Button {
+            recordingDraft = IOSRecordingDraft(channel: channel, program: program)
+        } label: {
+            Label(title, systemImage: "record.circle").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
     }
 
     private var favoriteButton: some View {
