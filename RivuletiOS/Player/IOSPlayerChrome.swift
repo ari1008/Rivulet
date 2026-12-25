@@ -103,7 +103,7 @@ struct IOSPlayerQuality {
 /// scrubber and menus along the bottom. Always dark. A hardware keyboard gets
 /// Space, Left, Right and Escape; a pointer brings the controls up by moving
 /// and is hidden over the picture while they are down.
-struct IOSPlayerChrome<Video: View, Trailing: View>: View {
+struct IOSPlayerChrome<Video: View, Heading: View, Trailing: View, Footer: View>: View {
     private let title: String
     private let subtitle: String?
     private let isPlaying: Bool
@@ -125,7 +125,9 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     private let screen: PlaybackScreen
     private let showsAirPlay: Bool
     private let video: (CGFloat?) -> Video
+    private let heading: () -> Heading
     private let trailing: () -> Trailing
+    private let footer: (@escaping () -> Void) -> Footer
 
     @AppStorage(SkipLengthKeys.back) private var skipBackwardSeconds = 10
     @AppStorage(SkipLengthKeys.forward) private var skipForwardSeconds = 30
@@ -160,7 +162,10 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     ///   - isCovered: a sheet of the host is up; count them with `coversPlayer`.
     ///   - screen: while a receiver has the picture the controls stay up, as a remote control.
     ///   - showsAirPlay: false while a Chromecast plays, which AirPlay has no part in.
-    ///   - trailing: host buttons for the bottom row (Live TV: Channels).
+    ///   - heading: what is on, in place of the title above the scrubber (Live TV).
+    ///   - trailing: host buttons, for the bottom row, or for the top one beside a heading.
+    ///   - footer: under the scrubber, in place of the bottom row (Live TV: the channels); call what it is
+    ///     given to keep the controls up.
     init(
         title: String,
         subtitle: String? = nil,
@@ -183,7 +188,9 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         screen: PlaybackScreen = .thisDevice,
         showsAirPlay: Bool = true,
         @ViewBuilder video: @escaping (CGFloat?) -> Video,
-        @ViewBuilder trailing: @escaping () -> Trailing
+        @ViewBuilder heading: @escaping () -> Heading,
+        @ViewBuilder trailing: @escaping () -> Trailing,
+        @ViewBuilder footer: @escaping (@escaping () -> Void) -> Footer
     ) {
         self.title = title
         self.subtitle = subtitle
@@ -206,7 +213,9 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         self.screen = screen
         self.showsAirPlay = showsAirPlay
         self.video = video
+        self.heading = heading
         self.trailing = trailing
+        self.footer = footer
     }
 
     var body: some View {
@@ -361,20 +370,33 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         }
     }
 
+    private var hasHeading: Bool { Heading.self != EmptyView.self }
+    private var hasTracks: Bool { !audioTracks.isEmpty || !subtitleTracks.isEmpty || actions.subtitleTools != nil }
+
+    /// Beside the buttons, or under them on a narrow screen.
     private var topBar: some View {
-        HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: 12) {
+            let isWide = controlInsetsSize.width >= 600
+            topButtons { if isWide { heading() } }
+            if !isWide { heading() }
+        }
+    }
+
+    private func topButtons(@ViewBuilder heading: () -> some View) -> some View {
+        HStack(alignment: .top, spacing: 12) {
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     glassButton("Close", systemImage: "xmark", action: actions.close)
                     if screen.isElsewhere, let browse = actions.swipeDown {
                         glassButton("Browse While Playing", systemImage: "chevron.down", action: browse)
                     }
-                    if canPictureInPicture {
+                    if canPictureInPicture, !hasHeading {
                         glassButton("Picture in Picture", systemImage: "pip.enter", action: actions.pictureInPicture)
                     }
                 }
             }
-            Spacer()
+            heading()
+            Spacer(minLength: 0)
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     if showsAirPlay {
@@ -389,11 +411,16 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                     if let details = actions.details {
                         glassButton("Details", systemImage: "info.circle", action: details)
                     }
-                    glassButton(
-                        isMuted ? "Unmute" : "Mute",
-                        systemImage: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                        action: actions.toggleMute
-                    )
+                    if hasHeading {
+                        if hasTracks { tracksButton }
+                        trailing()
+                    } else {
+                        glassButton(
+                            isMuted ? "Unmute" : "Mute",
+                            systemImage: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                            action: actions.toggleMute
+                        )
+                    }
                 }
             }
         }
@@ -488,7 +515,22 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
         .accessibilityLabel(forward ? "Forward \(seconds) seconds" : "Back \(seconds) seconds")
     }
 
+    @ViewBuilder
     private var bottomBar: some View {
+        if hasHeading {
+            VStack(spacing: 14) {
+                HStack(alignment: .top, spacing: 12) {
+                    ZStack { scrubber }.frame(maxWidth: .infinity)
+                    liveBadge
+                }
+                footer(scheduleHide)
+            }
+        } else {
+            titledBottomBar
+        }
+    }
+
+    private var titledBottomBar: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -511,7 +553,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
             HStack(spacing: 10) {
                 if let rate { speedMenu(rate) }
                 if let quality { qualityMenu(quality) }
-                if !audioTracks.isEmpty || !subtitleTracks.isEmpty || actions.subtitleTools != nil { tracksButton }
+                if hasTracks { tracksButton }
                 trailing()
                 Spacer(minLength: 0)
             }
@@ -527,7 +569,7 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
                     .font(.caption.weight(.bold))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(.red, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .background(AppTheme.live, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             } else {
                 Button("Go Live") { interact(actions.goLive) }
                     .font(.caption.weight(.semibold))
@@ -875,7 +917,8 @@ struct IOSPlayerChrome<Video: View, Trailing: View>: View {
     }
 }
 
-extension IOSPlayerChrome where Trailing == EmptyView {
+extension IOSPlayerChrome where Heading == EmptyView, Footer == EmptyView {
+    /// The title above the scrubber, and one row of buttons under it.
     init(
         title: String,
         subtitle: String? = nil,
@@ -893,15 +936,21 @@ extension IOSPlayerChrome where Trailing == EmptyView {
         isMuted: Bool = false,
         canPictureInPicture: Bool = false,
         actions: IOSPlayerChromeActions,
-        @ViewBuilder video: @escaping (CGFloat?) -> Video
+        liveScrub: IOSLiveScrub? = nil,
+        isCovered: Bool = false,
+        screen: PlaybackScreen = .thisDevice,
+        showsAirPlay: Bool = true,
+        @ViewBuilder video: @escaping (CGFloat?) -> Video,
+        @ViewBuilder trailing: @escaping () -> Trailing
     ) {
         self.init(
             title: title, subtitle: subtitle, isPlaying: isPlaying, isBusy: isBusy, timeline: timeline,
             rate: rate, quality: quality, audioTracks: audioTracks, selectedAudioID: selectedAudioID,
             subtitleTracks: subtitleTracks, selectedSubtitleID: selectedSubtitleID,
             contextualAction: contextualAction, failure: failure, isMuted: isMuted,
-            canPictureInPicture: canPictureInPicture, actions: actions,
-            video: video, trailing: { EmptyView() }
+            canPictureInPicture: canPictureInPicture, actions: actions, liveScrub: liveScrub, isCovered: isCovered,
+            screen: screen, showsAirPlay: showsAirPlay,
+            video: video, heading: { EmptyView() }, trailing: trailing, footer: { _ in EmptyView() }
         )
     }
 }
@@ -1270,7 +1319,7 @@ extension IOSPlayerScrubber {
         if seekable == nil, sections.isEmpty {
             ZStack(alignment: .leading) {
                 Capsule().fill(.white.opacity(0.28))
-                Capsule().fill(.white).frame(width: width * fraction)
+                Capsule().fill(AppTheme.progress).frame(width: width * fraction)
             }
         } else {
             let start = seekable.map { width * fraction($0.lowerBound) } ?? 0
@@ -1279,7 +1328,9 @@ extension IOSPlayerScrubber {
                 Rectangle().fill(.white.opacity(0.28))
                 Rectangle().fill(.white.opacity(0.22))
                     .frame(width: max(0, reach - start)).offset(x: start)
-                Rectangle().fill(.white)
+                // Shown already, though out of reach.
+                Rectangle().fill(AppTheme.progress.opacity(0.55)).frame(width: min(start, width * fraction))
+                Rectangle().fill(AppTheme.progress)
                     .frame(width: max(0, width * fraction - start)).offset(x: start)
             }
             .mask { IOSTimelineSections(cuts: sections.map(fraction)) }
