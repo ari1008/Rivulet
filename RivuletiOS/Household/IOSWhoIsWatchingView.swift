@@ -46,10 +46,15 @@ struct IOSWhoIsWatchingView: View {
                 if let problem {
                     Text(verbatim: problem).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 160), spacing: 24)], spacing: 28) {
-                    ForEach(store.viewers) { person($0) }
+                // A grid starts at the left, so a few people get a centered row.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 24) {
+                        ForEach(store.viewers) { person($0).frame(width: 140) }
+                    }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 160), spacing: 24)], spacing: 28) {
+                        ForEach(store.viewers) { person($0) }
+                    }
                 }
-                .frame(maxWidth: 160 * CGFloat(min(store.viewers.count, 4)) + 24 * 3)
                 if canCancel { Button("Cancel", action: done) }
             }
             .padding(24)

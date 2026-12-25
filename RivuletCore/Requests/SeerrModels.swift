@@ -39,9 +39,14 @@ nonisolated struct SeerrServerInfo: Decodable, Sendable {
     var mediaServer: MediaServer? { mediaServerType.flatMap(MediaServer.init) }
 }
 
-nonisolated struct SeerrUser: Decodable, Sendable {
+nonisolated struct SeerrUser: Decodable, Hashable, Sendable {
     let id: Int
     let displayName: String?
+    /// Seerr's `Permission` bits; absent where the server only names someone.
+    var permissions: Int?
+
+    /// ADMIN or MANAGE_REQUESTS.
+    var canManageRequests: Bool { (permissions ?? 0) & (2 | 16) != 0 }
 }
 
 nonisolated struct SeerrMediaInfo: Decodable, Hashable, Sendable {
@@ -213,6 +218,7 @@ nonisolated struct SeerrRequest: Decodable, Identifiable, Hashable, Sendable {
     let media: Media
     let seasons: [Season]?
     let createdAt: String?
+    var requestedBy: SeerrUser?
 
     var titleID: SeerrTitle.ID { .init(type: type, tmdbID: media.tmdbId) }
     var seasonNumbers: [Int] { (seasons ?? []).map(\.seasonNumber).sorted() }

@@ -5,7 +5,8 @@ import Foundation
 import Observation
 
 /// The signed-in Seerr server. The address and name are preferences; the credential stays in the Keychain,
-/// and the password is never stored.
+/// and the password is never stored. Each person signs in with their own account, so a request waits for an answer
+/// under their name; the first person's is also in iCloud.
 @Observable @MainActor
 final class SeerrSession {
     static let shared = SeerrSession()
@@ -26,7 +27,7 @@ final class SeerrSession {
     enum SignInMethod: Hashable { case mediaServer, seerr, apiKey }
 
     nonisolated static let syncID = "seerr"
-    static let accountKey = "seerrAccount"
+    nonisolated static let accountKey = "seerrAccount"
     static let credentialKey = "seerrCredential"
 
     private(set) var account: Account? {
@@ -40,19 +41,47 @@ final class SeerrSession {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let transport: SeerrClient.Transport?
     @ObservationIgnored private var credential: SeerrCredential?
+    /// Whose account this is (`Viewer.suffix`), nil for the first person.
+    private var viewer: String?
 
     init(defaults: UserDefaults = .standard, transport: SeerrClient.Transport? = nil) {
         self.defaults = defaults
         self.transport = transport
-        guard let data = defaults.data(forKey: Self.accountKey),
-              let saved = try? JSONDecoder().decode(Account.self, from: data),
-              let credential = KeychainHelper.get(Self.credentialKey).flatMap(SeerrCredential.init(stored:)) else { return }
-        account = saved
-        self.credential = credential
+        use(viewer: defaults.string(forKey: ViewerKeys.activeKey))
     }
 
-    /// Not for a child: it lists films of every kind.
-    var isSignedIn: Bool { account != nil && ViewerStore.shared.childAge == nil }
+    // MARK: - Whose account
+
+    /// Someone else is here, with their own account or none yet.
+    func use(viewer: String?) {
+        let saved = saved(for: viewer)
+        self.viewer = viewer
+        credential = saved?.credential
+        account = saved?.account
+        revision += 1
+    }
+
+    /// Everything a person who left the app had here.
+    static func forget(viewer: String) { KeychainHelper.delete(ViewerKeys.key(credentialKey, viewer: viewer)) }
+
+    private func saved(for viewer: String?) -> (account: Account, credential: SeerrCredential)? {
+        guard let data = defaults.data(forKey: ViewerKeys.key(Self.accountKey, viewer: viewer)),
+              let account = try? JSONDecoder().decode(Account.self, from: data),
+              let credential = KeychainHelper.get(ViewerKeys.key(Self.credentialKey, viewer: viewer)).flatMap(SeerrCredential.init(stored:))
+        else { return nil }
+        return (account, credential)
+    }
+
+    /// The home's server, which the others sign in to with their own account.
+    var homeServer: URL? { saved(for: nil)?.account.serverURL }
+
+    var isSignedIn: Bool { account != nil }
+    /// Whether the Requests page shows: signed in, or invited to. Not for a child: it lists films of every kind.
+    var isOffered: Bool {
+        // Read first, so a view asking follows the account.
+        let isSignedIn = isSignedIn
+        return ViewerStore.shared.childAge == nil && (isSignedIn || viewer != nil && homeServer != nil)
+    }
 
     /// The client for the signed-in server, nil when signed out.
     var client: SeerrClient? {
@@ -67,6 +96,7 @@ final class SeerrSession {
 
     /// `user` is a user name, an email or empty, and `secret` a password or the API key, as `method` says.
     func signIn(address: String, method: SignInMethod, user: String, secret: String) async throws {
+        let owner = viewer
         let server = try await probe(address)
         let anonymous = makeClient(server.baseURL, nil)
         let signedIn: (user: SeerrUser, credential: SeerrCredential)
@@ -83,15 +113,16 @@ final class SeerrSession {
         }
         let account = Account(serverURL: server.baseURL, serverName: server.info.applicationTitle ?? "Seerr",
                               userID: signedIn.user.id, userName: signedIn.user.displayName ?? user)
-        guard keep(account, signedIn.credential) else { throw SeerrError.server(nil) }
-        CloudSync.shared.accountsChanged()
+        guard keep(account, signedIn.credential, for: owner) else { throw SeerrError.server(nil) }
+        if owner == nil { CloudSync.shared.accountsChanged() }
     }
 
     /// False when the Keychain won't hold the credential.
-    private func keep(_ account: Account, _ credential: SeerrCredential) -> Bool {
+    private func keep(_ account: Account, _ credential: SeerrCredential, for owner: String?) -> Bool {
         guard let data = try? JSONEncoder().encode(account),
-              KeychainHelper.set(credential.stored, forKey: Self.credentialKey) else { return false }
-        defaults.set(data, forKey: Self.accountKey)
+              KeychainHelper.set(credential.stored, forKey: ViewerKeys.key(Self.credentialKey, viewer: owner)) else { return false }
+        defaults.set(data, forKey: ViewerKeys.key(Self.accountKey, viewer: owner))
+        guard owner == viewer else { return true }
         self.credential = credential
         self.account = account
         revision += 1
@@ -101,8 +132,7 @@ final class SeerrSession {
     // MARK: - iCloud
 
     var syncBody: SyncBody? {
-        guard let account, let credential else { return nil }
-        return SyncBody(account: account, credential: credential.stored)
+        saved(for: nil).map { SyncBody(account: $0.account, credential: $0.credential.stored) }
     }
 
     /// Signs in with another device's account, once the server has accepted it from here.
@@ -115,18 +145,22 @@ final class SeerrSession {
         } catch {
             return .unavailable
         }
-        return keep(body.account, credential) ? .adopted : .unavailable
+        return keep(body.account, credential, for: nil) ? .adopted : .unavailable
     }
 
     /// Ends the session on the server too, unless other devices use it. An API key is the server's own, so it stays valid.
     func signOut(scope: SignOutScope = .thisDevice) {
-        if case .session = credential, let client,
-           scope.revokesToken(everShared: CloudSync.shared.wasShared(accountID: Self.syncID)) {
+        // Another device only ever removes the first person's.
+        let owner = scope == .syncedRemoval ? nil : viewer
+        if let saved = saved(for: owner), case .session = saved.credential,
+           scope.revokesToken(everShared: owner == nil && CloudSync.shared.wasShared(accountID: Self.syncID)) {
+            let client = makeClient(saved.account.serverURL, saved.credential)
             Task { await client.signOut() }
         }
-        if scope != .syncedRemoval { CloudSync.shared.signedOut(accountID: Self.syncID, identity: nil, scope: scope) }
-        KeychainHelper.delete(Self.credentialKey)
-        defaults.removeObject(forKey: Self.accountKey)
+        if scope != .syncedRemoval, owner == nil { CloudSync.shared.signedOut(accountID: Self.syncID, identity: nil, scope: scope) }
+        KeychainHelper.delete(ViewerKeys.key(Self.credentialKey, viewer: owner))
+        defaults.removeObject(forKey: ViewerKeys.key(Self.accountKey, viewer: owner))
+        guard owner == viewer else { return }
         credential = nil
         account = nil
         revision += 1

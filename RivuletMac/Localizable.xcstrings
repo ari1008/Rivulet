@@ -18585,6 +18585,16 @@
         }
       }
     },
+    "Live TV on the Server" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV en direct du serveur"
+          }
+        }
+      }
+    },
     "Loading" : {
       "localizations" : {
         "de" : {
@@ -34207,6 +34217,16 @@
         }
       }
     },
+    "The server didn't allow this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur a refusé."
+          }
+        }
+      }
+    },
     "The server didn't answer as expected." : {
       "localizations" : {
         "de" : {
@@ -38540,6 +38560,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Regarder quand même"
+          }
+        }
+      }
+    },
+    "Watch Away from Home" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder hors de la maison"
           }
         }
       }

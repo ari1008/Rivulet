@@ -177,6 +177,14 @@ struct IOSAccountView: View {
                     Label("People", systemImage: "person.2.circle")
                 }
             }
+            let _ = serverRevision
+            if HomeManager.isOffered {
+                NavigationLink {
+                    IOSManageView()
+                } label: {
+                    Label("Manage", systemImage: "person.badge.key")
+                }
+            }
         }
     }
 
@@ -239,7 +247,8 @@ struct IOSAccountView: View {
     /// Accounts beside the media servers.
     private var servicesSection: some View {
         Section("Services") {
-            if managesApp {
+            // Each person requests in their own name.
+            if managesApp || SeerrSession.shared.isOffered {
                 NavigationLink {
                     IOSSeerrAccountView()
                 } label: {
@@ -249,6 +258,8 @@ struct IOSAccountView: View {
                         Label("Seerr", systemImage: "tray.and.arrow.down")
                     }
                 }
+            }
+            if managesApp {
                 NavigationLink {
                     IOSMDBListView()
                 } label: {

@@ -14,6 +14,9 @@ struct IOSSeerrAccountView: View {
     @State private var failure: String?
     @State private var confirmingSignOut = false
 
+    /// The home's server, for anyone but the first person: they only have an account of their own to give.
+    private var homeServer: URL? { ViewerStore.shared.isManager ? nil : session.homeServer }
+
     var body: some View {
         Form {
             if let account = session.account {
@@ -23,7 +26,7 @@ struct IOSSeerrAccountView: View {
                 } footer: {
                     Text("Requests is in the sidebar on iPad, and in Library on iPhone.")
                 }
-                let synced = CloudSync.shared.isSynced(accountID: SeerrSession.syncID)
+                let synced = ViewerStore.shared.isManager && CloudSync.shared.isSynced(accountID: SeerrSession.syncID)
                 Section {
                     Button("Sign Out", role: .destructive) { confirmingSignOut = true }
                         .confirmationDialog("Sign out of Seerr?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
@@ -46,6 +49,7 @@ struct IOSSeerrAccountView: View {
             }
         }
         .navigationTitle("Seerr")
+        .onAppear { if address.isEmpty, let home = homeServer { address = home.absoluteString } }
         .disabled(isSigningIn)
         .alert("Couldn't Sign In", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -55,18 +59,20 @@ struct IOSSeerrAccountView: View {
     }
 
     @ViewBuilder private var signInSections: some View {
-        Section {
-            IOSFormField("Address", text: $address, prompt: "Required", kind: .url)
-        } header: {
-            Text("Server")
-        } footer: {
-            Text("Your Seerr server's address, with its port. Overseerr and Jellyseerr work too.")
+        if homeServer == nil {
+            Section {
+                IOSFormField("Address", text: $address, prompt: "Required", kind: .url)
+            } header: {
+                Text("Server")
+            } footer: {
+                Text("Your Seerr server's address, with its port. Overseerr and Jellyseerr work too.")
+            }
         }
         Section {
             Picker("Sign In With", selection: $method) {
                 Text("Emby or Jellyfin Account").tag(SeerrSession.SignInMethod.mediaServer)
                 Text("Seerr Account").tag(SeerrSession.SignInMethod.seerr)
-                Text("API Key").tag(SeerrSession.SignInMethod.apiKey)
+                if homeServer == nil { Text("API Key").tag(SeerrSession.SignInMethod.apiKey) }
             }
             switch method {
             case .mediaServer:
@@ -81,6 +87,8 @@ struct IOSSeerrAccountView: View {
         } footer: {
             if method == .apiKey {
                 Text("In Seerr, open Settings > General. The key acts as the server's owner.")
+            } else if homeServer != nil {
+                Text("Sign in with your own account, so your requests are in your name.")
             }
         }
         .onChange(of: method) { secret = "" }

@@ -47,6 +47,7 @@ struct IOSPlexSearchView: View {
             .toolbar {
                 IOSAccountToolbarItem()
             }
+            .navigationDestination(for: IOSRequestSearch.self) { IOSRequestsView(query: $0.query) }
             .task(id: query) { IOSExtrasStage.search(query); await search() }
             // Opening a result pushes over this view; that is when the query counts as a recent search.
             .onDisappear { if !groups.isEmpty { remember(trimmedQuery) } }
@@ -64,7 +65,7 @@ struct IOSPlexSearchView: View {
             if isSearching {
                 ProgressView()
             } else {
-                ContentUnavailableView.search(text: trimmedQuery)
+                noResults
             }
         } else {
             List {
@@ -80,6 +81,22 @@ struct IOSPlexSearchView: View {
                 }
             }
             .listStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private var noResults: some View {
+        if SeerrSession.shared.isOffered {
+            ContentUnavailableView {
+                Label("No Results for “\(trimmedQuery)”", systemImage: "magnifyingglass")
+            } description: {
+                Text("Your servers don't have it. You can request it.")
+            } actions: {
+                NavigationLink("Request a Movie or TV Show", value: IOSRequestSearch(query: trimmedQuery))
+                    .buttonStyle(.appProminent)
+            }
+        } else {
+            ContentUnavailableView.search(text: trimmedQuery)
         }
     }
 

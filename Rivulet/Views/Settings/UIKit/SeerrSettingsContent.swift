@@ -10,6 +10,17 @@ extension SettingsContent {
     /// How the form signs in. Its fields live in the shared draft.
     private static var seerrMethod = SeerrSession.SignInMethod.mediaServer
 
+    /// The home's server, for anyone but the first person: they only have an account of their own to give.
+    private static var seerrHome: URL? { ViewerStore.shared.isManager ? nil : SeerrSession.shared.homeServer }
+
+    /// Before the page opens outside of Settings, for someone who has no Servers page.
+    static func prepareSeerr() {
+        let draft = AddSourceDraft()
+        draft.serverURL = seerrHome?.absoluteString ?? ""
+        seerrMethod = .mediaServer
+        addSourceDraft = draft
+    }
+
     static var seerr: [SettingsRowItem] {
         if let account = SeerrSession.shared.account {
             return [
@@ -28,7 +39,7 @@ extension SettingsContent {
             ]
         }
         guard let draft = addSourceDraft else { return [] }
-        return [seerrAddress(draft).row, .header("Sign In With")] + seerrMethods(draft) + seerrAccount(draft).map(\.row) + [
+        return (seerrHome == nil ? [seerrAddress(draft).row] : []) + [.header("Sign In With")] + seerrMethods(draft) + seerrAccount(draft).map(\.row) + [
             SettingsRowItem(id: "seerrSignIn", title: draft.status == .checking ? "Signing In…" : "Sign In",
                             kind: .action(destructive: false, handler: { vc in signInSeerr(draft, on: vc) }))
         ]
@@ -46,8 +57,7 @@ extension SettingsContent {
         return [
             row("seerrWithMediaServer", "Emby or Jellyfin Account", .mediaServer),
             row("seerrWithAccount", "Seerr Account", .seerr),
-            row("seerrWithKey", "API Key", .apiKey)
-        ]
+        ] + (seerrHome == nil ? [row("seerrWithKey", "API Key", .apiKey)] : [])
     }
 
     private static func seerrAddress(_ draft: AddSourceDraft) -> EntryStep {

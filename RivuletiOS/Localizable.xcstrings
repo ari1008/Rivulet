@@ -3712,6 +3712,16 @@
         }
       }
     },
+    "Accept" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accepter"
+          }
+        }
+      }
+    },
     "Account" : {
       "localizations" : {
         "de" : {
@@ -4384,6 +4394,16 @@
         }
       }
     },
+    "Administrator" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrateur"
+          }
+        }
+      }
+    },
     "Adult" : {
       "localizations" : {
         "fr" : {
@@ -4918,6 +4938,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Football américain"
+          }
+        }
+      }
+    },
+    "An administrator has no limits. Change that on the server itself." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un administrateur n’a pas de limites. Cela se change sur le serveur."
           }
         }
       }
@@ -6784,6 +6814,16 @@
         }
       }
     },
+    "Can Sign In" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peut se connecter"
+          }
+        }
+      }
+    },
     "Can't Record" : {
       "localizations" : {
         "de" : {
@@ -6820,6 +6860,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法錄影"
+          }
+        }
+      }
+    },
+    "Can't Sign In" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès coupé"
           }
         }
       }
@@ -9186,6 +9236,16 @@
         }
       }
     },
+    "Couldn't Answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de répondre"
+          }
+        }
+      }
+    },
     "Couldn't Cancel Request" : {
       "localizations" : {
         "fr" : {
@@ -10210,6 +10270,16 @@
         }
       }
     },
+    "Couldn't Save" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’enregistrer"
+          }
+        }
+      }
+    },
     "Couldn't save the file: %@" : {
       "localizations" : {
         "de" : {
@@ -11188,6 +11258,16 @@
         }
       }
     },
+    "Creates an account on %@. Give this person the server's address, this name and this password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crée un compte sur %@. Donnez à cette personne l’adresse du serveur, ce nom et ce mot de passe."
+          }
+        }
+      }
+    },
     "Credits" : {
       "localizations" : {
         "de" : {
@@ -11436,6 +11516,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年代"
+          }
+        }
+      }
+    },
+    "Decline" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refuser"
           }
         }
       }
@@ -19636,6 +19726,16 @@
         }
       }
     },
+    "Last Seen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière activité"
+          }
+        }
+      }
+    },
     "Later" : {
       "localizations" : {
         "de" : {
@@ -20301,6 +20401,16 @@
         }
       }
     },
+    "Live TV on the Server" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV en direct du serveur"
+          }
+        }
+      }
+    },
     "livetv.title" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -20608,6 +20718,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agrandir"
+          }
+        }
+      }
+    },
+    "Manage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gérer"
           }
         }
       }
@@ -22834,6 +22954,16 @@
         }
       }
     },
+    "No Limit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans limite"
+          }
+        }
+      }
+    },
     "No live match on your channels." : {
       "localizations" : {
         "fr" : {
@@ -23106,6 +23236,16 @@
         }
       }
     },
+    "No Results for “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun résultat pour « %@ »"
+          }
+        }
+      }
+    },
     "No room has that code. Rooms end when everyone leaves." : {
       "localizations" : {
         "de" : {
@@ -23240,6 +23380,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "N° %1$lld en %2$@"
+          }
+        }
+      }
+    },
+    "Nobody is watching." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personne ne regarde."
           }
         }
       }
@@ -23590,6 +23740,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有已排程的錄影。在節目表中長按節目即可錄影。"
+          }
+        }
+      }
+    },
+    "Nothing is waiting for an answer." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune demande en attente."
           }
         }
       }
@@ -29872,12 +30032,32 @@
         }
       }
     },
+    "Request a Movie or TV Show" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander un film ou une série"
+          }
+        }
+      }
+    },
     "Request More Seasons" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demander d’autres saisons"
+          }
+        }
+      }
+    },
+    "Requested by %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandé par %@"
           }
         }
       }
@@ -31240,6 +31420,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Score sur l’écran verrouillé"
+          }
+        }
+      }
+    },
+    "Screens at Once" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrans en même temps"
           }
         }
       }
@@ -33202,6 +33392,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 %@ 登入"
+          }
+        }
+      }
+    },
+    "Sign in with your own account, so your requests are in your name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous avec votre propre compte, pour que vos demandes soient à votre nom."
           }
         }
       }
@@ -37055,6 +37255,16 @@
         }
       }
     },
+    "The server applies these in every app this person uses. IPTV added to Rivulet is under People." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur applique ces limites dans toutes les apps de cette personne. L’IPTV ajoutée à Rivulet se règle dans Personnes."
+          }
+        }
+      }
+    },
     "The server can't find this video's file. It may have been moved or deleted." : {
       "localizations" : {
         "de" : {
@@ -37433,6 +37643,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器未接受你的登入。"
+          }
+        }
+      }
+    },
+    "The server didn't allow this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur a refusé."
           }
         }
       }
@@ -39632,6 +39852,16 @@
         }
       }
     },
+    "To answer requests here, sign in to Seerr with an account that manages requests." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour répondre aux demandes ici, connectez-vous à Seerr avec un compte qui gère les demandes."
+          }
+        }
+      }
+    },
     "To Get Away from It All" : {
       "localizations" : {
         "de" : {
@@ -41692,6 +41922,16 @@
         }
       }
     },
+    "Users of %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisateurs de %@"
+          }
+        }
+      }
+    },
     "Version" : {
       "localizations" : {
         "de" : {
@@ -42186,6 +42426,16 @@
         }
       }
     },
+    "Watch Away from Home" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder hors de la maison"
+          }
+        }
+      }
+    },
     "Watch from Beginning" : {
       "localizations" : {
         "de" : {
@@ -42432,6 +42682,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "僅已看"
+          }
+        }
+      }
+    },
+    "Watching Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En train de regarder"
           }
         }
       }
@@ -44141,6 +44401,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器未傳回本季的任何劇集。"
+          }
+        }
+      }
+    },
+    "Your servers don't have it. You can request it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos serveurs ne l’ont pas. Vous pouvez le demander."
           }
         }
       }

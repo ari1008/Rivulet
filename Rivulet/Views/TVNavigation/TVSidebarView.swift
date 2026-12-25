@@ -137,7 +137,7 @@ struct TVSidebarView: View {
     }
 
     private var offeredPages: [SidebarPage] {
-        SidebarPage.offered(hasLiveTV: !liveTVDataStore.sources.isEmpty, hasSeerr: SeerrSession.shared.isSignedIn,
+        SidebarPage.offered(hasLiveTV: !liveTVDataStore.sources.isEmpty, hasSeerr: SeerrSession.shared.isOffered,
                                        hasLibraries: !DeviceCatalog.shared.collectionLibraries.isEmpty)
     }
 

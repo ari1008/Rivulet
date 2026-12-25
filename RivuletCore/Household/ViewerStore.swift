@@ -224,11 +224,13 @@ final class ViewerStore: ObservableObject {
         MediaProviderRegistry.shared.populateFromCurrentAuth()
         LiveTVDataStore.shared.personChanged()
         TrackingHub.use(viewer: suffix)
+        SeerrSession.shared.use(viewer: suffix)
         NotificationCenter.default.post(name: .plexDataNeedsRefresh, object: nil)
     }
 
     static func forgetStores(_ suffix: String) {
         TrackingHub.forget(viewer: suffix)
+        SeerrSession.forget(viewer: suffix)
         LiveTVDataStore.shared.removeSources(of: suffix)
     }
 }

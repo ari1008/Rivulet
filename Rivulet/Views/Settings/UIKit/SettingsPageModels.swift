@@ -234,6 +234,9 @@ enum SettingsContent {
         case .profilePickerPicker:    return profilePickerPicker
         case .people:                 return people
         case .person:                 return person
+        case .manage:                 return manage
+        case .managedUser:            return managedUser
+        case .manageAddUser:          return manageAddUser
         case .skipModePicker:         return skipModePicker
         case .creditsPicker:          return creditsPicker
         case .beforeMovies:           return beforeMovies
@@ -458,6 +461,7 @@ enum SettingsContent {
             SettingsRowItem(id: "cat_appearance", title: "Appearance", kind: .navigation(.appearance)),
             SettingsRowItem(id: "cat_playback",   title: "Playback",   kind: .navigation(.playback)),
             SettingsRowItem(id: "cat_servers",    title: "Servers",    kind: .navigation(.servers)),
+        ] + manageRow + [
             SettingsRowItem(id: "cat_liveTV",     title: "Live TV",    kind: .navigation(.liveTV)),
             SettingsRowItem(id: "cat_music",      title: "Music",      kind: .navigation(.music)),
             SettingsRowItem(id: "cat_photos",     title: "Photos",     kind: .navigation(.photos)),
@@ -1389,7 +1393,7 @@ enum SettingsContent {
             showWatchTogether: PlexAuthManager.shared.hasCredentials || ServerDataStore.shared.isSignedIn,
             playlistServers: PlaylistServer.current(PlaylistAvailability.shared.providerIDs),
             pages: SidebarPage.offered(hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty,
-                                       hasSeerr: SeerrSession.shared.isSignedIn,
+                                       hasSeerr: SeerrSession.shared.isOffered,
                                        hasLibraries: !DeviceCatalog.shared.collectionLibraries.isEmpty))
         let byKey = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         return SidebarArrangement.arrange(rows.map(\.key), order: LibrarySettingsManager.shared.libraryOrder)
@@ -1735,6 +1739,8 @@ enum SettingsContent {
             reload()
         case .cache:
             measureStorage(reload: reload)
+        case .manage:
+            loadManager(reload: reload)
         case .plex where PlexAuthManager.shared.isAuthenticated:
             loadPlexServers(reload: reload)
         case .liveTVFavorites where LiveTVDataStore.shared.channels.isEmpty:

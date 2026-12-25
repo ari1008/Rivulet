@@ -3,6 +3,11 @@
 
 import SwiftUI
 
+/// Opens Requests on a search. A value, not a view: a page pushed as a view breaks the value links it holds.
+struct IOSRequestSearch: Hashable {
+    let query: String
+}
+
 /// Seerr's page: search for a title to request, your requests and how far each has come, then Seerr's own lists.
 /// A Library list row and an iPad sidebar tab, shown while a Seerr server is signed in.
 struct IOSRequestsView: View {
@@ -11,16 +16,26 @@ struct IOSRequestsView: View {
     private let session = SeerrSession.shared
     private let ideas = RequestIdeas.shared
     private var feed: SeerrFeed { session.feed }
-    @State private var query = ""
+    @State private var query: String
     @State private var results: [SeerrTitle] = []
     /// The text `results` answers, so an empty answer is told from one still on its way.
     @State private var answered = ""
     @State private var searchFailure: String?
     @State private var failure: String?
 
+    init(showsAccount: Bool = false, query: String = "") {
+        self.showsAccount = showsAccount
+        _query = State(initialValue: query)
+    }
+
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
+        // The first person's server is known, and whoever is here has no account on it yet.
+        if session.isSignedIn { requests } else { IOSSeerrAccountView() }
+    }
+
+    private var requests: some View {
         Group {
             if trimmedQuery.isEmpty { page } else { searchResults }
         }

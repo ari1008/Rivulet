@@ -426,6 +426,11 @@ sidebar.
   `Viewer.watchesLiveTV`; a source added by anyone but the first person is theirs alone (`sourceOwners`, saved and synced
   with it). A source not for who is here is withheld, never deleted. `mayStart` asks before a channel takes a stream
   the panel says is in use on another device (`isTakenElsewhere`).
+- **Manage** (`RivuletCore/Manage`): `HomeManager` is offered to the first person only, when their Emby user is an
+  administrator (`EmbyAdmin.signedIn`) or their Seerr account manages requests. A user's policy goes back whole
+  (`AnyJSON`), read again just before: Emby takes a missing setting for its default. Never limit an administrator.
+- **Seerr has one account per person** (`SeerrSession.use(viewer:)`), so a request carries their name; only the first
+  person's syncs. Pages ask `isOffered` (the home has a Seerr), not `isSignedIn`.
 - **Apple TV users: one Rivulet, a profile each** (`AppleTVUsers`, `HouseholdDefaults`).
   The app runs as each Apple TV user (`runs-as-current-user-with-user-independent-keychain`),
   which splits UserDefaults and the Keychain per user. `HouseholdDefaults` mirrors the

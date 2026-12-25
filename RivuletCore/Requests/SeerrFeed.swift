@@ -67,10 +67,7 @@ final class SeerrFeed {
     private static func requested(_ client: SeerrClient, user: Int) async -> Result<[Requested], SeerrError> {
         do {
             let requests = try await client.requests(by: user)
-            let titles = await withTaskGroup(of: SeerrTitle?.self) { group in
-                for id in Set(requests.map(\.titleID)) { group.addTask { try? await client.title(id) } }
-                return await group.reduce(into: [SeerrTitle.ID: SeerrTitle]()) { if let title = $1 { $0[title.id] = title } }
-            }
+            let titles = await client.titles(Set(requests.map(\.titleID)))
             return .success(requests.compactMap { request in
                 titles[request.titleID].map { Requested(request: request, title: $0) }
             })

@@ -4677,6 +4677,26 @@
         }
       }
     },
+    "Accept" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accepter"
+          }
+        }
+      }
+    },
+    "Accept or decline this request." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accepter ou refuser cette demande."
+          }
+        }
+      }
+    },
     "Accessibility" : {
       "localizations" : {
         "de" : {
@@ -5429,6 +5449,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajoute les chaînes et le guide de ce serveur à la TV en direct. Sans eux, il enregistre les chaînes de votre abonnement IPTV."
+          }
+        }
+      }
+    },
+    "Administrator" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrateur"
           }
         }
       }
@@ -8173,6 +8203,16 @@
         }
       }
     },
+    "Can Sign In" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peut se connecter"
+          }
+        }
+      }
+    },
     "Can't Reach Your Server" : {
       "localizations" : {
         "de" : {
@@ -8249,6 +8289,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法錄影"
+          }
+        }
+      }
+    },
+    "Can't Sign In" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès coupé"
           }
         }
       }
@@ -11274,6 +11324,26 @@
         }
       }
     },
+    "Couldn't Add User" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ajouter l’utilisateur"
+          }
+        }
+      }
+    },
+    "Couldn't Answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de répondre"
+          }
+        }
+      }
+    },
     "Couldn't Cancel" : {
       "localizations" : {
         "de" : {
@@ -12118,6 +12188,16 @@
         }
       }
     },
+    "Couldn't Save" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’enregistrer"
+          }
+        }
+      }
+    },
     "Couldn't Send Diagnostics" : {
       "localizations" : {
         "de" : {
@@ -12710,6 +12790,16 @@
         }
       }
     },
+    "Creates an account on your %@ server for someone to sign in with." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crée un compte sur votre serveur %@ pour quelqu’un."
+          }
+        }
+      }
+    },
     "Credits" : {
       "localizations" : {
         "de" : {
@@ -13052,6 +13142,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Décennies"
+          }
+        }
+      }
+    },
+    "Decline" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refuser"
           }
         }
       }
@@ -15568,6 +15668,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "增強層"
+          }
+        }
+      }
+    },
+    "Enter a name and a password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrez un nom et un mot de passe."
           }
         }
       }
@@ -18636,6 +18746,16 @@
         }
       }
     },
+    "For the administrator of your %@ server: who is watching, requests to answer, and what each user may do." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour l’administrateur du serveur %@ : qui regarde, les demandes, et les droits de chacun."
+          }
+        }
+      }
+    },
     "For the Whole Family" : {
       "localizations" : {
         "fr" : {
@@ -21426,6 +21546,16 @@
         }
       }
     },
+    "How many videos this person can play at the same time, in all their apps together." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combien de vidéos cette personne peut lire en même temps, toutes apps comprises."
+          }
+        }
+      }
+    },
     "How this source appears in Live TV. Leave it empty to use “%@”." : {
       "localizations" : {
         "de" : {
@@ -23214,6 +23344,16 @@
         }
       }
     },
+    "Lets this person keep movies and episodes on their devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permet de garder des films et des épisodes sur ses appareils."
+          }
+        }
+      }
+    },
     "Letterboxd members" : {
       "localizations" : {
         "de" : {
@@ -23575,6 +23715,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TV en direct et IPTV"
+          }
+        }
+      }
+    },
+    "Live TV on the Server" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV en direct du serveur"
           }
         }
       }
@@ -24117,6 +24267,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設為主畫面"
+          }
+        }
+      }
+    },
+    "Manage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gérer"
           }
         }
       }
@@ -26755,6 +26915,16 @@
         }
       }
     },
+    "No Limit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans limite"
+          }
+        }
+      }
+    },
     "No other server is reachable right now, so %@ stays on." : {
       "localizations" : {
         "de" : {
@@ -27317,6 +27487,16 @@
         }
       }
     },
+    "Nobody is watching." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personne ne regarde."
+          }
+        }
+      }
+    },
     "None" : {
       "localizations" : {
         "de" : {
@@ -27705,6 +27885,16 @@
         }
       }
     },
+    "Nothing is waiting for an answer." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune demande en attente."
+          }
+        }
+      }
+    },
     "Nothing more is known about this event." : {
       "localizations" : {
         "fr" : {
@@ -27889,6 +28079,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Désactivé, cette personne ne voit ni TV en direct ni films IPTV. Elle peut ajouter son propre abonnement."
+          }
+        }
+      }
+    },
+    "Off, this person can only reach the server from your home network." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé, cette personne n’accède au serveur que depuis votre réseau."
+          }
+        }
+      }
+    },
+    "Off, this person can't sign in to the server any more, in any app." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé, cette personne ne peut plus se connecter au serveur, dans aucune app."
           }
         }
       }
@@ -36091,6 +36301,16 @@
         }
       }
     },
+    "Requested by %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandé par %@"
+          }
+        }
+      }
+    },
     "Requesting PIN…" : {
       "localizations" : {
         "de" : {
@@ -37837,6 +38057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "比分已暫停"
+          }
+        }
+      }
+    },
+    "Screens at Once" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrans en même temps"
           }
         }
       }
@@ -41087,6 +41317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 IPTV 供應商提供給你的伺服器、使用者名稱和密碼登入（Xtream Codes 登入資訊）。Rivulet 會載入頻道和節目表。"
+          }
+        }
+      }
+    },
+    "Sign in with your own account, so your requests are in your name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous avec votre propre compte, pour que vos demandes soient à votre nom."
           }
         }
       }
@@ -45973,6 +46213,26 @@
         }
       }
     },
+    "The name this person will sign in with." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nom avec lequel cette personne se connectera."
+          }
+        }
+      }
+    },
+    "The password this person will sign in with." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe avec lequel cette personne se connectera."
+          }
+        }
+      }
+    },
     "The password your provider gave you. Rivulet keeps it in the Keychain." : {
       "localizations" : {
         "de" : {
@@ -46445,6 +46705,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器未接受你的登入。"
+          }
+        }
+      }
+    },
+    "The server didn't allow this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur a refusé."
           }
         }
       }
@@ -47139,6 +47409,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le certificat du serveur n’est pas fiable."
+          }
+        }
+      }
+    },
+    "The server's own Live TV. IPTV added to Rivulet is under Appearance, People." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La TV en direct du serveur. L’IPTV ajoutée à Rivulet se règle dans Apparence, Personnes."
           }
         }
       }
@@ -51962,6 +52242,16 @@
         }
       }
     },
+    "Users" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisateurs"
+          }
+        }
+      }
+    },
     "Version" : {
       "localizations" : {
         "de" : {
@@ -52430,6 +52720,16 @@
         }
       }
     },
+    "Watch Away from Home" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder hors de la maison"
+          }
+        }
+      }
+    },
     "Watch from Beginning" : {
       "localizations" : {
         "de" : {
@@ -52812,6 +53112,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在播放"
+          }
+        }
+      }
+    },
+    "Watching Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En train de regarder"
           }
         }
       }
@@ -53207,6 +53517,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此來源在電視直播中的名稱。選填。"
+          }
+        }
+      }
+    },
+    "What this user of the server may do." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que cet utilisateur du serveur peut faire."
           }
         }
       }
@@ -54233,6 +54553,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的 %@ 使用者名稱。"
+          }
+        }
+      }
+    },
+    "Your account on Seerr." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte sur Seerr."
           }
         }
       }

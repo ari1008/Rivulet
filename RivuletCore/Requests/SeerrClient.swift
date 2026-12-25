@@ -157,6 +157,25 @@ nonisolated struct SeerrClient: Sendable {
         return page.results
     }
 
+    /// Everyone's requests that wait for an answer, oldest first. For an account that may answer them.
+    func pendingRequests(take: Int = 40) async throws -> [SeerrRequest] {
+        let page: SeerrRequestPage = try await get("request", ["take": "\(take)", "skip": "0", "sort": "added", "filter": "pending"])
+        return page.results.reversed()
+    }
+
+    func answer(requestID: Int, accept: Bool) async throws {
+        let (data, response) = try await raw("POST", "request/\(requestID)/\(accept ? "approve" : "decline")")
+        guard response.statusCode == 200 else { throw await failure(data, response) }
+    }
+
+    /// The titles behind some requests, which Seerr only names by id. Those it can't read are left out.
+    func titles(_ ids: Set<SeerrTitle.ID>) async -> [SeerrTitle.ID: SeerrTitle] {
+        await withTaskGroup(of: SeerrTitle?.self) { group in
+            for id in ids { group.addTask { try? await title(id) } }
+            return await group.reduce(into: [:]) { if let title = $1 { $0[title.id] = title } }
+        }
+    }
+
     /// Asks for a movie, or for the given seasons of a show.
     func request(_ id: SeerrTitle.ID, seasons: [Int] = []) async throws {
         nonisolated struct Body: Encodable {

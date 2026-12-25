@@ -320,7 +320,7 @@ struct IOSRootView: View {
         .onChange(of: playlistServers) { if !browse.isLoadingOtherServers { dropOrphanedLibraryTab() } }
         .onChange(of: showsFavorites) { if !browse.isLoadingOtherServers { dropOrphanedLibraryTab() } }
         .onChange(of: showsWatchlist) { dropOrphanedLibraryTab() }
-        .onChange(of: seerr.isSignedIn) {
+        .onChange(of: seerr.isOffered) {
             dropOrphanedLibraryTab()
             dropMissingLibrarySelection()
         }
@@ -367,7 +367,7 @@ struct IOSRootView: View {
             .defaultVisibility(.hidden, for: .tabBar)
             .customizationID("collections")
         }
-        if showsSidebarLibraries, seerr.isSignedIn {
+        if showsSidebarLibraries, seerr.isOffered {
             Tab("Requests", systemImage: "tray.and.arrow.down", value: "requests") {
                 sidebarStack("requests") { IOSRequestsView(showsAccount: true) }
             }
@@ -447,7 +447,7 @@ struct IOSRootView: View {
              .music(let library) where !musicLibraries.contains(library):
             librarySelection = nil
             libraryPath = NavigationPath()
-        case .requests where !seerr.isSignedIn, .iptv where !showsIPTV && !iptv.isReading:
+        case .requests where !seerr.isOffered, .iptv where !showsIPTV && !iptv.isReading:
             librarySelection = nil
             libraryPath = NavigationPath()
         default:
@@ -588,7 +588,7 @@ struct IOSRootView: View {
         if tab == "favorites", showsFavorites { return .favorites }
         if tab == "watchlist", showsWatchlist { return .watchlist }
         if tab == "collections", showsCollections { return .collections }
-        if tab == "requests", seerr.isSignedIn { return .requests }
+        if tab == "requests", seerr.isOffered { return .requests }
         if tab == "iptv", showsIPTV { return .iptv }
         if let library = videoLibraries.first(where: { libraryTab($0) == tab }) { return .library(library) }
         if let library = musicLibraries.first(where: { libraryTab($0) == tab }) { return .music(library) }
@@ -602,7 +602,7 @@ struct IOSRootView: View {
         return videoLibraries.map(libraryTab) + musicLibraries.map(libraryTab) + playlistServers.map(playlistsTab) + ["space", "downloads"]
             + (showsFavorites ? ["favorites"] : []) + (showsWatchlist ? ["watchlist"] : [])
             + (showsCollections ? ["collections"] : [])
-            + (seerr.isSignedIn ? ["requests"] : [])
+            + (seerr.isOffered ? ["requests"] : [])
             + (showsIPTV ? ["iptv"] : [])
     }
 

@@ -16,8 +16,8 @@ nonisolated enum ViewerKeys {
         ScoreGuard.enabledKey, ScoreGuard.revealedKey, "trackIntent.subtitle", "trackIntent.subtitleResume", "trackIntent.audio",
     ])
 
-    /// Theirs, and left on the device: habits, and what would fill iCloud's small key-value store.
-    static let staysHere: Set<String> = [XtreamWatchStore.storageKey, "liveTVRecentChannelIds", "liveTVViewings"]
+    /// Theirs, and left on the device: habits, a Seerr account (the first person's is in the vault), and what would fill iCloud's small key-value store.
+    static let staysHere: Set<String> = [XtreamWatchStore.storageKey, "liveTVRecentChannelIds", "liveTVViewings", SeerrSession.accountKey]
 
     /// `viewer` is nil for the first person.
     static func key(_ base: String, viewer: String?) -> String { viewer.map { base + separator + $0 } ?? base }

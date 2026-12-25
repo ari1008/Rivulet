@@ -9,13 +9,14 @@ final class RequestsViewController: SideListPageViewController {
 
     /// What a row of the list holds.
     private enum Page: Hashable {
-        case search, requested
+        case search, requested, account
         case shelf(SeerrClient.Shelf)
 
         var id: String {
             switch self {
             case .search: "search"
             case .requested: "requested"
+            case .account: "account"
             case .shelf(let shelf): shelf.rawValue
             }
         }
@@ -67,12 +68,18 @@ final class RequestsViewController: SideListPageViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        refresh()
+    }
+
+    private func refresh() {
         if account != session.account {
             // Another server or user: nothing on screen is theirs.
             account = session.account
             (feed, updated, results, query) = (SeerrFeed(), [:], [], "")
+            setPages()
             showTiles()
         }
+        guard session.isSignedIn else { return }
         Task { [feed, session] in
             await feed.load(session)
             guard feed === self.feed else { return }
@@ -83,10 +90,13 @@ final class RequestsViewController: SideListPageViewController {
 
     // MARK: List
 
-    override var initialItemId: String? { Page.shelf(.trending).id }
+    override var initialItemId: String? { session.isSignedIn ? Page.shelf(.trending).id : Page.account.id }
 
     private func setPages() {
         pages = [:]
+        guard session.isSignedIn else {
+            return setSections([SideListSection(id: "account", items: [item(.account, String(localized: "Sign In"), "person.crop.circle")])])
+        }
         let count = feed.requested.isEmpty ? nil : feed.requested.count.formatted()
         setSections([
             SideListSection(id: "mine", items: [
@@ -95,7 +105,10 @@ final class RequestsViewController: SideListPageViewController {
             ]),
             SideListSection(id: "shelves", title: String(localized: "Discover"),
                             items: SeerrClient.Shelf.allCases.map { item(.shelf($0), $0.title, $0.icon) }),
-        ])
+        ] + (ViewerStore.shared.isManager ? [] : [
+            // The others have no Servers page to find their account in.
+            SideListSection(id: "account", items: [item(.account, session.account?.userName ?? "", "person.crop.circle")]),
+        ]))
     }
 
     private func item(_ page: Page, _ title: String, _ symbol: String, detail: String? = nil) -> SideListItem {
@@ -106,11 +119,24 @@ final class RequestsViewController: SideListPageViewController {
     override func showItem(_ id: String) { showTiles() }
 
     override func rowSelected(_ id: String) -> Bool {
+        if id == Page.account.id {
+            showAccount()
+            return true
+        }
         guard id == Page.search.id else { return false }
         present(TextEntryViewController(title: String(localized: "Search"), fieldName: String(localized: "Movies and TV Shows to Request"),
                                         initialText: query, allowsEmpty: false,
                                         onCommit: { [weak self] in self?.search($0) }), animated: true)
         return true
+    }
+
+    /// The Seerr page of Settings, over this one.
+    private func showAccount() {
+        SettingsContent.prepareSeerr()
+        let flow = SettingsContainerViewController(rootPage: .seerr)
+        flow.onExit = { [weak self, weak flow] in flow?.dismiss(animated: true) { self?.refresh() } }
+        flow.modalPresentationStyle = .overFullScreen
+        present(flow, animated: true)
     }
 
     // MARK: Grid
@@ -120,7 +146,7 @@ final class RequestsViewController: SideListPageViewController {
         case .search: results.map { Tile(title: updated[$0.id] ?? $0) }
         case .requested: feed.requested.map { Tile(title: updated[$0.title.id] ?? $0.title, request: $0.request) }
         case .shelf(let shelf): (feed.rows.first { $0.shelf == shelf }?.titles ?? []).map { Tile(title: updated[$0.id] ?? $0) }
-        case nil: []
+        case .account, nil: []
         }
         tiles = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var seen = Set<String>()
@@ -135,6 +161,10 @@ final class RequestsViewController: SideListPageViewController {
 
     private func showState() {
         guard tiles.isEmpty, let page = selectedId.flatMap({ pages[$0] }) else { return setMessage(nil) }
+        if case .account = page {
+            return setMessage(session.isSignedIn ? String(localized: "Your account on Seerr.")
+                : String(localized: "Sign in with your own account, so your requests are in your name."))
+        }
         if case .search = page {
             if isSearching { return setMessage(nil, isLoading: true) }
             return setMessage(searchFailure ?? (query.isEmpty

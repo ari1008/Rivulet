@@ -119,7 +119,7 @@ struct IOSLibraryMenu: View {
             if !browse.collectionLibraries.isEmpty {
                 row(Text("Collections"), icon: "square.stack", .collections)
             }
-            if SeerrSession.shared.isSignedIn {
+            if SeerrSession.shared.isOffered {
                 row(Text("Requests"), icon: "tray.and.arrow.down", .requests)
             }
             if !iptv.libraries.isEmpty {
@@ -273,7 +273,7 @@ struct IOSPlexLibrariesView: View {
             if plex.isSignedIn { page(Label("Watchlist", systemImage: "bookmark"), .watchlist) }
             if !browse.collectionLibraries.isEmpty { page(Label("Collections", systemImage: "square.stack"), .collections) }
             // Titles to ask the Seerr server for, once one is signed in under Account.
-            if SeerrSession.shared.isSignedIn { page(Label("Requests", systemImage: "tray.and.arrow.down"), .requests) }
+            if SeerrSession.shared.isOffered { page(Label("Requests", systemImage: "tray.and.arrow.down"), .requests) }
         }
         if !iptv.libraries.isEmpty { page(Label("IPTV Movies & Shows", systemImage: "popcorn"), .iptv) }
     }

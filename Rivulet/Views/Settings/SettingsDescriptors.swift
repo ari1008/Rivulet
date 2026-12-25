@@ -54,6 +54,8 @@ enum SettingsDescriptorStore {
         if id.hasPrefix("alim_") { return descriptors["autoplayLimit"] }
         if id.hasPrefix("plexServer_") { return descriptors["plexServerOption"] }
         if id.hasPrefix("lib_") { return descriptors["libraryRow"] }
+        if id.hasPrefix("managedUser_") { return descriptors["managedUserRow"] }
+        if id.hasPrefix("managedRequest_") { return descriptors["managedRequestRow"] }
         if id.hasPrefix("sb_#livetv") { return descriptors["sidebarLiveTVRow"] }
         if id.hasPrefix("sb_") { return descriptors["sidebarAppRow"] }
         return nil
@@ -603,6 +605,54 @@ enum SettingsDescriptorStore {
             icon: "person.2",
             description: "Who shares Rivulet. Each person has their own favorite channels, teams and languages, and can have a code."
         ),
+        "cat_manage": SettingDescriptor(
+            icon: "person.badge.key",
+            description: "For the administrator of your \(embyName) server: who is watching, requests to answer, and what each user may do."
+        ),
+        "managedUserRow": SettingDescriptor(
+            icon: "person.crop.circle",
+            description: "What this user of the server may do."
+        ),
+        "managedRequestRow": SettingDescriptor(
+            icon: "tray.and.arrow.down",
+            description: "Accept or decline this request."
+        ),
+        "manageAddUser": SettingDescriptor(
+            icon: "person.badge.plus",
+            description: "Creates an account on your \(embyName) server for someone to sign in with."
+        ),
+        "managedNewName": SettingDescriptor(
+            icon: "person.crop.circle",
+            description: "The name this person will sign in with."
+        ),
+        "managedNewPassword": SettingDescriptor(
+            icon: "key",
+            description: "The password this person will sign in with."
+        ),
+        "managedCreate": SettingDescriptor(
+            icon: "person.badge.plus",
+            description: "Creates an account on your \(embyName) server for someone to sign in with."
+        ),
+        "managedSignIn": SettingDescriptor(
+            icon: "person.crop.circle.badge.checkmark",
+            description: "Off, this person can't sign in to the server any more, in any app."
+        ),
+        "managedScreens": SettingDescriptor(
+            icon: "rectangle.on.rectangle",
+            description: "How many videos this person can play at the same time, in all their apps together."
+        ),
+        "managed_EnableLiveTvAccess": SettingDescriptor(
+            icon: "tv",
+            description: "The server's own Live TV. IPTV added to Rivulet is under Appearance, People."
+        ),
+        "managed_EnableContentDownloading": SettingDescriptor(
+            icon: "arrow.down.circle",
+            description: "Lets this person keep movies and episodes on their devices."
+        ),
+        "managed_EnableRemoteAccess": SettingDescriptor(
+            icon: "house",
+            description: "Off, this person can only reach the server from your home network."
+        ),
         "addPerson": SettingDescriptor(
             icon: "person.badge.plus",
             description: "Type their name, then open their page to choose a code or their own server user."
@@ -887,6 +937,7 @@ enum SettingsDescriptorStore {
         case .autoplayCountdownPicker: return ("forward.end.alt", .systemPurple)
         case .profilePickerPicker: return ("person.2.circle", .systemBlue)
         case .people, .person: return ("person.2.circle", .systemBlue)
+        case .manage, .managedUser, .manageAddUser: return ("person.badge.key.fill", .systemIndigo)
         case .skipModePicker: return ("forward.end", .systemBlue)
         case .creditsPicker: return ("list.and.film", .systemPurple)
         case .beforeMovies, .cinemaTrailersPicker: return ("film.stack", .systemPurple)

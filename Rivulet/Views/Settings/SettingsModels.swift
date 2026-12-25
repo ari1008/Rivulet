@@ -55,6 +55,7 @@ enum SettingsPage: Hashable, CaseIterable {
     case appIconPicker, homeHeroPicker, detailRatingPicker, autoplayCountdownPicker, skipIntervalPicker, skipBackIntervalPicker
     case heightSpeakersPicker, dolbyVisionPicker, subtitleModePicker, autoplayLimitPicker, profilePickerPicker
     case people, person
+    case manage, managedUser, manageAddUser
     case skipModePicker, creditsPicker, beforeMovies, cinemaTrailersPicker
     case homeQualityPicker, awayQualityPicker
     case audioLanguagePicker, subtitleLanguagePicker
@@ -76,7 +77,9 @@ enum SettingsPage: Hashable, CaseIterable {
         case .emby: return String(localized: "Emby Server")
         case .seerr: return "Seerr"
         case .tmdb: return "TMDB"
-        case .jellyfinAddUser, .embyAddUser: return String(localized: "Add User")
+        case .manage: return String(localized: "Manage")
+        case .managedUser: return String(localized: "User")
+        case .jellyfinAddUser, .embyAddUser, .manageAddUser: return String(localized: "Add User")
         case .jellyfinRemoveUser, .embyRemoveUser: return String(localized: "Remove User")
         case .embyConnect: return "Emby Connect"
         case .iptv: return String(localized: "Live TV Sources")
