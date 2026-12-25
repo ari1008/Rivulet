@@ -80,6 +80,7 @@ extension BrowseStore {
                 currentTitle: { pin in lists[pin.providerID]?.first { $0.item.ref.itemID == pin.playlistID }?.item.title })
             guard !Task.isCancelled else { return }
             personalRows = next
+            saveHome()
         }
     }
 

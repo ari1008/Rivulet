@@ -148,7 +148,7 @@ final class LibraryCatalog: ObservableObject {
     /// runs, a call for the same libraries leaves it be, and any other starts over.
     func sync(providers: [any MediaProvider], libraries: [MediaLibrary]) {
         let wanted = Dictionary(providers.map { provider in
-            (Self.key(provider), libraries.filter { $0.providerID == provider.id })
+            (Self.accountKey(provider), libraries.filter { $0.providerID == provider.id })
         }, uniquingKeysWith: { first, _ in first })
         let running = syncing
         if running != nil, wanted == syncedLibraries { return }
@@ -169,7 +169,7 @@ final class LibraryCatalog: ObservableObject {
 
     /// The server and the account on it: two Plex Home profiles see different titles, and only
     /// their tokens tell them apart.
-    private static func key(_ provider: any MediaProvider) -> String {
+    static func accountKey(_ provider: any MediaProvider) -> String {
         guard let plex = provider as? PlexProvider else { return provider.sessionKey }
         return "\(plex.id)|\(plex.authToken)"
     }
@@ -178,14 +178,14 @@ final class LibraryCatalog: ObservableObject {
     func waitForSync() async { await syncing?.value }
 
     private func update(providers: [any MediaProvider], libraries: [MediaLibrary]) async {
-        let keys = Dictionary(providers.map { ($0.id, Self.key($0)) }, uniquingKeysWith: { first, _ in first })
+        let keys = Dictionary(providers.map { ($0.id, Self.accountKey($0)) }, uniquingKeysWith: { first, _ in first })
         let count = catalogs.count
         catalogs = catalogs.filter { keys[$0.key] == $0.value.key }
         if catalogs.count != count { titlesChanged() }
         unfinished.formIntersection(keys.keys)
         let files = files
         for provider in providers {
-            let key = Self.key(provider)
+            let key = Self.accountKey(provider)
             if catalogs[provider.id] == nil, let stored = await Self.offMain({ files.load(key) }), !Task.isCancelled {
                 await show(stored, providerID: provider.id, key: key)
             }
@@ -253,7 +253,7 @@ final class LibraryCatalog: ObservableObject {
 
     /// Shows the snapshot and writes it to disk.
     private func keep(_ snapshot: CatalogSnapshot, of provider: any MediaProvider) async {
-        let (files, key) = (files, Self.key(provider))
+        let (files, key) = (files, Self.accountKey(provider))
         await show(snapshot, providerID: provider.id, key: key)
         guard !Task.isCancelled else { return }
         await Self.offMain { try? files.save(snapshot, key: key) }

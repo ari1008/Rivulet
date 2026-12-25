@@ -23,4 +23,11 @@ final class ArtworkRequestTests: XCTestCase {
         let bare = URL(string: "https://jf/Items/1/Images/Primary")!
         XCTAssertEqual(ArtworkRequest.request(for: bare).url, bare)
     }
+
+    func test_onlyAVersionedPictureIsTakenFromTheDevice() {
+        func policy(_ url: String) -> URLRequest.CachePolicy { ArtworkRequest.request(for: URL(string: url)!).cachePolicy }
+        XCTAssertEqual(policy("https://h/Items/1/Images/Primary?Tag=a&MaxWidth=200"), .returnCacheDataElseLoad)
+        XCTAssertEqual(policy("https://h/photo/:/transcode?url=/library/metadata/1/thumb/17&X-Plex-Token=t"), .returnCacheDataElseLoad)
+        XCTAssertEqual(policy("https://logos.example/channel.png"), .useProtocolCachePolicy, "a logo can change under the same address")
+    }
 }
