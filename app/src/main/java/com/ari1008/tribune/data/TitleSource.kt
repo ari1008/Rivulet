@@ -33,3 +33,11 @@ interface TitleSource {
         return all.getOrNull(all.indexOfFirst { it.id == episode.id }.takeIf { it >= 0 }?.plus(1) ?: return null)
     }
 }
+
+/** What Play starts: the title itself, or for a series the episode to go on with. */
+suspend fun TitleSource.playable(id: String): Title {
+    val title = detail(id).title
+    if (title.kind != Kind.SERIES) return title
+    val episode = nextUp(id) ?: episodes(id, seasons(id).firstOrNull()?.id).firstOrNull() ?: return title
+    return detail(episode.id).title
+}

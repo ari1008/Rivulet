@@ -115,7 +115,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     /** Names the title for what is added to it, the same streamed or downloaded. */
     private var key: String? = null
     protected abstract fun owner(title: Title): String?
-    protected open val versionId: String? get() = null
+    open val versionId: String? get() = null
     /** Null when the file cannot be read again: a subscription may allow a single stream. */
     protected open suspend fun fileHash(title: Title): String? = null
     /** What is found online for this title. Nothing is asked before its page opens. */
@@ -153,7 +153,8 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
         }
     }
 
-    abstract fun open(title: Title, versionId: String?, fromStart: Boolean)
+    /** Without [atMs], starts where it was left. */
+    abstract fun open(title: Title, versionId: String?, atMs: Long?)
     abstract fun retry()
     abstract fun chooseAudio(index: Int)
     abstract fun chooseSubtitle(index: Int?)
@@ -167,7 +168,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     protected open fun moved() = Unit
     protected open fun ended() = Unit
 
-    open fun playNext() { next?.let { open(it, null, fromStart = true) } }
+    open fun playNext() { next?.let { open(it, null, atMs = 0) } }
 
     override fun onPlaybackStateChanged(state: Int) {
         isWaiting = state == Player.STATE_BUFFERING || (state == Player.STATE_IDLE && error == null)

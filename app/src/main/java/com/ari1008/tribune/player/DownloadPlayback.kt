@@ -30,7 +30,7 @@ class DownloadPlayback(context: Context, app: TribuneApp, private val owner: Str
     /** Nothing was seen yet: a file that never opened must not lose where it was left. */
     private var hasPlayed = false
 
-    override fun open(title: Title, versionId: String?, fromStart: Boolean) {
+    override fun open(title: Title, versionId: String?, atMs: Long?) {
         close()
         begin(title)
         val ready = app.downloads.ready(owner, title.id)
@@ -41,7 +41,7 @@ class DownloadPlayback(context: Context, app: TribuneApp, private val owner: Str
         // The one that follows may only be on the server.
         if (next == null) scope.launch { next = app.server.value?.let { server -> runCatching { app.source(server, title.id).after(title) }.getOrNull() } }
         beside.also(ready.subtitles.map { BesideFile(it.file, app.downloads.side(it), it.name, it.language) })
-        load(if (fromStart) 0 else title.positionMs)
+        load(atMs ?: title.positionMs)
     }
 
     override val versionId get() = download?.sourceId

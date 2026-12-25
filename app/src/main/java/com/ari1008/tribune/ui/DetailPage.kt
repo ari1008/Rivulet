@@ -162,7 +162,7 @@ private fun Actions(app: TribuneApp, source: TitleSource, title: Title, episode:
             else -> stringResource(R.string.play)
         }
         ActionButton(label, { navigator.open(Page.Play(target.id, version)) }, size.remembersFocus("play", first = true), Icons.play, main = true)
-        if (started) ActionButton(stringResource(R.string.from_start), { navigator.open(Page.Play(target.id, version, fromStart = true)) }, size.remembersFocus("start"), Icons.replay)
+        if (started) ActionButton(stringResource(R.string.from_start), { navigator.open(Page.Play(target.id, version, atMs = 0)) }, size.remembersFocus("start"), Icons.replay)
     }
     val scope = rememberCoroutineScope()
     // Shown at once, put back if the server refuses.

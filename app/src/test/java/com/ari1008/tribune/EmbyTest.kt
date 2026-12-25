@@ -1,5 +1,6 @@
 package com.ari1008.tribune
 
+import com.ari1008.tribune.data.playable
 import com.ari1008.tribune.data.ConnectError
 import com.ari1008.tribune.data.Device
 import com.ari1008.tribune.data.EmbyClient
@@ -159,6 +160,14 @@ class EmbyTest {
         assertEquals(listOf("a"), runBlocking { server().episodes("3") }.map { it.id })
         answers["/Shows/3/Episodes"] = 200 to """{"Items":[{"Id":"b","Name":"2","Type":"Episode","LocationType":"Virtual"}]}"""
         assertEquals(listOf("b"), runBlocking { server().episodes("3") }.map { it.id })
+    }
+
+    @Test fun `playing a series starts the episode to go on with`() {
+        answers["/Users/u1/Items/3"] = 200 to """{"Id":"3","Name":"Show","Type":"Series"}"""
+        answers["/Shows/NextUp"] = 200 to """{"Items":[{"Id":"e","Name":"Two","Type":"Episode"}]}"""
+        answers["/Users/u1/Items/e"] = 200 to """{"Id":"e","Name":"Two","Type":"Episode","UserData":{"PlaybackPositionTicks":50000000}}"""
+        val title = runBlocking { server().playable("3") }
+        assertEquals("e", title.id); assertEquals(5_000L, title.positionMs)
     }
 
     @Test fun `a lost session is told apart from a server that is off`() {

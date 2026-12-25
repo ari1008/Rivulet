@@ -65,10 +65,10 @@ class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFi
     /** Nothing was seen yet: a title that never opened must not lose where it was left. */
     private var hasPlayed = false
 
-    override fun open(title: Title, versionId: String?, fromStart: Boolean) {
+    override fun open(title: Title, versionId: String?, atMs: Long?) {
         close()
         begin(title)
-        load(if (fromStart) 0 else title.positionMs)
+        load(atMs ?: title.positionMs)
         scope.launch { next = runCatching { films.after(title) }.getOrNull() }
     }
 

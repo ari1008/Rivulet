@@ -26,6 +26,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.data.EmbyReports
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.data.EmbySource
 import com.ari1008.tribune.data.EmbyStream
@@ -44,10 +45,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** What the server agreed to send: the file as it is, or a conversion. */
 private data class Opening(val url: String, val source: EmbySource, val session: String?, val converted: Boolean)
@@ -65,17 +63,16 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val server: EmbySe
 
     private var opening: Opening? = null
     private var sourceId: String? = null
-    private var startedSession: String? = null
     private var loading: Job? = null
-    private var lastReport = 0L
+    private val reports = EmbyReports(app.background, server)
 
-    override fun tick() { if (player.isPlaying && System.currentTimeMillis() - lastReport >= REPORT_EVERY_MS) report() }
+    override fun tick() { if (player.isPlaying) opening?.let(::state)?.let(reports::tick) }
 
-    override fun open(title: Title, versionId: String?, fromStart: Boolean) {
+    override fun open(title: Title, versionId: String?, atMs: Long?) {
         close()
         sourceId = versionId
         begin(title)
-        load(if (fromStart) 0 else title.positionMs, convert = false, first = true)
+        load(atMs ?: title.positionMs, convert = false, first = true)
         // Neither holds the picture back.
         scope.launch { skips = runCatching { server.skips(title.id) }.getOrDefault(emptyList()) }
         scope.launch { next = runCatching { server.after(title) }.getOrNull() }
@@ -223,8 +220,8 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val server: EmbySe
         }
     }
 
-    override fun ready() { if (startedSession != opening?.session) startReporting() }
-    override fun moved() { if (startedSession != null) report() }
+    override fun ready() { opening?.let(::state)?.let(reports::start) }
+    override fun moved() { opening?.let(::state)?.let(reports::now) }
 
     // What the server is told. It writes the resume point and the watched mark from this alone.
 
@@ -235,40 +232,11 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val server: EmbySe
         )
     }
 
-    private val turn = Mutex()
-
-    /** One after the other: a server that hears "stopped" before the last position keeps the wrong one. */
-    private fun send(what: suspend () -> Unit) {
-        app.background.launch(start = CoroutineStart.UNDISPATCHED) { turn.withLock { runCatching { what() } } }
-    }
-
-    private fun startReporting() {
-        val report = opening?.let(::state) ?: return
-        startedSession = report.playSessionId
-        lastReport = System.currentTimeMillis()
-        send { server.report("", report) }
-    }
-
-    private fun report() {
-        val report = opening?.let(::state) ?: return
-        lastReport = System.currentTimeMillis()
-        send { server.report("/Progress", report) }
-    }
-
     /** In the app's own scope: the screen is already leaving when this is sent. */
     private fun stopReporting() {
         val ready = opening ?: return
-        val report = state(ready)
-        val started = startedSession != null
-        startedSession = null
         opening = null
-        send {
-            if (report != null && started) {
-                runCatching { server.report("/Stopped", report) }
-                server.changed()
-            }
-            if (ready.converted && ready.session != null) runCatching { server.stopConversion(ready.session) }
-        }
+        reports.stop(state(ready), ready.session.takeIf { ready.converted })
     }
 
     override fun close() {
@@ -281,7 +249,6 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val server: EmbySe
 
     private companion object {
         const val SIDE_FILE = "tribune-side-file"
-        const val REPORT_EVERY_MS = 10_000L
     }
 }
 
