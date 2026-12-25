@@ -102,6 +102,7 @@ final class IPTVLibraries: ObservableObject {
         do {
             let summary = try await provider.summary()
             status = .ready(films: summary.films, series: summary.series)
+            Task(priority: .utility) { await provider.catalog.rewriteOldFile() }
         } catch {
             status = .failed
         }

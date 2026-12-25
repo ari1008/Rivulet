@@ -236,8 +236,12 @@ final class XtreamMediaProviderTests: XCTestCase {
 
         // The next launch, the lists themselves out of reach.
         MockURLProtocol.reset()
-        let list = directory.appending(path: "test"), aside = directory.appending(path: "aside")
-        try FileManager.default.moveItem(at: list, to: aside)
+        func move(from: String, to: String) throws {
+            for kind in ["films", "series"] {
+                try FileManager.default.moveItem(at: directory.appending(path: "\(from)-\(kind)"), to: directory.appending(path: "\(to)-\(kind)"))
+            }
+        }
+        try move(from: "test", to: "aside")
         let nextLock = lock()
         let known = try await makeProvider(adultLock: nextLock).summary()
         XCTAssertEqual([known.films, known.series], [1, 1])
@@ -245,7 +249,7 @@ final class XtreamMediaProviderTests: XCTestCase {
         XCTAssertTrue(MockURLProtocol.requestHistory.isEmpty)
 
         // A search is the first to read them, behind the lock.
-        try FileManager.default.moveItem(at: aside, to: list)
+        try move(from: "aside", to: "test")
         provider = makeProvider(adultLock: nextLock)
         _ = try await provider.summary()
         let found = try await provider.search("dune")

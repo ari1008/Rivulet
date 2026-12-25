@@ -63,8 +63,11 @@ nonisolated enum SearchRank: Int, Comparable, Sendable {
     static func < (a: SearchRank, b: SearchRank) -> Bool { a.rawValue < b.rawValue }
 
     static func of(_ name: String, query: String) -> SearchRank {
-        let q = normalized(query)
-        let n = normalized(name)
+        of(normalized: normalized(name), query: normalized(query))
+    }
+
+    /// For names kept normalized.
+    static func of(normalized n: String, query q: String) -> SearchRank {
         guard !q.isEmpty, !n.isEmpty else { return .none }
         let bare = withoutArticle(n)
         if n == q || bare == q { return .exact }

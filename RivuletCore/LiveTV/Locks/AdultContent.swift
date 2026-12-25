@@ -49,6 +49,11 @@ nonisolated enum AdultContent {
                 if item.isAdult { counts[folder, default: (0, 0)].adult += 1 }
             }
         }
+        return found(counts: counts)
+    }
+
+    /// The same, from how many titles each folder holds and how many of them are marked.
+    static func found(counts: [ChannelFolder: (all: Int, adult: Int)]) -> Found {
         var found = Found()
         for (folder, count) in counts {
             if count.adult * 2 >= count.all || isNamed(folder.title) {

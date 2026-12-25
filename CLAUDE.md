@@ -1058,7 +1058,8 @@ An Xtream subscription's films and series are a fourth backend, `XtreamMediaProv
 - **A download's address holds the login**: it is built at each start, never kept in the record or logged. The record keeps
   the title's `AdultMark`, so a file stays behind the adult lock, and hidden until its place is known.
 - **The lists are whole or nothing** (tens of thousands of titles): `XtreamCatalog` keeps them in Caches, reads them
-  again after a day, and sorts and searches on the device. They are not read at launch: `XtreamCatalog.Summary` keeps the counts
+  again after a day, and sorts and searches on the device. The text stays in a mapped file (`XtreamTitleTable`): never
+  turn a whole list into `XtreamTitle`s. They are not read at launch: `XtreamCatalog.Summary` keeps the counts
   and what the adult lock needs. Details are one request per title, never looped over a list.
 - **Pornography is hidden from the start, code or no code** (`AdultLock`, apart from the folders' `FolderLockStore`): the
   channels in `LiveTVDataStore.channels`, the films and series in `XtreamCatalog`'s shelves, which every list and search
