@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Based on Rivulet, Copyright (C) 2025-2026 Bain Gurley
+
+package com.ari1008.tribune
+
+import android.app.Application
+import android.content.Context
+import androidx.media3.common.util.Log
+import androidx.media3.common.util.UnstableApi
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
+import com.ari1008.tribune.data.Account
+import com.ari1008.tribune.data.AccountStore
+import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.EmbySignIn
+import com.ari1008.tribune.data.Vault
+import com.ari1008.tribune.data.thisDevice
+import com.ari1008.tribune.live.LiveTv
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import okio.Path.Companion.toOkioPath
+import java.util.concurrent.TimeUnit
+
+/** What lives as long as the app: the network, the sign-in and the work that must outlive a screen. */
+@androidx.annotation.OptIn(UnstableApi::class)
+class TribuneApp : Application(), SingletonImageLoader.Factory {
+    val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    val background = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val device by lazy { thisDevice(this) }
+    private val vault by lazy { Vault(this) }
+    private val accounts by lazy { AccountStore(vault) }
+    val live by lazy { LiveTv(this, vault, http, background) }
+    val signIn by lazy { EmbySignIn(http, device) }
+
+    private val _server = MutableStateFlow<EmbyServer?>(null)
+    val server = _server.asStateFlow()
+
+    override fun onCreate() {
+        super.onCreate()
+        // The player writes stream addresses in its errors, and those hold the token.
+        Log.setLogLevel(Log.LOG_LEVEL_OFF)
+        _server.value = accounts.load()?.let(::open)
+    }
+
+    private fun open(account: Account) = EmbyServer(account, device, http)
+
+    fun signedIn(account: Account) {
+        accounts.save(account)
+        _server.value = open(account)
+    }
+
+    fun signOut() {
+        val leaving = _server.value ?: return
+        accounts.save(null)
+        _server.value = null
+        // The server may be off: the device is signed out either way.
+        background.launch { runCatching { leaving.signOut() } }
+    }
+
+    override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { http })) }
+        .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.20).build() }
+        .diskCache { DiskCache.Builder().directory(cacheDir.resolve("pictures").toOkioPath()).maxSizeBytes(200L * 1024 * 1024).build() }
+        .crossfade(true).build()
+}

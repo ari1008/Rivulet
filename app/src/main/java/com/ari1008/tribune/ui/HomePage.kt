@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Based on Rivulet, Copyright (C) 2025-2026 Bain Gurley
+
+package com.ari1008.tribune.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.ari1008.tribune.R
+import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.Home
+import com.ari1008.tribune.data.Title
+
+@Composable
+fun HomePage(server: EmbyServer, navigator: Navigator) {
+    val home = rememberLoaded(server, "home") { server.home() }
+    val value = home.value
+    when {
+        value != null && value.rows.isEmpty() && value.resume.isEmpty() -> Message(stringResource(R.string.empty_home), action = stringResource(R.string.retry), onAction = home::retry)
+        value != null -> HomeContent(value, navigator)
+        home.error != null -> Message(explain(home.error!!), action = stringResource(R.string.retry), onAction = home::retry)
+        else -> Waiting()
+    }
+}
+
+@Composable
+private fun HomeContent(home: Home, navigator: Navigator) {
+    val m = LocalMetrics.current
+    val open = { title: Title -> navigator.open(Page.Detail(title.id)) }
+    PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        if (m.isPhone) item("bar") {
+            Column(Modifier.statusBarsPadding().padding(top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.app_name), Modifier.padding(horizontal = m.margin), style = Type.page)
+                ChipRow(home.libraries, null, { it.name }, { it.id }) { navigator.tab(Page.Library(it.id)) }
+            }
+        }
+        home.featured?.let { title -> item("featured") { Featured(title, navigator) } }
+        if (home.resume.isNotEmpty()) item("resume") {
+            // Straight to the picture: this row is for carrying on.
+            TitleRow("resume", stringResource(R.string.continue_watching), home.resume, wide = true) { navigator.open(Page.Play(it.id)) }
+        }
+        items(home.rows, key = { it.library.id }) { row ->
+            TitleRow(row.library.id, stringResource(R.string.recently_added, row.library.name), row.titles, wide = false, onOpen = open)
+        }
+    } }
+}
+
+@Composable
+private fun Featured(title: Title, navigator: Navigator) {
+    val m = LocalMetrics.current
+    val shape = RoundedCornerShape(if (m.form == Form.TABLET) 0.dp else 16.dp)
+    val frame = if (m.form == Form.TABLET) Modifier else Modifier.padding(horizontal = m.margin)
+    Box(frame.fillMaxWidth().height(m.hero).clip(shape)) {
+        // Not the poster, even on a phone: the name is already written on it.
+        val picture = title.backdrop ?: title.poster
+        Artwork(picture, LocalConfiguration.current.screenWidthDp.dp, "", Modifier.fillMaxSize().then(if (m.isTv) Modifier.shadeStart() else Modifier.shadeBottom()))
+        Column(
+            Modifier.align(if (m.isTv) Alignment.CenterStart else Alignment.BottomStart).padding(if (m.isPhone) 16.dp else 32.dp).widthIn(max = if (m.isPhone) Dp.Unspecified else 440.dp),
+            Arrangement.spacedBy(10.dp), if (m.isPhone) Alignment.CenterHorizontally else Alignment.Start,
+        ) {
+            TitleName(title)
+            Text(listOf(facts(title), title.genres.take(2).joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" · "), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!m.isPhone) title.overview?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                val size = if (m.isPhone) Modifier.weight(1f) else Modifier
+                ActionButton(stringResource(if (title.positionMs > 0) R.string.resume else R.string.play), { navigator.open(Page.Play(title.id)) }, size.remembersFocus("featured:play", first = true), Icons.play, main = true)
+                ActionButton(stringResource(R.string.details), { navigator.open(Page.Detail(title.id)) }, size.remembersFocus("featured:details"), Icons.info)
+            }
+        }
+    }
+}
+
+/** The film's own lettering when the server has it. */
+@Composable
+fun TitleName(title: Title) {
+    val m = LocalMetrics.current
+    if (title.logo != null) AsyncImage(title.logo.sized(640), title.headline, Modifier.height(if (m.isPhone) 84.dp else 76.dp).widthIn(max = 280.dp), contentScale = ContentScale.Fit, alignment = if (m.isPhone) Alignment.Center else Alignment.CenterStart)
+    else Text(title.headline, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = if (m.isPhone) TextAlign.Center else TextAlign.Start)
+}

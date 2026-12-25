@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Based on Rivulet, Copyright (C) 2025-2026 Bain Gurley
+
+package com.ari1008.tribune.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ari1008.tribune.R
+import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.live.LivePage
+import com.ari1008.tribune.live.WatchPage
+import com.ari1008.tribune.player.PlayerPage
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+@Serializable
+sealed interface Page {
+    @Serializable data object Home : Page
+    @Serializable data object Live : Page
+    /** A channel, and the folder whose other channels Up and Down go to. */
+    @Serializable data class Watch(val channel: String, val group: String) : Page
+    @Serializable data class Library(val id: String? = null) : Page
+    @Serializable data object Search : Page
+    @Serializable data object Account : Page
+    @Serializable data class Detail(val id: String) : Page
+    @Serializable data class Person(val id: String, val name: String) : Page
+    @Serializable data class Play(val id: String, val version: String? = null, val fromStart: Boolean = false) : Page
+}
+
+/** The pages opened one over the other. Survives the system closing the app behind another one. */
+@Stable
+class Navigator(first: List<Page>) {
+    val pages = mutableStateListOf<Page>().apply { addAll(first) }
+    val top get() = pages.last()
+    fun open(page: Page) { if (top != page) pages.add(page) }
+    fun back() { if (pages.size > 1) pages.removeAt(pages.lastIndex) }
+    /** A main tab replaces everything, with Home left under the others so that Back ends there. */
+    fun tab(page: Page) {
+        pages.clear()
+        if (page != Page.Home) pages.add(Page.Home)
+        pages.add(page)
+    }
+
+    companion object {
+        val saver = Saver<Navigator, String>({ Json.encodeToString(it.pages.toList()) }, { Navigator(Json.decodeFromString(it)) })
+    }
+}
+
+private data class Tab(val page: Page, val label: Int, val icon: ImageVector)
+private val TABS = listOf(
+    Tab(Page.Home, R.string.tab_home, Icons.home),
+    Tab(Page.Live, R.string.tab_live, Icons.live),
+    Tab(Page.Library(), R.string.tab_library, Icons.library),
+    Tab(Page.Search, R.string.tab_search, Icons.search),
+    Tab(Page.Account, R.string.tab_account, Icons.person),
+)
+
+@Composable
+fun TribuneRoot(app: TribuneApp) = TribuneTheme {
+    val server by app.server.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize().background(Palette.background)) {
+        val current = server
+        if (current == null) SignInPage(app) else SignedIn(app, current)
+    }
+}
+
+@Composable
+private fun SignedIn(app: TribuneApp, server: EmbyServer) {
+    val navigator = rememberSaveable(server, saver = Navigator.saver) { Navigator(listOf(Page.Home)) }
+    val saved = rememberSaveableStateHolder()
+    BackHandler(navigator.pages.size > 1) { navigator.back() }
+
+    val page = navigator.top
+    if (page is Page.Play) {
+        PlayerPage(app, server, page, onClose = navigator::back)
+        return
+    }
+    if (page is Page.Watch) {
+        WatchPage(app, page, onClose = navigator::back)
+        return
+    }
+    val tab = TABS.firstOrNull { it.page::class == page::class }
+    val metrics = LocalMetrics.current
+    val content = @Composable {
+        saved.SaveableStateProvider("${navigator.pages.size}:$page") {
+            // Null until something was focused here: the page then says what comes first.
+            val memory = rememberSaveable { mutableStateOf<String?>(null) }
+            CompositionLocalProvider(LocalFocusMemory provides memory) {
+                when (page) {
+                    Page.Home -> HomePage(server, navigator)
+                    Page.Live -> LivePage(app, navigator)
+                    is Page.Library -> LibraryPage(server, page.id, navigator)
+                    Page.Search -> SearchPage(server, navigator)
+                    Page.Account -> AccountPage(app, server)
+                    is Page.Detail -> DetailPage(server, page.id, navigator)
+                    is Page.Person -> PersonPage(server, page, navigator)
+                    is Page.Play, is Page.Watch -> Unit
+                }
+            }
+        }
+    }
+    when {
+        metrics.isPhone -> Column {
+            Box(Modifier.weight(1f)) { content() }
+            BottomBar(tab, navigator)
+        }
+        // A page opened from another has the whole screen, and Back to leave it.
+        tab == null -> content()
+        metrics.isTv -> Column {
+            TopBar(tab, navigator, Modifier.padding(top = 20.dp, bottom = 10.dp).align(Alignment.CenterHorizontally))
+            Box(Modifier.weight(1f)) { content() }
+        }
+        else -> Box {
+            content()
+            TopBar(tab, navigator, Modifier.statusBarsPadding().padding(start = metrics.margin, top = 12.dp))
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(tab: Tab?, navigator: Navigator) {
+    Row(Modifier.fillMaxWidth().background(Color(0xFF101012)).navigationBarsPadding().padding(vertical = 6.dp), Arrangement.SpaceEvenly) {
+        TABS.forEach { item ->
+            val here = item == tab
+            Pressable({ navigator.tab(item.page) }, Modifier.weight(1f)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+                    val ink = if (here) Palette.text else Palette.secondary
+                    Icon(item.icon, null, Modifier.size(24.dp), ink)
+                    Text(stringResource(item.label), color = ink, style = Type.small.copy(fontSize = 11.sp), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopBar(tab: Tab?, navigator: Navigator, modifier: Modifier) {
+    // Coming up from a page, the remote lands on that page's tab and not on the nearest one.
+    val current = remember { FocusRequester() }
+    val enter = if (tab == null) Modifier else Modifier.focusProperties { onEnter = { current.requestFocus() } }.focusGroup()
+    Row(modifier.then(enter).background(Palette.surface.copy(alpha = 0.92f), CircleShape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        TABS.forEach { item ->
+            val here = item == tab
+            Pressable({ if (!here || navigator.top != item.page) navigator.tab(item.page) }, if (here) Modifier.focusRequester(current) else Modifier, CircleShape, grows = false, label = stringResource(item.label)) {
+                val ink = if (here) Palette.onWhite else Palette.text
+                Box(Modifier.background(if (here) Color.White else Color.Transparent).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) {
+                    if (item.page == Page.Search || item.page == Page.Account) Icon(item.icon, null, Modifier.size(20.dp), ink)
+                    else Text(stringResource(item.label), color = ink, style = Type.label)
+                }
+            }
+        }
+    }
+}
