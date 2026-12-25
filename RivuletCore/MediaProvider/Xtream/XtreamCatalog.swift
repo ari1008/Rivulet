@@ -19,6 +19,19 @@ actor XtreamCatalog {
         var readAt = Date.distantPast
     }
 
+    /// What the app shows of the lists before a page opens them: reading 250,000 titles for two numbers took a
+    /// third of a launch and 200 MB.
+    struct Summary: Codable {
+        /// What the adult lock hid when the titles were counted: another answer needs another count.
+        let shield: AdultShield
+        let folders: Set<ChannelFolder>
+        let adults: AdultContent.Found
+        let films: Int
+        let series: Int
+
+        func counts(under shield: AdultShield) -> Bool { shield.limited(to: folders) == self.shield }
+    }
+
     struct Query: Hashable {
         let kind: XtreamShelf.Kind
         var sort = SortOption.addedAtDesc
@@ -28,6 +41,7 @@ actor XtreamCatalog {
 
     private let service: XtreamService
     private let file: URL
+    private let summaryFile: URL
     private var saved: Saved?
     /// The Live TV source these come from, as in its folders' names.
     nonisolated let sourceID: String
@@ -50,19 +64,24 @@ actor XtreamCatalog {
         self.service = service
         self.sourceID = sourceID
         file = directory.appending(path: name)
+        summaryFile = directory.appending(path: name + "-summary")
     }
 
     // MARK: Loading
 
     /// Returns once there is something to show. A list that is a day old is shown while it is read again.
     func load() async throws {
-        if readsDisk {
-            readsDisk = false
-            if saved == nil { saved = readFile() }
-        }
+        readSaved()
         guard let saved else { return try await refresh() }
         let isRecentFailure = lastFailure.map { Date().timeIntervalSince($0) < Self.retryDelay } ?? false
         if Date().timeIntervalSince(saved.readAt) > Self.lifetime, !isRecentFailure { Task { try? await refresh() } }
+    }
+
+    /// Everything that reads the titles comes through here, so none is taken for unknown, or for allowed, before they are in.
+    private func readSaved() {
+        guard readsDisk else { return }
+        readsDisk = false
+        if saved == nil { saved = readFile() }
     }
 
     /// Reads both lists from the panel. One that fails keeps what it had; with neither, this throws.
@@ -75,6 +94,7 @@ actor XtreamCatalog {
     }
 
     private func fetch() async throws {
+        readSaved()
         var next = saved ?? Saved()
         var failures: [Error] = []
         do { next.films = try await service.shelf(.films) } catch { failures.append(error) }
@@ -85,6 +105,7 @@ actor XtreamCatalog {
         next.readAt = failures.isEmpty ? Date() : saved?.readAt ?? .distantPast
         saved = next
         adults = nil
+        try? FileManager.default.removeItem(at: summaryFile)
         forgetLists()
         writeFile(next)
     }
@@ -107,7 +128,8 @@ actor XtreamCatalog {
 
     /// Everything the subscription has, locked or not.
     private func wholeShelf(_ kind: XtreamShelf.Kind) -> XtreamShelf {
-        (kind == .films ? saved?.films : saved?.series) ?? XtreamShelf()
+        readSaved()
+        return (kind == .films ? saved?.films : saved?.series) ?? XtreamShelf()
     }
 
     /// Without what the adult lock hides: all that lists, rows and searches read.
@@ -170,6 +192,21 @@ actor XtreamCatalog {
     }
 
     func count(_ kind: XtreamShelf.Kind) -> Int { shelf(kind).titles.count }
+
+    /// As last counted, without reading the titles.
+    func savedSummary() -> Summary? {
+        guard let data = try? Data(contentsOf: summaryFile) else { return nil }
+        return try? JSONDecoder().decode(Summary.self, from: data)
+    }
+
+    func summary() -> Summary {
+        let folders = Set(XtreamShelf.Kind.allCases.flatMap { self.folders(of: wholeShelf($0)).values })
+        let summary = Summary(shield: shield.limited(to: folders), folders: folders, adults: adultContent(),
+                              films: count(.films), series: count(.series))
+        // Not the count of an open lock: the next launch starts with it shut.
+        if saved != nil, summary.shield.isUp { try? JSONEncoder().encode(summary).write(to: summaryFile, options: .atomic) }
+        return summary
+    }
 
     /// The categories that hold something, in the panel's order.
     func categories(_ kind: XtreamShelf.Kind) -> [XtreamCategory] {

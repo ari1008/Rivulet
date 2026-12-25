@@ -7,7 +7,7 @@ import Foundation
 /// folder's name, as many panels mark nothing ("ADULTS" and "XXX" are the usual ones). An age rating or "18+" is not
 /// enough: a violent film has them too. It can be wrong, so the viewer has the last word (`AdultLock`).
 nonisolated enum AdultContent {
-    struct Found: Equatable, Sendable {
+    struct Found: Codable, Equatable, Sendable {
         /// Folders of it.
         var folders: Set<ChannelFolder> = []
         /// Folders with a few such titles among others.

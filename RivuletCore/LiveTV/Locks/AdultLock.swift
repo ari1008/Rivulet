@@ -141,7 +141,7 @@ final class AdultLock: ObservableObject {
 }
 
 /// What the lock hides now.
-nonisolated struct AdultShield: Hashable, Sendable {
+nonisolated struct AdultShield: Codable, Hashable, Sendable {
     var isUp = false
     var folders: Set<ChannelFolder> = []
     var cleared: Set<ChannelFolder> = []
@@ -150,6 +150,11 @@ nonisolated struct AdultShield: Hashable, Sendable {
     func hides(_ titleFolders: [ChannelFolder], isAdult: Bool) -> Bool {
         guard isUp else { return false }
         return titleFolders.contains(where: folders.contains) || isAdult && !titleFolders.contains(where: cleared.contains)
+    }
+
+    /// What it means for these folders alone.
+    func limited(to some: Set<ChannelFolder>) -> AdultShield {
+        AdultShield(isUp: isUp, folders: folders.intersection(some), cleared: cleared.intersection(some))
     }
 
     func hides(_ channel: UnifiedChannel) -> Bool {

@@ -221,6 +221,44 @@ final class XtreamMediaProviderTests: XCTestCase {
         XCTAssertNil(unknown)
     }
 
+    /// A launch needs two numbers: they come without the titles, and are counted again when the lock says otherwise.
+    func test_theCountsAreKeptWithoutTheTitles() async throws {
+        answer("get_vod_streams", """
+        [{"stream_id":1,"name":"Dune","added":"100","category_id":"3"},{"stream_id":2,"name":"Dune naked","added":"300","category_id":"4"}]
+        """)
+        answer("get_vod_categories", #"[{"category_id":"3","category_name":"Sci-Fi"},{"category_id":"4","category_name":"XXX"}]"#)
+        var code: String?
+        func lock() -> AdultLock {
+            AdultLock(defaults: defaults, vault: .init(read: { code }, write: { code = $0; return true }), isActive: true)
+        }
+        let counted = try await makeProvider(adultLock: lock()).summary()
+        XCTAssertEqual([counted.films, counted.series], [1, 1])
+
+        // The next launch, the lists themselves out of reach.
+        MockURLProtocol.reset()
+        let list = directory.appending(path: "test"), aside = directory.appending(path: "aside")
+        try FileManager.default.moveItem(at: list, to: aside)
+        let nextLock = lock()
+        let known = try await makeProvider(adultLock: nextLock).summary()
+        XCTAssertEqual([known.films, known.series], [1, 1])
+        XCTAssertTrue(nextLock.shield.hides([ChannelFolder(sourceId: "xtream", title: "XXX")], isAdult: false), "locked before any title is read")
+        XCTAssertTrue(MockURLProtocol.requestHistory.isEmpty)
+
+        // A search is the first to read them, behind the lock.
+        try FileManager.default.moveItem(at: aside, to: list)
+        provider = makeProvider(adultLock: nextLock)
+        _ = try await provider.summary()
+        let found = try await provider.search("dune")
+        XCTAssertEqual(found.map(\.ref.itemID), ["movie:1"])
+
+        XCTAssertTrue(nextLock.create(code: "1234"))
+        let open = try await provider.summary()
+        XCTAssertEqual(open.films, 2)
+        let relocked = try await makeProvider(adultLock: lock()).summary()
+        XCTAssertEqual(relocked.films, 1, "the open count is not the one kept")
+        XCTAssertTrue(MockURLProtocol.requestHistory.isEmpty)
+    }
+
     // MARK: Show or hide
 
     func test_hidden_nothingIsRegisteredOrDownloaded() async throws {
