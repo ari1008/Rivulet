@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
+import Combine
 import SwiftUI
 
 /// Tab bar on iPhone, sidebar on iPad (with each video library listed under Library).
@@ -41,7 +42,8 @@ struct IOSRootView: View {
     @AppStorage(IOSLibrarySettingsView.showPlaylistsKey) private var showPlaylists = true
     /// The iPad sidebar's own tab customization: a library dragged into the top bar stays there.
     @AppStorage("iosTabCustomization") private var tabCustomization = TabViewCustomization()
-    @ObservedObject private var liveTV = LiveTVDataStore.shared
+    /// Not the whole store: it changes many times while a guide loads, and each redrew every tab.
+    @State private var showsLiveTV = !LiveTVDataStore.shared.sources.isEmpty
     @AppStorage("showFavoritesTab") private var showFavorites = false
     private let seerr = SeerrSession.shared
     @State private var backgroundedAt: Date?
@@ -88,6 +90,7 @@ struct IOSRootView: View {
 
     var body: some View {
         libraryObservers(launchChrome)
+            .onReceive(LiveTVDataStore.shared.$sources.map { !$0.isEmpty }.removeDuplicates()) { showsLiveTV = $0 }
     }
 
     private var launchChrome: some View {
@@ -398,16 +401,17 @@ struct IOSRootView: View {
     /// tab or on Library itself, also opens the library menu. That item is the whole section and
     /// selects whichever of its tabs was picked last, so any of them counts.
     private var tabSelection: Binding<String> {
-        Binding(get: { selectedTab }, set: { tab in
+        Binding(get: { shownTab }, set: { tab in
             // The tab view reports its starting selection once, unchanged, on first appearance.
-            let startup = !tabViewReported && tab == selectedTab
+            let startup = !tabViewReported && tab == shownTab
             tabViewReported = true
             // A library the user dragged into the top bar is its own item: it selects, no menu.
             let ownItem = tabCustomization[tab: tab].tabBarVisibility == .visible
             if !startup, !ownItem, tab == "library" || Self.isSidebarTab(tab), showsSidebarLibraries, tabBarPlacement == .topBar {
                 showingLibraryMenu = true
             }
-            selectedTab = tab
+            // The stored tab may still be on its way: it is kept until the viewer picks another.
+            if !startup { selectedTab = tab }
         })
     }
 
@@ -440,13 +444,14 @@ struct IOSRootView: View {
     }
 
     /// Home is on screen: its own tab, or a stored tab this window does not have (a tab from an
-    /// older build, or a library not loaded yet), for which the tab view shows its first tab, Home.
+    /// older build, or a library not loaded yet), for which Home stands in.
     private var showsHome: Bool {
         selectedTab == "home" || !(["library", "search"] + (showsSecondTab ? ["discover"] : [])
             + (showsLiveTV ? ["live-tv"] : []) + (showsSport ? ["sport"] : []) + sidebarTabs).contains(selectedTab)
     }
 
-    private var showsLiveTV: Bool { !liveTV.sources.isEmpty }
+    /// What the tab view is asked to select. Never a tab it does not show: UIKit closes the app for that, at each launch.
+    private var shownTab: String { showsHome ? "home" : selectedTab }
 
     /// With television on an iPhone, Sport takes the second page's place: five tabs are all its bar holds.
     private var showsSport: Bool { !isPhone || showsLiveTV }

@@ -145,7 +145,7 @@ struct IOSDetailQuickActions: View {
 
     private func label(_ title: LocalizedStringKey, _ icon: String, fills: Bool) -> some View {
         VStack(spacing: 6) {
-            Image(systemName: icon).font(.title3).frame(height: 24)
+            Image(systemName: icon).font(.title3).frame(minHeight: 24)
             Text(title).font(.caption.weight(.medium)).lineLimit(1).fixedSize()
         }
         .foregroundStyle(AppTheme.text)
