@@ -99,6 +99,11 @@ class LiveDatabase(context: Context) : SQLiteOpenHelper(context, "live.db", null
         "SELECT start,stop,title,subtitle,about,category,picture FROM programmes WHERE guide=? AND stop>? ORDER BY start LIMIT 800", arrayOf("$guide", "$from"),
     ).use { row -> ArrayList<Programme>(row.count).apply { while (row.moveToNext()) add(programme(row)) } }
 
+    /** What several channels of the guides show between two times. No programme worth finding lasts more than twelve hours. */
+    fun airings(guides: List<Int>, from: Long, until: Long, each: (Int, Programme) -> Unit) = readableDatabase.rawQuery(
+        "SELECT start,stop,title,subtitle,about,category,picture,guide FROM programmes WHERE guide IN (${guides.joinToString(",")}) AND start>? AND start<? AND stop>?", arrayOf("${from - 12 * 3_600_000L}", "$until", "$from"),
+    ).use { row -> while (row.moveToNext()) each(row.getInt(7), programme(row)) }
+
     private fun programme(row: Cursor) = Programme(row.getLong(0), row.getLong(1), row.getString(2), row.getString(3), row.getString(4), row.getString(5), row.getString(6))
 
     companion object { const val SLOT = 1_000_000 }

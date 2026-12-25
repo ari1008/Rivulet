@@ -205,6 +205,6 @@ class CountryLineup(channels: List<Channel>, home: List<String> = homeCountries(
         }
 
         /** One-off events and round-the-clock reruns are no stations. */
-        private fun isStation(channel: Channel) = "##" !in channel.provided && listOf(channel.provided, channel.group.orEmpty()).none { "PPV" in it || "24/7" in it || "REPLAY" in it }
+        internal fun isStation(channel: Channel) = "##" !in channel.provided && listOf(channel.provided, channel.group.orEmpty()).none { "PPV" in it || "24/7" in it || "REPLAY" in it }
     }
 }

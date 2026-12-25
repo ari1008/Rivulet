@@ -163,6 +163,31 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         return (index ?: scope.async(Dispatchers.Default) { Index(channels) }.also { index = it }).await()
     }
 
+    /** The country of every channel in sight, by its id. */
+    suspend fun countries(): Map<String, String?> = index().countries
+
+    /**
+     * What several channels show between two times, each read in the first of its guides that says something. [keep]
+     * drops at once what is of no use: a whole evening of a big subscription is a hundred thousand programmes.
+     */
+    suspend fun airings(channels: List<Channel>, from: Long, until: Long, keep: (Programme) -> Boolean): List<Pair<Channel, Programme>> = withContext(Dispatchers.IO) {
+        val found = ArrayList<Pair<Channel, Programme>>()
+        var left = channels
+        for (slot in order) {
+            val numbers = links[slot] ?: continue
+            val byNumber = HashMap<Int, MutableList<Channel>>()
+            for (c in left) numbers[c.id]?.let { byNumber.getOrPut(it) { ArrayList(1) } += c }
+            val told = HashSet<Int>()
+            for (some in byNumber.keys.sorted().chunked(400)) {
+                ensureActive()
+                database.airings(some, from, until) { number, programme -> told += number; if (keep(programme)) byNumber.getValue(number).forEach { found += it to programme } }
+            }
+            left = left.filter { numbers[it.id] !in told }
+            if (left.isEmpty()) break
+        }
+        found
+    }
+
     /** The other copies of a station, in any folder, best picture first; [channel] is one of them. Two countries can use one name, so those that are known must agree. */
     suspend fun copies(channel: Channel): List<Channel> {
         val index = try { index() } catch (e: CancellationException) { currentCoroutineContext().ensureActive(); return listOf(channel) }
