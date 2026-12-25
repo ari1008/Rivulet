@@ -1,6 +1,7 @@
 package com.ari1008.tribune.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,7 +55,11 @@ fun PageScroll(content: @Composable () -> Unit) {
 fun Shelf(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), gap: Dp = LocalMetrics.current.gap, vertical: Dp = 10.dp, content: LazyListScope.() -> Unit) {
     val m = LocalMetrics.current
     val density = LocalDensity.current
-    val row = @Composable { LazyRow(modifier, state, PaddingValues(horizontal = m.margin, vertical = vertical), horizontalArrangement = Arrangement.spacedBy(gap), content = content) }
+    // On a TV a row ends at its last card: Compose would look for something on the right anywhere on the screen, and find the top bar.
+    val ends = if (!m.isTv) Modifier else Modifier.focusProperties {
+        onExit = { if (requestedFocusDirection == FocusDirection.Right || requestedFocusDirection == FocusDirection.Left) cancelFocusChange() }
+    }.focusGroup()
+    val row = @Composable { LazyRow(modifier.then(ends), state, PaddingValues(horizontal = m.margin, vertical = vertical), horizontalArrangement = Arrangement.spacedBy(gap), content = content) }
     if (!m.isTv) return row()
     val rest = remember(density) { RowRest(with(density) { m.margin.toPx() }) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides rest, content = row)
