@@ -134,8 +134,11 @@ final class AdultLock: ObservableObject {
         update()
     }
 
+    /// What the lock hides when it is shut, open for now or not.
+    var whenShut: AdultShield { AdultShield(isUp: true, folders: folders, cleared: choices.cleared) }
+
     private func update() {
-        let new = isActive && !isOpen ? AdultShield(isUp: true, folders: folders, cleared: choices.cleared) : AdultShield()
+        let new = isActive && !isOpen ? whenShut : AdultShield()
         if new != shield { shield = new }
     }
 }

@@ -18345,6 +18345,16 @@
         }
       }
     },
+    "Live Sport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sport en direct"
+          }
+        }
+      }
+    },
     "Live TV" : {
       "localizations" : {
         "de" : {
@@ -19485,6 +19495,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已多工"
+          }
+        }
+      }
+    },
+    "My Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes chaînes"
           }
         }
       }
@@ -35982,6 +36002,16 @@
         }
       }
     },
+    "Tonight" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce soir"
+          }
+        }
+      }
+    },
     "Too many requests. Try again in a moment." : {
       "localizations" : {
         "fr" : {
@@ -37244,6 +37274,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消靜音"
+          }
+        }
+      }
+    },
+    "Until %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu’à %@"
           }
         }
       }

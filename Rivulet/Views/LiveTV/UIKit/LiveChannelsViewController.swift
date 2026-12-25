@@ -229,7 +229,7 @@ final class LiveChannelsViewController: SideListPageViewController {
 
     /// A folder or a list shows each channel as it is, copies included.
     private static func stations(_ channels: [UnifiedChannel]) -> [Station] {
-        channels.map { Station(id: $0.id, name: $0.name, copies: [$0], logos: [$0.logoURL].compactMap(\.self)) }
+        channels.map(Station.init)
     }
 
     /// Copies of one station do not all have a guide.

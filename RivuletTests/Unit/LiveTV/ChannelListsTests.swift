@@ -114,7 +114,8 @@ final class ChannelListsTests: XCTestCase {
             LiveTVPage.sections(for: scope, catalog: catalog, favorites: [], lists: [], pins: [])
         }
         let folder = sections(.folder(ChannelFolder(sourceId: "s2", title: "Sport")))
-        XCTAssertEqual(folder, [ChannelSection(title: "Sport", channels: catalog.channels(withIds: ["espn"]))])
+        XCTAssertEqual(folder, [ChannelSection(scope: .folder(ChannelFolder(sourceId: "s2", title: "Sport")), title: "Sport",
+                                                stations: catalog.channels(withIds: ["espn"]).map(Station.init))])
         XCTAssertTrue(LiveTVPage.headings(of: sections(.allChannels)).isEmpty)
     }
 }
