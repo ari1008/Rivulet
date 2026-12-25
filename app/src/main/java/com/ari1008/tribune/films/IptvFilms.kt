@@ -71,7 +71,7 @@ class IptvFilms(context: Context, private val live: LiveTv, private val adults: 
     init {
         // The panel's address is only compared, never kept: a subscription added in place of another starts afresh.
         scope.launch {
-            live.state.map { it.opened to it.source?.let { s -> listOf(s.address, s.username, s.isXtream).hashCode() } }.distinctUntilChanged().collect { (opened, mark) ->
+            live.state.map { it.opened to it.source?.let(::mark) }.distinctUntilChanged().collect { (opened, mark) ->
                 if (opened) follow(mark)
             }
         }
@@ -86,6 +86,8 @@ class IptvFilms(context: Context, private val live: LiveTv, private val adults: 
             }
         }
     }
+
+    private fun mark(source: LiveSource) = listOf(source.address, source.username, source.isXtream).hashCode()
 
     private suspend fun follow(mark: Int?) {
         if (mark == null || saved.getInt("source", 0) != mark) {
@@ -279,11 +281,22 @@ class IptvFilms(context: Context, private val live: LiveTv, private val adults: 
         return WatchRules.next(episodes) { watched[it.id] ?: Watched() }
     }
 
-    /** Where the file is. The address holds the login: it is made when the title is played, and never kept or logged. */
+    /** Names the subscription, on this device only. Null without one. */
+    val owner: String? get() = source?.let { "iptv|${mark(it)}" }
+
+    suspend fun place(title: Title): Pair<List<String>, Boolean> = onDevice {
+        when (val id = PanelId.of(title.id)) {
+            is PanelId.Film -> database.place(false, id.id)
+            is PanelId.Episode -> database.place(true, id.series)
+            else -> emptyList<String>() to false
+        }
+    }
+
+    /** Where the file is, behind the lock or not: a download under way goes on once it is shut. The address holds the login: it is made when the title is played, and never kept or logged. */
     suspend fun address(title: Title): String {
         val source = source ?: throw ServerError.NotFound()
         return when (val id = PanelId.of(title.id)) {
-            is PanelId.Film -> source.film(id.id, listed(false, id.id).container ?: details["m${id.id}"]?.let { film(id.id).file.container }, isEpisode = false)
+            is PanelId.Film -> source.film(id.id, onDevice { database.listed(false, id.id, open = true) }?.container ?: details["m${id.id}"]?.let { film(id.id).file.container }, isEpisode = false)
             is PanelId.Episode -> source.film(id.id, series(id.series).episodes.firstOrNull { it.id == id.id }?.file?.container, isEpisode = true)
             else -> null
         } ?: throw ServerError.NotPlayable()

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ari1008.tribune.R
+import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Person
@@ -49,18 +50,18 @@ import com.ari1008.tribune.data.TitleDetail
 import kotlinx.coroutines.launch
 
 @Composable
-fun DetailPage(source: TitleSource, id: String, navigator: Navigator) {
+fun DetailPage(app: TribuneApp, source: TitleSource, id: String, navigator: Navigator) {
     val detail = rememberLoaded(source, "detail:$id") { source.detail(id) }
     val value = detail.value
     when {
-        value != null -> DetailContent(source, value, navigator)
+        value != null -> DetailContent(app, source, value, navigator)
         detail.error != null -> Message(explain(detail.error!!), action = stringResource(R.string.retry), onAction = detail::retry)
         else -> Waiting()
     }
 }
 
 @Composable
-private fun DetailContent(source: TitleSource, detail: TitleDetail, navigator: Navigator) {
+private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDetail, navigator: Navigator) {
     val m = LocalMetrics.current
     val title = detail.title
     val seriesId = if (title.kind == Kind.SERIES) title.id else null
@@ -79,7 +80,7 @@ private fun DetailContent(source: TitleSource, detail: TitleDetail, navigator: N
 
     Box(Modifier.fillMaxSize()) {
         PageScroll { LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 32.dp)) {
-            item("top") { Top(source, detail, nextUp ?: episodes.firstOrNull(), version, navigator) }
+            item("top") { Top(app, source, detail, nextUp ?: episodes.firstOrNull(), version, navigator) }
             if (detail.versions.size > 1) item("versions") {
                 Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
                     SectionTitle(stringResource(R.string.versions))
@@ -90,10 +91,11 @@ private fun DetailContent(source: TitleSource, detail: TitleDetail, navigator: N
                 Column(Modifier.padding(top = 22.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp)) {
                     SectionTitle(stringResource(R.string.episodes))
                     if (seasons.size > 1) ChipRow(seasons, seasons.firstOrNull { it.id == season }, { seasonName(it) }, { it.id }) { season = it.id }
+                    if (!m.isTv && episodes.isNotEmpty()) DownloadSeveral(app, source, title.id, episodes)
                 }
             }
-            if (m.isPhone) items(episodes, key = { "episode:${it.id}" }) { EpisodeLine(it) { navigator.open(Page.Play(it.id)) } }
-            else if (episodes.isNotEmpty()) item("episodes") { EpisodeRow(episodes, nextUp, navigator) }
+            if (m.isPhone) items(episodes, key = { "episode:${it.id}" }) { EpisodeLine(app, it, navigator) { navigator.open(Page.Play(it.id)) } }
+            else if (episodes.isNotEmpty()) item("episodes") { EpisodeRow(app, episodes, nextUp, navigator) }
             if (detail.cast.isNotEmpty() || detail.directors.isNotEmpty()) item("names") {
                 Column(Modifier.padding(horizontal = m.margin, vertical = 18.dp).widthIn(max = 720.dp), Arrangement.spacedBy(6.dp)) {
                     if (detail.directors.isNotEmpty()) Text(stringResource(R.string.directed_by, detail.directors.joinToString(", ")), color = Palette.secondary, style = Type.small)
@@ -115,7 +117,7 @@ private fun seasonName(season: Title): String = when (val number = season.season
 }
 
 @Composable
-private fun Top(source: TitleSource, detail: TitleDetail, episode: Title?, version: String?, navigator: Navigator) {
+private fun Top(app: TribuneApp, source: TitleSource, detail: TitleDetail, episode: Title?, version: String?, navigator: Navigator) {
     val m = LocalMetrics.current
     val title = detail.title
     val screen = LocalConfiguration.current
@@ -131,12 +133,12 @@ private fun Top(source: TitleSource, detail: TitleDetail, episode: Title?, versi
                 Text(listOfNotNull(if (title.kind == Kind.EPISODE) episodeCode(title) else null, facts(title, quality)).joinToString(" · "), color = Palette.secondary, style = Type.label)
                 if (!m.isPhone) {
                     title.overview?.let { Text(it, maxLines = if (m.isTv) 3 else 5, overflow = TextOverflow.Ellipsis) }
-                    Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) { Actions(source, title, episode, version, navigator, Modifier) }
+                    Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) { Actions(app, source, title, episode, version, navigator, Modifier) }
                 }
             }
         }
         if (m.isPhone) Column(Modifier.padding(horizontal = m.margin, vertical = 14.dp), Arrangement.spacedBy(10.dp)) {
-            Actions(source, title, episode, version, navigator, Modifier.fillMaxWidth())
+            Actions(app, source, title, episode, version, navigator, Modifier.fillMaxWidth())
             title.overview?.let { text ->
                 var whole by rememberSaveable { mutableStateOf(false) }
                 Pressable({ whole = !whole }, grows = false) { Text(text, maxLines = if (whole) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis) }
@@ -146,7 +148,7 @@ private fun Top(source: TitleSource, detail: TitleDetail, episode: Title?, versi
 }
 
 @Composable
-private fun Actions(source: TitleSource, title: Title, episode: Title?, version: String?, navigator: Navigator, size: Modifier) {
+private fun Actions(app: TribuneApp, source: TitleSource, title: Title, episode: Title?, version: String?, navigator: Navigator, size: Modifier) {
     // A series plays its next episode; anything else plays itself.
     val target = if (title.kind == Kind.SERIES) episode else title
     val code = target?.takeIf { title.kind == Kind.SERIES }?.let { episodeCode(it) }
@@ -175,10 +177,11 @@ private fun Actions(source: TitleSource, title: Title, episode: Title?, version:
             scope.launch { runCatching { source.setPlayed(title.id, played) }.onFailure { played = title.played } }
         }, Modifier.remembersFocus("played"), Icons.check.takeIf { played })
     }
+    if (!LocalMetrics.current.isTv && title.kind != Kind.SERIES) DownloadButton(app, title, version, navigator)
 }
 
 @Composable
-private fun EpisodeLine(episode: Title, onPlay: () -> Unit) {
+private fun EpisodeLine(app: TribuneApp, episode: Title, navigator: Navigator, onPlay: () -> Unit) {
     Pressable(onPlay, Modifier.fillMaxWidth().padding(horizontal = LocalMetrics.current.margin, vertical = 6.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -190,6 +193,7 @@ private fun EpisodeLine(episode: Title, onPlay: () -> Unit) {
                     Text(numbered(episode), style = Type.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(episodeState(episode), color = Palette.secondary, style = Type.small)
                 }
+                DownloadIcon(app, episode, navigator)
             }
             episode.overview?.let { Text(it, color = Palette.secondary, style = Type.small, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
@@ -207,7 +211,7 @@ private fun episodeState(episode: Title): String = listOfNotNull(
 ).joinToString(", ")
 
 @Composable
-private fun EpisodeRow(episodes: List<Title>, nextUp: Title?, navigator: Navigator) {
+private fun EpisodeRow(app: TribuneApp, episodes: List<Title>, nextUp: Title?, navigator: Navigator) {
     val m = LocalMetrics.current
     val state = rememberLazyListState()
     LaunchedEffect(episodes.firstOrNull()?.id) {
@@ -222,8 +226,13 @@ private fun EpisodeRow(episodes: List<Title>, nextUp: Title?, navigator: Navigat
                     if (episode.progress > 0) ProgressLine(episode.progress, Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape))
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(numbered(episode), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(episodeState(episode), color = Palette.secondary, style = Type.small, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(numbered(episode), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(episodeState(episode), color = Palette.secondary, style = Type.small, maxLines = 1)
+                    }
+                    if (!m.isTv) DownloadIcon(app, episode, navigator)
+                }
             }
         }
     }

@@ -157,6 +157,14 @@ class FilmsDatabase(context: Context) : SQLiteOpenHelper(context, "films.db", nu
         "SELECT $COLUMNS,t.container FROM titles t ${watchedJoin(ofSeries)} WHERE t.series=${kind(ofSeries)} AND t.id=?${seen(open)}", arrayOf(id),
     ).use { if (it.moveToFirst()) Listed(title(it, ofSeries), it.getString(12)) else null }
 
+    /** The folders of a title, and whether the panel marks it as pornography: what the lock goes by. */
+    fun place(ofSeries: Boolean, id: String): Pair<List<String>, Boolean> {
+        val args = arrayOf("${kind(ofSeries)}", id)
+        val folders = readableDatabase.rawQuery("SELECT f.name FROM members m JOIN folders f ON f.series=m.series AND f.id=m.folder WHERE m.series=? AND m.title=?", args)
+            .use { row -> buildList { while (row.moveToNext()) add(row.getString(0)) } }
+        return folders to (number("SELECT adult FROM titles WHERE series=? AND id=?", args) != 0)
+    }
+
     private fun watchedJoin(ofSeries: Boolean) = "LEFT JOIN watched w ON w.id='${prefix(ofSeries)}'||t.id LEFT JOIN favorites k ON k.id='${prefix(ofSeries)}'||t.id"
     private fun prefix(ofSeries: Boolean) = if (ofSeries) PanelId.SERIES else PanelId.FILM
 

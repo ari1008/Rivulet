@@ -15,6 +15,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.TitleSource
+import com.ari1008.tribune.downloads.DownloadCenter
 import com.ari1008.tribune.films.IptvFilms
 import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.locks.AdultLock
@@ -25,6 +26,7 @@ import com.ari1008.tribune.data.EmbySignIn
 import com.ari1008.tribune.data.Vault
 import com.ari1008.tribune.data.thisDevice
 import com.ari1008.tribune.live.LiveTv
+import com.ari1008.tribune.live.SubscriptionLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,6 +50,10 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** The films and series of the subscription, which are never mixed with the server's. */
     val films by lazy { IptvFilms(this, live, adults, background) }
 
+    /** The one stream a subscription often allows, and who has it. */
+    val line = SubscriptionLine()
+    val downloads by lazy { DownloadCenter(this, this, background) }
+
     /** Who a title belongs to, from its id alone. */
     fun source(server: EmbyServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server
     val signIn by lazy { EmbySignIn(http, device) }
@@ -60,6 +66,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         // The player writes stream addresses in its errors, and those hold the token.
         Log.setLogLevel(Log.LOG_LEVEL_OFF)
         _server.value = accounts.load()?.let(::open)
+        downloads.start()
     }
 
     private fun open(account: Account) = EmbyServer(account, device, http)

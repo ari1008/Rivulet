@@ -65,7 +65,7 @@ data class TitleDetail(
     /** Names alone, when the source has nothing else of these people. */
     val cast: List<String> = emptyList(), val directors: List<String> = emptyList(),
 )
-data class SkipRange(val startMs: Long, val endMs: Long, val isCredits: Boolean)
+@Serializable data class SkipRange(val startMs: Long, val endMs: Long, val isCredits: Boolean)
 
 class TitleMapper(private val client: EmbyClient) {
     private fun picture(itemId: String?, type: String, tag: String?): Picture? {

@@ -14,6 +14,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -40,7 +41,7 @@ import okhttp3.OkHttpClient
  * another is opened, and a panel that has not noticed yet is asked again after a moment.
  */
 @OptIn(UnstableApi::class)
-class LivePlayback(private val context: Context, private val source: LiveSource?, private val http: OkHttpClient) : Player.Listener {
+class LivePlayback(private val context: Context, private val source: LiveSource?, private val http: OkHttpClient, private val line: SubscriptionLine) : Player.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -51,6 +52,7 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
 
     var channel by mutableStateOf<Channel?>(null); private set
     var isWaiting by mutableStateOf(true); private set
+    var size by mutableStateOf(VideoSize.UNKNOWN); private set
     var isPlaying by mutableStateOf(false); private set
     var failed by mutableStateOf(false); private set
     /** The device has no decoder for the channel's sound. */
@@ -90,6 +92,7 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
         hasPicture = false; received = 0
         failed = address == null; isSilent = false; isWaiting = address != null
         if (address == null) return
+        line.take(this)
         val network = OkHttpDataSource.Factory { http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).setDefaultRequestProperties(channel.headers).setTransferListener(counter)
         // Many streams never mark a picture as a clean start: without the flag they stay black.
         val readers = DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or if (findsPictures) DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS else 0)
@@ -115,6 +118,8 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
         }
     }
 
+    override fun onVideoSizeChanged(videoSize: VideoSize) { if (videoSize.width > 0) size = videoSize }
+
     override fun onIsPlayingChanged(isPlaying: Boolean) { this.isPlaying = isPlaying }
 
     override fun onPlayerError(error: PlaybackException) {
@@ -129,7 +134,7 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
 
     private fun later() {
         val wait = WAITS_MS.getOrNull(tries++)
-        if (wait == null) { failed = true; isWaiting = false; player.stop(); return }
+        if (wait == null) { failed = true; isWaiting = false; player.stop(); line.release(this); return }
         isWaiting = true
         again?.cancel()
         again = scope.launch { delay(wait); start() }
@@ -141,10 +146,11 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     }
 
     /** Gives the subscription's stream back, as when the app leaves the screen. */
-    fun stop() { again?.cancel(); watch?.cancel(); player.stop() }
+    fun stop() { again?.cancel(); watch?.cancel(); player.stop(); line.release(this) }
 
     fun release() {
         scope.cancel()
+        line.release(this)
         session.release()
         player.release()
     }

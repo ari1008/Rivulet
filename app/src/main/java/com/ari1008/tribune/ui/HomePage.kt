@@ -52,7 +52,7 @@ fun HomePage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
     when {
         value != null && value.rows.isEmpty() && value.resume.isEmpty() -> Message(stringResource(R.string.empty_home), action = stringResource(R.string.retry), onAction = home::retry)
         value != null -> HomeContent(value, panel, navigator)
-        home.error != null -> Message(explain(home.error!!), action = stringResource(R.string.retry), onAction = home::retry)
+        home.error != null -> NoAnswer(app, server, home.error!!, home::retry, navigator)
         else -> Waiting()
     }
 }

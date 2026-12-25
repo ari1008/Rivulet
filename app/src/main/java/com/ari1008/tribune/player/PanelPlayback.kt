@@ -6,14 +6,10 @@ package com.ari1008.tribune.player
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
-import androidx.media3.common.C
-import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionOverride
-import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -32,7 +28,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
-import java.util.Locale
 
 /**
  * A subscription often allows one stream, and its panel can take some seconds to see that the last one is over: also
@@ -61,7 +56,7 @@ private class PatientSource(private val file: DataSource) : DataSource by file {
 
 /** Plays a film or an episode of the subscription: the file as it is, since a panel converts nothing. Where it was left stays on this device. */
 @OptIn(UnstableApi::class)
-class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFilms) : TitlePlayback(
+class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFilms) : FilePlayback(
     context, app,
     OkHttpDataSource.Factory { app.http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).let { files -> DefaultMediaSourceFactory(DataSource.Factory { PatientSource(files.createDataSource()) }) },
 ) {
@@ -89,48 +84,14 @@ class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFi
                 val item = MediaItem.Builder().setUri(address).setMediaMetadata(
                     MediaMetadata.Builder().setTitle(playing.name).setArtist(playing.seriesName).setArtworkUri((playing.backdrop ?: playing.poster)?.sized(640)?.let(Uri::parse)).build(),
                 ).build()
-                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-                player.setMediaItem(item, startMs)
-                player.playWhenReady = true
-                player.prepare()
+                app.line.take(this@PanelPlayback)
+                play(item, startMs)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 error = e; isWaiting = false
             }
         }
-    }
-
-    // Tracks: only the file itself says what it holds
-
-    override fun onTracksChanged(tracks: Tracks) {
-        if (tracks.isEmpty) return
-        val sounds = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-        val texts = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-        audioTracks = sounds.mapIndexed { i, group -> Track(i, name(group.getTrackFormat(0))) }
-        subtitles = texts.mapIndexedNotNull { i, group -> if (group.isSupported) Track(i, name(group.getTrackFormat(0))) else null }
-        audioIndex = sounds.indexOfFirst { it.isSelected }.takeIf { it >= 0 }
-        subtitleIndex = texts.indexOfFirst { it.isSelected }.takeIf { it >= 0 }
-        isSilent = sounds.isNotEmpty() && sounds.none { it.isSupported }
-        if (tracks.containsType(C.TRACK_TYPE_VIDEO) && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) {
-            player.stop()
-            error = ServerError.NotPlayable(); isWaiting = false
-        }
-    }
-
-    private fun name(format: Format): String? {
-        val language = format.language?.takeIf { it != C.LANGUAGE_UNDETERMINED }?.let { Locale.forLanguageTag(it).displayLanguage.replaceFirstChar(Char::uppercase) }
-        val channels = when (format.channelCount) { 6 -> "5.1"; 8 -> "7.1"; else -> null }
-        return listOfNotNull(language, format.label?.takeIf { !it.equals(language, ignoreCase = true) }, channels).joinToString(" · ").ifEmpty { null }
-    }
-
-    override fun chooseAudio(index: Int) = choose(C.TRACK_TYPE_AUDIO, index)
-    override fun chooseSubtitle(index: Int?) = choose(C.TRACK_TYPE_TEXT, index)
-
-    private fun choose(type: Int, index: Int?) {
-        val group = index?.let { i -> player.currentTracks.groups.filter { it.type == type }.getOrNull(i) }
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type, group == null)
-            .apply { if (group != null) addOverride(TrackSelectionOverride(group.mediaTrackGroup, 0)) }.build()
     }
 
     override fun onPlayerError(error: PlaybackException) {
@@ -172,17 +133,19 @@ class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFi
         hasPlayed = false
         player.stop()
         player.clearMediaItems()
+        app.line.release(this)
     }
 
     /** Gives the subscription's stream back: the same one may be wanted on another device. */
     override fun leave() {
         player.pause()
         player.stop()
+        app.line.release(this)
         if (error == null) isWaiting = false
     }
 
     override fun toggle() {
-        if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) { player.prepare(); player.play() } else super.toggle()
+        if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) { app.line.take(this); player.prepare(); player.play() } else super.toggle()
     }
 
     private companion object { const val KEEP_EVERY_MS = 10_000L }

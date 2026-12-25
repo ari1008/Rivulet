@@ -96,7 +96,7 @@ fun LibraryPage(app: TribuneApp, server: EmbyServer, firstId: String?, navigator
     when {
         list != null && list.isEmpty() -> Message(stringResource(R.string.empty_library))
         list != null -> LibraryContent(app, server, list, firstId, navigator)
-        libraries.error != null -> Message(explain(libraries.error!!), action = stringResource(R.string.retry), onAction = libraries::retry)
+        libraries.error != null -> NoAnswer(app, server, libraries.error!!, libraries::retry, navigator)
         else -> Waiting()
     }
 }

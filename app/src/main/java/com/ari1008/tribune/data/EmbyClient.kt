@@ -71,6 +71,10 @@ class EmbyClient(val base: HttpUrl, val token: String?, private val device: Devi
     fun streamUrl(path: String, query: List<Pair<String, String>>): String =
         url(path, query + listOfNotNull(token?.let { "api_key" to it })).toString()
 
+    /** For a file fetched outside of here: the token stays in the header. */
+    fun request(path: String, query: List<Pair<String, String>> = emptyList()): Request.Builder =
+        Request.Builder().url(url(path, query)).header("Authorization", authorization)
+
     /** An address the server gave without its host. */
     fun resolve(serverRelative: String): String = base.toString().trimEnd('/') + "/" + serverRelative.trimStart('/')
 

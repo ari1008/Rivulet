@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
@@ -33,7 +34,8 @@ data class Track(val index: Int, val name: String?)
 @OptIn(UnstableApi::class)
 abstract class TitlePlayback(context: Context, protected val app: TribuneApp, sources: MediaSource.Factory) : Player.Listener {
     protected val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val player: ExoPlayer = ExoPlayer.Builder(context)
+    private val shift = SubtitleShift()
+    val player: ExoPlayer = ExoPlayer.Builder(context, ShiftedRenderers(context, shift))
         .setMediaSourceFactory(sources)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
@@ -57,6 +59,9 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     var subtitleIndex by mutableStateOf<Int?>(null); protected set
     /** The device has no decoder for the title's sound, and nobody can convert it. */
     var isSilent by mutableStateOf(false); protected set
+    /** The next title is played from elsewhere than this one: the page opens it anew. */
+    var handOver by mutableStateOf<Title?>(null); protected set
+    var size by mutableStateOf(VideoSize.UNKNOWN); private set
     var finished by mutableStateOf(false); protected set
     protected var skips by mutableStateOf<List<SkipRange>>(emptyList())
     val skip: SkipRange? get() = skips.firstOrNull { positionMs in it.startMs until it.endMs - 1500 }
@@ -73,7 +78,17 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
         }
     }
 
+    /** The subtitles of this device, drawn over whatever plays. */
+    val beside = BesideText(scope) { player.currentPosition }
+
+    /** One subtitle at a time, from the title or from this device. */
+    fun pickSubtitle(index: Int?) { beside.choose(null); chooseSubtitle(index) }
+    fun pickBeside(id: String) { if (subtitleIndex != null) chooseSubtitle(null); beside.choose(id) }
+    /** Above zero shows them later. */
+    fun delaySubtitles(ms: Long) { beside.delayMs = ms; shift.ms = ms }
+
     protected fun begin(title: Title) {
+        beside.clear(); shift.ms = 0
         this.title = title
         audioIndex = null; subtitleIndex = null; next = null; skips = emptyList(); finished = false; isSilent = false
         durationMs = title.runtimeMs
@@ -93,7 +108,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     protected open fun moved() = Unit
     protected open fun ended() = Unit
 
-    fun playNext() { next?.let { open(it, null, fromStart = true) } }
+    open fun playNext() { next?.let { open(it, null, fromStart = true) } }
 
     override fun onPlaybackStateChanged(state: Int) {
         isWaiting = state == Player.STATE_BUFFERING || (state == Player.STATE_IDLE && error == null)
@@ -107,6 +122,8 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
             if (next != null) playNext() else { close(); finished = true }
         }
     }
+
+    override fun onVideoSizeChanged(videoSize: VideoSize) { if (videoSize.width > 0) size = videoSize }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         this.isPlaying = isPlaying

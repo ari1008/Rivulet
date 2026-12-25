@@ -32,7 +32,8 @@ const val TICKS_PER_MS = 10_000L
 
 @Serializable data class AuthRequest(val username: String, val pw: String)
 @Serializable data class AuthResult(val accessToken: String? = null, val serverId: String? = null, val user: EmbyUser? = null)
-@Serializable data class EmbyUser(val id: String? = null, val name: String? = null)
+@Serializable data class EmbyUser(val id: String? = null, val name: String? = null, val policy: EmbyPolicy? = null)
+@Serializable data class EmbyPolicy(val isAdministrator: Boolean = false, val enableContentDownloading: Boolean = true)
 @Serializable data class ConnectExchange(val localUserId: String? = null, val accessToken: String? = null)
 
 @Serializable data class ItemsResult(val items: List<EmbyItem> = emptyList(), val totalRecordCount: Int = 0)
@@ -71,6 +72,7 @@ const val TICKS_PER_MS = 10_000L
 
 @Serializable data class EmbyUserData(
     val playbackPositionTicks: Long = 0, val played: Boolean = false, val isFavorite: Boolean = false, val unplayedItemCount: Int? = null,
+    val lastPlayedDate: String? = null,
 )
 
 @Serializable data class EmbyPerson(

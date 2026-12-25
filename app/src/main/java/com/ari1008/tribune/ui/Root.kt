@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,8 @@ sealed interface Page {
     @Serializable data object Account : Page
     /** The code of the lock on pornography, and its folders once it is open. */
     @Serializable data object Adults : Page
+    /** What is kept on this device. */
+    @Serializable data object Downloads : Page
     @Serializable data class Detail(val id: String) : Page
     @Serializable data class Person(val id: String, val name: String) : Page
     @Serializable data class Play(val id: String, val version: String? = null, val fromStart: Boolean = false) : Page
@@ -111,7 +114,7 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
 
     val page = navigator.top
     if (page is Page.Play) {
-        PlayerPage(app, server, page, onClose = navigator::back)
+        key(page) { PlayerPage(app, server, page, onClose = navigator::back, onOther = { navigator.back(); navigator.open(it) }) }
         return
     }
     if (page is Page.Watch) {
@@ -131,8 +134,9 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     is Page.Library -> LibraryPage(app, server, page.id, navigator)
                     Page.Search -> SearchPage(app, server, navigator)
                     Page.Account -> AccountPage(app, server, navigator)
+                    Page.Downloads -> DownloadsPage(app, server, navigator)
                     Page.Adults -> AdultPage(app, navigator)
-                    is Page.Detail -> DetailPage(app.source(server, page.id), page.id, navigator)
+                    is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)
                     is Page.Play, is Page.Watch -> Unit
                 }

@@ -28,7 +28,10 @@ data class TitlePage(val titles: List<Title>, val total: Int)
 /** Everything Tribune asks a signed-in Emby server. */
 class EmbyServer(val account: Account, device: Device, http: OkHttpClient) : TitleSource {
     val client = EmbyClient(account.serverUrl.asHttpUrl(), account.token, device, http)
-    private val deviceId = device.id
+    val deviceId = device.id
+    val downloads = EmbyDownloads(this)
+    /** Names the server and the account, on this device only. */
+    val owner get() = "${account.serverId}|${account.userId}"
     private val map = TitleMapper(client)
     private val userItems = "Users/${account.userId}/Items"
 

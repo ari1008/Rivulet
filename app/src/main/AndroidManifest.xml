@@ -3,6 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Downloads go on behind another app, and say how far they are. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- One app for phones, tablets and Android TV: neither a touch screen nor a TV is required. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -32,5 +36,8 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service android:name=".downloads.DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".downloads.WaitingJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

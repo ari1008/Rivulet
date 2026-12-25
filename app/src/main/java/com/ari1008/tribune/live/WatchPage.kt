@@ -64,6 +64,7 @@ import androidx.media3.ui.PlayerView
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.player.WholeScreen
+import com.ari1008.tribune.player.rememberSmallWindow
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.Form
 import com.ari1008.tribune.ui.Icons
@@ -90,7 +91,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onClose: () -> Unit) {
     val m = LocalMetrics.current
     val tv = m.isTv
     val context = LocalContext.current
-    val playback = remember { LivePlayback(context.applicationContext, state.source, app.http) }
+    val playback = remember { LivePlayback(context.applicationContext, state.source, app.http, app.line) }
     // Fixed when the page opens: a star taken off must not move the channels under the remote.
     val channels = remember { state.inGroup(page.group).ifEmpty { state.channels } }
     var place by remember { mutableIntStateOf(channels.indexOfFirst { it.id == page.channel }.coerceAtLeast(0)) }
@@ -108,6 +109,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onClose: () -> Unit) {
     var left by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { left = true; playback.stop() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { if (left) { left = false; playback.retry() } }
+    val small = rememberSmallWindow(playback.isPlaying, playback.size)
     WholeScreen(m.form == Form.PHONE, playback.isPlaying)
     fun step(by: Int) { place = (place + by).mod(channels.size) }
 
@@ -143,7 +145,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onClose: () -> Unit) {
         if (playback.isSilent) Text(
             stringResource(R.string.live_silent), Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 24.dp).background(Color(0xCC000000), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), style = Type.small,
         )
-        AnimatedVisibility((controls || playback.failed) && !choosing, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility((controls || playback.failed) && !choosing && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x80000000), 0.3f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xE6000000)))) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = m.margin, vertical = if (tv) 32.dp else 12.dp)) {
                     if (!tv) RoundButton(Icons.back, stringResource(R.string.back), onClose, tint = Color(0x66000000))
@@ -156,13 +158,14 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onClose: () -> Unit) {
                             if (!tv) {
                                 RoundButton(Icons.up, stringResource(R.string.live_previous), { step(-1) })
                                 RoundButton(Icons.down, stringResource(R.string.live_following), { step(1) })
+                                small.open?.let { RoundButton(Icons.small, stringResource(R.string.small_window), it) }
                             }
                         }
                     }
                 }
             }
         }
-        if (choosing) Channels(live, state, channels, place, onClose = { choosing = false }) { place = it; choosing = false }
+        if (choosing && !small.isOpen) Channels(live, state, channels, place, onClose = { choosing = false }) { place = it; choosing = false }
     }
 }
 

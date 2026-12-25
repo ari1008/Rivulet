@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -75,6 +76,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.EmbyServer
@@ -93,28 +95,39 @@ import com.ari1008.tribune.ui.episodeCode
 import com.ari1008.tribune.ui.episodeName
 import com.ari1008.tribune.ui.explain
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val STEP_MS = 10_000L
 
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: () -> Unit) {
+fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: () -> Unit, onOther: (Page.Play) -> Unit) {
     val context = LocalContext.current
     val tv = LocalMetrics.current.isTv
-    val playback = remember { if (page.id.startsWith(PanelId.SOURCE)) PanelPlayback(context.applicationContext, app, app.films) else EmbyPlayback(context.applicationContext, app, server) }
+    val owner = app.downloads.owner(server, page.id)
+    // A version picked by hand is asked of the server, unless it is the one kept here.
+    val kept = remember { app.downloads.ready(owner, page.id)?.takeIf { page.version.isNullOrEmpty() || page.version == it.sourceId } }
+    val playback = remember { if (kept != null) DownloadPlayback(context.applicationContext, app, kept.owner) else if (page.id.startsWith(PanelId.SOURCE)) PanelPlayback(context.applicationContext, app, app.films) else EmbyPlayback(context.applicationContext, app, server) }
     var opened by remember { mutableStateOf(false) }
     var openError by remember { mutableStateOf<Throwable?>(null) }
     var tries by remember { mutableIntStateOf(0) }
     LaunchedEffect(tries) {
         // Asked again rather than taken from the page: another device may have moved the resume point.
-        runCatching { app.source(server, page.id).detail(page.id).title }
+        runCatching {
+            if (kept == null) app.source(server, page.id).detail(page.id).title
+            // With no network, or a server that is slow to say so, what is known here is enough.
+            else app.downloads.title(kept, withTimeoutOrNull(2_500) { runCatching { app.source(server, page.id).detail(page.id).title }.getOrNull() })
+        }
             .onSuccess { title -> opened = true; openError = null; playback.open(title, page.version, page.fromStart) }
             .onFailure { openError = it }
     }
     DisposableEffect(Unit) { onDispose { playback.release() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playback.leave() }
+    LaunchedEffect(playback.handOver) { playback.handOver?.let { onOther(Page.Play(it.id, fromStart = true)) } }
     LaunchedEffect(playback.finished) { if (playback.finished) onClose() }
     WholeScreen(!tv && !LocalMetrics.current.form.let { it == com.ari1008.tribune.ui.Form.TABLET }, playback.isPlaying)
+
+    val small = rememberSmallWindow(playback.isPlaying, playback.size)
 
     var controls by remember { mutableStateOf(true) }
     var choosing by remember { mutableStateOf(false) }
@@ -143,6 +156,11 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
             },
     ) {
         AndroidView({ PlayerView(it).apply { useController = false; player = playback.player; setShutterBackgroundColor(android.graphics.Color.BLACK); isFocusable = false } }, Modifier.fillMaxSize())
+        if (playback.beside.chosen != null) {
+            // Above the controls while they show.
+            val lift by animateFloatAsState(if (controls && !small.isOpen) 0.24f else 0.08f, label = "lift")
+            AndroidView({ SubtitleView(it).apply { setUserDefaultStyle(); setUserDefaultTextSize() } }, Modifier.fillMaxSize()) { it.setBottomPaddingFraction(lift); it.setCues(playback.beside.cues) }
+        }
         Box(
             Modifier.fillMaxSize().focusRequester(picture).focusable(tv).pointerInput(Unit) {
                 detectTapGestures(
@@ -161,11 +179,11 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
         if (playback.isSilent) Text(
             stringResource(R.string.title_silent), Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 24.dp).background(Color(0xCC000000), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), style = Type.small,
         )
-        AnimatedVisibility(controls && !choosing, enter = fadeIn(), exit = fadeOut()) {
-            Controls(playback, playButton, onClose, onTracks = { choosing = true })
+        AnimatedVisibility(controls && !choosing && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
+            Controls(playback, playButton, onClose, onTracks = { choosing = true }, small.open)
         }
-        if (playback.skip != null && !controls) SkipButton(playback, Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(32.dp))
-        if (choosing) TrackPanel(playback) { choosing = false }
+        if (playback.skip != null && !controls && !small.isOpen) SkipButton(playback, Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(32.dp))
+        if (choosing && !small.isOpen) TrackPanel(playback) { choosing = false }
     }
 }
 
@@ -182,7 +200,7 @@ private fun SkipButton(playback: TitlePlayback, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Controls(playback: TitlePlayback, playButton: FocusRequester, onClose: () -> Unit, onTracks: () -> Unit) {
+private fun Controls(playback: TitlePlayback, playButton: FocusRequester, onClose: () -> Unit, onTracks: () -> Unit, onSmall: (() -> Unit)?) {
     val m = LocalMetrics.current
     val title = playback.title
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), 0.3f to Color(0x33000000), 0.6f to Color(0x33000000), 1f to Color(0xE6000000)))) {
@@ -199,19 +217,20 @@ private fun Controls(playback: TitlePlayback, playButton: FocusRequester, onClos
                     }
                     SkipButton(playback)
                 }
-                if (m.isTv) { ScrubBar(playback); Buttons(playback, onTracks, Modifier.focusRequester(playButton), toggleIcon, toggle) }
-                else { ScrubBar(playback); Buttons(playback, onTracks, null, toggleIcon, toggle) }
+                if (m.isTv) { ScrubBar(playback); Buttons(playback, onTracks, Modifier.focusRequester(playButton), toggleIcon, toggle, null) }
+                else { ScrubBar(playback); Buttons(playback, onTracks, null, toggleIcon, toggle, onSmall) }
             }
         }
     }
 }
 
 @Composable
-private fun Buttons(playback: TitlePlayback, onTracks: () -> Unit, tvPlay: Modifier?, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
+private fun Buttons(playback: TitlePlayback, onTracks: () -> Unit, tvPlay: Modifier?, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onSmall: (() -> Unit)?) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (tvPlay != null) ActionButton(label, playback::toggle, tvPlay, icon)
-        if (playback.audioTracks.size > 1 || playback.subtitles.isNotEmpty()) ActionButton(stringResource(R.string.audio_subtitles), onTracks, icon = Icons.subtitles)
+        ActionButton(stringResource(R.string.audio_subtitles), onTracks, icon = Icons.subtitles)
         if (playback.next != null) ActionButton(stringResource(R.string.next_episode), playback::playNext, icon = Icons.next)
+        if (onSmall != null) RoundButton(Icons.small, stringResource(R.string.small_window), onSmall)
     }
 }
 
@@ -276,10 +295,10 @@ private fun TrackPanel(playback: TitlePlayback, onClose: () -> Unit) {
                 Choice(name(track), track.index == playback.audioIndex, if (i == 0) Modifier.focusRequester(first) else Modifier) { playback.chooseAudio(track.index) }
             }
             item { Text(stringResource(R.string.subtitles), Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp), style = Type.section) }
-            item { Choice(stringResource(R.string.subtitles_off), playback.subtitleIndex == null, if (playback.audioTracks.isEmpty()) Modifier.focusRequester(first) else Modifier) { playback.chooseSubtitle(null) } }
+            item { Choice(stringResource(R.string.subtitles_off), playback.subtitleIndex == null && playback.beside.chosen == null, if (playback.audioTracks.isEmpty()) Modifier.focusRequester(first) else Modifier) { playback.pickSubtitle(null) } }
             items(playback.subtitles.size) { i ->
                 val track = playback.subtitles[i]
-                Choice(name(track), track.index == playback.subtitleIndex) { playback.chooseSubtitle(track.index) }
+                Choice(name(track), track.index == playback.subtitleIndex) { playback.pickSubtitle(track.index) }
             }
         }
     }
