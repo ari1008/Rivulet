@@ -8,14 +8,14 @@ final class PagedSlotsTests: XCTestCase {
     func test_firstPage_sizesToTotal() {
         var slots = PagedSlots<Int>(pageSize: 3)
         slots.fill([0, 1, 2], at: 0, total: 8)
-        XCTAssertEqual(slots.slots, [0, 1, 2, nil, nil, nil, nil, nil])
+        XCTAssertEqual(Array(slots.slots), [0, 1, 2, nil, nil, nil, nil, nil])
     }
 
     func test_pagesFillOutOfOrder() {
         var slots = PagedSlots<Int>(pageSize: 3)
         slots.fill([0, 1, 2], at: 0, total: 8)
         slots.fill([6, 7], at: 6, total: 8)
-        XCTAssertEqual(slots.slots, [0, 1, 2, nil, nil, nil, 6, 7])
+        XCTAssertEqual(Array(slots.slots), [0, 1, 2, nil, nil, nil, 6, 7])
     }
 
     func test_claims_coverWholePage() {
@@ -32,7 +32,7 @@ final class PagedSlotsTests: XCTestCase {
         var slots = PagedSlots<Int>(pageSize: 3)
         slots.fill([0, 1, 2], at: 0, total: 9)
         slots.fill([3], at: 3, total: 9)
-        XCTAssertEqual(slots.slots, [0, 1, 2, 3])
+        XCTAssertEqual(Array(slots.slots), [0, 1, 2, 3])
     }
 
     func test_shrinkingTotal_truncates() {
@@ -40,5 +40,10 @@ final class PagedSlotsTests: XCTestCase {
         slots.fill([0, 1, 2], at: 0, total: 8)
         slots.fill([0, 1, 2], at: 0, total: 5)
         XCTAssertEqual(slots.slots.count, 5)
+    }
+
+    func test_aWholeList() {
+        XCTAssertEqual(Array(PagedSlots(items: [4, 5]).slots), [4, 5])
+        XCTAssertTrue(PagedSlots<Int>(items: []).slots.isEmpty)
     }
 }
