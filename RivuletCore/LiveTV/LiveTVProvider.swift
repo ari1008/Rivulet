@@ -232,7 +232,9 @@ nonisolated struct UnifiedChannel: Identifiable, Hashable, Codable, Sendable {
 
 /// A unified EPG program representation
 nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
-    let id: String
+    /// Its channel and start, unless the source gives it another. Made when asked for: a big guide holds a million.
+    var id: String { givenId ?? Self.id(channelId, startTime) }
+    private let givenId: String?
     let channelId: String
     let startTime: Date
     let endTime: Date
@@ -244,11 +246,11 @@ nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
     var subtitle: String? { details.value.subtitle }
     var description: String? { details.value.description }
     var category: String? { details.value.category }
-    var iconURL: URL? { details.value.iconURL }
+    var iconURL: URL? { details.value.icon.flatMap(URL.init(string:)) }
     /// Preferred 2:3 (portrait) artwork for the guide poster, if the EPG offers one.
-    var posterURL: URL? { details.value.posterURL }
+    var posterURL: URL? { details.value.poster.flatMap(URL.init(string:)) }
     /// Preferred 16:9 (landscape) artwork for the guide background, if offered.
-    var landscapeURL: URL? { details.value.landscapeURL }
+    var landscapeURL: URL? { details.value.landscape.flatMap(URL.init(string:)) }
     var episodeNumber: String? { details.value.episodeNumber }
     var isNew: Bool { details.value.isNew }
     /// The source's own identifier for what is airing (Plex `plex://episode/…`).
@@ -265,9 +267,10 @@ nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
         let subtitle: String?
         let description: String?
         let category: String?
-        let iconURL: URL?
-        let posterURL: URL?
-        let landscapeURL: URL?
+        /// Addresses as text: a `URL` costs some 700 bytes.
+        let icon: String?
+        let poster: String?
+        let landscape: String?
         let episodeNumber: String?
         let isNew: Bool
         var sourceGuid: String?
@@ -307,14 +310,27 @@ nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
         isMovie: Bool = false,
         isLive: Bool = false
     ) {
-        self.id = id
+        givenId = id == Self.id(channelId, startTime) ? nil : id
         self.channelId = channelId
         self.startTime = startTime
         self.endTime = endTime
         details = Shared(Details(
-            title: title, subtitle: subtitle, description: description, category: category, iconURL: iconURL,
-            posterURL: posterURL, landscapeURL: landscapeURL, episodeNumber: episodeNumber, isNew: isNew,
+            title: title, subtitle: subtitle, description: description, category: category, icon: iconURL?.absoluteString,
+            poster: posterURL?.absoluteString, landscape: landscapeURL?.absoluteString, episodeNumber: episodeNumber, isNew: isNew,
             sourceGuid: sourceGuid, year: year, contentRating: contentRating, isMovie: isMovie, isLive: isLive))
+    }
+
+    private static func id(_ channelId: String, _ start: Date) -> String { "\(channelId):\(Int(start.timeIntervalSince1970))" }
+
+    fileprivate init(_ parsed: XMLTVParser.ParsedProgram, channelId: String) {
+        givenId = nil
+        self.channelId = channelId
+        startTime = parsed.start
+        endTime = parsed.stop
+        details = Shared(Details(
+            title: parsed.title, subtitle: parsed.subtitle, description: parsed.description, category: parsed.category,
+            icon: parsed.icon, poster: parsed.posterIcon, landscape: parsed.landscapeIcon, episodeNumber: parsed.episodeNum,
+            isNew: parsed.isNew, year: parsed.year, contentRating: nil, isMovie: false, isLive: false))
     }
 
     /// This airing on another channel. The source's own id stays behind: it schedules recordings there.
@@ -324,11 +340,11 @@ nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
 
     /// The part of this airing between two times.
     func clipped(from start: Date, to end: Date) -> UnifiedProgram {
-        UnifiedProgram(id: "\(channelId):\(Int(start.timeIntervalSince1970))", airing: self, from: start, to: end)
+        UnifiedProgram(airing: self, from: start, to: end)
     }
 
-    private init(id: String, airing: UnifiedProgram, from start: Date, to end: Date) {
-        self.id = id
+    private init(airing: UnifiedProgram, from start: Date, to end: Date) {
+        givenId = nil
         channelId = airing.channelId
         startTime = start
         endTime = end
@@ -336,7 +352,7 @@ nonisolated struct UnifiedProgram: Identifiable, Hashable, Codable, Sendable {
     }
 
     private init(airing: UnifiedProgram, on channelId: String) {
-        id = "\(channelId):\(Int(airing.startTime.timeIntervalSince1970))"
+        givenId = nil
         self.channelId = channelId
         startTime = airing.startTime
         endTime = airing.endTime
@@ -568,27 +584,5 @@ extension M3UParser.ParsedChannel {
 
 extension XMLTVParser.ParsedProgram {
     /// Convert to UnifiedProgram
-    func toUnifiedProgram(unifiedChannelId: String) -> UnifiedProgram {
-        // Create unique ID from channel and start time
-        let id = "\(unifiedChannelId):\(Int(start.timeIntervalSince1970))"
-        let iconURL = icon.flatMap { URL(string: $0) }
-
-        return UnifiedProgram(
-            id: id,
-            channelId: unifiedChannelId,
-            title: title,
-            subtitle: subtitle,
-            description: description,
-            startTime: start,
-            endTime: stop,
-            category: category,
-            iconURL: iconURL,
-            // Usually the same picture: one URL then, as each costs some 700 bytes.
-            posterURL: posterIcon == icon ? iconURL : posterIcon.flatMap { URL(string: $0) },
-            landscapeURL: landscapeIcon == icon ? iconURL : landscapeIcon.flatMap { URL(string: $0) },
-            episodeNumber: episodeNum,
-            isNew: isNew,
-            year: year
-        )
-    }
+    func toUnifiedProgram(unifiedChannelId: String) -> UnifiedProgram { UnifiedProgram(self, channelId: unifiedChannelId) }
 }
