@@ -95,6 +95,8 @@ actor IPTVProvider: LiveTVProvider {
     var recorderChannels: [String: DispatcharrChannelSummary] = [:]
     /// What recordings made elsewhere record, by Dispatcharr channel.
     var recordedStreams: [Int: RecordedStream] = [:]
+    /// How long its finished recordings play, in seconds.
+    var recordedLengths: [LiveTVScheduledRecording: TimeInterval] = [:]
     /// Tvheadend series links by event id, from the last guide fetch.
     var tvheadendSeriesLinks: [Int: String] = [:]
     /// The span the cached Tvheadend guide was fetched for.

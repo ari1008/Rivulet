@@ -17,6 +17,9 @@ private final class StubServer: URLProtocol {
     nonisolated(unsafe) static var answer: (String, URLComponents) -> (Int, String) = { _, _ in (404, "") }
     nonisolated(unsafe) static var error: URLError?
     nonisolated(unsafe) static var requests: [(call: String, query: [String: String], raw: String, body: [String: Any])] = []
+    nonisolated(unsafe) static var headers: [String: String] = [:]
+    /// What a file holds, for the one call that isn't text.
+    nonisolated(unsafe) static var file = Data()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -27,11 +30,12 @@ private final class StubServer: URLProtocol {
         let call = "\(request.httpMethod ?? "GET") \(parts.path)"
         let query = Dictionary((parts.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { $1 })
         Self.requests.append((call, query, parts.percentEncodedQuery ?? "", Self.body(of: request)))
+        Self.headers = request.allHTTPHeaderFields ?? [:]
         if let error = Self.error { client?.urlProtocol(self, didFailWithError: error); return }
         let (status, text) = Self.answer(call, parts)
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(text.utf8))
+        client?.urlProtocol(self, didLoad: text == "file" ? Self.file : Data(text.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -321,6 +325,89 @@ final class DispatcharrRecorderTests: XCTestCase {
         XCTAssertEqual(store.scheduledRecordings.count, 1)
         XCTAssertEqual(store.recordingsIssue, DispatcharrDVRError.unreachable.localizedDescription)
         await assertThrows(.unreachable) { _ = try await self.store.recordOptions(for: self.program(on: channel), on: channel) }
+    }
+
+    // MARK: Finished recordings
+
+    private func state(_ properties: String, end: TimeInterval = -60) throws -> LiveTVScheduledRecording.Finished? {
+        let json = recordingJSON(from: end - 3600, to: end, extra: properties)
+        let recording = try JSONDecoder().decode([DispatcharrRecording].self, from: Data(json.utf8))[0]
+        return IPTVProvider.finished(recording, now: Date())
+    }
+
+    func test_finished_states() throws {
+        XCTAssertEqual(try state(#""status":"completed","remux_success":true,"bytes_written":9"#)?.state, .ready)
+        XCTAssertEqual(try state(#""status":"completed","remux_success":true,"bytes_written":9"#)?.bytes, 9)
+        XCTAssertEqual(try state(#""status":"completed","remux_success":true"#)?.plannedLength ?? 0, 3600, accuracy: 1)
+        XCTAssertEqual(try state(#""status":"stopped","remux_success":true"#)?.isCutShort, false)
+        XCTAssertEqual(try state(#""status":"interrupted","remux_success":true"#)?.isCutShort, true)
+        XCTAssertEqual(try state(#""status":"interrupted","remux_success":false"#)?.state, .failed)
+        // Over, its file still being made, then put together, then never.
+        XCTAssertEqual(try state(#""status":"stopped""#)?.state, .preparing)
+        XCTAssertEqual(try state(#""status":"stopped","file_url":"/api/channels/recordings/1/hls/index.m3u8""#)?.state, .preparing)
+        XCTAssertEqual(try state(#""status":"stopped","file_url":"/api/channels/recordings/1/file/""#)?.state, .ready)
+        XCTAssertEqual(try state(#""status":"completed""#, end: -9000)?.state, .failed)
+        let stopped = DispatcharrDates.format(Date().addingTimeInterval(-9000)).replacingOccurrences(of: "T", with: " ")
+        XCTAssertEqual(try state(#""status":"stopped","stopped_at":"\#(stopped)""#, end: 600)?.state, .failed)
+        // Never begun, to come, running.
+        XCTAssertEqual(try state("")?.state, .failed)
+        XCTAssertNil(try state("", end: 9000))
+        XCTAssertNil(try state(#""status":"recording""#, end: 600))
+    }
+
+    /// The start of a file as the recorder's tool writes it, 170.023 s long.
+    private var matroska: Data {
+        func element(_ id: [UInt8], _ body: [UInt8]) -> [UInt8] { id + [0x80 | UInt8(body.count)] + body }
+        let length = withUnsafeBytes(of: Double(170_023).bitPattern.bigEndian) { Array($0) }
+        let info = element([0x15, 0x49, 0xA9, 0x66], element([0x2A, 0xD7, 0xB1], [0x0F, 0x42, 0x40]) + element([0x4D, 0x80], [65]) + element([0x44, 0x89], length))
+        return Data(element([0x1A, 0x45, 0xDF, 0xA3], [0x42, 0x86, 0x81, 1])
+            + [0x18, 0x53, 0x80, 0x67, 0x01, 0, 0, 0, 0x10, 0, 0, 0] + element([0xEC], [0, 0, 0]) + info + [0x16, 0x54, 0xAE, 0x6B, 0x45, 0])
+    }
+
+    func test_length_isReadFromTheFile() {
+        XCTAssertEqual(MatroskaHeader.duration(in: matroska) ?? 0, 170.023, accuracy: 0.001)
+        XCTAssertNil(MatroskaHeader.duration(in: Data("#EXTM3U".utf8)))
+        for count in 0..<matroska.count - 6 { _ = MatroskaHeader.duration(in: matroska.prefix(count)) }
+        for index in matroska.indices { var bad = matroska; bad[index] = 0xFF; _ = MatroskaHeader.duration(in: bad) }
+        XCTAssertNil(MatroskaHeader.duration(in: matroska.prefix(40)))
+    }
+
+    func test_finished_areNewestFirst_andPlayWithTheKeyInAHeader() async throws {
+        install()
+        let channel = channel()
+        let ready = #""status":"completed","remux_success":true,"tribune_channel":"\#(channel.id)""#
+        let lists = [recordingJSON(id: 1, from: -9000, to: -5400, extra: ready), recordingJSON(id: 2, from: -5000, to: -1400, extra: ready),
+                     recordingJSON(id: 3, from: 3600, to: 7200, extra: "")]
+        serve([recordings: "[" + lists.map { $0.dropFirst().dropLast() }.joined(separator: ",") + "]",
+               "GET /api/channels/channels/11/streams/": #"[{"id":2,"name":"Canal","stream_id":77}]"#,
+               "GET /api/channels/recordings/2/file/": "file"])
+        StubServer.file = matroska
+        await store.refreshScheduledRecordings()
+        XCTAssertEqual(store.finishedRecordings.map(\.id), ["2", "1"])
+        XCTAssertEqual(store.scheduledRecordings.filter(\.isActive).map(\.id), ["3"])
+        XCTAssertNil(store.activeRecording(for: nil, on: channel))
+        XCTAssertFalse(SubscriptionLine.shared.isTaken)
+
+        let file = await store.recordedFile("2", on: "dispatcharr:test")
+        XCTAssertEqual(file?.url?.absoluteString, "http://mac.test:9191/api/channels/recordings/2/file/")
+        XCTAssertEqual(file?.value(forHTTPHeaderField: "X-API-Key"), "key")
+        let length = await store.recordedLength(of: store.finishedRecordings[0])
+        XCTAssertEqual(length ?? 0, 170.023, accuracy: 0.001)
+        XCTAssertEqual(StubServer.headers["Range"], "bytes=0-8191")
+        XCTAssertEqual(StubServer.headers["X-API-Key"], "key")
+        // Asked once.
+        _ = await store.recordedLength(of: store.finishedRecordings[0])
+        XCTAssertEqual(calls("GET /api/channels/recordings/2/file/"), 1)
+    }
+
+    func test_deletingAFinishedRecording_erasesItOnTheServer() async throws {
+        install()
+        serve([recordings: recordingJSON(from: -9000, to: -5400, extra: #""status":"completed","remux_success":true"#),
+               "GET /api/channels/channels/11/streams/": "[]", "DELETE /api/channels/recordings/1/": "{}"])
+        await store.refreshScheduledRecordings()
+        try await store.cancel(try XCTUnwrap(store.finishedRecordings.first))
+        XCTAssertEqual(calls("DELETE /api/channels/recordings/1/"), 1)
+        XCTAssertEqual(calls("POST /api/channels/recordings/1/stop/"), 0)
     }
 
     func test_refusals_haveTheirOwnMessage() async {

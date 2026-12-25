@@ -11452,6 +11452,26 @@
         }
       }
     },
+    "Dispatcharr no longer has this recording." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr n’a plus cet enregistrement."
+          }
+        }
+      }
+    },
+    "Dispatcharr refused the download (error %lld)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr a refusé le téléchargement (erreur %lld)."
+          }
+        }
+      }
+    },
     "Dispatcharr refused the key. Remove this source in Settings, then add it again with your username and password." : {
       "localizations" : {
         "fr" : {
@@ -35405,6 +35425,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此節目已經結束。"
+          }
+        }
+      }
+    },
+    "This recording's Dispatcharr is no longer in your sources." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Dispatcharr de cet enregistrement n’est plus dans vos sources."
           }
         }
       }

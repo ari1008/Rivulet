@@ -53,11 +53,11 @@ nonisolated struct DeviceRecordingPlan: Codable, Hashable, Identifiable, Sendabl
     }
 }
 
-/// A file this device recorded, or is recording.
+/// A file this device recorded, is recording, or takes from the server that recorded it.
 nonisolated struct DeviceRecording: Codable, Hashable, Identifiable, Sendable {
     enum Status: String, Codable, Sendable {
         case recording
-        /// To be fetched from the channel's archive, or being fetched.
+        /// To be fetched from the channel's archive or from a server, or being fetched.
         case archiving
         case completed
         /// The viewer ended it early.
@@ -80,6 +80,16 @@ nonisolated struct DeviceRecording: Codable, Hashable, Identifiable, Sendable {
     var problem: String?
     /// What to ask the archive for. Nil for a live recording.
     var archive: ArchiveRequest?
+    /// The recording this is a copy of. Nil for one made here.
+    var server: ServerRecording?
+
+    /// Where a server's recording is. Its address and key are looked up at each start, never kept here.
+    struct ServerRecording: Codable, Hashable, Sendable {
+        let sourceId: String
+        let recordingId: String
+        /// The size of the whole file, as far as is known.
+        var size: Int64?
+    }
 
     struct ArchiveRequest: Codable, Hashable, Sendable {
         let channelId: String
@@ -87,7 +97,15 @@ nonisolated struct DeviceRecording: Codable, Hashable, Identifiable, Sendable {
         var failures = 0
     }
 
+    /// How much of a server's copy has arrived.
+    var share: Double? {
+        guard let size = server?.size, size > 0 else { return nil }
+        return min(1, Double(bytes) / Double(size))
+    }
+    var canRetry: Bool { archive != nil || server != nil }
     var isPlayable: Bool { status != .recording && status != .archiving && bytes > 0 }
     var fileName: String { Self.fileName(id: id) }
-    static func fileName(id: String) -> String { "\(id).ts" }
+    /// The id of a server's copy carries its extension: a download knows its file by the id alone.
+    static func fileName(id: String) -> String { isServerCopy(id: id) ? id : "\(id).ts" }
+    static func isServerCopy(id: String) -> Bool { id.hasSuffix(".mkv") }
 }

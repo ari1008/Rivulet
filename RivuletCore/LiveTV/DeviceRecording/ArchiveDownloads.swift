@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// Fetches programmes from channels' archives into files named by recording id.
+/// Fetches programmes from channels' archives, and recordings from a server, into files named by recording id.
 @MainActor
 protocol ArchiveDownloading: AnyObject {
     var onEvent: (ArchiveDownloadEvent) -> Void { get set }
@@ -15,7 +15,8 @@ protocol ArchiveDownloading: AnyObject {
 }
 
 nonisolated enum ArchiveDownloadEvent: Equatable, Sendable {
-    case progress(id: String, bytes: Int64)
+    /// `total` is nil when the server doesn't say.
+    case progress(id: String, bytes: Int64, total: Int64? = nil)
     case finished(id: String)
     case failed(id: String, problem: String)
 }
@@ -79,13 +80,18 @@ nonisolated final class ArchiveDownloads: NSObject, ArchiveDownloading, URLSessi
         guard let id = downloadTask.taskDescription,
               now.timeIntervalSince(lastProgress[downloadTask.taskIdentifier] ?? .distantPast) > 1 else { return }
         lastProgress[downloadTask.taskIdentifier] = now
-        send(.progress(id: id, bytes: totalBytesWritten))
+        send(.progress(id: id, bytes: totalBytesWritten, total: totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : nil))
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         guard let id = downloadTask.taskDescription else { return }
         do {
-            try Self.check(location, status: (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0)
+            let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
+            if DeviceRecording.isServerCopy(id: id) {
+                try ServerCopyProblem.check(location, status: status)
+            } else {
+                try Self.check(location, status: status)
+            }
             let file = directory.appending(path: DeviceRecording.fileName(id: id))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: file)
@@ -99,8 +105,9 @@ nonisolated final class ArchiveDownloads: NSObject, ArchiveDownloading, URLSessi
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         lastProgress[task.taskIdentifier] = nil
-        let problem = problems.removeValue(forKey: task.taskIdentifier) ?? error?.localizedDescription
-        guard let id = task.taskDescription, let problem, (error as? URLError)?.code != .cancelled else { return }
+        let found = problems.removeValue(forKey: task.taskIdentifier)
+        guard let id = task.taskDescription,
+              let problem = found ?? error.map({ DeviceRecording.isServerCopy(id: id) ? ServerCopyProblem.text(of: $0) : $0.localizedDescription }), (error as? URLError)?.code != .cancelled else { return }
         send(.failed(id: id, problem: problem))
     }
 

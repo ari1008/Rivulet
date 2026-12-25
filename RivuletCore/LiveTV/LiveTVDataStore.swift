@@ -2076,6 +2076,21 @@ class LiveTVDataStore: ObservableObject {
         await refreshScheduledRecordings()
     }
 
+    /// What the servers have finished recording and can play, newest first.
+    var finishedRecordings: [LiveTVScheduledRecording] {
+        scheduledRecordings.filter { $0.finished != nil }.sorted { $0.startTime > $1.startTime }
+    }
+
+    /// The file of a finished recording, with the headers it needs. It comes from the server's disk, so it takes no stream
+    /// of the subscription.
+    func recordedFile(_ id: String, on sourceId: String) async -> URLRequest? {
+        await (providers[sourceId] as? IPTVProvider)?.recordedFile(id)
+    }
+
+    func recordedLength(of recording: LiveTVScheduledRecording) async -> TimeInterval? {
+        await (providers[recording.sourceId] as? IPTVProvider)?.recordedLength(of: recording)
+    }
+
     /// Every standing rule, across sources.
     func recordingRules() async -> [LiveTVRecordingRule] {
         var rules: [LiveTVRecordingRule] = []

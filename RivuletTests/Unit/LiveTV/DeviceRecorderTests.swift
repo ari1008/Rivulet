@@ -223,6 +223,152 @@ final class DeviceRecorderTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode([DeviceRecordingPlan].self, from: saved)[0].archiveChannelId)
     }
 
+    // MARK: Copies of a server's recordings
+
+    private func finished(_ id: String = "7", bytes: Int64? = 3) -> LiveTVScheduledRecording {
+        var recording = LiveTVScheduledRecording(
+            id: id, sourceId: "dispatcharr:test", title: "Match", subtitle: nil, startTime: now.addingTimeInterval(-7200),
+            endTime: now.addingTimeInterval(-3600), status: .completed, channelName: "Canal", programGuid: nil, ruleId: nil, posterURL: nil)
+        recording.finished = .init(state: .ready, plannedLength: 3600, bytes: bytes)
+        return recording
+    }
+
+    private func copying(_ downloads: Downloads, watch: Duration = .seconds(60), isGone: Bool = false) -> DeviceRecorder {
+        DeviceRecorder(directory: directory, defaults: defaults, environment: .init(
+            stream: { _ in nil }, capture: { _, _, _, _, _ in }, now: { [unowned self] in now },
+            server: { server in
+                guard !isGone else { return nil }
+                var request = URLRequest(url: URL(string: "http://mac.test/\(server.recordingId)/file/")!)
+                request.setValue("secret-key", forHTTPHeaderField: "X-API-Key")
+                return request
+            },
+            downloads: downloads, watch: watch))
+    }
+
+    func test_aServersRecordingIsCopiedOnce_andSavedWithoutTheKey() async throws {
+        let downloads = Downloads(), recorder = copying(downloads), match = finished()
+        recorder.download(match)
+        recorder.download(match)
+        try await until { downloads.started.count == 1 }
+        XCTAssertEqual(recorder.recordings.count, 1)
+        let id = downloads.started[0].id
+        downloads.onEvent(.progress(id: id, bytes: 1, total: 4))
+        XCTAssertEqual(recorder.copy(of: match)?.share, 0.25)
+
+        try Data("mkv!".utf8).write(to: recorder.file(of: recorder.recordings[0]))
+        downloads.end(.finished(id: id), id)
+        let copy = try XCTUnwrap(recorder.copy(of: match))
+        XCTAssertEqual(copy.status, .completed)
+        XCTAssertTrue(copy.isPlayable)
+        XCTAssertEqual(copy.bytes, 4)
+        XCTAssertEqual(recorder.file(of: copy).pathExtension, "mkv")
+        recorder.download(match)
+        XCTAssertEqual(recorder.recordings.count, 1)
+
+        let saved = String(decoding: try XCTUnwrap(defaults.data(forKey: "liveTVDeviceRecordings")), as: UTF8.self)
+        XCTAssertTrue(saved.contains("Match"))
+        XCTAssertFalse(saved.contains("secret-key"))
+        XCTAssertFalse(saved.contains("mac.test"))
+        // A server set up anew gives the same number to another recording.
+        var other = finished()
+        other = LiveTVScheduledRecording(id: other.id, sourceId: other.sourceId, title: "Autre", subtitle: nil, startTime: now,
+                                         endTime: now, status: .completed, channelName: nil, programGuid: nil, ruleId: nil, posterURL: nil)
+        XCTAssertNil(recorder.copy(of: other))
+    }
+
+    func test_aCopyThatFailsSaysWhyAtOnce_andCanBeAskedAgain() async throws {
+        let downloads = Downloads(), recorder = copying(downloads), match = finished()
+        recorder.download(match)
+        try await until { downloads.started.count == 1 }
+        let id = downloads.started[0].id
+        downloads.end(.failed(id: id, problem: "off"), id)
+        XCTAssertEqual(recorder.copy(of: match)?.status, .failed)
+        XCTAssertEqual(recorder.copy(of: match)?.problem, "off")
+        recorder.download(match)
+        try await until { downloads.started.count == 2 }
+        XCTAssertEqual(downloads.started[1].id, id)
+        XCTAssertEqual(recorder.recordings.count, 1)
+    }
+
+    func test_aServerThatGoesSilentFailsTheCopy() async throws {
+        let downloads = Downloads(), recorder = copying(downloads, watch: .milliseconds(5)), match = finished()
+        recorder.download(match)
+        downloads.onEvent(.progress(id: recorder.recordings[0].id, bytes: 1, total: 4))
+        for _ in 0..<400 where recorder.copy(of: match)?.status == .archiving { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(recorder.copy(of: match)?.status, .failed)
+        XCTAssertEqual(recorder.copy(of: match)?.problem, DispatcharrDVRError.unreachable.localizedDescription)
+        XCTAssertEqual(recorder.copy(of: match)?.isPlayable, false)
+        try await until { downloads.active.isEmpty }
+    }
+
+    func test_cancellingACopyLeavesNothing() async throws {
+        let downloads = Downloads(), recorder = copying(downloads), match = finished()
+        recorder.download(match)
+        try await until { downloads.started.count == 1 }
+        recorder.delete(try XCTUnwrap(recorder.copy(of: match)))
+        XCTAssertTrue(recorder.recordings.isEmpty)
+        try await until { downloads.active.isEmpty }
+        // It had just arrived: the file goes too.
+        let file = directory.appending(path: downloads.started[0].id)
+        try Data("mkv".utf8).write(to: file)
+        downloads.end(.finished(id: downloads.started[0].id), downloads.started[0].id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func test_aCopyGoesOnAfterARelaunch() async throws {
+        let downloads = Downloads(), first = copying(downloads), match = finished()
+        first.download(match)
+        try await until { downloads.started.count == 1 }
+        // Still arriving: not asked twice.
+        let second = copying(downloads)
+        await second.askArchives()
+        XCTAssertEqual(downloads.started.count, 1)
+        // Lost with the app: asked again.
+        let third = copying(Downloads())
+        XCTAssertEqual(third.copy(of: match)?.status, .archiving)
+        // Finished while it was closed.
+        try Data("mkv".utf8).write(to: first.file(of: first.recordings[0]))
+        await third.askArchives()
+        XCTAssertEqual(third.copy(of: match)?.status, .completed)
+    }
+
+    func test_aCopyNeedsRoomAndItsSource() async throws {
+        let free = DownloadHost.freeSpace
+        defer { DownloadHost.freeSpace = free }
+        DownloadHost.freeSpace = { _ in 1_500_000_000 }
+        let downloads = Downloads(), recorder = copying(downloads), match = finished(bytes: 600_000_000)
+        recorder.download(match)
+        try await until { recorder.copy(of: match)?.status == .failed }
+        XCTAssertEqual(recorder.copy(of: match)?.problem, DownloadRules.noSpaceReason)
+        XCTAssertTrue(downloads.started.isEmpty)
+
+        let gone = copying(downloads, isGone: true), other = finished("8")
+        gone.download(other)
+        try await until { gone.copy(of: other)?.status == .failed }
+    }
+
+    func test_onlyAMatroskaFileIsKeptFromAServer() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appending(path: "a")
+        try Data([0x1A, 0x45, 0xDF, 0xA3, 0]).write(to: file)
+        XCTAssertNoThrow(try ServerCopyProblem.check(file, status: 200))
+        for status in [401, 403, 404, 503] { XCTAssertThrowsError(try ServerCopyProblem.check(file, status: status)) }
+        try Data("#EXTM3U".utf8).write(to: file)
+        XCTAssertThrowsError(try ServerCopyProblem.check(file, status: 200))
+        XCTAssertEqual(ServerCopyProblem.text(of: URLError(.cannotConnectToHost)), DispatcharrDVRError.unreachable.localizedDescription)
+    }
+
+    func test_recordingsSavedBeforeCopiesStillLoad() throws {
+        let old = #"[{"id":"A","planId":"p","channelName":"C","title":"T","windowStart":0,"startedAt":0,"status":"completed","bytes":5},"#
+            + #"{"id":"B","planId":"p","channelName":"C","title":"T","windowStart":0,"startedAt":0,"status":"archiving","bytes":0,"#
+            + #""archive":{"channelId":"c","end":60,"failures":1}}]"#
+        defaults.set(Data(old.utf8), forKey: "liveTVDeviceRecordings")
+        let recordings = recorder().recordings
+        XCTAssertEqual(recordings.map(\.fileName), ["A.ts", "B.ts"])
+        XCTAssertNil(recordings[0].server)
+        XCTAssertEqual(recordings[1].archive?.failures, 1)
+    }
+
     func test_deletingRemovesTheFile() async throws {
         let recorder = recorder()
         recorder.schedule(plan())
