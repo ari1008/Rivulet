@@ -659,4 +659,16 @@
     <string name="widget_no_match">No match found</string>
     <string name="widgets">Widgets</string>
     <string name="widgets_about">Put these on your home screen.</string>
+    <string name="people">People</string>
+    <string name="people_me">Me</string>
+    <string name="people_about">Each person has their own teams, favorite channels, channel lists, hidden scores and tracking accounts. What you have watched depends on the user of your server.</string>
+    <string name="people_add">Add a person</string>
+    <string name="people_change">Change person</string>
+    <string name="people_name">Name</string>
+    <string name="people_here">Using the app</string>
+    <string name="people_edit">Edit %1$s</string>
+    <string name="people_rename">Rename</string>
+    <string name="people_delete">Delete</string>
+    <string name="people_delete_sure">Yes, delete</string>
+    <string name="people_delete_about">The teams, favorites, lists and tracking accounts of %1$s will be removed.</string>
 </resources>

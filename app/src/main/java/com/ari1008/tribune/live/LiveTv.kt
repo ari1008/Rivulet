@@ -16,30 +16,31 @@ import com.ari1008.tribune.locks.AdultLock
 import com.ari1008.tribune.locks.AdultShield
 import com.ari1008.tribune.locks.FolderCount
 import com.ari1008.tribune.locks.FolderLock
+import com.ari1008.tribune.people.Viewer
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
-import java.io.InputStream
-import java.util.concurrent.TimeUnit
 
 enum class Reading { NOTHING, CHANNELS, GUIDE }
 
@@ -69,6 +70,7 @@ data class LiveState(
 /** The one live TV store: the source, its channels and its guide. Nothing here ever opens a channel. */
 class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, private val scope: CoroutineScope, private val adults: AdultLock,
     private val locks: FolderLock, private val isMetered: () -> Boolean = { false }, /** Channels planned to be recorded: always read. */ private val inUse: () -> Set<String> = { emptySet() },
+    /** Whose favorites and lists: null for the first person. */ private val viewer: () -> String? = { null },
 ) {
     private val database by lazy { LiveDatabase(context) }
     private val saved = context.getSharedPreferences("live", Context.MODE_PRIVATE)
@@ -95,12 +97,12 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         job = scope.launch {
             if (!_state.value.opened) {
                 val source = withContext(Dispatchers.IO) { vault.read("live")?.let { runCatching { EmbyJson.decodeFromString<LiveSource>(it) }.getOrNull() } }
-                val choices = saved.getString("choices", null)?.let { runCatching { EmbyJson.decodeFromString<LiveChoices>(it) }.getOrNull() } ?: LiveChoices()
+                val choices = kept().copy(lists = lists(viewer()))
                 val backups = withContext(Dispatchers.IO) { vault.read("guides")?.let { runCatching { EmbyJson.decodeFromString<List<BackupGuide>>(it) }.getOrNull() }.orEmpty() }
                 val tallies = saved.getString("folders", null)?.let { runCatching { EmbyJson.decodeFromString<List<FolderTally>>(it) }.getOrNull() }.orEmpty()
                 links = withContext(Dispatchers.IO) { runCatching { database.links() }.getOrDefault(emptyMap()) }
                 val channels = if (source == null) emptyList() else withContext(Dispatchers.IO) { runCatching { database.channels() }.getOrDefault(emptyList()) }
-                _state.update { it.copy(source = source, favorites = saved.getStringSet("favorites", null).orEmpty().toSet(), choices = choices, backups = backups, tallies = tallies, opened = true) }
+                _state.update { it.copy(source = source, favorites = favorites(viewer()), choices = choices, backups = backups, tallies = tallies, opened = true) }
                 arrange()
                 show(channels)
             }
@@ -197,13 +199,26 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         return index.stations[station].orEmpty().filter { val other = index.countries[it.id]; country == null || other == null || other == country }.sortedByDescending { ChannelName(it.provided).quality?.ordinal ?: -1 }.ifEmpty { listOf(channel) }
     }
 
+    // The channels and lists each person keeps; the rest of the choices is everyone's
+
+    private fun kept() = saved.getString("choices", null)?.let { runCatching { EmbyJson.decodeFromString<LiveChoices>(it) }.getOrNull() } ?: LiveChoices()
+    private fun lists(who: String?): List<ChannelList> = if (who == null) kept().lists else saved.getString(Viewer.key("lists", who), null)?.let { runCatching { EmbyJson.decodeFromString<List<ChannelList>>(it) }.getOrNull() }.orEmpty()
+    private fun favorites(who: String?): Set<String> = saved.getStringSet(Viewer.key("favorites", who), null).orEmpty().toSet()
+    /** Someone else uses the app. */
+    fun reload() { if (_state.value.opened) _state.update { it.copy(favorites = favorites(viewer()), choices = it.choices.copy(lists = lists(viewer()))) } }
+    fun forget(who: String) = saved.edit { remove(Viewer.key("favorites", who)); remove(Viewer.key("lists", who)) }
+
     /** Keeps what the person arranged. Folders chosen anew are read at the next [refresh]. */
     fun choose(how: (LiveChoices) -> LiveChoices) {
         val before = _state.value.choices
         val after = how(before)
         if (after == before) return
         _state.update { it.copy(choices = after) }
-        saved.edit { putString("choices", EmbyJson.encodeToString(after)) }
+        val who = viewer()
+        saved.edit {
+            putString("choices", EmbyJson.encodeToString(if (who == null) after else after.copy(lists = kept().lists)))
+            if (who != null) putString(Viewer.key("lists", who), EmbyJson.encodeToString(after.lists))
+        }
         if (after.names != before.names && every.isNotEmpty()) scope.launch { show(every) }
         if (after.freeFirst != before.freeFirst || after.freeGuides != before.freeGuides) { arrange(); reread() }
         else if (after.countries != before.countries) reread()
@@ -255,7 +270,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
 
     fun toggleFavorite(channel: Channel) {
         _state.update { it.copy(favorites = if (channel.id in it.favorites) it.favorites - channel.id else it.favorites + channel.id) }
-        saved.edit { putStringSet("favorites", _state.value.favorites) }
+        saved.edit { putStringSet(Viewer.key("favorites", viewer()), _state.value.favorites) }
     }
 
     private suspend fun read(source: LiveSource, load: suspend () -> List<Channel>) {
@@ -284,7 +299,9 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         val state = _state.value
         val choice = state.choices.folders.effective
         if (choice.readsAll) return all
-        val kept = state.favorites + state.choices.lists.flatMap { it.channels } + inUse()
+        // What anyone at home keeps, not only who is here now.
+        val others = saved.all.keys.filter { it.startsWith(Viewer.key("favorites", "")) || it.startsWith(Viewer.key("lists", "")) }.mapTo(HashSet<String?>()) { it.substringAfterLast('_') } + null
+        val kept = others.flatMapTo(HashSet()) { who -> favorites(who) + lists(who).flatMap { it.channels } } + inUse()
         val folders = HashMap<String, Boolean>()
         return all.filter { c -> c.group == null || folders.getOrPut(c.group) { choice.reads(c.group) } || c.id in kept }
             // A choice that leaves nothing would look like a broken subscription.

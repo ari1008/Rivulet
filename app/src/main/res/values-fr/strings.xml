@@ -659,4 +659,16 @@
     <string name="widget_no_match">Aucun match trouvé</string>
     <string name="widgets">Widgets</string>
     <string name="widgets_about">À poser sur ton écran d’accueil.</string>
+    <string name="people">Personnes</string>
+    <string name="people_me">Moi</string>
+    <string name="people_about">Chaque personne a ses équipes, ses chaînes favorites, ses listes, ses scores cachés et ses comptes de suivi. Ce que tu as vu dépend de l’utilisateur de ton serveur.</string>
+    <string name="people_add">Ajouter une personne</string>
+    <string name="people_change">Changer de personne</string>
+    <string name="people_name">Prénom</string>
+    <string name="people_here">Utilise l’app</string>
+    <string name="people_edit">Modifier %1$s</string>
+    <string name="people_rename">Renommer</string>
+    <string name="people_delete">Supprimer</string>
+    <string name="people_delete_sure">Oui, supprimer</string>
+    <string name="people_delete_about">Les équipes, favoris, listes et comptes de suivi de %1$s seront supprimés.</string>
 </resources>

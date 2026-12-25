@@ -54,8 +54,10 @@ data class FilmsState(
  * The films and series of the subscription, a category of their own beside the server's. The lists are read whole once a
  * day and kept on the device; the details are asked for one title at a time, never in a loop, as panels ban for that.
  */
-class IptvFilms(context: Context, private val live: LiveTv, private val adults: AdultLock, private val scope: CoroutineScope) : TitleSource {
-    private val database by lazy { FilmsDatabase(context) }
+class IptvFilms(context: Context, private val live: LiveTv, private val adults: AdultLock, private val scope: CoroutineScope,
+    /** Whose watched films: null for the first person. */ private val viewer: () -> String? = { null },
+) : TitleSource {
+    private val database by lazy { FilmsDatabase(context).also { it.use(viewer()) } }
     private val saved = context.getSharedPreferences("films", Context.MODE_PRIVATE)
     private val folder = context.cacheDir
     private val _state = MutableStateFlow(FilmsState(isOn = saved.getBoolean("on", true)))
@@ -88,6 +90,10 @@ class IptvFilms(context: Context, private val live: LiveTv, private val adults: 
             }
         }
     }
+
+    /** Someone else uses the app. */
+    fun reload() { scope.launch { withContext(Dispatchers.IO) { runCatching { database.use(viewer()) } }; details.clear(); remembered.evictAll(); changed() } }
+    fun forget(who: String) { scope.launch(Dispatchers.IO) { runCatching { database.forget(who) } } }
 
     private fun mark(source: LiveSource) = listOf(source.address, source.username, source.isXtream).hashCode()
 

@@ -40,10 +40,25 @@ class FilmsDatabase(context: Context) : SQLiteOpenHelper(context, "films.db", nu
         db.execSQL("CREATE TABLE folders(series INTEGER, id TEXT, place INTEGER, name TEXT, PRIMARY KEY(series, id)) WITHOUT ROWID")
         db.execSQL("CREATE TABLE members(series INTEGER, folder TEXT, title TEXT, PRIMARY KEY(series, folder, title)) WITHOUT ROWID")
         db.execSQL("CREATE INDEX byTitle ON members(series, title)")
-        db.execSQL("CREATE TABLE watched(id TEXT PRIMARY KEY, position INTEGER, duration INTEGER, played INTEGER, viewed INTEGER) WITHOUT ROWID")
-        db.execSQL("CREATE TABLE favorites(id TEXT PRIMARY KEY, kept INTEGER) WITHOUT ROWID")
+        db.own("")
+    }
+
+    /** What one person watched and kept. The tables of the first have the plain names. */
+    private fun SQLiteDatabase.own(mark: String) {
+        execSQL("CREATE TABLE IF NOT EXISTS watched$mark(id TEXT PRIMARY KEY, position INTEGER, duration INTEGER, played INTEGER, viewed INTEGER) WITHOUT ROWID")
+        execSQL("CREATE TABLE IF NOT EXISTS favorites$mark(id TEXT PRIMARY KEY, kept INTEGER) WITHOUT ROWID")
         // A film under way, or the episode a series is at: one card for each film or series.
-        db.execSQL("CREATE TABLE cards(card TEXT PRIMARY KEY, id TEXT, title TEXT) WITHOUT ROWID")
+        execSQL("CREATE TABLE IF NOT EXISTS cards$mark(card TEXT PRIMARY KEY, id TEXT, title TEXT) WITHOUT ROWID")
+    }
+    @Volatile private var mark = ""
+    private val watched get() = "watched$mark"
+    private val favorites get() = "favorites$mark"
+    private val cards get() = "cards$mark"
+    private fun mark(viewer: String?) = if (viewer == null) "" else "_" + viewer.filter { it.isLetterOrDigit() }
+    fun use(viewer: String?) { val new = mark(viewer); if (new.isNotEmpty()) writableDatabase.own(new); mark = new }
+    fun forget(viewer: String) = writableDatabase.whole { for (table in listOf("watched", "favorites", "cards")) execSQL("DROP TABLE IF EXISTS $table${mark(viewer)}") }
+    private fun SQLiteDatabase.everyones(): List<String> = rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { row ->
+        buildList { while (row.moveToNext()) row.getString(0).let { if (it.substringBefore('_') in setOf("watched", "favorites", "cards")) add(it) } }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
@@ -58,7 +73,7 @@ class FilmsDatabase(context: Context) : SQLiteOpenHelper(context, "films.db", nu
 
     // The lists
 
-    fun clear() = writableDatabase.whole { for (table in listOf("titles", "folders", "members", "watched", "favorites", "cards")) delete(table, null, null) }
+    fun clear() = writableDatabase.whole { for (table in listOf("titles", "folders", "members") + everyones()) delete(table, null, null) }
 
     /** Replaces one list in one go: until it is whole, the pages keep reading the old one. [shield] is asked once the new folders are counted. */
     fun replace(ofSeries: Boolean, folders: Map<String, String>, shield: (Map<String, FolderCount>) -> AdultShield, fill: (add: (PanelTitle) -> Unit) -> Unit) = writableDatabase.whole {
@@ -165,7 +180,7 @@ class FilmsDatabase(context: Context) : SQLiteOpenHelper(context, "films.db", nu
         return folders to (number("SELECT adult FROM titles WHERE series=? AND id=?", args) != 0)
     }
 
-    private fun watchedJoin(ofSeries: Boolean) = "LEFT JOIN watched w ON w.id='${prefix(ofSeries)}'||t.id LEFT JOIN favorites k ON k.id='${prefix(ofSeries)}'||t.id"
+    private fun watchedJoin(ofSeries: Boolean) = "LEFT JOIN $watched w ON w.id='${prefix(ofSeries)}'||t.id LEFT JOIN $favorites k ON k.id='${prefix(ofSeries)}'||t.id"
     private fun prefix(ofSeries: Boolean) = if (ofSeries) PanelId.SERIES else PanelId.FILM
 
     private fun list(ofSeries: Boolean, sql: String, args: Array<String>): List<Title> =
@@ -181,18 +196,18 @@ class FilmsDatabase(context: Context) : SQLiteOpenHelper(context, "films.db", nu
     // What was watched
 
     fun watched(id: String): Watched = watched(readableDatabase, id)
-    private fun watched(db: SQLiteDatabase, id: String): Watched = db.rawQuery("SELECT position,duration,played,viewed FROM watched WHERE id=?", arrayOf(id))
+    private fun watched(db: SQLiteDatabase, id: String): Watched = db.rawQuery("SELECT position,duration,played,viewed FROM $watched WHERE id=?", arrayOf(id))
         .use { if (it.moveToFirst()) Watched(it.getLong(0), it.getLong(1), it.getInt(2) == 1, it.getLong(3)) else Watched() }
 
     fun watched(ids: List<String>): Map<String, Watched> = ids.associateWith { watched(it) }
 
     private fun SQLiteDatabase.keep(id: String, state: Watched) =
-        execSQL("INSERT OR REPLACE INTO watched VALUES(?,?,?,?,?)", arrayOf<Any>(id, state.positionMs, state.durationMs, if (state.isPlayed) 1 else 0, state.viewedAt))
+        execSQL("INSERT OR REPLACE INTO $watched VALUES(?,?,?,?,?)", arrayOf<Any>(id, state.positionMs, state.durationMs, if (state.isPlayed) 1 else 0, state.viewedAt))
 
     private fun SQLiteDatabase.card(title: Title, isUnderWay: Boolean) {
         val card = title.seriesId ?: title.id
-        if (isUnderWay) execSQL("INSERT OR REPLACE INTO cards VALUES(?,?,?)", arrayOf(card, title.id, EmbyJson.encodeToString(title)))
-        else delete("cards", "card=? AND id=?", arrayOf(card, title.id))
+        if (isUnderWay) execSQL("INSERT OR REPLACE INTO $cards VALUES(?,?,?)", arrayOf(card, title.id, EmbyJson.encodeToString(title)))
+        else delete(cards, "card=? AND id=?", arrayOf(card, title.id))
     }
 
     fun progress(title: Title, positionMs: Long, durationMs: Long, now: Long) = writableDatabase.whole {
@@ -205,21 +220,21 @@ class FilmsDatabase(context: Context) : SQLiteOpenHelper(context, "films.db", nu
     fun played(titles: List<Title>, next: Title?, now: Long) = writableDatabase.whole {
         for (title in titles) keep(title.id, Watched(0, watched(this, title.id).durationMs.takeIf { it > 0 } ?: title.runtimeMs, true, now))
         val last = titles.lastOrNull() ?: return@whole
-        delete("cards", "card=?", arrayOf(last.seriesId ?: last.id))
+        delete(cards, "card=?", arrayOf(last.seriesId ?: last.id))
         if (next != null) { card(next, true); keep(next.id, watched(this, next.id).copy(viewedAt = now + 1)) }
     }
 
     fun unplayed(titles: List<Title>) = writableDatabase.whole {
-        for (title in titles) { delete("watched", "id=?", arrayOf(title.id)); card(title, false) }
+        for (title in titles) { delete(watched, "id=?", arrayOf(title.id)); card(title, false) }
     }
 
     /** Whether every episode of a series was seen, which its poster shows. */
     fun setSeriesPlayed(id: String, played: Boolean, now: Long) = writableDatabase.whole {
-        if (played) keep(id, Watched(0, 0, true, now)) else delete("watched", "id=?", arrayOf(id))
+        if (played) keep(id, Watched(0, 0, true, now)) else delete(watched, "id=?", arrayOf(id))
     }
 
     fun setFavorite(id: String, favorite: Boolean, now: Long) {
-        if (favorite) writableDatabase.execSQL("INSERT OR REPLACE INTO favorites VALUES(?,?)", arrayOf<Any>(id, now)) else writableDatabase.delete("favorites", "id=?", arrayOf(id))
+        if (favorite) writableDatabase.execSQL("INSERT OR REPLACE INTO $favorites VALUES(?,?)", arrayOf<Any>(id, now)) else writableDatabase.delete(favorites, "id=?", arrayOf(id))
     }
 
     fun favorites(open: Boolean): List<Title> = listOf(false, true).flatMap { series ->
@@ -228,8 +243,8 @@ class FilmsDatabase(context: Context) : SQLiteOpenHelper(context, "films.db", nu
 
     /** Continue Watching, the last watched first. A card whose title is no longer listed waits: nothing says whether the lock hides it. */
     fun underWay(ofSeries: Boolean, open: Boolean, limit: Int): List<Title> = readableDatabase.rawQuery(
-        "SELECT c.title, w.position, w.duration FROM cards c JOIN titles t ON c.card='${prefix(ofSeries)}'||t.id AND t.series=${kind(ofSeries)}${seen(open)} " +
-            "LEFT JOIN watched w ON w.id=c.id ORDER BY w.viewed DESC LIMIT $limit", null,
+        "SELECT c.title, w.position, w.duration FROM $cards c JOIN titles t ON c.card='${prefix(ofSeries)}'||t.id AND t.series=${kind(ofSeries)}${seen(open)} " +
+            "LEFT JOIN $watched w ON w.id=c.id ORDER BY w.viewed DESC LIMIT $limit", null,
     ).use { row ->
         ArrayList<Title>().apply {
             while (row.moveToNext()) {

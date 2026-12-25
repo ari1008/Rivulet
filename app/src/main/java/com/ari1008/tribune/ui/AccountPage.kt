@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -32,6 +33,7 @@ import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.alerts.isTv
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.live.Reading
+import com.ari1008.tribune.people.ViewerBadge
 import com.ari1008.tribune.widgets.ArrivalsWidget
 import com.ari1008.tribune.widgets.TeamsWidget
 import com.ari1008.tribune.widgets.ToWatchWidget
@@ -56,6 +58,11 @@ fun AccountPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
         } else {
             ActionButton(stringResource(R.string.sign_out), { asking = true })
         }
+        val people by app.people.state.collectAsStateWithLifecycle()
+        Text(stringResource(R.string.people), Modifier.padding(top = 16.dp), style = Type.section)
+        people.active?.let { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { ViewerBadge(it); Text(it.name, style = Type.label) } }
+            ?: Text(stringResource(R.string.people_about), color = Palette.secondary)
+        ActionButton(stringResource(if (people.isShared) R.string.people_change else R.string.people_add), { navigator.open(Page.People) }, Modifier.remembersFocus("people"), Icons.person)
         if (!LocalMetrics.current.isTv) {
             Text(stringResource(R.string.downloads), Modifier.padding(top = 16.dp), style = Type.section)
             Text(stringResource(R.string.downloads_about), color = Palette.secondary)

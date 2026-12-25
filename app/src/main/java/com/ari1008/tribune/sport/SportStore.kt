@@ -5,6 +5,7 @@ package com.ari1008.tribune.sport
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.ari1008.tribune.people.Viewer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.KSerializer
@@ -37,23 +38,28 @@ data class HiddenScores(val isOn: Boolean = false, /** The events whose result m
 }
 
 /** What sport keeps on the device. */
-class SportStore(private val saved: SharedPreferences) {
+class SportStore(private val saved: SharedPreferences, /** Whose teams and hidden scores: null for the first person. */ private val viewer: () -> String? = { null }) {
     private fun <T> read(key: String, type: KSerializer<T>): T? = saved.getString(key, null)?.let { runCatching { SportJson.decodeFromString(type, it) }.getOrNull() }
     private fun <T> write(key: String, type: KSerializer<T>, value: T) = saved.edit { putString(key, SportJson.encodeToString(type, value)) }
 
-    private val _follows = MutableStateFlow(read("follows", Follows.serializer()) ?: Follows())
+    private fun own(key: String) = Viewer.key(key, viewer())
+    /** Someone else uses the app. */
+    fun reload() { _follows.value = read(own("follows"), Follows.serializer()) ?: Follows(); _scores.value = read(own("scores"), HiddenScores.serializer()) ?: HiddenScores() }
+    fun forget(viewer: String) = saved.edit { remove(Viewer.key("follows", viewer)); remove(Viewer.key("scores", viewer)) }
+
+    private val _follows = MutableStateFlow(read(own("follows"), Follows.serializer()) ?: Follows())
     val follows = _follows.asStateFlow()
-    private val _scores = MutableStateFlow(read("scores", HiddenScores.serializer()) ?: HiddenScores())
+    private val _scores = MutableStateFlow(read(own("scores"), HiddenScores.serializer()) ?: HiddenScores())
     val scores = _scores.asStateFlow()
 
     fun toggle(team: SportTeam) = keep(_follows.value.toggled(team))
     fun toggle(competition: Competition) = keep(_follows.value.toggled(competition))
-    private fun keep(follows: Follows) { _follows.value = follows; write("follows", Follows.serializer(), follows) }
+    private fun keep(follows: Follows) { _follows.value = follows; write(own("follows"), Follows.serializer(), follows) }
 
     fun hideScores(isOn: Boolean) = keep(_scores.value.copy(isOn = isOn))
     fun reveal(event: String) = keep(_scores.value.revealing(event, System.currentTimeMillis()))
     fun hideAgain(event: String) = keep(_scores.value.hiding(event))
-    private fun keep(scores: HiddenScores) { _scores.value = scores; write("scores", HiddenScores.serializer(), scores) }
+    private fun keep(scores: HiddenScores) { _scores.value = scores; write(own("scores"), HiddenScores.serializer(), scores) }
 
     // Where matches were shown
 

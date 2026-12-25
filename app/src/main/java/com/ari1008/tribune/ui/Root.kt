@@ -61,6 +61,7 @@ import com.ari1008.tribune.live.LiveSettingsPage
 import com.ari1008.tribune.live.MultiviewPage
 import com.ari1008.tribune.live.ReplayId
 import com.ari1008.tribune.live.WatchPage
+import com.ari1008.tribune.people.PeoplePage
 import com.ari1008.tribune.player.PlayerPage
 import com.ari1008.tribune.player.RecordedId
 import com.ari1008.tribune.recording.LineGuard
@@ -132,6 +133,8 @@ sealed interface Page {
     @Serializable data class Requests(val search: String? = null) : Page
     @Serializable data class Wanted(val key: TitleKey) : Page
     @Serializable data object SeerrAccount : Page
+    /** Who shares the app. */
+    @Serializable data object People : Page
     /** Trakt, Simkl and Letterboxd. */
     @Serializable data object Tracking : Page
     @Serializable data class Detail(val id: String) : Page
@@ -174,7 +177,12 @@ fun TribuneRoot(app: TribuneApp) = TribuneTheme {
     val server by app.server.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(Palette.background)) {
         val current = server
-        if (current == null) SignInPage(app) else SignedIn(app, current)
+        if (current == null) SignInPage(app)
+        else {
+            // Every page starts afresh for whoever takes the app.
+            val people by app.people.state.collectAsStateWithLifecycle()
+            key(people.activeId) { SignedIn(app, current) }
+        }
     }
 }
 
@@ -259,6 +267,7 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     is Page.Requests -> RequestsPage(app, page.search, navigator)
                     is Page.Wanted -> WantedPage(app, server, page.key, navigator)
                     Page.SeerrAccount -> SeerrAccountPage(app, navigator)
+                    Page.People -> PeoplePage(app, navigator)
                     Page.Tracking -> TrackingPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)

@@ -43,6 +43,8 @@ import com.ari1008.tribune.live.SubscriptionLine
 import com.ari1008.tribune.locks.AdultLock
 import com.ari1008.tribune.locks.FolderLock
 import com.ari1008.tribune.locks.LockCode
+import com.ari1008.tribune.people.PeopleStore
+import com.ari1008.tribune.people.Viewer
 import com.ari1008.tribune.recording.RecordingCenter
 import com.ari1008.tribune.recording.ServerRecorder
 import com.ari1008.tribune.requests.RequestCenter
@@ -86,11 +88,18 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val adults by lazy { AdultLock(getSharedPreferences("adult", Context.MODE_PRIVATE), LockCode(vault, "adultCode")) }
     /** The folders the person shut away, behind a code of their own. */
     val folderLock by lazy { FolderLock(getSharedPreferences("folderLock", Context.MODE_PRIVATE), LockCode(vault, "folderCode")) }
+    /** Who shares the app. */
+    val people: PeopleStore by lazy {
+        PeopleStore(getSharedPreferences("people", Context.MODE_PRIVATE), switched = { sport.reload(); live.reload(); films.reload(); tracking.retryPending() }) { who ->
+            sport.forget(who); live.forget(who); films.forget(who); hub(who).forget(); hubs.remove(who)
+        }
+    }
+    private val viewer get() = people.state.value.suffix
     val live by lazy {
-        LiveTv(this, vault, http, background, adults, folderLock, isMetered = { getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false }, inUse = { recordings.plans.value.mapTo(HashSet()) { it.channel.id } })
+        LiveTv(this, vault, http, background, adults, folderLock, isMetered = { getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false }, inUse = { recordings.plans.value.mapTo(HashSet()) { it.channel.id } }, viewer = { viewer })
     }
     /** The films and series of the subscription, which are never mixed with the server's. */
-    val films by lazy { IptvFilms(this, live, adults, background) }
+    val films by lazy { IptvFilms(this, live, adults, background) { viewer } }
 
     /** The one stream a subscription often allows, and who has it. */
     val line = SubscriptionLine()
@@ -118,12 +127,15 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.client) } }
 
     /** The person's Trakt and Simkl accounts, and what they said of what they watched. */
-    val tracking by lazy {
+    val tracking: TrackingHub get() = hub(viewer)
+    /** One for each person: what is still on its way must not reach the next one's accounts. */
+    private val hubs = HashMap<String?, TrackingHub>()
+    private fun hub(who: String?) = hubs.getOrPut(who) {
         val tokens = object : TokenStore {
-            override fun read(service: TrackingService) = vault.read("tracking.${service.name}")
-            override fun write(service: TrackingService, text: String?) = vault.write("tracking.${service.name}", text)
+            override fun read(service: TrackingService) = vault.read(Viewer.key("tracking.${service.name}", who))
+            override fun write(service: TrackingService, text: String?) = vault.write(Viewer.key("tracking.${service.name}", who), text)
         }
-        TrackingHub(filesDir.resolve("tracking.json"), tokens, serviceHttp, background)
+        TrackingHub(filesDir.resolve(Viewer.key("tracking", who) + ".json"), tokens, serviceHttp, background)
     }
     fun scrobbler() = Scrobbler<Title>(tracking, background, ::tracked) { title -> runCatching { source(server.value!!, title.id).after(title) != null }.getOrDefault(true) }
     /** A title as the services outside know it. Null for what they must not hear of. */
@@ -150,7 +162,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
 
     private val sportHttp by lazy { http.newBuilder().callTimeout(25, TimeUnit.SECONDS).testServices(this).build() }
     private val sportsHttp by lazy { SportsHttp(sportHttp) }
-    val sport by lazy { SportStore(getSharedPreferences("sport", Context.MODE_PRIVATE)) }
+    val sport by lazy { SportStore(getSharedPreferences("sport", Context.MODE_PRIVATE)) { viewer } }
     val sports: SportsFeed by lazy { SportsDirectory(sportsHttp) }
     val broadcasts by lazy { BroadcastGuide(live, background) }
     val sportsHub by lazy { SportsHub(sports, broadcasts, sport) }
