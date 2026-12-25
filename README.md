@@ -2,8 +2,9 @@
 
 Une seule application pour les smartphones, les tablettes et Android TV, à partir d'Android 7.
 
-- **Films et séries** depuis ton serveur Emby (4.8.11 ou plus récent), Jellyfin ou Plex, un seul à la fois : accueil, bibliothèques, recherche, fiches, lecture avec reprise, choix du son et des sous-titres.
+- **Films et séries** depuis ton serveur Emby (4.8.11 ou plus récent), Jellyfin ou Plex : accueil, bibliothèques, recherche, fiches, lecture avec reprise, choix du son et des sous-titres.
 - **Connexion** par l'adresse du serveur, Emby Connect, Quick Connect (Jellyfin) ou un code sur plex.tv, avec le choix de la personne et du serveur.
+- **Plusieurs serveurs ensemble**, de n'importe quelle sorte : accueil, recherche, favoris et collections réunis, chaque bibliothèque au nom de son serveur, et sur la fiche d'un film les autres serveurs qui l'ont. Un serveur éteint n'empêche pas de voir les autres.
 - **Musique** de ton serveur : artistes, albums, playlists, genres, file d'attente, paroles synchronisées, téléchargements, et lecture qui continue écran éteint.
 - **Photos** de ton serveur : dossiers, souvenirs, favoris, plein écran avec zoom, diaporama.
 - **Télé en direct** depuis un abonnement Xtream ou une liste M3U que tu as déjà, avec un guide où l'heure avance de gauche à droite. Une seule chaîne est ouverte à la fois, car beaucoup d'abonnements n'en permettent pas plus. Avec un abonnement à plusieurs connexions, jusqu'à quatre chaînes côte à côte.
