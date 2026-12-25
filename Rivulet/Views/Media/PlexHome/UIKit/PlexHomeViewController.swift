@@ -2312,6 +2312,23 @@ final class PlexHomeViewController: UIViewController {
     /// moves.
     private var needsInitialHeroFocus = true
 
+    /// The hero is on and has a slot. With nothing to feature the slot is gone, and so must be its card
+    /// and the room kept for it. An empty page still counts: its hero has not been decided.
+    private var hasHeroArea: Bool {
+        showHomeHero && (sectionsSnapshot.isEmpty || heroSectionIndex != nil)
+    }
+
+    /// The card and the top inset follow `hasHeroArea`; a page resting at its top stays there.
+    private func updateHeroArea() {
+        backdropView.isHidden = !hasHeroArea
+        let atTop = collectionView.contentOffset.y <= -collectionView.adjustedContentInset.top + 1
+        let before = collectionView.contentInset.top
+        updateContentTopInset()
+        if atTop, collectionView.contentInset.top != before {
+            collectionView.contentOffset.y = -collectionView.adjustedContentInset.top
+        }
+    }
+
     private var heroSectionIndex: Int? {
         sectionsSnapshot.firstIndex(where: { $0.kind == .hero })
     }
@@ -2393,7 +2410,7 @@ final class PlexHomeViewController: UIViewController {
             backdropView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: HeroCardMetrics.side),
             backdropView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -HeroCardMetrics.side)
         ])
-        backdropView.isHidden = !showHomeHero
+        backdropView.isHidden = !hasHeroArea
     }
 
     /// Top inset: 0 with the hero, otherwise room for the first row.
@@ -2404,7 +2421,7 @@ final class PlexHomeViewController: UIViewController {
         // pill (#298); Search hides the pill instead.
         var noHeroTop = ShellPillMetrics.contentClearance
         if case .search = mode { noHeroTop = view.safeAreaInsets.top }
-        let topInset: CGFloat = showHomeHero ? 0 : noHeroTop
+        let topInset: CGFloat = hasHeroArea ? 0 : noHeroTop
         if collectionView.contentInset.top != topInset {
             collectionView.contentInset.top = topInset
         }
@@ -2835,7 +2852,7 @@ final class PlexHomeViewController: UIViewController {
                 aimFocusAtTopRow()
                 NotificationCenter.default.post(name: .contentBecameFocusable, object: nil)
             }
-            backdropView.isHidden = !showHomeHero
+            backdropView.isHidden = !hasHeroArea
             ConnectionAlert.presentOnceIfOffline(from: self)
         }
 
@@ -3838,7 +3855,7 @@ final class PlexHomeViewController: UIViewController {
                     self.lastShowsPosterTitles = MediaRowMetrics.showsPosterTitles
                     self.reloadForPosterTitles()
                 }
-                self.backdropView.isHidden = !self.showHomeHero
+                self.backdropView.isHidden = !self.hasHeroArea
                 if !self.showHomeHero {
                     self.setHeroBackdrop(url: nil)
                 }
@@ -3944,10 +3961,13 @@ final class PlexHomeViewController: UIViewController {
             if ms > 200 { StartupTimer.mark("applySnapshot took \(ms)ms (main)") }
         }
         let computeStart = ProcessInfo.processInfo.systemUptime
-        let sections = computeSections()
+        // A server can name two rows alike, and the data source crashes on a repeated id: the first stays.
+        var sectionIDs = Set<HomeSectionID>()
+        let sections = computeSections().filter { sectionIDs.insert($0.id).inserted }
         let computeMs = Int((ProcessInfo.processInfo.systemUptime - computeStart) * 1000)
         if computeMs > 200 { StartupTimer.mark("  computeSections \(computeMs)ms") }
         sectionsSnapshot = sections
+        updateHeroArea()
 
         let applyStart = ProcessInfo.processInfo.systemUptime
         defer {
@@ -5503,9 +5523,12 @@ final class PlexHomeViewController: UIViewController {
             if !candidates.isEmpty { return candidates }
         }
 
-        if let firstHub = hubs.first(where: { !Self.isRecentlyAdded($0) && ($0.Metadata?.isEmpty == false) }),
-           let items = firstHub.Metadata, !items.isEmpty {
-            return eligible(items)
+        // Recently added titles come last: a server may promote nothing else.
+        let filled = hubs.filter { $0.Metadata?.isEmpty == false }
+        let ordered = filled.filter { !Self.isRecentlyAdded($0) } + filled.filter(Self.isRecentlyAdded)
+        for hub in ordered {
+            let candidates = eligible(hub.Metadata ?? [])
+            if !candidates.isEmpty { return candidates }
         }
         return []
     }
