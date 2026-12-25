@@ -14,8 +14,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
 import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -41,7 +41,10 @@ import okhttp3.OkHttpClient
  * another is opened, and a panel that has not noticed yet is asked again after a moment.
  */
 @OptIn(UnstableApi::class)
-class LivePlayback(private val context: Context, private val source: LiveSource?, private val http: OkHttpClient, private val line: SubscriptionLine) : Player.Listener {
+class LivePlayback(private val context: Context, private val source: LiveSource?, private val http: OkHttpClient, private val line: SubscriptionLine,
+    /** The file this channel is being recorded to, which is then played instead of its stream. */
+    private val recorded: (Channel) -> DataSource.Factory? = { null },
+) : Player.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -86,18 +89,20 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
 
     private fun start() {
         val channel = channel ?: return
-        val address = channel.url ?: source?.stream(channel.id.removePrefix("xc"))
+        val file = recorded(channel)
+        val address = if (file != null) "file:///recording" else channel.url ?: source?.stream(channel.id.removePrefix("xc"))
         again?.cancel(); watch?.cancel()
         player.stop()
         hasPicture = false; received = 0
         failed = address == null; isSilent = false; isWaiting = address != null
         if (address == null) return
-        line.take(this)
+        // The recorder has the stream already.
+        if (file == null) line.take(this) else line.release(this)
         val network = OkHttpDataSource.Factory { http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).setDefaultRequestProperties(channel.headers).setTransferListener(counter)
         // Many streams never mark a picture as a clean start: without the flag they stay black.
         val readers = DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or if (findsPictures) DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS else 0)
         val item = MediaItem.Builder().setUri(address).apply { if (asHls || address.substringBefore('?').endsWith(".m3u8", true)) setMimeType(MimeTypes.APPLICATION_M3U8) }.build()
-        player.setMediaSource(DefaultMediaSourceFactory(network, readers).createMediaSource(item))
+        player.setMediaSource(DefaultMediaSourceFactory(file ?: network, readers).createMediaSource(item))
         player.prepare()
         player.playWhenReady = true
         watch = scope.launch {

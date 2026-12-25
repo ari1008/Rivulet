@@ -53,7 +53,7 @@ fun AccountPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
             Text(stringResource(R.string.downloads_about), color = Palette.secondary)
             ActionButton(stringResource(R.string.downloads_open), { navigator.open(Page.Downloads) }, Modifier.remembersFocus("downloads"), Icons.download)
         }
-        LiveSection(app)
+        LiveSection(app, navigator)
         FilmsSection(app, navigator)
         Text(stringResource(R.string.subtitles), Modifier.padding(top = 16.dp), style = Type.section)
         Text(stringResource(R.string.online_about), color = Palette.secondary)
@@ -97,20 +97,24 @@ private fun FilmsSection(app: TribuneApp, navigator: Navigator) {
 
 /** The live TV subscription. Its address is never shown: it can hold the login. */
 @Composable
-private fun LiveSection(app: TribuneApp) {
+private fun LiveSection(app: TribuneApp, navigator: Navigator) {
     val live = app.live
     val state by live.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { live.open() }
     var asking by remember { mutableStateOf(false) }
-    val source = state.source ?: return
+    val recordings by app.recordings.all.collectAsStateWithLifecycle()
+    val recorder by app.dispatcharr.state.collectAsStateWithLifecycle()
+    if (state.source == null && recordings.isEmpty() && recorder.link == null) return
     Text(stringResource(R.string.tab_live), Modifier.padding(top = 16.dp), style = Type.section)
+    ActionButton(stringResource(R.string.recordings), { navigator.open(Page.Recordings) }, Modifier.remembersFocus("recordings"), Icons.record)
+    val source = state.source ?: return
     val until = source.expiresAt?.let { stringResource(R.string.live_expires, DateFormat.getDateInstance(DateFormat.LONG).format(Date(it))) }
     Text(listOfNotNull(stringResource(R.string.live_count, state.channels.size), until).joinToString(" · "), style = Type.label)
     if (asking) {
         Text(stringResource(R.string.live_remove_question))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionButton(stringResource(R.string.cancel), { asking = false })
-            ActionButton(stringResource(R.string.live_remove), { asking = false; app.downloads.removeAdults(); live.disconnect() }, main = true)
+            ActionButton(stringResource(R.string.live_remove), { asking = false; app.downloads.removeAdults(); app.recordings.removeAdults(); live.disconnect() }, main = true)
         }
     } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton(stringResource(if (state.reading == Reading.NOTHING) R.string.live_refresh else R.string.live_refreshing), live::refresh, enabled = state.reading == Reading.NOTHING)

@@ -5,14 +5,21 @@ package com.ari1008.tribune.live
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A subscription often allows one stream. What is watched takes it, and downloads give it up. */
 class SubscriptionLine {
-    private val holders = HashSet<Any>()
+    private val holders = MutableStateFlow(emptySet<Any>())
     private val _isTaken = MutableStateFlow(false)
     val isTaken: StateFlow<Boolean> = _isTaken.asStateFlow()
 
-    fun take(who: Any) { holders += who; _isTaken.value = true }
-    fun release(who: Any) { holders -= who; _isTaken.value = holders.isNotEmpty() }
+    fun take(who: Any) { holders.update { it + who }; _isTaken.value = true }
+    fun release(who: Any) { holders.update { it - who }; _isTaken.value = holders.value.isNotEmpty() }
+
+    /** Leaves whoever had the stream the time to close it, and the panel the time to notice: some lock out who comes too soon. */
+    suspend fun takeAlone(who: Any) { take(who); withTimeoutOrNull(3_000) { holders.first { it == setOf(who) } }; delay(700) }
 }

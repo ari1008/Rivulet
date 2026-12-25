@@ -30,6 +30,8 @@ import com.ari1008.tribune.data.Vault
 import com.ari1008.tribune.data.thisDevice
 import com.ari1008.tribune.live.LiveTv
 import com.ari1008.tribune.live.SubscriptionLine
+import com.ari1008.tribune.recording.RecordingCenter
+import com.ari1008.tribune.recording.ServerRecorder
 import com.ari1008.tribune.subtitles.AddedSubtitles
 import com.ari1008.tribune.subtitles.SubtitleAccounts
 import com.ari1008.tribune.subtitles.SubtitleHttp
@@ -60,6 +62,9 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val line = SubscriptionLine()
     val downloads by lazy { DownloadCenter(this, this, background) }
 
+    val recordings by lazy { RecordingCenter(this, this, background) }
+    val dispatcharr by lazy { ServerRecorder(vault, http, background) }
+
     val castDevices by lazy { CastBrowser(this) }
     /** What plays on a Chromecast, for as long as it does. */
     val cast by lazy { CastController(http, background) { CastService.follow(this, it) } }
@@ -84,6 +89,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         Log.setLogLevel(Log.LOG_LEVEL_OFF)
         _server.value = accounts.load()?.let(::open)
         downloads.start()
+        recordings.start()
     }
 
     private fun open(account: Account) = EmbyServer(account, device, http)

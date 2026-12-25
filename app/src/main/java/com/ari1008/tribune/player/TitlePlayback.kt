@@ -142,7 +142,8 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
         beside.clear(); shift.ms = 0
         this.title = title
         val key = owner(title)?.let { "$it|${title.id}" }.also { key = it }
-        search = SubtitleSearch(scope, app.subtitles.languages, { app.subtitles.sources }, ::subtitleQuery, { file, from, name -> addSubtitle(file, name, from.language, from.id) })
+        // Nobody makes subtitles for a recording.
+        search = if (key == null) null else SubtitleSearch(scope, app.subtitles.languages, { app.subtitles.sources }, ::subtitleQuery, { file, from, name -> addSubtitle(file, name, from.language, from.id) })
         audioIndex = null; subtitleIndex = null; next = null; skips = emptyList(); finished = false; isSilent = false
         durationMs = title.runtimeMs
         if (key != null) {

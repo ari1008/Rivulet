@@ -21,6 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -199,6 +201,14 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         } catch (e: Exception) {
             _state.update { it.copy(reading = Reading.NOTHING, guideError = e) }
         }
+    }
+
+    /** A channel by its id, hidden or not, once the device's list is read: a recording may be what woke the app. */
+    suspend fun find(id: String): Channel? {
+        open()
+        val source = state.first { it.opened }.source ?: return null
+        if (every.isEmpty()) withTimeoutOrNull(60_000) { state.first { every.isNotEmpty() || it.source == null } }
+        return every.firstOrNull { it.id == id }?.takeIf { source.isXtream || it.url != null }
     }
 
     /** What was already read of a channel, for a first drawing with no wait. */

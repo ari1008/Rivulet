@@ -125,8 +125,8 @@ private fun Tracks(playback: TitlePlayback, onSearch: () -> Unit) {
             }
         }
         if (beside.failed) item { Problem(stringResource(R.string.online_unreadable)) }
-        item { Entry(Icons.search, stringResource(R.string.online_find), onSearch) }
-        if (!tv) item { FilePicker(playback) }
+        if (playback.search != null) item { Entry(Icons.search, stringResource(R.string.online_find), onSearch) }
+        if (!tv && playback.search != null) item { FilePicker(playback) }
         if (playback.subtitleIndex != null || beside.chosen != null) item { Delay(playback) }
         item { Box(Modifier.padding(bottom = 20.dp)) }
     }

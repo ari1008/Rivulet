@@ -3,10 +3,6 @@
 
 package com.ari1008.tribune.ui
 
-import com.ari1008.tribune.cast.CastPage
-import com.ari1008.tribune.cast.CastBar
-import com.ari1008.tribune.cast.CastAway
-import com.ari1008.tribune.films.PanelId
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -47,10 +43,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.cast.CastAway
+import com.ari1008.tribune.cast.CastBar
+import com.ari1008.tribune.cast.CastPage
 import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.live.LivePage
 import com.ari1008.tribune.live.WatchPage
 import com.ari1008.tribune.player.PlayerPage
+import com.ari1008.tribune.player.RecordedId
+import com.ari1008.tribune.recording.LineGuard
+import com.ari1008.tribune.recording.RecorderPage
+import com.ari1008.tribune.recording.RecordingsPage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -68,6 +72,10 @@ sealed interface Page {
     @Serializable data object Adults : Page
     /** What is kept on this device. */
     @Serializable data object Downloads : Page
+    /** What records, on this device and on Dispatcharr. */
+    @Serializable data object Recordings : Page
+    /** The person's Dispatcharr. */
+    @Serializable data object Recorder : Page
     /** The accounts with the subtitle services. */
     @Serializable data object Subtitles : Page
     /** The remote control of what plays on a Chromecast. */
@@ -126,16 +134,21 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
     if (page is Page.Play) {
         key(page) {
             // Decided as the page opens: sending what plays here to a TV must not send it twice.
-            val away = remember { app.cast.isActive && !page.id.startsWith(PanelId.SOURCE) }
+            val away = remember { app.cast.isActive && !page.id.startsWith(PanelId.SOURCE) && !RecordedId.isOne(page.id) }
             if (away) CastAway(app, server, page, onDone = remote, onClose = navigator::back)
-            else PlayerPage(app, server, page, onClose = navigator::back, onCast = remote, onOther = { navigator.back(); navigator.open(it) })
+            else {
+                val player = @Composable { PlayerPage(app, server, page, onClose = navigator::back, onCast = remote, onOther = { navigator.back(); navigator.open(it) }) }
+                // A downloaded film takes no stream.
+                val takesLine = remember { page.id.startsWith(PanelId.SOURCE) && app.downloads.ready(app.films.owner, page.id) == null }
+                if (takesLine) LineGuard(app, navigator::back, player) else player()
+            }
         }
         return
     }
     if (page is Page.Watch) {
         key(page) {
             val away = remember { app.cast.isActive }
-            if (away) CastAway(app, server, page, onDone = remote, onClose = navigator::back) else WatchPage(app, page, onCast = remote, onClose = navigator::back)
+            if (away) LineGuard(app, navigator::back) { CastAway(app, server, page, onDone = remote, onClose = navigator::back) } else WatchPage(app, page, onCast = remote, onClose = navigator::back)
         }
         return
     }
@@ -157,6 +170,8 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     Page.Search -> SearchPage(app, server, navigator)
                     Page.Account -> AccountPage(app, server, navigator)
                     Page.Downloads -> DownloadsPage(app, server, navigator)
+                    Page.Recordings -> RecordingsPage(app, navigator)
+                    Page.Recorder -> RecorderPage(app, navigator)
                     Page.Subtitles -> SubtitlesPage(app, navigator)
                     Page.Adults -> AdultPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)

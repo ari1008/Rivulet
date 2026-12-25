@@ -3,7 +3,6 @@
 
 package com.ari1008.tribune.ui
 
-import com.ari1008.tribune.cast.CastError
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,12 +67,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.ari1008.tribune.R
+import com.ari1008.tribune.cast.CastError
 import com.ari1008.tribune.data.ConnectError
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Picture
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.live.LiveError
+import com.ari1008.tribune.recording.DispatcharrError
 import com.ari1008.tribune.subtitles.SubtitleError
 
 /** Which item of a page the remote was on, so that coming back lands on it again. */
@@ -321,6 +322,14 @@ fun explain(error: Throwable): String = when (error) {
     is SubtitleError.TooMany -> stringResource(R.string.online_too_many)
     is SubtitleError.Http -> stringResource(R.string.online_http, error.status)
     is SubtitleError.Unreadable -> stringResource(R.string.online_unreadable)
+    is DispatcharrError.Unreachable -> stringResource(R.string.dispatcharr_unreachable)
+    is DispatcharrError.WrongPassword -> stringResource(R.string.dispatcharr_wrong_password)
+    is DispatcharrError.KeyRefused -> stringResource(R.string.dispatcharr_key_refused)
+    is DispatcharrError.NotAllowed -> stringResource(R.string.dispatcharr_not_allowed)
+    is DispatcharrError.NeedsAdministrator -> stringResource(R.string.dispatcharr_administrator)
+    is DispatcharrError.NoStream -> stringResource(R.string.dispatcharr_no_stream)
+    is DispatcharrError.NotDispatcharr -> stringResource(R.string.dispatcharr_not_one)
+    is DispatcharrError.Http -> stringResource(R.string.dispatcharr_http, error.status)
     is CastError.Unreachable -> stringResource(R.string.cast_unreachable)
     is CastError.CannotOpen -> stringResource(R.string.cast_cannot_open)
     is CastError.CannotPlay -> stringResource(R.string.cast_cannot_play)

@@ -25,6 +25,12 @@ abstract class FilePlayback(context: Context, app: TribuneApp, sources: MediaSou
         player.playWhenReady = true
         player.prepare()
     }
+    protected fun play(source: MediaSource, startMs: Long) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+        player.setMediaSource(source, startMs)
+        player.playWhenReady = true
+        player.prepare()
+    }
 
     override fun onTracksChanged(tracks: Tracks) {
         if (tracks.isEmpty) return

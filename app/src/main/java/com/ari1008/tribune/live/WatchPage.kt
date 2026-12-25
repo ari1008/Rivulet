@@ -3,8 +3,6 @@
 
 package com.ari1008.tribune.live
 
-import com.ari1008.tribune.cast.LiveCastSource
-import com.ari1008.tribune.cast.DevicePicker
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -65,8 +63,15 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.cast.DevicePicker
+import com.ari1008.tribune.cast.LiveCastSource
+import com.ari1008.tribune.player.GrowingFile
 import com.ari1008.tribune.player.WholeScreen
 import com.ari1008.tribune.player.rememberSmallWindow
+import com.ari1008.tribune.recording.LineQuestion
+import com.ari1008.tribune.recording.RecordSheet
+import com.ari1008.tribune.recording.RecordingDot
+import com.ari1008.tribune.recording.rememberLineRisk
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.Form
 import com.ari1008.tribune.ui.Icons
@@ -93,7 +98,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
     val m = LocalMetrics.current
     val tv = m.isTv
     val context = LocalContext.current
-    val playback = remember { LivePlayback(context.applicationContext, state.source, app.http, app.line) }
+    val playback = remember { LivePlayback(context.applicationContext, state.source, app.http, app.line) { c -> app.recordings.running(c.id)?.let { r -> GrowingFile.Factory(app.recordings.file(r)) { app.recordings.running(c.id)?.id == r.id } } } }
     // Fixed when the page opens: a star taken off must not move the channels under the remote.
     val channels = remember { state.inGroup(page.group).ifEmpty { state.channels } }
     var place by remember { mutableIntStateOf(channels.indexOfFirst { it.id == page.channel }.coerceAtLeast(0)) }
@@ -101,23 +106,31 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
     var choosing by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     var uses by remember { mutableIntStateOf(0) }
+    var recording by remember { mutableStateOf<Pair<Channel, Programme?>?>(null) }
     val channel = channels[place]
-    LaunchedEffect(place) {
+    val recordings by app.recordings.all.collectAsStateWithLifecycle()
+    val own = recordings.firstOrNull { it.isRunning && it.channel.id == channel.id }?.id
+    val risk = rememberLineRisk(app, channel.id)
+    var played by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(place, own, risk?.key) {
         controls = true; uses++
         // Someone going through the channels only opens the one they stop on.
-        if (playback.channel != null) { playback.stop(); delay(350) }
+        if (playback.channel != null) { playback.stop(); if (played != place) delay(350) }
+        if (risk != null) return@LaunchedEffect
+        played = place
         playback.play(channel)
     }
     DisposableEffect(Unit) { onDispose { playback.release() } }
     var left by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { left = true; playback.stop() }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (left) { left = false; playback.retry() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (left) { left = false; if (risk == null) playback.retry() } }
     val small = rememberSmallWindow(playback.isPlaying, playback.size)
     WholeScreen(m.form == Form.PHONE, playback.isPlaying)
     fun step(by: Int) { place = (place + by).mod(channels.size) }
 
-    LaunchedEffect(controls, uses, playback.isPlaying, choosing, picking) { if (controls && playback.isPlaying && !choosing && !picking) { delay(4000); controls = false } }
+    LaunchedEffect(controls, uses, playback.isPlaying, choosing, picking, recording) { if (controls && playback.isPlaying && !choosing && !picking && recording == null) { delay(4000); controls = false } }
     BackHandler(choosing || (tv && controls && playback.isPlaying)) { if (choosing) choosing = false else controls = false }
+    if (risk != null) { LineQuestion(app, risk, onClose); return }
     val picture = remember { FocusRequester() }
     val button = remember { FocusRequester() }
     var onPicture by remember { mutableStateOf(false) }
@@ -153,14 +166,17 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
                 Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = m.margin, vertical = if (tv) 32.dp else 12.dp)) {
                     if (!tv) {
                         RoundButton(Icons.back, stringResource(R.string.back), onClose, tint = Color(0x66000000))
-                        RoundButton(Icons.cast, stringResource(R.string.cast_pick), { picking = true }, Modifier.align(Alignment.TopEnd), tint = Color(0x66000000))
+                        if (own == null) RoundButton(Icons.cast, stringResource(R.string.cast_pick), { picking = true }, Modifier.align(Alignment.TopEnd), tint = Color(0x66000000))
                     }
                     val starred = channel.id in state.favorites
                     Column(Modifier.align(Alignment.BottomStart), Arrangement.spacedBy(14.dp)) {
-                        Now(live, state, channel)
+                        Now(live, state, channel, own != null)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             ActionButton(stringResource(R.string.live_channels), { choosing = true }, Modifier.focusRequester(button), Icons.list)
                             ActionButton(stringResource(if (starred) R.string.live_in_mine else R.string.live_add_mine), { live.toggleFavorite(channel) }, icon = if (starred) Icons.star else Icons.starOutline)
+                            val on = rememberProgrammes(live, channel, state.guide).firstOrNull { it.isOn(System.currentTimeMillis()) }
+                            if (own != null) RoundButton(Icons.stop, stringResource(R.string.recording_stop), { app.recordings.stop(own) })
+                            else RoundButton(Icons.record, stringResource(R.string.record), { recording = channel to on })
                             if (!tv) {
                                 RoundButton(Icons.up, stringResource(R.string.live_previous), { step(-1) })
                                 RoundButton(Icons.down, stringResource(R.string.live_following), { step(1) })
@@ -171,6 +187,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
                 }
             }
         }
+        recording?.let { (channel, programme) -> RecordSheet(app, channel, programme, onClose = { recording = null }) }
         if (picking && !small.isOpen) DevicePicker(app, onClose = { picking = false }) { device ->
             // Its stream first: a subscription often allows one.
             playback.stop()
@@ -183,7 +200,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onClose: ()
 
 /** The channel and what is on it, with what follows. */
 @Composable
-private fun Now(live: LiveTv, state: LiveState, channel: Channel) {
+private fun Now(live: LiveTv, state: LiveState, channel: Channel, isRecorded: Boolean) {
     val now by rememberNow()
     val programmes = rememberProgrammes(live, channel, state.guide)
     val on = programmes.firstOrNull { it.isOn(now) }
@@ -191,7 +208,7 @@ private fun Now(live: LiveTv, state: LiveState, channel: Channel) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Logo(channel, on?.progress(now), 60.dp)
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { LiveBadge(); Text(channel.name, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { LiveBadge(); if (isRecorded) RecordingDot(); Text(channel.name, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (on != null) {
                 Text(on.title, style = Type.page, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

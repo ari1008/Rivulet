@@ -134,12 +134,12 @@ fun LivePage(app: TribuneApp, navigator: Navigator) {
         state.source == null -> CompositionLocalProvider(LocalFocusMemory provides remember { mutableStateOf(null) }) { AddSource(live) }
         state.channels.isEmpty() && state.error != null -> Message(explain(state.error!!), action = stringResource(R.string.retry), onAction = live::refresh)
         state.channels.isEmpty() -> Waiting()
-        else -> LiveContent(live, state, navigator)
+        else -> LiveContent(app, live, state, navigator)
     }
 }
 
 @Composable
-private fun LiveContent(live: LiveTv, state: LiveState, navigator: Navigator) {
+private fun LiveContent(app: TribuneApp, live: LiveTv, state: LiveState, navigator: Navigator) {
     val m = LocalMetrics.current
     var group by rememberSaveable { mutableStateOf(if (state.favorites.isEmpty()) EVERY_CHANNEL else MY_CHANNELS) }
     var asGuide by rememberSaveable { mutableStateOf(false) }
@@ -157,11 +157,13 @@ private fun LiveContent(live: LiveTv, state: LiveState, navigator: Navigator) {
         if (!m.isTv) Row(Modifier.fillMaxWidth().padding(horizontal = m.margin).padding(bottom = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Text(stringResource(R.string.tab_live), Modifier.weight(1f), style = Type.page)
             RoundButton(Icons.search, stringResource(R.string.live_find), { choosing = true })
+            RoundButton(Icons.record, stringResource(R.string.recordings), { navigator.open(Page.Recordings) })
             RoundButton(if (asGuide) Icons.list else Icons.calendar, stringResource(if (asGuide) R.string.live_as_list else R.string.live_guide), { asGuide = !asGuide })
         }
         Shelf(gap = 8.dp, vertical = 0.dp) {
             if (m.isTv) {
                 item("guide") { Chip(stringResource(if (asGuide) R.string.live_as_list else R.string.live_guide), false, { asGuide = !asGuide }) }
+                item("recordings") { Chip(stringResource(R.string.recordings), false, { navigator.open(Page.Recordings) }, Modifier.remembersFocus("recordings"), Icons.record) }
                 item("find") { Chip(stringResource(R.string.live_find), false, { choosing = true }) }
             }
             if (state.favorites.isNotEmpty()) item("mine") { Chip(stringResource(R.string.live_mine), shown == MY_CHANNELS, { group = MY_CHANNELS }) }
@@ -170,7 +172,7 @@ private fun LiveContent(live: LiveTv, state: LiveState, navigator: Navigator) {
         }
         Notice(state)
         val watch = { channel: Channel -> navigator.open(Page.Watch(channel.id, shown)) }
-        if (asGuide) Guide(live, state, channels, watch)
+        if (asGuide) Guide(app, live, state, channels, watch)
         else if (m.isPhone) ChannelList(live, state, channels, shown, Modifier.fillMaxSize(), {}, watch)
         else {
             var over by remember { mutableStateOf<Channel?>(null) }

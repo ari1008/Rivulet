@@ -6,6 +6,7 @@ package com.ari1008.tribune.live
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
@@ -21,12 +22,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,17 +64,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
+import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.recording.RecordSheet
+import com.ari1008.tribune.recording.Window
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.Chip
+import com.ari1008.tribune.ui.Icons
 import com.ari1008.tribune.ui.LocalMetrics
 import com.ari1008.tribune.ui.Palette
+import com.ari1008.tribune.ui.RoundButton
 import com.ari1008.tribune.ui.Shelf
 import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.remembersFocus
+import java.util.Calendar
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 private const val MINUTE = 60_000L
 private const val HALF_HOUR = 30 * MINUTE
@@ -87,7 +96,7 @@ private fun timeOf(now: Long, days: Int, hour: Int): Long = Calendar.getInstance
  * guide is one stop that moves its own place in it, so that Up and Down keep the hour whatever the programmes' lengths.
  */
 @Composable
-fun Guide(live: LiveTv, state: LiveState, channels: List<Channel>, onWatch: (Channel) -> Unit) {
+fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channel>, onWatch: (Channel) -> Unit) {
     val m = LocalMetrics.current
     val density = LocalDensity.current
     val now by rememberNow()
@@ -111,6 +120,8 @@ fun Guide(live: LiveTv, state: LiveState, channels: List<Channel>, onWatch: (Cha
     var at by rememberSaveable { mutableLongStateOf(opened) }
     var focused by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Pair<Channel, Programme>?>(null) }
+    var recording by remember { mutableStateOf<Pair<Channel, Programme>?>(null) }
+    val marks = rememberRecordingMarks(app)
     // Another folder starts at its top; coming back from a channel does not.
     var shown by remember { mutableStateOf(channels) }
     LaunchedEffect(channels) { if (shown !== channels) { shown = channels; row = 0; list.scrollToItem(0) } }
@@ -149,6 +160,8 @@ fun Guide(live: LiveTv, state: LiveState, channels: List<Channel>, onWatch: (Cha
                             val earlier = (chosen?.start ?: (at - HALF_HOUR + 1)) - 1
                             if (at <= opened || earlier < first) { if (at > opened) at = opened else return@onKeyEvent false } else at = earlier
                         }
+                        // What is on now is watched at once: these keys give its page, with the button that records it.
+                        Key.MediaRecord, Key.Menu, Key.Info -> { if (here != null && chosen != null) open = here to chosen; return@onKeyEvent true }
                         Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { here?.let { press(it, chosen) }; return@onKeyEvent true }
                         else -> return@onKeyEvent false
                     }
@@ -186,7 +199,7 @@ fun Guide(live: LiveTv, state: LiveState, channels: List<Channel>, onWatch: (Cha
                                 Logo(channel, programmes.firstOrNull { it.isOn(now) }?.progress(now), 38.dp)
                                 if (!m.isPhone) Text(channel.name, style = Type.small, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
-                            Programmes(programmes, first, last, width, perMinute, { scroll }, now, if (focused && i == row) at else null, !m.isTv) { press(channel, it) }
+                            Programmes(programmes, first, last, width, perMinute, { scroll }, now, if (focused && i == row) at else null, !m.isTv, marks[channel.id].orEmpty(), { if (it != null) open = channel to it }) { press(channel, it) }
                         }
                     }
                 }
@@ -197,13 +210,28 @@ fun Guide(live: LiveTv, state: LiveState, channels: List<Channel>, onWatch: (Cha
             }
         }
     }
-    open?.let { (channel, programme) -> Sheet(channel, programme, onClose = { open = null }) { open = null; onWatch(channel) } }
+    open?.let { (channel, programme) -> Sheet(channel, programme, onClose = { open = null }, onRecord = { open = null; recording = channel to programme }) { open = null; onWatch(channel) } }
+    recording?.let { (channel, programme) -> RecordSheet(app, channel, programme, onClose = { recording = null }) }
 }
+
+/** What will record or does, by channel, to mark it in the guide. */
+@Composable
+private fun rememberRecordingMarks(app: TribuneApp): Map<String, List<Window>> {
+    val plans by app.recordings.plans.collectAsStateWithLifecycle()
+    val server by app.dispatcharr.state.collectAsStateWithLifecycle()
+    return remember(plans, server.recordings) {
+        val now = System.currentTimeMillis()
+        val own = plans.mapNotNull { plan -> plan.window(now)?.let { plan.channel.id to plan.core(it) } }
+        val there = server.recordings.filter { !it.isOver && it.channelId != null }.map { it.channelId!! to Window(it.start, it.end) }
+        (own + there).groupBy({ it.first }, { it.second })
+    }
+}
+private fun List<Window>.cover(programme: Programme) = any { it.start <= programme.start + 60_000 && it.end >= programme.stop - 60_000 }
 
 /** One channel's programmes. Only the ones near the screen exist, and they move without being drawn again. */
 @Composable
 private fun Programmes(
-    programmes: List<Programme>, first: Long, last: Long, width: Int, perMinute: Float, scroll: () -> Float, now: Long, cursor: Long?, touch: Boolean, onPress: (Programme?) -> Unit,
+    programmes: List<Programme>, first: Long, last: Long, width: Int, perMinute: Float, scroll: () -> Float, now: Long, cursor: Long?, touch: Boolean, marks: List<Window>, onLong: (Programme?) -> Unit, onPress: (Programme?) -> Unit,
 ) {
     val density = LocalDensity.current
     Box(Modifier.fillMaxSize().clipToBounds()) {
@@ -223,6 +251,7 @@ private fun Programmes(
                     Modifier.offset { IntOffset((left - scroll()).toInt(), 0) }.wrapContentWidth(Alignment.Start, unbounded = true).width(with(density) { (right - left).toDp() }).fillMaxHeight(),
                     // A long programme keeps its name in sight while its start is off the screen.
                     { (scroll() - left).coerceIn(0f, (right - left - 60 * perMinute / 4).coerceAtLeast(0f)).toInt() },
+                    marks.cover(programme), { onLong(programme) },
                 ) { onPress(programme) }
             }
         }
@@ -230,15 +259,18 @@ private fun Programmes(
 }
 
 @Composable
-private fun Cell(title: String, time: String?, on: Boolean, selected: Boolean, touch: Boolean, modifier: Modifier, shift: () -> Int = { 0 }, onClick: () -> Unit) {
+private fun Cell(title: String, time: String?, on: Boolean, selected: Boolean, touch: Boolean, modifier: Modifier, shift: () -> Int = { 0 }, isMarked: Boolean = false, onLong: () -> Unit = {}, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier.padding(end = 2.dp).clip(shape).background(if (selected) Color.White else if (on) Palette.raised else Palette.surface)
-            .then(if (touch) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (touch) Modifier.combinedClickable(onLongClick = onLong, onClick = onClick) else Modifier),
         Alignment.CenterStart,
     ) {
         Column(Modifier.offset { IntOffset(shift(), 0) }.padding(horizontal = 10.dp)) {
-            Text(title, color = if (selected) Palette.onWhite else Palette.text, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (isMarked) Box(Modifier.size(9.dp).background(Palette.live, CircleShape))
+                Text(title, color = if (selected) Palette.onWhite else Palette.text, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (time != null) Text(time, color = if (selected) Color(0xFF55555B) else Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -261,7 +293,7 @@ private fun Details(channel: Channel?, programme: Programme?, now: Long) {
 
 /** A programme that is not on yet: what it is, and the channel meanwhile. */
 @Composable
-private fun Sheet(channel: Channel, programme: Programme, onClose: () -> Unit, onWatch: () -> Unit) {
+private fun Sheet(channel: Channel, programme: Programme, onClose: () -> Unit, onRecord: () -> Unit, onWatch: () -> Unit) {
     val button = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { button.requestFocus() } }
     Dialog(onClose) {
@@ -271,7 +303,8 @@ private fun Sheet(channel: Channel, programme: Programme, onClose: () -> Unit, o
             programme.about?.let { Text(it, maxLines = 8, overflow = TextOverflow.Ellipsis) }
             Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
                 ActionButton(stringResource(R.string.live_watch_channel), onWatch, Modifier.focusRequester(button), main = true)
-                ActionButton(stringResource(R.string.back), onClose)
+                if (programme.stop > System.currentTimeMillis()) ActionButton(stringResource(R.string.record), onRecord, icon = Icons.record)
+                RoundButton(Icons.back, stringResource(R.string.back), onClose, size = 46.dp, tint = Palette.raised)
             }
         }
     }

@@ -3,9 +3,6 @@
 
 package com.ari1008.tribune.player
 
-import com.ari1008.tribune.cast.EmbyCastSource
-import com.ari1008.tribune.cast.DevicePicker
-import androidx.compose.runtime.rememberUpdatedState
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.view.WindowManager
@@ -43,6 +40,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,10 +76,13 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.cast.DevicePicker
+import com.ari1008.tribune.cast.EmbyCastSource
 import com.ari1008.tribune.data.EmbyServer
+import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.playable
 import com.ari1008.tribune.films.PanelId
-import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.Icons
 import com.ari1008.tribune.ui.LocalMetrics
@@ -106,14 +107,15 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
     val owner = app.downloads.owner(server, page.id)
     // A version picked by hand is asked of the server, unless it is the one kept here.
     val kept = remember { app.downloads.ready(owner, page.id)?.takeIf { page.version.isNullOrEmpty() || page.version == it.sourceId } }
-    val playback = remember { if (kept != null) DownloadPlayback(context.applicationContext, app, kept.owner) else if (page.id.startsWith(PanelId.SOURCE)) PanelPlayback(context.applicationContext, app, app.films) else EmbyPlayback(context.applicationContext, app, server) }
+    val playback = remember { if (RecordedId.isOne(page.id)) RecordingPlayback(context.applicationContext, app) else if (kept != null) DownloadPlayback(context.applicationContext, app, kept.owner) else if (page.id.startsWith(PanelId.SOURCE)) PanelPlayback(context.applicationContext, app, app.films) else EmbyPlayback(context.applicationContext, app, server) }
     var opened by remember { mutableStateOf(false) }
     var openError by remember { mutableStateOf<Throwable?>(null) }
     var tries by remember { mutableIntStateOf(0) }
     LaunchedEffect(tries) {
         // Asked again rather than taken from the page: another device may have moved the resume point.
         runCatching {
-            if (kept == null) app.source(server, page.id).playable(page.id)
+            if (playback is RecordingPlayback) playback.title(page.id) ?: throw ServerError.NotFound()
+            else if (kept == null) app.source(server, page.id).playable(page.id)
             // With no network, or a server that is slow to say so, what is known here is enough.
             else app.downloads.title(kept, withTimeoutOrNull(2_500) { runCatching { app.source(server, page.id).detail(page.id).title }.getOrNull() })
         }
@@ -181,7 +183,7 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
         )
         AnimatedVisibility(controls && !choosing && !picking && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
             // A panel converts nothing, and few of its files are what a Chromecast reads.
-            Controls(playback, playButton, onClose, onTracks = { choosing = true }, small.open, onCast = { picking = true }.takeIf { !tv && playback !is PanelPlayback && !page.id.startsWith(PanelId.SOURCE) })
+            Controls(playback, playButton, onClose, onTracks = { choosing = true }, small.open, onCast = { picking = true }.takeIf { !tv && playback !is PanelPlayback && playback !is RecordingPlayback && !page.id.startsWith(PanelId.SOURCE) })
         }
         if (playback.skip != null && !controls && !small.isOpen) SkipButton(playback, Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(32.dp))
         if (choosing && !small.isOpen) TrackPanel(app, playback) { choosing = false }
