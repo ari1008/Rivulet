@@ -3,13 +3,15 @@
 
 import SwiftUI
 
-/// Upcoming recordings and the rules behind them, across every source that records, with those this device makes.
+/// Upcoming recordings and the rules behind them, across every source that records, with what Dispatcharr has finished
+/// and what this device makes.
 struct IOSLiveRecordingsView: View {
     @ObservedObject private var store = LiveTVDataStore.shared
     @ObservedObject private var deviceRecorder = DeviceRecorder.shared
     @StateObject private var recorder = LiveRecorder()
     @State private var rules: [LiveTVRecordingRule] = []
     @State private var isLoading = true
+    @State private var deleting: LiveTVScheduledRecording?
 
     private var upcoming: [LiveTVScheduledRecording] {
         store.scheduledRecordings
@@ -22,7 +24,8 @@ struct IOSLiveRecordingsView: View {
             if let issue = store.recordingsIssue, !isLoading {
                 Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
             }
-            if upcoming.isEmpty, !isLoading, store.recordingsIssue == nil, deviceRecorder.plans.isEmpty, deviceRecorder.visibleRecordings.isEmpty {
+            if upcoming.isEmpty, !isLoading, store.recordingsIssue == nil, deviceRecorder.plans.isEmpty, deviceRecorder.visibleRecordings.isEmpty,
+               store.finishedRecordings.isEmpty {
                 Text("Nothing is scheduled. Long-press a programme in the guide to record it.")
                     .foregroundStyle(.secondary)
             }
@@ -50,6 +53,7 @@ struct IOSLiveRecordingsView: View {
                         }
                 }
             } }
+            IOSServerRecordingSection(deleting: $deleting)
             if !rules.isEmpty {
                 Section("Series and Rules") {
                     ForEach(rules) { rule in
@@ -69,13 +73,20 @@ struct IOSLiveRecordingsView: View {
             }
         }
         .overlay {
-            if isLoading, upcoming.isEmpty, rules.isEmpty { ProgressView() }
+            if isLoading, upcoming.isEmpty, rules.isEmpty, store.finishedRecordings.isEmpty { ProgressView() }
         }
         .pageTitle(String(localized: "Recordings"), display: .automatic)
         .task { await reload() }
         .refreshable { await reload() }
         .onChange(of: store.scheduledRecordings) { Task { rules = await store.recordingRules() } }
         .liveRecorder(recorder)
+        .alert("Delete Recording from the Mac?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
+               presenting: deleting) { recording in
+            Button("Delete", role: .destructive) { recorder.cancel(recording) }
+            Button("Cancel", role: .cancel) {}
+        } message: { recording in
+            Text("“\(recording.title)” is erased from the Mac for good. A copy downloaded to this device stays.")
+        }
     }
 
     private func reload() async {
