@@ -367,10 +367,11 @@ final class IOSLiveGuideCoordinator: NSObject, UICollectionViewDataSource, UICol
         jumpToNow(animated: false)
     }
 
-    /// Dynamic Type or size class changed: new metrics, same time on the left.
-    func metricsChanged() {
+    /// Dynamic Type or size class changed: new metrics, same time on the left. The container's traits:
+    /// the collection view inside still has the old ones when the change is reported.
+    func metricsChanged(_ traits: UITraitCollection) {
         let date = dateAtLeftEdge()
-        layout.metrics = GuideMetrics(traits: collectionView.traitCollection)
+        layout.metrics = GuideMetrics(traits: traits)
         layout.invalidateLayout()
         collectionView.reloadData()
         collectionView.layoutIfNeeded()
@@ -498,7 +499,7 @@ final class IOSLiveGuideContainer: UIView {
         addSubview(coordinator.collectionView)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self]) {
             (self: IOSLiveGuideContainer, _: UITraitCollection) in
-            self.coordinator.metricsChanged()
+            self.coordinator.metricsChanged(self.traitCollection)
         }
     }
 
@@ -519,7 +520,7 @@ final class IOSLiveGuideContainer: UIView {
         foregroundObserver.map(NotificationCenter.default.removeObserver)
         foregroundObserver = nil
         guard window != nil else { return }
-        coordinator.metricsChanged()
+        coordinator.metricsChanged(traitCollection)
         coordinator.jumpToNowIfStale()
         foregroundObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
