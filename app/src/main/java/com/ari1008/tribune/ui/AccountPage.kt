@@ -3,6 +3,9 @@
 
 package com.ari1008.tribune.ui
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,14 +22,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.BuildConfig
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.alerts.isTv
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.live.Reading
+import com.ari1008.tribune.widgets.ArrivalsWidget
+import com.ari1008.tribune.widgets.TeamsWidget
+import com.ari1008.tribune.widgets.ToWatchWidget
 import java.text.DateFormat
 import java.util.Date
 
@@ -64,6 +72,7 @@ fun AccountPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
         Text(stringResource(R.string.tracking), Modifier.padding(top = 16.dp), style = Type.section)
         Text(stringResource(R.string.tracking_about), color = Palette.secondary)
         ActionButton(stringResource(R.string.tracking_open_page), { navigator.open(Page.Tracking) }, Modifier.remembersFocus("tracking"), Icons.eye)
+        WidgetButtons()
         Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)
         Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)
         Text(stringResource(R.string.open_source), color = Palette.secondary, style = Type.small)
@@ -129,4 +138,15 @@ private fun LiveSection(app: TribuneApp, navigator: Navigator) {
         ActionButton(stringResource(if (state.reading == Reading.NOTHING) R.string.live_refresh else R.string.live_refreshing), live::refresh, enabled = state.reading == Reading.NOTHING)
         ActionButton(stringResource(R.string.live_remove), { asking = true })
     }
+}
+
+/** Asks the device's home page to take a widget, for those who never look in its list. */
+@Composable
+private fun WidgetButtons() {
+    val context = LocalContext.current
+    val manager = remember { if (Build.VERSION.SDK_INT >= 26 && !isTv(context)) AppWidgetManager.getInstance(context)?.takeIf { it.isRequestPinAppWidgetSupported } else null } ?: return
+    Text(stringResource(R.string.widgets), Modifier.padding(top = 16.dp), style = Type.section)
+    Text(stringResource(R.string.widgets_about), color = Palette.secondary)
+    for ((name, widget) in listOf(R.string.widget_to_watch to ToWatchWidget::class.java, R.string.widget_arrivals to ArrivalsWidget::class.java, R.string.widget_teams to TeamsWidget::class.java))
+        ActionButton(stringResource(name), { if (Build.VERSION.SDK_INT >= 26) manager.requestPinAppWidget(ComponentName(context, widget), null, null) }, icon = Icons.plus)
 }

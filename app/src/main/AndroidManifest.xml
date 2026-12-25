@@ -21,6 +21,9 @@
     <!-- The score of a match stays in sight at the top of the screen, from Android 16. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
+    <!-- What was started also shows on the home page of an Android TV. -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+
     <!-- One app for phones, tablets and Android TV: neither a touch screen nor a TV is required. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -77,5 +80,20 @@
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
         </service>
         <service android:name=".downloads.WaitingJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".widgets.ToWatchWidget" android:exported="false" android:label="@string/widget_to_watch">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_to_watch" />
+        </receiver>
+        <receiver android:name=".widgets.ArrivalsWidget" android:exported="false" android:label="@string/widget_arrivals">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_arrivals" />
+        </receiver>
+        <receiver android:name=".widgets.TeamsWidget" android:exported="false" android:label="@string/widget_teams">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_teams" />
+        </receiver>
+        <service android:name=".widgets.WidgetJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Read by the home page of a TV, which can't be given access one picture at a time. -->
+        <provider android:name=".widgets.PictureProvider" android:authorities="${applicationId}.pictures" android:exported="true" />
     </application>
 </manifest>

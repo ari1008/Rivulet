@@ -646,4 +646,17 @@
     <string name="rating_done">Done</string>
     <string name="rating_rate">Rate</string>
     <string name="rating_mine">%1$d/5</string>
+    <string name="widget_to_watch">To watch</string>
+    <string name="widget_to_watch_about">Movies and shows you started, then your list.</string>
+    <string name="widget_arrivals">Just added</string>
+    <string name="widget_arrivals_about">The newest movies and shows on your server.</string>
+    <string name="widget_teams">My teams</string>
+    <string name="widget_teams_about">Your teams’ scores and next matches.</string>
+    <string name="widget_nothing_started">Nothing to continue</string>
+    <string name="widget_nothing_new">Nothing new</string>
+    <string name="widget_signed_out">Sign in to your server in Tribune</string>
+    <string name="widget_no_team">Follow a team in Tribune</string>
+    <string name="widget_no_match">No match found</string>
+    <string name="widgets">Widgets</string>
+    <string name="widgets_about">Put these on your home screen.</string>
 </resources>

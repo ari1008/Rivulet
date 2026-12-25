@@ -15,6 +15,7 @@ import com.ari1008.tribune.sport.SportEvent
 import com.ari1008.tribune.sport.SportJson
 import com.ari1008.tribune.ui.Page
 import com.ari1008.tribune.ui.TribuneRoot
+import com.ari1008.tribune.widgets.TribuneLink
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -29,8 +30,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); asked(intent) }
 
-    /** A match, from its notification. */
+    /** A match from its notification, or a title from a widget. */
     private fun asked(intent: Intent) {
+        TribuneLink.page(intent)?.let { (application as TribuneApp).asked.value = it; return }
         val event = intent.getStringExtra(EXTRA_MATCH)?.let { runCatching { SportJson.decodeFromString(SportEvent.serializer(), it) }.getOrNull() } ?: return
         (application as TribuneApp).asked.value = Page.Match(event)
     }

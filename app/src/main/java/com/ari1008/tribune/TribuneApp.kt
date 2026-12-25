@@ -64,6 +64,7 @@ import com.ari1008.tribune.tracking.Tracked
 import com.ari1008.tribune.tracking.TrackingHub
 import com.ari1008.tribune.tracking.TrackingService
 import com.ari1008.tribune.ui.Page
+import com.ari1008.tribune.widgets.WidgetFeed
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -158,6 +159,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** A score in a notification must be of now, or say that it is not. */
     val scores by lazy { LiveScores(this, SportsDirectory(SportsHttp(sportHttp, reusesOldAnswers = false))) }
 
+    val widgets by lazy { WidgetFeed(this) }
+
     /** Who a title belongs to, from its id alone. */
     fun source(server: EmbyServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server
     val signIn by lazy { EmbySignIn(http, device) }
@@ -178,6 +181,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         downloads.start()
         recordings.start()
         alerts.start()
+        widgets.start()
     }
 
     private fun open(account: Account) = EmbyServer(account, device, http)

@@ -646,4 +646,17 @@
     <string name="rating_done">Valider</string>
     <string name="rating_rate">Noter</string>
     <string name="rating_mine">%1$d/5</string>
+    <string name="widget_to_watch">À regarder</string>
+    <string name="widget_to_watch_about">Les films et séries que tu as commencés, puis ta liste.</string>
+    <string name="widget_arrivals">Ajouts récents</string>
+    <string name="widget_arrivals_about">Les derniers films et séries de ton serveur.</string>
+    <string name="widget_teams">Mes équipes</string>
+    <string name="widget_teams_about">Les scores et les prochains matchs de tes équipes.</string>
+    <string name="widget_nothing_started">Rien à reprendre</string>
+    <string name="widget_nothing_new">Rien de nouveau</string>
+    <string name="widget_signed_out">Connecte-toi à ton serveur dans Tribune</string>
+    <string name="widget_no_team">Suis une équipe dans Tribune</string>
+    <string name="widget_no_match">Aucun match trouvé</string>
+    <string name="widgets">Widgets</string>
+    <string name="widgets_about">À poser sur ton écran d’accueil.</string>
 </resources>
