@@ -390,16 +390,17 @@ struct IOSRootView: View {
     /// tab or on Library itself, also opens the library menu. That item is the whole section and
     /// selects whichever of its tabs was picked last, so any of them counts.
     private var tabSelection: Binding<String> {
-        Binding(get: { selectedTab }, set: { tab in
+        Binding(get: { shownTab }, set: { tab in
             // The tab view reports its starting selection once, unchanged, on first appearance.
-            let startup = !tabViewReported && tab == selectedTab
+            let startup = !tabViewReported && tab == shownTab
             tabViewReported = true
             // A library the user dragged into the top bar is its own item: it selects, no menu.
             let ownItem = tabCustomization[tab: tab].tabBarVisibility == .visible
             if !startup, !ownItem, tab == "library" || Self.isSidebarTab(tab), showsSidebarLibraries, tabBarPlacement == .topBar {
                 showingLibraryMenu = true
             }
-            selectedTab = tab
+            // The stored tab may still be on its way: it is kept until the viewer picks another.
+            if !startup { selectedTab = tab }
         })
     }
 
@@ -432,11 +433,14 @@ struct IOSRootView: View {
     }
 
     /// Home is on screen: its own tab, or a stored tab this window does not have (a tab from an
-    /// older build, or a library not loaded yet), for which the tab view shows its first tab, Home.
+    /// older build, or a library not loaded yet), for which Home stands in.
     private var showsHome: Bool {
         selectedTab == "home" || !(["library", "search"] + (showsSecondTab ? ["discover"] : [])
             + (showsLiveTV ? ["live-tv"] : []) + (showsSport ? ["sport"] : []) + sidebarTabs).contains(selectedTab)
     }
+
+    /// What the tab view is asked to select. Never a tab it does not show: UIKit closes the app for that, at each launch.
+    private var shownTab: String { showsHome ? "home" : selectedTab }
 
     /// TMDB's rows, offered with Plex signed in, as on tvOS.
     private var showsDiscover: Bool { plex.isSignedIn }
