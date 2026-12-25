@@ -4,6 +4,7 @@
 package com.ari1008.tribune.live
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -46,6 +48,8 @@ import okhttp3.OkHttpClient
 class LivePlayback(private val context: Context, private val source: LiveSource?, private val http: OkHttpClient, private val line: SubscriptionLine,
     /** The file this channel is being recorded to, which is then played instead of its stream. */
     private val recorded: (Channel) -> DataSource.Factory? = { null },
+    /** The other copies of a station, and whether they may take over by themselves. */
+    private val copies: suspend (Channel) -> List<Channel> = { emptyList() }, private val switches: () -> Boolean = { false },
 ) : Player.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val player: ExoPlayer = ExoPlayer.Builder(context)
@@ -55,7 +59,11 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
         .build()
     private val session = MediaSession.Builder(context, player).setId("tribune-live-${System.nanoTime()}").build()
 
+    /** The channel that was picked, and the copy of it that plays. */
+    var picked by mutableStateOf<Channel?>(null); private set
     var channel by mutableStateOf<Channel?>(null); private set
+    /** The copy that just took over by itself, for as long as it is worth saying. */
+    var switched by mutableStateOf<Channel?>(null); private set
     var isWaiting by mutableStateOf(true); private set
     var size by mutableStateOf(VideoSize.UNKNOWN); private set
     var isPlaying by mutableStateOf(false); private set
@@ -64,6 +72,13 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     var isSilent by mutableStateOf(false); private set
 
     private var tries = 0
+    /** Since the picture last held for a minute: unlike [tries], a stream that comes back only to drop again counts. */
+    private var cuts = 0
+    private val failover = ChannelFailover()
+    private var health = StreamWatch()
+    private var isBusy = false
+    private var moving: Job? = null
+    private var told: Job? = null
     private var asHls = false
     /** For the rare streams that never mark where a picture ends. Not for all: some decoders freeze on what it gives them. */
     private var findsPictures = false
@@ -81,17 +96,55 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     init {
         player.addListener(this)
         val pictures = PictureWatch()
-        scope.launch { while (true) { delay(1_000); if (pictures.isFrozen(player.picturesSoFar(), System.currentTimeMillis())) start() } }
+        scope.launch { while (true) { delay(1_000); if (pictures.isFrozen(player.picturesSoFar(), System.currentTimeMillis())) start() else look() } }
     }
 
-    fun play(channel: Channel) {
-        if (this.channel?.id == channel.id && !failed && player.playbackState != Player.STATE_IDLE) return
-        this.channel = channel
-        tries = 0; asHls = false; findsPictures = false
+    /** [copy] is another copy of [channel], when it is the one to see. */
+    fun play(channel: Channel, copy: Channel = channel) {
+        if (picked?.id == channel.id && this.channel?.id == copy.id && !failed && player.playbackState != Player.STATE_IDLE) return
+        picked = channel
+        failover.reset(); switched = null
+        turn(copy)
+    }
+
+    private fun turn(copy: Channel) {
+        channel = copy
+        tries = 0; cuts = 0; asHls = false; findsPictures = false
+        health = StreamWatch(failover.copiesLeft)
         start()
     }
 
-    fun retry() { tries = 0; start() }
+    fun retry() { tries = 0; cuts = 0; failover.reset(); health = StreamWatch(); start() }
+
+    /** Leaves a stream that still runs, but not well enough to watch. */
+    private fun look() {
+        if (channel == null || failed || moving?.isActive == true) return
+        when (health.look(player.isPlaying, isPaused = !player.playWhenReady || isBusy || player.playbackState == Player.STATE_IDLE && again?.isActive != true, now = SystemClock.elapsedRealtime())) {
+            StreamWatch.Verdict.STEADY -> { cuts = 0; failover.reset() }
+            // Much came and nothing shows: it is read another way first.
+            StreamWatch.Verdict.TOO_SLOW -> if (hasPicture || findsPictures || received < 2_000_000) replace(ChannelFailover.Cut.TOO_SLOW) { }
+            null -> Unit
+        }
+    }
+
+    /** Goes to another copy, or does [otherwise] when none is left. */
+    private fun replace(cut: ChannelFailover.Cut, otherwise: () -> Unit) {
+        val left = channel ?: return
+        if (!switches() || recorded(left) != null) return otherwise()
+        moving?.cancel()
+        moving = scope.launch {
+            val next = failover.next(left, cut, copies(left)) ?: return@launch otherwise()
+            again?.cancel(); watch?.cancel()
+            player.stop()
+            isWaiting = true
+            // The panel has to see the first stream closed before it gives the second.
+            if (source?.connections == 1) delay(1_000)
+            turn(next)
+            switched = next
+            told?.cancel()
+            told = scope.launch { delay(6_000); switched = null }
+        }
+    }
 
     private fun start() {
         val channel = channel ?: return
@@ -100,7 +153,7 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
         again?.cancel(); watch?.cancel()
         player.stop()
         hasPicture = false; received = 0
-        failed = address == null; isSilent = false; isWaiting = address != null
+        failed = address == null; isSilent = false; isWaiting = address != null; isBusy = false
         if (address == null) return
         // The recorder has the stream already.
         if (file == null) line.take(this) else line.release(this)
@@ -138,15 +191,27 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> if (asHls) later() else { asHls = true; start() }
             // Too slow for too long: back to now.
             PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> { player.seekToDefaultPosition(); player.prepare() }
-            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> { failed = true; isWaiting = false }
-            else -> later()
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> { player.stop(); replace(ChannelFailover.Cut.TOO_SLOW) { failed = true; isWaiting = false; line.release(this) } }
+            else -> later(isRefusal(error))
         }
     }
 
-    private fun later() {
+    /** Every connection of the subscription is in use: the other copies would be refused too. */
+    private fun isRefusal(error: PlaybackException): Boolean {
+        val answer = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull() ?: return false
+        return answer.responseCode in BUSY || "connection" in answer.responseBody.decodeToString().take(500).lowercase()
+    }
+
+    private fun later(busy: Boolean = false) {
+        isBusy = busy
+        isWaiting = true
+        // A single drop is often nothing: the same stream is asked once more before another copy.
+        if (!busy && ++cuts > 1) replace(ChannelFailover.Cut.STOPPED, ::askAgain) else askAgain()
+    }
+
+    private fun askAgain() {
         val wait = WAITS_MS.getOrNull(tries++)
         if (wait == null) { failed = true; isWaiting = false; player.stop(); line.release(this); return }
-        isWaiting = true
         again?.cancel()
         again = scope.launch { delay(wait); start() }
     }
@@ -157,7 +222,7 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     }
 
     /** Gives the subscription's stream back, as when the app leaves the screen. */
-    fun stop() { again?.cancel(); watch?.cancel(); player.stop(); line.release(this) }
+    fun stop() { again?.cancel(); watch?.cancel(); moving?.cancel(); player.stop(); line.release(this) }
 
     fun release() {
         scope.cancel()
@@ -166,5 +231,5 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
         player.release()
     }
 
-    private companion object { val WAITS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 12_000L) }
+    private companion object { val WAITS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 12_000L); val BUSY = setOf(429, 456, 458) }
 }

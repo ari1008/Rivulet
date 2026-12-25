@@ -63,6 +63,10 @@ class LiveRulesTest {
         assertEquals(listOf("TF1", "M6", "Inconnue"), france.map { it.name })
         assertEquals(listOf("FR: TF1 4K", "FR: TF1 HD"), france[0].copies.map { it.name })
         assertEquals("tf1", france[0].logo)
+        // The best picture is shown, and the copy that keeps the past serves the replay.
+        val keeper = channel("FR: TF1 HD", "FR", id = "hd", archive = ChannelArchive(3))
+        val shown = CountryLineup(listOf(channel("FR: TF1 4K", "FR", id = "4k"), keeper), listOf("fr"), Locale.FRANCE).channels("fr").single()
+        assertEquals(listOf("4k", "hd", "TF1"), listOf(shown.id, shown.replayId, shown.title)); assertEquals(3, shown.archive?.days)
         assertEquals("BBC One", lineup.countries[1].stations[0].name)
         assertEquals("Allemagne", lineup.countries[2].name(Locale.FRANCE))
         assertEquals("🇫🇷", lineup.countries[0].flag)

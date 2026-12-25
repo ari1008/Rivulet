@@ -238,6 +238,9 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         try {
             val all = load()
             val (channels, tallies) = withContext(Dispatchers.Default) { chosen(all) to FolderTally.of(all) }
+            // Guides are kept for the channels they were read for: new ones need them read again.
+            val before = every.mapTo(HashSet()) { it.id }
+            if (channels.any { it.id !in before }) forgetReadings()
             withContext(Dispatchers.IO) { database.save(channels) }
             saved.edit { putLong("listRead", System.currentTimeMillis()); putString("folders", EmbyJson.encodeToString(tallies)) }
             _state.update { it.copy(tallies = tallies) }
@@ -428,8 +431,8 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     }
 
     /** A programme that is over or began, to see from its start. Null when the channel no longer keeps it, or is out of sight. */
-    suspend fun replay(id: ReplayId): Replay? {
-        val channel = find(id.channel)?.takeIf { c -> _state.value.channels.any { it.id == c.id } && c.archive?.covers(id.start, System.currentTimeMillis()) == true } ?: return null
+    suspend fun replay(id: ReplayId, evenHidden: Boolean = false): Replay? {
+        val channel = find(id.channel)?.takeIf { c -> (evenHidden || _state.value.channels.any { it.id == c.id }) && c.archive?.covers(id.start, System.currentTimeMillis()) == true } ?: return null
         val source = _state.value.source
         return Replay(channel, id.title, id.start, id.stop, channel.url ?: source?.stream(channel.id.removePrefix("xc")) ?: return null, source?.zone)
     }

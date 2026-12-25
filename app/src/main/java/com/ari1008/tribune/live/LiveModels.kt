@@ -83,15 +83,18 @@ class Channel(
     val provided: String = name,
     /** The name was chosen by hand. */
     val isRenamed: Boolean = false,
+    /** The copy of the station that keeps its past, which is not always the best picture. */
+    val replayId: String = id,
 ) {
     /** The name without what a panel adds, but its quality, as a list may hold several copies: "FR| TF1 FHD" is "TF1 FHD". */
     val title: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
         if (isRenamed || name != provided) name else listOfNotNull(ChannelName.title(name), ChannelName(name).quality?.label).joinToString(" ")
     }
 
-    fun renamed(to: String) = Channel(id, to, logo, group, number, guideNames, url, headers, isAdult, archive, provided, isRenamed = true)
+    fun renamed(to: String) = Channel(id, to, logo, group, number, guideNames, url, headers, isAdult, archive, provided, isRenamed = true, replayId)
     /** A station under its own name, on the page that gathers its copies. */
-    fun shownAs(name: String, logo: String?) = if (isRenamed) this else Channel(id, name, logo ?: this.logo, group, number, guideNames, url, headers, isAdult, archive, provided)
+    fun shownAs(name: String, logo: String?, keeper: Channel?) =
+        Channel(id, if (isRenamed) this.name else name, logo ?: this.logo, group, number, guideNames, url, headers, isAdult, keeper?.archive, provided, isRenamed, keeper?.id ?: id)
     fun numbered(id: String) = Channel(id, name, logo, group, number, guideNames, url, headers, isAdult, archive, provided, isRenamed)
 }
 

@@ -83,6 +83,7 @@ import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.playable
 import com.ari1008.tribune.films.PanelId
+import com.ari1008.tribune.live.ReplayId
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.Icons
 import com.ari1008.tribune.ui.LocalMetrics
@@ -107,7 +108,7 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
     val owner = app.downloads.owner(server, page.id)
     // A version picked by hand is asked of the server, unless it is the one kept here.
     val kept = remember { app.downloads.ready(owner, page.id)?.takeIf { page.version.isNullOrEmpty() || page.version == it.sourceId } }
-    val playback = remember { if (RecordedId.isOne(page.id)) RecordingPlayback(context.applicationContext, app) else if (kept != null) DownloadPlayback(context.applicationContext, app, kept.owner) else if (page.id.startsWith(PanelId.SOURCE)) PanelPlayback(context.applicationContext, app, app.films) else EmbyPlayback(context.applicationContext, app, server) }
+    val playback = remember { if (RecordedId.isOne(page.id)) RecordingPlayback(context.applicationContext, app) else if (ReplayId.isOne(page.id)) ReplayPlayback(context.applicationContext, app) else if (kept != null) DownloadPlayback(context.applicationContext, app, kept.owner) else if (page.id.startsWith(PanelId.SOURCE)) PanelPlayback(context.applicationContext, app, app.films) else EmbyPlayback(context.applicationContext, app, server) }
     var opened by remember { mutableStateOf(false) }
     var openError by remember { mutableStateOf<Throwable?>(null) }
     var tries by remember { mutableIntStateOf(0) }
@@ -115,6 +116,7 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
         // Asked again rather than taken from the page: another device may have moved the resume point.
         runCatching {
             if (playback is RecordingPlayback) playback.title(page.id) ?: throw ServerError.NotFound()
+            else if (playback is ReplayPlayback) playback.title(page.id) ?: throw ServerError.NotFound()
             else if (kept == null) app.source(server, page.id).playable(page.id)
             // With no network, or a server that is slow to say so, what is known here is enough.
             else app.downloads.title(kept, withTimeoutOrNull(2_500) { runCatching { app.source(server, page.id).detail(page.id).title }.getOrNull() })
@@ -183,7 +185,7 @@ fun PlayerPage(app: TribuneApp, server: EmbyServer, page: Page.Play, onClose: ()
         )
         AnimatedVisibility(controls && !choosing && !picking && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
             // A panel converts nothing, and few of its files are what a Chromecast reads.
-            Controls(playback, playButton, onClose, onTracks = { choosing = true }, small.open, onCast = { picking = true }.takeIf { !tv && playback !is PanelPlayback && playback !is RecordingPlayback && !page.id.startsWith(PanelId.SOURCE) })
+            Controls(playback, playButton, onClose, onTracks = { choosing = true }, small.open, onCast = { picking = true }.takeIf { !tv && playback !is PanelPlayback && playback !is RecordingPlayback && playback !is ReplayPlayback && !page.id.startsWith(PanelId.SOURCE) })
         }
         if (playback.skip != null && !controls && !small.isOpen) SkipButton(playback, Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(32.dp))
         if (choosing && !small.isOpen) TrackPanel(app, playback) { choosing = false }
@@ -226,6 +228,8 @@ private fun Controls(playback: TitlePlayback, playButton: FocusRequester, onClos
                     Column(Modifier.weight(1f)) {
                         Text(title?.headline.orEmpty(), style = Type.page, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (title?.kind == Kind.EPISODE) Text(listOfNotNull(episodeCode(title), episodeName(title)).joinToString(" · "), color = Palette.text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // The channel a replay or a recording comes from.
+                        else if (title?.kind == Kind.VIDEO) title.seriesName?.takeIf { it != title.headline }?.let { Text(it, color = Palette.text.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                     SkipButton(playback)
                 }

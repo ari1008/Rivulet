@@ -133,7 +133,7 @@ class CountryOrder private constructor(private val country: String?) {
 /** One station of a country, whatever number of copies the lists hold: best picture first, never empty. */
 class Station(val name: String, val copies: List<Channel>, val logo: String?) {
     /** The copy to watch, under the station's own name. */
-    val channel: Channel = copies[0].shownAs(name, logo)
+    val channel: Channel = copies[0].shownAs(name, logo, copies.filter { it.archive != null }.maxByOrNull { it.archive!!.days })
 }
 
 /** [code] is null for the channels whose country nothing tells. */

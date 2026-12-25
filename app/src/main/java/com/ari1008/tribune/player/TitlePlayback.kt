@@ -74,12 +74,15 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     // Here and not in the class that uses it: the clock below starts before its own fields exist.
     protected val pictures = PictureWatch(limitMs = 3_000, restMs = 5_000)
 
+    /** Where in the title the player's own zero is: a replay is opened again at each jump. */
+    protected var startsAt = 0L
+
     init {
         player.addListener(this)
         scope.launch {
             while (true) {
-                if (!isWaiting || player.isPlaying) positionMs = player.currentPosition.coerceAtLeast(0)
-                bufferedMs = player.bufferedPosition
+                if (!isWaiting || player.isPlaying) positionMs = startsAt + player.currentPosition.coerceAtLeast(0)
+                bufferedMs = startsAt + player.bufferedPosition
                 tick()
                 delay(400)
             }
@@ -201,7 +204,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     /** The app leaves the screen. */
     open fun leave() = player.pause()
 
-    fun seekTo(ms: Long) {
+    open fun seekTo(ms: Long) {
         val target = ms.coerceIn(0, (durationMs - 1000).coerceAtLeast(0))
         player.seekTo(target)
         positionMs = target
