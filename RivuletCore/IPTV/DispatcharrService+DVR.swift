@@ -259,6 +259,12 @@ extension DispatcharrService {
         try await getJSON("api/epg/epgdata/\(id)/")
     }
 
+    /// A small answer that needs the key and the right to see recordings.
+    func checkRecording() async throws {
+        _ = try await send("api/channels/recordings/", method: "GET",
+                           query: [URLQueryItem(name: "for_guide", value: "true")])
+    }
+
     func fetchRecordings() async throws -> [DispatcharrRecording] {
         try await getJSON("api/channels/recordings/")
     }

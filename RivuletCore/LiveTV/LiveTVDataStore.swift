@@ -221,11 +221,14 @@ class LiveTVDataStore: ObservableObject {
         var username: String?
         /// Tvheadend: whether the login may record, nil when unknown.
         var canRecord: Bool?
+        /// Dispatcharr: whether to list its own channels; nil leaves it to `IPTVProvider.isRecorderOnly`.
+        var showsChannels: Bool?
 
         init(id: String, type: String, name: String, baseURL: String?, m3uURL: String?,
              epgURL: String?, apiToken: String?, channelProfile: String? = nil, username: String? = nil,
-             canRecord: Bool? = nil) {
+             canRecord: Bool? = nil, showsChannels: Bool? = nil) {
             self.username = username
+            self.showsChannels = showsChannels
             self.canRecord = canRecord
             self.id = id
             self.type = type
@@ -252,6 +255,11 @@ class LiveTVDataStore: ObservableObject {
         /// Shown read-only on the source detail page so a user can tell at a
         /// glance why they are seeing a subset of their channels.
         var channelProfile: String?
+        /// Whether a source that records lists its own channels too; nil where there is no choice.
+        var showsChannels: Bool?
+
+        /// It only records the channels of another source.
+        var isRecorderOnly: Bool { showsChannels == false }
     }
 
     // MARK: - EPG Errors
@@ -268,9 +276,21 @@ class LiveTVDataStore: ObservableObject {
 
     // MARK: - Computed Properties
 
-    /// Check if any Live TV source is configured
+    /// Check if any source of channels is configured
     var hasConfiguredSources: Bool {
-        !providers.isEmpty
+        !providers.values.allSatisfy(Self.recordsOnly)
+    }
+
+    /// The sources that give channels.
+    var channelSources: [LiveTVSourceInfo] { sources.filter { !$0.isRecorderOnly } }
+
+    private static func recordsOnly(_ provider: any LiveTVProvider) -> Bool {
+        (provider as? IPTVProvider)?.isRecorderOnly == true
+    }
+
+    private static func showsChannels(_ provider: any LiveTVProvider) -> Bool? {
+        guard let provider = provider as? IPTVProvider, provider.sourceType == .dispatcharr, provider.supportsRecording else { return nil }
+        return !provider.isRecorderOnly
     }
 
     // MARK: - Initialization
@@ -312,11 +332,18 @@ class LiveTVDataStore: ObservableObject {
 
     // MARK: - Saved lineup
 
-    /// Sources saved on this device and in use. A server's own Live TV follows its sign-in, so it is left out.
-    private var savedSourceIds: Set<String> { Set(providers.lazy.filter { !$0.value.sourceType.followsServer }.map(\.key)) }
+    /// Sources whose channels are saved on this device. A server's own Live TV follows its sign-in, so it is left
+    /// out, and a recorder has none.
+    private var savedSourceIds: Set<String> {
+        Set(providers.lazy.filter { !$0.value.sourceType.followsServer && !Self.recordsOnly($0.value) }.map(\.key))
+    }
 
     private func restoreFromDisk() async {
-        guard !savedSourceIds.isEmpty else { return }
+        guard !savedSourceIds.isEmpty else {
+            // Nothing will replace a lineup saved before the only source became a recorder.
+            if !providers.isEmpty, !hasConfiguredSources { await diskCache.clear() }
+            return
+        }
         async let guide = diskCache.guide()
         let saved = await diskCache.channels()
         // Asked again after each wait: a source may have left, or the real list may be in already.
@@ -470,18 +497,34 @@ class LiveTVDataStore: ObservableObject {
 
     /// Add a Dispatcharr source
     func addDispatcharrSource(baseURL: URL, name: String, apiToken: String? = nil,
-                              channelProfile: String? = nil) async {
+                              channelProfile: String? = nil, showsChannels: Bool? = nil) async {
         let sourceId = "dispatcharr:\(baseURL.absoluteString)"
         let provider = IPTVProvider(
             dispatcharrURL: baseURL,
             sourceId: sourceId,
             displayName: name,
             apiToken: apiToken,
-            channelProfile: channelProfile
+            channelProfile: channelProfile,
+            showsChannels: showsChannels
         )
+        // Turned into a recorder by another device: its channels leave with their saved copy.
+        if provider.isRecorderOnly { dropSources([sourceId]) }
         providers[sourceId] = provider
         saveSources()
         await updateSourceInfo()
+    }
+
+    /// Lists a recorder's own channels, or takes them away again. The task ends once the lineup is loaded.
+    @discardableResult
+    func setShowsChannels(_ shows: Bool, ofSource id: String) -> Task<Void, Never>? {
+        guard let old = providers[id] as? IPTVProvider, let url = old.baseURL, Self.showsChannels(old) == !shows else { return nil }
+        if let index = sources.firstIndex(where: { $0.id == id }) { sources[index].showsChannels = shows }
+        return Task {
+            await addDispatcharrSource(baseURL: url, name: old.displayName, apiToken: old.apiToken,
+                                       channelProfile: old.channelProfile, showsChannels: shows)
+            await loadChannels()
+            await loadEPG()
+        }
     }
 
     /// Add a generic M3U source
@@ -639,7 +682,8 @@ class LiveTVDataStore: ObservableObject {
                         sourceId: config.id,
                         displayName: config.name,
                         apiToken: KeychainHelper.get(Self.apiTokenKey(sourceId: config.id)) ?? config.apiToken,
-                        channelProfile: config.channelProfile
+                        channelProfile: config.channelProfile,
+                        showsChannels: config.showsChannels
                     )
                     providers[config.id] = provider
                 }
@@ -711,7 +755,8 @@ class LiveTVDataStore: ObservableObject {
         sources = providers.map { id, provider in
             LiveTVSourceInfo(id: id, sourceType: provider.sourceType, displayName: provider.displayName,
                              channelCount: 0, isConnected: false, lastSync: nil,
-                             channelProfile: (provider as? IPTVProvider)?.channelProfile)
+                             channelProfile: (provider as? IPTVProvider)?.channelProfile,
+                             showsChannels: Self.showsChannels(provider))
         }.sorted { $0.displayName < $1.displayName }
 
         // Update source info (async but we don't wait)
@@ -829,7 +874,8 @@ class LiveTVDataStore: ObservableObject {
                         m3uURL: nil,
                         epgURL: nil,
                         apiToken: Self.storeAPIToken(iptvProvider.apiToken, sourceId: id),
-                        channelProfile: iptvProvider.channelProfile
+                        channelProfile: iptvProvider.channelProfile,
+                        showsChannels: iptvProvider.showsChannels
                     ))
                 }
 
@@ -1028,7 +1074,8 @@ class LiveTVDataStore: ObservableObject {
         Self.legacyIOSKeys.forEach(defaults.removeObject(forKey:))
         switch source {
         case .dispatcharr(let baseURL, let profile, let token):
-            await addDispatcharrSource(baseURL: baseURL, name: "Live TV", apiToken: token, channelProfile: profile)
+            await addDispatcharrSource(baseURL: baseURL, name: "Live TV", apiToken: token, channelProfile: profile,
+                                       showsChannels: true)
         case .m3u(let m3uURL, let epgURL):
             await addM3USource(m3uURL: m3uURL, epgURL: epgURL, name: "IPTV")
         case nil:
@@ -1071,7 +1118,8 @@ class LiveTVDataStore: ObservableObject {
                 channelCount: channelCounts[id] ?? 0,
                 isConnected: connected[id] ?? false,
                 lastSync: nil,  // TODO: Track last sync time
-                channelProfile: (provider as? IPTVProvider)?.channelProfile
+                channelProfile: (provider as? IPTVProvider)?.channelProfile,
+                showsChannels: Self.showsChannels(provider)
             ))
         }
 

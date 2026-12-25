@@ -23,7 +23,8 @@ struct MacLiveTVSettingsView: View {
                     LabeledContent {
                         HStack {
                             Text(MacLiveSourceList.isHidden(source, store) ? "Off"
-                                 : source.isConnected ? "\(source.channelCount) channels" : "Offline")
+                                 : !source.isConnected ? "Offline"
+                                 : source.isRecorderOnly ? "Recorder" : "\(source.channelCount) channels")
                                 .foregroundStyle(.secondary)
                             Button("Details…") { detailSourceID = source.id }
                         }
@@ -125,9 +126,18 @@ private struct MacLiveSourceDetailSheet: View {
                 if let source {
                     Section(source.displayName) {
                         LabeledContent("Status", value: source.isConnected ? String(localized: "Connected") : String(localized: "Offline"))
-                        LabeledContent("Channels", value: "\(source.channelCount)")
-                        if let profile = source.channelProfile, !profile.isEmpty {
-                            LabeledContent("Channel Profile", value: profile)
+                        if !source.isRecorderOnly {
+                            LabeledContent("Channels", value: "\(source.channelCount)")
+                            if let profile = source.channelProfile, !profile.isEmpty {
+                                LabeledContent("Channel Profile", value: profile)
+                            }
+                        }
+                    }
+                    if let shows = source.showsChannels {
+                        Section {
+                            Toggle("Show Its Channels", isOn: Binding(get: { shows }, set: { store.setShowsChannels($0, ofSource: sourceId) }))
+                        } footer: {
+                            Text("Adds this server's own channels and guide to Live TV. Without them, it records the channels of your IPTV subscription.")
                         }
                     }
                     if source.sourceType.followsServer {
@@ -135,7 +145,7 @@ private struct MacLiveSourceDetailSheet: View {
                             Toggle("Show in Live TV", isOn: shownInLiveTV)
                         }
                     }
-                    Section {
+                    if !source.isRecorderOnly { Section {
                         Button {
                             isRefreshing = true
                             Task {
@@ -163,7 +173,7 @@ private struct MacLiveSourceDetailSheet: View {
                             }
                         }
                         .disabled(isRefreshing || isRefreshingGuide)
-                    }
+                    } }
                     // A server's own Live TV leaves with its sign-in.
                     if !source.sourceType.followsServer {
                         Section {
@@ -256,7 +266,7 @@ struct MacLiveAddSourceSheet: View {
                     NavigationLink {
                         MacLiveDispatcharrForm { dismiss() }
                     } label: {
-                        row("Dispatcharr", detail: "Channels, guide and recordings", systemImage: "antenna.radiowaves.left.and.right")
+                        row("Dispatcharr", detail: "Records your IPTV channels", systemImage: "antenna.radiowaves.left.and.right")
                     }
                     NavigationLink {
                         MacLiveTvheadendForm { dismiss() }
@@ -353,7 +363,7 @@ private struct MacLiveDispatcharrForm: View {
             } header: {
                 Text("Dispatcharr Sign-In")
             } footer: {
-                Text("Only needed to record. Leave both empty to just watch.")
+                Text("Sign in to record your IPTV channels on this server. Leave both empty to watch its own channels instead.")
             }
 
             Section {

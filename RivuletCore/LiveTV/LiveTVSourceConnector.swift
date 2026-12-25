@@ -98,6 +98,15 @@ struct LiveTVSourceConnector {
     }
 
     func connect(_ request: ServerRequest, name: String) async throws {
+        let store = LiveTVDataStore.shared
+        let name = name.isEmpty ? Self.defaultServerName : name
+        // Signed in, the server is a recorder: its playlist, often tens of thousands of channels, is not read.
+        if !request.username.isEmpty {
+            await store.addDispatcharrSource(baseURL: request.baseURL, name: name, apiToken: try await recorderKey(request),
+                                             channelProfile: request.channelProfile)
+            await store.refreshScheduledRecordings()
+            return
+        }
         let channels: [M3UParser.ParsedChannel]
         do {
             channels = try await request.service.fetchChannels()
@@ -111,20 +120,23 @@ struct LiveTVSourceConnector {
                 ? String(localized: "Connected, but found no channels.")
                 : String(localized: "Connected, but that channel profile has no channels. Check the name."))
         }
-        // Watching needs no sign-in; recording does. The sign-in is traded for
-        // the user's API key here and the password dropped.
-        var token: String?
-        if !request.username.isEmpty {
-            do {
-                token = try await request.service.fetchAPIKey(username: request.username, password: request.password)
-            } catch {
-                throw LiveTVConnectError.source(Self.signInFailureCopy(for: error))
-            }
-        }
-        let store = LiveTVDataStore.shared
-        await store.addDispatcharrSource(baseURL: request.baseURL, name: name.isEmpty ? Self.defaultServerName : name,
-                                         apiToken: token, channelProfile: request.channelProfile)
+        await store.addDispatcharrSource(baseURL: request.baseURL, name: name, channelProfile: request.channelProfile)
         await Self.load(store)
+    }
+
+    /// The sign-in traded for the user's API key, once that key was seen to reach the recordings. The password is dropped.
+    private func recorderKey(_ request: ServerRequest) async throws -> String {
+        do {
+            let key = try await request.service.fetchAPIKey(username: request.username, password: request.password)
+            try await DispatcharrService(baseURL: request.baseURL, apiToken: key, session: session).checkRecording()
+            return key
+        } catch let error as DispatcharrDVRError {
+            throw LiveTVConnectError.source(error.localizedDescription)
+        } catch is URLError {
+            throw LiveTVConnectError.source(String(localized: "Couldn't reach that server. Check the address and port."))
+        } catch {
+            throw LiveTVConnectError.source(Self.signInFailureCopy(for: error))
+        }
     }
 
     // MARK: Playlist URL
@@ -329,8 +341,7 @@ struct LiveTVSourceConnector {
         return String(localized: "Couldn't reach that server. Check the address and port.")
     }
 
-    /// The channels already loaded, so the server is reachable: what failed is
-    /// the sign-in itself.
+    /// The server was reached: what failed is the sign-in itself.
     static func signInFailureCopy(for error: Error) -> String {
         switch error as? DispatcharrError {
         case .unauthorized:

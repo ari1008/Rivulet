@@ -156,7 +156,7 @@ struct TVSidebarView: View {
     }
 
     private var firstLiveTVTab: SidebarTab {
-        .liveTV(sourceId: combineLiveTVSources ? nil : liveTVDataStore.sources.first?.id)
+        .liveTV(sourceId: combineLiveTVSources ? nil : liveTVDataStore.channelSources.first?.id)
     }
 
     private var tabSelection: Binding<SidebarTab> {
@@ -240,7 +240,7 @@ struct TVSidebarView: View {
         // Reset tab selection when live TV source mode changes
         .onChange(of: combineLiveTVSources) { _, combined in
             if case .liveTV = selectedTab {
-                selectedTab = .liveTV(sourceId: combined ? nil : liveTVDataStore.sources.first?.id)
+                selectedTab = .liveTV(sourceId: combined ? nil : liveTVDataStore.channelSources.first?.id)
             }
         }
         // If the user disables the Discover tab while it's selected, bounce

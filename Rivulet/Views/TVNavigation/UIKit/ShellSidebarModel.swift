@@ -277,7 +277,7 @@ enum ShellSidebarModel {
                             serverName: nil))
         } else if !combineLiveTV {
             // Split sources: the source names the row, the badge says it is Live TV.
-            rows += liveTVSources.map { source in
+            rows += liveTVSources.filter { !$0.isRecorderOnly }.map { source in
                 Row(key: SidebarArrangement.liveTV(source: source.id),
                     item: ShellSidebarItem(tab: .liveTV(sourceId: source.id),
                                            title: source.displayName.replacingOccurrences(of: " Live TV", with: ""),
@@ -303,7 +303,7 @@ enum ShellSidebarModel {
 
     /// Live TV with no media server: the app opens on Live TV and Home is hidden.
     static func opensToLiveTV(hasMediaServer: Bool, liveTVSources: [LiveTVDataStore.LiveTVSourceInfo]) -> Bool {
-        !hasMediaServer && !liveTVSources.isEmpty
+        !hasMediaServer && !liveTVSources.allSatisfy(\.isRecorderOnly)
     }
 
     /// A held or long Up stops at Home and at Search: leaving either upward takes
