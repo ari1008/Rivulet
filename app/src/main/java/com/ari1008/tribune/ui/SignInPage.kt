@@ -74,9 +74,37 @@ import kotlinx.coroutines.launch
 
 private enum class Way { CONNECT, ADDRESS, PLEX }
 
-/** Emby Connect first, since nobody has an address to type there, a server's own address, or Plex. */
 @Composable
 fun SignInPage(app: TribuneApp) {
+    val tv = LocalMetrics.current.isTv
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Arrangement.Center, Alignment.CenterHorizontally,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.ic_mosaic), null, Modifier.size(if (tv) 44.dp else 60.dp))
+            Text(stringResource(R.string.app_name), style = Type.hero)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(R.string.sign_in_intro), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(if (tv) 14.dp else 26.dp))
+
+        // On a TV the remote starts here. Below the fields, each one passed on the way up would bring the keyboard.
+        if (tv) {
+            Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
+            Spacer(Modifier.height(18.dp))
+        }
+        SignInForms(app)
+        if (!tv) {
+            Spacer(Modifier.height(26.dp))
+            Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
+        }
+    }
+}
+
+/** Emby Connect first, since nobody has an address to type there, a server's own address, or Plex. */
+@Composable
+fun SignInForms(app: TribuneApp, takesFocus: Boolean = false) {
     var way by rememberSaveable { mutableStateOf(Way.CONNECT) }
     val byAddress = way == Way.ADDRESS
     var address by rememberSaveable { mutableStateOf("") }
@@ -106,25 +134,8 @@ fun SignInPage(app: TribuneApp) {
         }
     }
     val ready = name.isNotBlank() && (!byAddress || address.isNotBlank()) && !busy
-    val tv = LocalMetrics.current.isTv
 
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        Arrangement.Center, Alignment.CenterHorizontally,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.ic_mosaic), null, Modifier.size(if (tv) 44.dp else 60.dp))
-            Text(stringResource(R.string.app_name), style = Type.hero)
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.sign_in_intro), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(if (tv) 14.dp else 26.dp))
-
-        // On a TV the remote starts here. Below the fields, each one passed on the way up would bring the keyboard.
-        if (tv) {
-            Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
-            Spacer(Modifier.height(18.dp))
-        }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val shown = code
         if (shown != null) {
             Text(stringResource(R.string.quick_connect_code), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
@@ -138,7 +149,7 @@ fun SignInPage(app: TribuneApp) {
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(stringResource(R.string.sign_in_connect), way == Way.CONNECT, { way = Way.CONNECT; error = null })
+                Chip(stringResource(R.string.sign_in_connect), way == Way.CONNECT, { way = Way.CONNECT; error = null }, if (takesFocus) Modifier.remembersFocus("connect", first = true) else Modifier)
                 Chip(stringResource(R.string.sign_in_address), byAddress, { way = Way.ADDRESS; error = null })
                 Chip("Plex", way == Way.PLEX, { way = Way.PLEX; error = null })
             }
@@ -151,10 +162,6 @@ fun SignInPage(app: TribuneApp) {
                 ActionButton(stringResource(if (busy) R.string.signing_in else R.string.sign_in), ::submit, Modifier.fillMaxWidth(), main = true, enabled = ready)
                 if (byAddress) ActionButton(stringResource(R.string.quick_connect), { attempt { app.signedIn(app.signIn.withQuickConnect(address) { code = it }) } }, Modifier.fillMaxWidth(), enabled = address.isNotBlank() && !busy)
             }
-        }
-        if (!tv) {
-            Spacer(Modifier.height(26.dp))
-            Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
         }
         error?.let { Text(explain(it), Modifier.widthIn(max = 420.dp).padding(top = 14.dp), Palette.progress, textAlign = TextAlign.Center) }
     }

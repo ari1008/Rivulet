@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Person
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleDetail
@@ -88,6 +89,7 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
         if (title.kind == Kind.MOVIE || title.kind == Kind.SERIES) value = runCatching { source.identity(title) }.getOrNull()?.let { app.ratings.of(title.kind == Kind.MOVIE, it.ids) }.orEmpty()
     }
     val similar = rememberLoaded(source, "similar:${title.id}") { if (title.kind == Kind.EPISODE) emptyList() else source.similar(title.id) }.value.orEmpty()
+    val copies = rememberLoaded(source, "copies:${title.id}") { (source as? MediaServer)?.copies(title).orEmpty() }.value.orEmpty()
     var version by rememberSaveable(title.id) { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
 
@@ -99,6 +101,13 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
                 Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
                     SectionTitle(stringResource(R.string.versions))
                     ChipRow(detail.versions, detail.versions.firstOrNull { it.id == version } ?: detail.versions.first(), { v -> listOfNotNull(v.quality, "HDR".takeIf { v.hdr }, v.name.ifEmpty { null }).joinToString(" · ") }, { it.id }) { version = it.id }
+                }
+            }
+            if (copies.isNotEmpty()) item("copies") {
+                Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
+                    SectionTitle(stringResource(R.string.also_on))
+                    // It takes the place of this page: Back must not go through each server's.
+                    ChipRow(copies, null, { it.server }, { it.title.id }) { navigator.replace(Page.Detail(it.title.id)) }
                 }
             }
             if (seasons.isNotEmpty()) item("seasons") {

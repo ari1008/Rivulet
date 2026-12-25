@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,23 +43,14 @@ import java.util.Date
 
 @Composable
 fun AccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
-    var asking by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().underBar().verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.margin, vertical = 12.dp).widthIn(max = 620.dp),
         Arrangement.spacedBy(14.dp),
     ) {
         Text(stringResource(R.string.tab_account), style = Type.page)
-        Text(stringResource(R.string.signed_in_as, server.account.userName, server.account.serverName), style = Type.label)
-        // The question takes the remote from the button it replaces, by its name: with nothing focused, it would leap to the top of the page.
-        if (asking) {
-            Text(stringResource(R.string.sign_out_question))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(stringResource(R.string.cancel), { asking = false }, Modifier.remembersFocus("signOut"))
-                ActionButton(stringResource(R.string.sign_out), app::signOut, main = true)
-            }
-        } else {
-            ActionButton(stringResource(R.string.sign_out), { asking = true }, Modifier.remembersFocus("signOut"))
-        }
+        for (one in server.parts) SignedInServer(app, server, one)
+        Text(stringResource(R.string.server_add_about), color = Palette.secondary)
+        ActionButton(stringResource(R.string.server_add), { navigator.open(Page.AddServer) }, Modifier.remembersFocus("addServer"), Icons.plus)
         val people by app.people.state.collectAsStateWithLifecycle()
         Text(stringResource(R.string.people), Modifier.padding(top = 16.dp), style = Type.section)
         people.active?.let { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { ViewerBadge(it); Text(it.name, style = Type.label) } }
@@ -93,6 +85,22 @@ fun AccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
         Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)
         Text(stringResource(R.string.open_source), color = Palette.secondary, style = Type.small)
     }
+}
+
+/** One of the servers, and the way out of it. */
+@Composable
+private fun SignedInServer(app: TribuneApp, all: MediaServer, server: MediaServer) = key(server.owner) {
+    var asking by remember { mutableStateOf(false) }
+    Text(stringResource(R.string.signed_in_as, server.account.userName, all.label(server)), style = Type.label)
+    val spot = Modifier.remembersFocus("signOut:${server.owner}")
+    // The question takes the remote from the button it replaces, by its name: with nothing focused, it would leap to the top of the page.
+    if (asking) {
+        Text(stringResource(R.string.sign_out_question))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionButton(stringResource(R.string.cancel), { asking = false }, spot)
+            ActionButton(stringResource(R.string.sign_out), { app.signOut(server) }, main = true)
+        }
+    } else ActionButton(stringResource(R.string.sign_out), { asking = true }, spot)
 }
 
 /** The subscription's films and series, and the lock on its pornography. */

@@ -91,7 +91,7 @@ fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     val shield by app.adults.shield.collectAsStateWithLifecycle()
     // The subscription may be read from the device after this page opens.
     val live by app.live.state.collectAsStateWithLifecycle()
-    val owners = remember(live.source, server) { setOf(server.owner, app.films.owner) }
+    val owners = remember(live.source, server) { server.parts.mapTo(hashSetOf(app.films.owner)) { it.owner } }
     val mine = every.filter { it.owner in owners && !it.isHidden(shield) }
     val others = every.filter { it.owner !in owners }
     var removing by remember { mutableStateOf<String?>(null) }
@@ -307,7 +307,7 @@ fun NoAnswer(app: TribuneApp, server: MediaServer, error: Throwable, onRetry: ()
     Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Text(explain(error), color = Palette.secondary, textAlign = TextAlign.Center)
         ActionButton(stringResource(R.string.retry), onRetry, icon = Icons.replay, main = true)
-        if (!LocalMetrics.current.isTv && all.any { it.state == DownloadState.DONE && (it.owner == server.owner || it.isPanel) && !it.isHidden(shield) })
+        if (!LocalMetrics.current.isTv && all.any { it.state == DownloadState.DONE && (it.isPanel || server.parts.any { s -> s.owner == it.owner }) && !it.isHidden(shield) })
             ActionButton(stringResource(R.string.downloads_open), { navigator.open(Page.Downloads) }, icon = Icons.download)
     }
 }

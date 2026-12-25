@@ -56,6 +56,7 @@ import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Slice
 import com.ari1008.tribune.data.Sort
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.data.TitleCopies
 import com.ari1008.tribune.data.TitlePage
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.live.SheetLine
@@ -127,7 +128,7 @@ private fun LibraryContent(app: TribuneApp, server: MediaServer, libraries: List
             return@Column
         }
         if (library?.kind == Kind.PHOTOS) {
-            key(chosen) { PhotoLibrary(server, library, navigator) }
+            key(chosen) { PhotoLibrary(server.of(library.id), library, navigator) }
             return@Column
         }
         if (library != null) Shelf(gap = 8.dp, vertical = 0.dp) {
@@ -210,7 +211,7 @@ fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
         val asked = text.trim()
         error = null
         if (asked.isEmpty()) { hits = SearchHits(); panel = emptyList(); answered = null; return@LaunchedEffect }
-        val instant = app.catalog.search(asked)
+        val instant = app.catalog.search(asked).once()
         if (!instant.isEmpty || asked != answered) hits = instant
         panel = if (asked.length < 2) emptyList() else runCatching { app.films.search(asked) }.getOrDefault(emptyList())
         if (asked.length < 2) { answered = asked; return@LaunchedEffect }
@@ -238,7 +239,7 @@ fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
                 ChipRow(SearchScope.entries, scope, { stringResource(it.title) }, { it.name }) { scope = it }
                 FoundGrid(
                     if (kind == null) hits else SearchHits(hits.titles.filter { it.kind == kind }, genres = hits.genres.map { g -> g.copy(titles = g.titles.filter { it.kind == kind }) }.filter { it.titles.isNotEmpty() }),
-                    error, server.account.serverName, if (kind == null) panel else panel.filter { it.kind == kind }, navigator,
+                    error, if (server.parts.size > 1) stringResource(R.string.your_servers) else server.account.serverName, if (kind == null) panel else panel.filter { it.kind == kind }, navigator,
                 )
             }
         }
@@ -294,8 +295,12 @@ private fun FoundGrid(hits: SearchHits, error: Throwable?, server: String, panel
 }
 
 @Composable
-fun PersonPage(server: MediaServer, page: Page.Person, navigator: Navigator) {
-    val titles = rememberLoaded(server, "person:${page.id}") { server.withPerson(page.id) }
+fun PersonPage(app: TribuneApp, server: MediaServer, page: Page.Person, navigator: Navigator) {
+    val titles = rememberLoaded(server, "person:${page.id}") {
+        // The other servers know them by another number.
+        val others = if (server.parts.size > 1) app.catalog.withPerson(page.name).filter { server.of(it.id) !== server.of(page.id) } else emptyList()
+        TitleCopies.once(server.withPerson(page.id) + others).let { all -> if (others.isEmpty()) all else all.sortedByDescending { it.year ?: 0 } }
+    }
     Column(Modifier.fillMaxSize().openedPage(), Arrangement.spacedBy(12.dp)) {
         PageHeader(page.name, navigator::back)
         val list = titles.value

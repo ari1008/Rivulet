@@ -150,6 +150,7 @@ sealed interface Page {
     @Serializable data object ReceiveSettings : Page
     /** Who shares the app. */
     @Serializable data object People : Page
+    @Serializable data object AddServer : Page
     /** Trakt, Simkl and Letterboxd. */
     @Serializable data object Tracking : Page
     @Serializable data class Detail(val id: String) : Page
@@ -255,7 +256,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
         return
     }
     if (page is Page.PhotoView) {
-        key(page) { PhotoViewPage(server, page, navigator) }
+        key(page) { PhotoViewPage(server.of(page.list.library), page, navigator) }
         return
     }
     // Never over the player: only once it has closed.
@@ -299,17 +300,18 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
                     Page.SeerrAccount -> SeerrAccountPage(app, navigator)
                     Page.SendSettings -> SendPage(app, navigator)
                     Page.ReceiveSettings -> FormPage(stringResource(R.string.transfer_receive), navigator) { ReceiveForm(app) }
+                    Page.AddServer -> FormPage(stringResource(R.string.server_add), navigator) { SignInForms(app, takesFocus = true) }
                     Page.People -> PeoplePage(app, navigator)
                     Page.Tracking -> TrackingPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
-                    is Page.Person -> PersonPage(server, page, navigator)
+                    is Page.Person -> PersonPage(app, server, page, navigator)
                     is Page.Album -> AlbumPage(app, server, page.id, navigator)
                     is Page.Artist -> ArtistPage(app, server, page.id, navigator)
                     is Page.MusicList -> PlaylistPage(app, server, page, navigator)
                     is Page.MusicGenre -> MusicGenrePage(server, page, navigator)
                     Page.MusicSearch -> MusicSearchPage(app, server, navigator)
                     Page.Playing -> PlayingPage(app, navigator)
-                    is Page.Photos -> PhotosPage(server, page, navigator)
+                    is Page.Photos -> PhotosPage(server.of(page.list.library), page, navigator)
                     is Page.Play, is Page.Watch, is Page.Multiview, is Page.PhotoView, Page.Cast -> Unit
                 }
             }

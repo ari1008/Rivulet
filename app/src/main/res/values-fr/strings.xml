@@ -782,4 +782,9 @@
         <item quantity="other">%1$d photos</item>
     </plurals>
     <string name="photos_close">Fermer</string>
+    <string name="server_add">Ajouter un serveur</string>
+    <string name="server_add_about">Emby, Jellyfin et Plex s’utilisent ensemble : leurs films, séries, musiques et photos s’affichent côte à côte.</string>
+    <string name="your_servers">Tes serveurs</string>
+    <string name="also_on">Aussi sur</string>
+    <string name="server_silent">Pas de réponse de : %1$s. Son contenu ne s’affiche pas pour l’instant.</string>
 </resources>

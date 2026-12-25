@@ -65,6 +65,7 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
     val collections by rememberCollections(app)
     val seerr by app.requests.account.collectAsStateWithLifecycle()
     val others = rememberLoaded(server, "every library") { everyLibrary(server) }.value.orEmpty().filter { it.kind == Kind.MUSIC || it.kind == Kind.PHOTOS }
+    val silent by server.silent.collectAsStateWithLifecycle()
     val open = { title: Title -> navigator.open(Page.Detail(title.id)) }
     PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         if (m.isPhone) item("bar") {
@@ -74,6 +75,8 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
             }
         }
         home.featured?.let { title -> item("featured") { Featured(title, navigator) } }
+        // Without a word, its films would seem to be gone.
+        if (silent.isNotEmpty()) item("silent") { Text(stringResource(R.string.server_silent, silent.joinToString(", ")), Modifier.padding(horizontal = m.margin).padding(top = 12.dp), Palette.secondary, style = Type.small) }
         item("shortcuts") {
             Shelf(Modifier.padding(top = 14.dp), gap = 8.dp, vertical = 0.dp) {
                 item { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }, Modifier.remembersFocus("tonight"), Icons.calendar) }

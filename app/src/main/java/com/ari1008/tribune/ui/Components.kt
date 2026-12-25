@@ -161,7 +161,9 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
 
 @Composable
 fun <T> ChipRow(items: List<T>, selected: T?, name: @Composable (T) -> String, key: (T) -> String, modifier: Modifier = Modifier, onPick: (T) -> Unit) {
-    Shelf(modifier, gap = 8.dp, vertical = 0.dp) {
+    // With several servers the row is long, and the one chosen may be far along it.
+    val state = rememberLazyListState(items.indexOf(selected).coerceAtLeast(0))
+    Shelf(modifier, state, gap = 8.dp, vertical = 0.dp) {
         items(items, key = key) { Chip(name(it), it == selected, { onPick(it) }, Modifier.remembersFocus("chip:${key(it)}")) }
     }
 }
