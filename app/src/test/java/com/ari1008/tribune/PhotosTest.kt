@@ -3,6 +3,9 @@
 
 package com.ari1008.tribune
 
+import com.ari1008.tribune.photos.MapView
+import com.ari1008.tribune.photos.MapRules
+import com.ari1008.tribune.photos.MapPoint
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.Device
 import com.ari1008.tribune.data.EmbyServer
@@ -113,5 +116,38 @@ class PhotosTest {
         assertEquals(0, nextSlide(photos, 2))
         assertNull(nextSlide(photos.take(2), 0))
         assertNull(nextSlide(emptyList(), 0))
+    }
+
+    private fun placed(id: String, latitude: Double?, longitude: Double?, day: Int = 1) =
+        Photo(id, id, PhotoKind.PHOTO, java.time.LocalDate.of(2024, 5, day), details = PhotoDetails(latitude = latitude, longitude = longitude))
+
+    @Test fun aPlaceIsPutWhereTheMapDrawsIt() {
+        // Marseille is in the tile 8/131/93.
+        val at = MapRules.point(43.2965, 5.3698)
+        assertEquals(131, (at.x * 256).toInt()); assertEquals(93, (at.y * 256).toInt())
+        assertEquals(null, MapRules.point(placed("a", 0.0, 0.0))); assertEquals(null, MapRules.point(placed("a", 43.0, null)))
+    }
+
+    @Test fun photosOfOnePlaceAreShownAsOne() {
+        val all = listOf(placed("old", 43.2965, 5.3698, 1), placed("new", 43.2966, 5.3699, 9), placed("paris", 48.85, 2.35), placed("nowhere", null, null))
+        val far = MapRules.spots(all, 64.0)
+        assertEquals(listOf(listOf("new", "old"), listOf("paris")), far.map { spot -> spot.photos.map { it.id } }.sortedByDescending { it.size })
+        for (spot in far) assertEquals(spot.photos.size, all.count { photo -> MapRules.point(photo)?.let { it in spot.cell } == true })
+        assertEquals(3, MapRules.spots(all, 4_000_000.0).size)
+    }
+
+    @Test fun theMapOpensOnEveryPhoto() {
+        val points = listOf(MapRules.point(43.3, 5.4), MapRules.point(48.85, 2.35))
+        val view = MapRules.around(points, 1000.0, 2000.0, 256.0)
+        val world = 256 * Math.pow(2.0, view.zoom)
+        for (point in points) { assertTrue(Math.abs(point.x - view.center.x) * world <= 500); assertTrue(Math.abs(point.y - view.center.y) * world <= 1000) }
+        assertEquals(14.0, MapRules.around(points.take(1), 1000.0, 2000.0, 256.0).zoom, 0.0)
+    }
+
+    @Test fun whatIsUnderTheFingersStaysThereWhileZooming() {
+        val view = MapView(MapPoint(0.5, 0.4), 4.0)
+        fun under(v: MapView) = v.center.x + 200 / (256 * Math.pow(2.0, v.zoom))
+        assertEquals(under(view), under(view.zoomed(1.5, 256.0, 200.0, 0.0)), 1e-9)
+        assertEquals(MapView.MAX_ZOOM, view.zoomed(40.0, 256.0).zoom, 0.0)
     }
 }

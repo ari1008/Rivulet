@@ -54,6 +54,8 @@ enum class PhotoShow { ALL, PHOTOS, CLIPS }
 /** What a server is asked about photos. */
 interface PhotoSource {
     val sorts: List<PhotoSort>
+    /** Whether a list of photos says where each was taken. Emby only knows it of one photo at a time, if at all. */
+    val hasPlaces: Boolean get() = false
     suspend fun libraries(): List<Library>
     suspend fun folders(library: String, folder: String?): List<Photo>
     suspend fun photos(library: String, folder: String?, query: PhotoQuery, start: Int, limit: Int = 120): Slice<Photo>
@@ -81,6 +83,7 @@ class EmbyPhotos(private val server: EmbyServer) : PhotoSource {
     private val isJellyfin = server.account.kind == ServerKind.JELLYFIN
     private val client get() = server.client
     override val sorts = listOf(PhotoSort.TAKEN, PhotoSort.NAME)
+    override val hasPlaces = isJellyfin
 
     private suspend fun items(vararg query: Pair<String, String?>): ItemsResult = client.get(server.userItems, *query)
 
@@ -133,6 +136,7 @@ class EmbyPhotos(private val server: EmbyServer) : PhotoSource {
 /** The photos of a Plex server. */
 class PlexPhotos(private val server: PlexServer) : PhotoSource {
     override val sorts = PhotoSort.entries.toList()
+    override val hasPlaces = true
     override suspend fun libraries() = server.get("library/sections").folders.filter { it.type == "photo" }.map { Library(it.key.orEmpty(), it.title.orEmpty(), Kind.PHOTOS) }
 
     private fun photo(item: PlexItem): Photo? {

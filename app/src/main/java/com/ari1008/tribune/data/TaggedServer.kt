@@ -117,6 +117,7 @@ class TaggedServer(val inner: MediaServer, val tag: ServerTag) : MediaServer by 
     override val photos: PhotoSource by lazy { object : PhotoSource {
         private val its = inner.photos
         override val sorts get() = its.sorts
+        override val hasPlaces get() = its.hasPlaces
         override suspend fun libraries() = its.libraries().map { it.on() }
         override suspend fun folders(library: String, folder: String?) = its.folders(tag.off(library), folder?.let(tag::off)).map { it.on() }
         override suspend fun photos(library: String, folder: String?, query: PhotoQuery, start: Int, limit: Int) = its.photos(tag.off(library), folder?.let(tag::off), query, start, limit).each { it.on() }

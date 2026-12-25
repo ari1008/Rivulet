@@ -80,7 +80,7 @@ import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
 /** Some photos of a server: a library, a folder, or what a memory gathers. [days] are read one after the other. */
-@Serializable data class PhotoList(val library: String, val folder: String? = null, val query: PhotoQuery = PhotoQuery(), val days: List<String> = emptyList())
+@Serializable data class PhotoList(val library: String, val folder: String? = null, val query: PhotoQuery = PhotoQuery(), val days: List<String> = emptyList(), /** One place of the map. */ val cell: MapCell? = null)
 
 /** How each library was last sorted, and how photos follow one another. */
 class PhotoPrefs(context: Context) {
@@ -93,6 +93,12 @@ class PhotoPrefs(context: Context) {
     companion object { val SECONDS = listOf(3, 5, 10, 20) }
 }
 
+private suspend fun MediaServer.read(list: PhotoList, start: Int): Slice<Photo> {
+    if (list.cell == null) return photos.read(list, start)
+    val here = PlacedPhotos.inside(this, list.library, list.cell).sortedByDescending { it.day }
+    return Slice(if (list.query.shuffled) here.shuffled() else here, here.size)
+}
+
 private suspend fun PhotoSource.read(list: PhotoList, start: Int): Slice<Photo> {
     if (list.days.isEmpty()) return photos(list.library, list.folder, list.query, start)
     val all = list.days.flatMap { photos(list.library, null, list.query.copy(from = it, to = it), 0, 50).items }
@@ -101,7 +107,7 @@ private suspend fun PhotoSource.read(list: PhotoList, start: Int): Slice<Photo> 
 
 /** The same list for the grid and for the photo opened from it. */
 @Composable
-internal fun rememberPhotos(server: MediaServer, list: PhotoList, last: () -> Int): Listing<Photo> = rememberListing(server, "photos:$list", { it.id }, last) { server.photos.read(list, it) }
+internal fun rememberPhotos(server: MediaServer, list: PhotoList, last: () -> Int): Listing<Photo> = rememberListing(server, "photos:$list", { it.id }, last) { server.read(list, it) }
 
 /** A photo library, under the row that chooses among the libraries. */
 @Composable
@@ -125,7 +131,7 @@ fun PhotosPage(server: MediaServer, page: Page.Photos, navigator: Navigator) {
     var query by rememberSaveable(stateSaver = Saver({ EmbyJson.encodeToString(it) }, { EmbyJson.decodeFromString<PhotoQuery>(it) })) { mutableStateOf(page.list.query) }
     val list = page.list.copy(query = query)
     Column(Modifier.fillMaxSize().openedPage(), Arrangement.spacedBy(12.dp)) {
-        PageHeader(page.name, navigator::back)
+        PageHeader(page.name.ifEmpty { stringResource(R.string.photos) }, navigator::back)
         Tools(server, list, navigator) { query = it }
         PhotoGrid(server, list, navigator)
     }
@@ -137,7 +143,8 @@ private fun Tools(server: MediaServer, list: PhotoList, navigator: Navigator, on
     Shelf(gap = 8.dp, vertical = 0.dp) {
         item { Chip(stringResource(R.string.photos_slideshow), false, { navigator.open(Page.PhotoView(list, slides = true)) }, Modifier.remembersFocus("slides", first = true), Icons.play) }
         item { Chip(stringResource(R.string.music_shuffle), false, { navigator.open(Page.PhotoView(list.copy(query = query.copy(shuffled = true)), slides = true)) }, icon = Icons.shuffle) }
-        if (list.days.isEmpty()) {
+        if (list.folder == null && list.days.isEmpty() && list.cell == null && query.hasFolders && server.photos.hasPlaces) item { Chip(stringResource(R.string.photos_on_map), false, { navigator.open(Page.PhotoMap(list.library)) }, Modifier.remembersFocus("map"), Icons.pin) }
+        if (list.days.isEmpty() && list.cell == null) {
             cards(server.photos.sorts, key = { it.name }) { sort ->
                 val on = query.sort == sort
                 // Pressed again, it turns the order around.
@@ -154,7 +161,7 @@ private fun PhotoGrid(server: MediaServer, list: PhotoList, navigator: Navigator
     val m = LocalMetrics.current
     val grid = rememberSaveable("$list", saver = LazyGridState.Saver) { LazyGridState() }
     val photos = rememberPhotos(server, list) { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-    val folders = rememberLoaded(server, "folders:${list.library}:${list.folder}:${list.query.hasFolders && list.days.isEmpty()}") { if (list.query.hasFolders && list.days.isEmpty()) server.photos.folders(list.library, list.folder) else emptyList() }
+    val folders = rememberLoaded(server, "folders:${list.library}:${list.folder}:${list.query.hasFolders && list.days.isEmpty() && list.cell == null}") { if (list.query.hasFolders && list.days.isEmpty() && list.cell == null) server.photos.folders(list.library, list.folder) else emptyList() }
     val inside = folders.value.orEmpty()
     when {
         photos.items.isEmpty() && inside.isEmpty() -> when {

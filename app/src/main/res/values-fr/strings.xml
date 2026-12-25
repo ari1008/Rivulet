@@ -792,4 +792,10 @@
     <string name="music_fade_about">La fin d’un titre baisse doucement pendant que le suivant commence.</string>
     <string name="music_fade_off">Aucun</string>
     <string name="music_fade_seconds">%d s</string>
+    <string name="photos_on_map">Carte</string>
+    <string name="photos_no_places">Aucune de ces photos ne dit où elle a été prise.</string>
+    <string name="map_closer">Rapprocher</string>
+    <string name="map_farther">Éloigner</string>
+    <string name="map_credit">© les contributeurs d’OpenStreetMap</string>
+    <string name="map_all">Voir toutes les photos</string>
 </resources>

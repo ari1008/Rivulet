@@ -70,6 +70,7 @@ import com.ari1008.tribune.music.PlayingPage
 import com.ari1008.tribune.music.PlaylistPage
 import com.ari1008.tribune.people.PeoplePage
 import com.ari1008.tribune.photos.PhotoList
+import com.ari1008.tribune.photos.PhotoMapPage
 import com.ari1008.tribune.photos.PhotoViewPage
 import com.ari1008.tribune.photos.PhotosPage
 import com.ari1008.tribune.player.PlayerPage
@@ -161,6 +162,7 @@ sealed interface Page {
     @Serializable data class MusicGenre(val library: String, val id: String, val name: String) : Page
     @Serializable data object MusicSearch : Page
     @Serializable data class Photos(val name: String, val list: PhotoList) : Page
+    @Serializable data class PhotoMap(val library: String) : Page
     /** One photo of a list, or all of them in turn. */
     @Serializable data class PhotoView(val list: PhotoList, val id: String? = null, val slides: Boolean = false) : Page
     /** The song that plays. */
@@ -311,6 +313,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
                     is Page.MusicGenre -> MusicGenrePage(server, page, navigator)
                     Page.MusicSearch -> MusicSearchPage(app, server, navigator)
                     Page.Playing -> PlayingPage(app, navigator)
+                    is Page.PhotoMap -> PhotoMapPage(server.of(page.library), page.library, navigator)
                     is Page.Photos -> PhotosPage(server.of(page.list.library), page, navigator)
                     is Page.Play, is Page.Watch, is Page.Multiview, is Page.PhotoView, Page.Cast -> Unit
                 }

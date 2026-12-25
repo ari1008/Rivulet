@@ -789,4 +789,10 @@
     <string name="music_fade_about">The end of a song dies away while the next one begins.</string>
     <string name="music_fade_off">Off</string>
     <string name="music_fade_seconds">%d s</string>
+    <string name="photos_on_map">Map</string>
+    <string name="photos_no_places">None of these photos says where it was taken.</string>
+    <string name="map_closer">Zoom in</string>
+    <string name="map_farther">Zoom out</string>
+    <string name="map_credit">© OpenStreetMap contributors</string>
+    <string name="map_all">Show all photos</string>
 </resources>
