@@ -224,6 +224,7 @@ fun SearchPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
     var text by rememberSaveable { mutableStateOf("") }
     var scope by rememberSaveable { mutableStateOf(SearchScope.ALL) }
     var hits by remember { mutableStateOf(SearchHits()) }
+    val seerr by app.requests.account.collectAsStateWithLifecycle()
     // What was asked, once the server has answered.
     var answered by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<Throwable?>(null) }
@@ -256,7 +257,8 @@ fun SearchPage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
             hits.isEmpty && panel.isEmpty() -> when {
                 error != null -> Message(explain(error!!))
                 text.trim().length < 2 -> Unit
-                answered == text.trim() -> Message(stringResource(R.string.nothing_found, text.trim()))
+                // What the server lacks can be asked for.
+                answered == text.trim() -> if (seerr == null) Message(stringResource(R.string.nothing_found, text.trim())) else Message(stringResource(R.string.nothing_found, text.trim()), action = stringResource(R.string.requests_look), onAction = { navigator.open(Page.Requests(text.trim())) })
                 else -> Waiting()
             }
             else -> {

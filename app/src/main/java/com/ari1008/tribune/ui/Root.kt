@@ -66,6 +66,10 @@ import com.ari1008.tribune.player.RecordedId
 import com.ari1008.tribune.recording.LineGuard
 import com.ari1008.tribune.recording.RecorderPage
 import com.ari1008.tribune.recording.RecordingsPage
+import com.ari1008.tribune.requests.RequestsPage
+import com.ari1008.tribune.requests.SeerrAccountPage
+import com.ari1008.tribune.requests.TitleKey
+import com.ari1008.tribune.requests.WantedPage
 import com.ari1008.tribune.sport.LeaguePage
 import com.ari1008.tribune.sport.MatchPage
 import com.ari1008.tribune.sport.SportBrowsePage
@@ -122,6 +126,10 @@ sealed interface Page {
     @Serializable data object Tonight : Page
     /** The accounts with the services that rate titles or know where they stream. */
     @Serializable data object Services : Page
+    /** What the person asks their Seerr for; [search] opens on a search. */
+    @Serializable data class Requests(val search: String? = null) : Page
+    @Serializable data class Wanted(val key: TitleKey) : Page
+    @Serializable data object SeerrAccount : Page
     @Serializable data class Detail(val id: String) : Page
     @Serializable data class Person(val id: String, val name: String) : Page
     @Serializable data class Play(val id: String, val version: String? = null, val atMs: Long? = null, /** The match whose score may show once this was seen to its end. */ val reveals: String? = null) : Page
@@ -241,6 +249,9 @@ private fun SignedIn(app: TribuneApp, server: EmbyServer) {
                     is Page.Saga -> SagaPage(server, page, navigator)
                     Page.Tonight -> TonightPage(app, server, navigator)
                     Page.Services -> ServicesPage(app, navigator)
+                    is Page.Requests -> RequestsPage(app, page.search, navigator)
+                    is Page.Wanted -> WantedPage(app, server, page.key, navigator)
+                    Page.SeerrAccount -> SeerrAccountPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(server, page, navigator)
                     is Page.Play, is Page.Watch, is Page.Multiview, Page.Cast -> Unit

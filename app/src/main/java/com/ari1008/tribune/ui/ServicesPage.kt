@@ -44,6 +44,7 @@ fun FormPage(title: String, navigator: Navigator, content: @Composable () -> Uni
 @Composable
 fun ServicesPage(app: TribuneApp, navigator: Navigator) {
     val keys by app.keys.keys.collectAsStateWithLifecycle()
+    val seerr by app.requests.account.collectAsStateWithLifecycle()
     var typing by remember { mutableStateOf<KeyedService?>(null) }
     FormPage(stringResource(R.string.services), navigator) {
         for (service in KeyedService.entries) {
@@ -56,6 +57,16 @@ fun ServicesPage(app: TribuneApp, navigator: Navigator) {
                 }
                 typing == service -> KeyForm(app, service) { typing = null }
                 else -> ActionButton(stringResource(R.string.online_connect), { typing = service }, Modifier.remembersFocus(service.name, first = service == KeyedService.MDBLIST))
+            }
+        }
+        Text("Seerr", Modifier.padding(top = 16.dp), style = Type.section)
+        Text(stringResource(R.string.seerr_about), color = Palette.secondary)
+        seerr?.let { Text(stringResource(R.string.seerr_connected, it.serverName, it.userName), style = Type.label) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (seerr == null) ActionButton(stringResource(R.string.online_connect), { navigator.open(Page.SeerrAccount) }, Modifier.remembersFocus("seerr"))
+            else {
+                ActionButton(stringResource(R.string.requests_open), { navigator.open(Page.Requests()) }, Modifier.remembersFocus("seerr"))
+                ActionButton(stringResource(R.string.online_disconnect), app.requests::signOut)
             }
         }
         Text(stringResource(R.string.services_tmdb_notice), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)

@@ -34,9 +34,9 @@ class ServicesTest {
         assertTrue(MdbList("k", http, api).ratings(false, Ids("tt1")).isEmpty())
         assertEquals("/imdb/show/tt1/?apikey=k", server.takeRequest().target)
     }
-    @Test fun `lists of ideas, in their order`() = runBlocking {
-        answer("""{"movies":[{"id":3,"rank":2,"mediatype":"movie"}],"shows":[{"id":4,"rank":1,"mediatype":"show"},{"id":0,"rank":3}]}""")
-        assertEquals(listOf(Idea(false, 4), Idea(true, 3)), MdbList("k", http, api).ideas(9))
+    @Test fun `ideas, films and series in turn`() = runBlocking {
+        answer("""{"movies":[{"id":3,"title":"A","release_year":1999},{"id":5,"title":"B"}],"shows":[{"id":9,"title":"C","ids":{"tmdb":4}},{"id":0,"title":"D"}]}""")
+        assertEquals(listOf(Idea(true, 3, "A", 1999), Idea(false, 4, "C", null), Idea(true, 5, "B", null)), MdbList("k", http, api).ideas(IdeaList("lists/9/items", "")))
     }
     @Test fun `what a refusal means`() = runBlocking {
         fun <T : ServiceError> refused(code: Int, type: Class<T>) { answer("", code); assertThrows(type) { runBlocking { MdbList("k", http, api).check() } } }

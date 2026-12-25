@@ -324,6 +324,8 @@ fun explain(error: Throwable): String = when (error) {
     is SubtitleError.Http -> stringResource(R.string.online_http, error.status)
     is SubtitleError.Unreadable -> stringResource(R.string.online_unreadable)
     is ServiceError.Unreachable -> stringResource(R.string.service_unreachable)
+    is ServiceError.Certificate -> stringResource(R.string.error_certificate)
+    is ServiceError.Explained -> stringResource(error.text)
     is ServiceError.WrongAccount -> stringResource(R.string.service_wrong_account)
     is ServiceError.Limit -> stringResource(R.string.service_limit)
     is ServiceError.Http -> stringResource(R.string.service_http, error.status)

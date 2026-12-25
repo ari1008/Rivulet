@@ -63,6 +63,7 @@ fun HomePage(app: TribuneApp, server: EmbyServer, navigator: Navigator) {
 private fun HomeContent(app: TribuneApp, home: Home, panel: List<Title>, navigator: Navigator) {
     val m = LocalMetrics.current
     val collections by rememberCollections(app)
+    val seerr by app.requests.account.collectAsStateWithLifecycle()
     val open = { title: Title -> navigator.open(Page.Detail(title.id)) }
     PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         if (m.isPhone) item("bar") {
@@ -76,6 +77,7 @@ private fun HomeContent(app: TribuneApp, home: Home, panel: List<Title>, navigat
             Shelf(Modifier.padding(top = 14.dp), gap = 8.dp, vertical = 0.dp) {
                 item { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }, Modifier.remembersFocus("tonight"), Icons.calendar) }
                 item { Chip(stringResource(R.string.collections), false, { navigator.open(Page.Collections) }, Modifier.remembersFocus("collections"), Icons.tiles) }
+                if (seerr != null) item { Chip(stringResource(R.string.requests), false, { navigator.open(Page.Requests()) }, Modifier.remembersFocus("requests"), Icons.plus) }
             }
         }
         if (home.resume.isNotEmpty()) item("resume") {

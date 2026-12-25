@@ -42,6 +42,7 @@ import com.ari1008.tribune.locks.FolderLock
 import com.ari1008.tribune.locks.LockCode
 import com.ari1008.tribune.recording.RecordingCenter
 import com.ari1008.tribune.recording.ServerRecorder
+import com.ari1008.tribune.requests.RequestCenter
 import com.ari1008.tribune.services.Ratings
 import com.ari1008.tribune.services.ServiceHttp
 import com.ari1008.tribune.services.ServiceKeys
@@ -103,7 +104,9 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private val serviceHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(25, TimeUnit.SECONDS).testServices(this).build()) }
     /** The person's keys for the services that ask for nothing else. */
     val keys by lazy { ServiceKeys(vault, serviceHttp) }
-    val ratings by lazy { Ratings { listOfNotNull(keys.mdbList) } }
+    /** The person's Seerr, at the address they typed. */
+    val requests by lazy { RequestCenter(vault, ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()), background, { keys.mdbList }) }
+    val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.client) } }
 
     /** The server's films and series, on the device: the instant search and the collections. */
     val catalog by lazy {

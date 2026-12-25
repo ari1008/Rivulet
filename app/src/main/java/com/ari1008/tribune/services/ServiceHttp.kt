@@ -21,6 +21,7 @@ import okhttp3.Request
 /** Why a service outside the server did not answer, in the terms the screens explain. */
 sealed class ServiceError(message: String? = null) : Exception(message) {
     class Unreachable : ServiceError()
+    class Certificate : ServiceError()
     /** The key or the account is refused. */
     class WrongAccount : ServiceError()
     /** No more questions for now. */
@@ -28,6 +29,8 @@ sealed class ServiceError(message: String? = null) : Exception(message) {
     class Http(val status: Int) : ServiceError("HTTP $status")
     /** An answer that is not what the service sends: another site, or a sign-in page. */
     class Unreadable : ServiceError()
+    /** One service's own reason, in its own words. */
+    open class Explained(val text: Int) : ServiceError()
 }
 
 val ServiceJson = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
@@ -53,7 +56,7 @@ class ServiceHttp(private val http: OkHttpClient) {
         val named = request.newBuilder().header("User-Agent", "Tribune/${BuildConfig.VERSION_NAME}").build()
         try {
             http.newCall(named).await().use { Answer(it.code, it.body.string(), it.headers, it.request.url) }
-        } catch (_: IOException) { throw ServiceError.Unreachable() } catch (_: ServerError) { throw ServiceError.Unreachable() }
+        } catch (_: IOException) { throw ServiceError.Unreachable() } catch (e: ServerError) { throw if (e is ServerError.Certificate) ServiceError.Certificate() else ServiceError.Unreachable() }
     }
 
     companion object {

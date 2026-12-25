@@ -81,7 +81,8 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
     val episodes = if (seriesId != null && seasonId != null) rememberLoaded(source, "episodes:$seasonId") { source.episodes(seriesId, seasonId) }.value.orEmpty() else emptyList()
     LaunchedEffect(title) { app.catalog.replace(title) }
     val keys by app.keys.keys.collectAsStateWithLifecycle()
-    val ratings by produceState(emptyList<Rating>(), title.id, keys) {
+    val seerr by app.requests.account.collectAsStateWithLifecycle()
+    val ratings by produceState(emptyList<Rating>(), title.id, keys, seerr) {
         if (title.kind == Kind.MOVIE || title.kind == Kind.SERIES) value = runCatching { source.identity(title) }.getOrNull()?.let { app.ratings.of(title.kind == Kind.MOVIE, it.ids) }.orEmpty()
     }
     val similar = rememberLoaded(source, "similar:${title.id}") { if (title.kind == Kind.EPISODE) emptyList() else source.similar(title.id) }.value.orEmpty()
