@@ -5,8 +5,8 @@ Une seule application pour les smartphones, les tablettes et Android TV, à part
 - **Films et séries** depuis ton serveur Emby (4.8.11 ou plus récent), Jellyfin ou Plex : accueil, bibliothèques, recherche, fiches, lecture avec reprise, choix du son et des sous-titres.
 - **Connexion** par l'adresse du serveur, Emby Connect, Quick Connect (Jellyfin) ou un code sur plex.tv, avec le choix de la personne et du serveur.
 - **Plusieurs serveurs ensemble**, de n'importe quelle sorte : accueil, recherche, favoris et collections réunis, chaque bibliothèque au nom de son serveur, et sur la fiche d'un film les autres serveurs qui l'ont. Un serveur éteint n'empêche pas de voir les autres.
-- **Musique** de ton serveur : artistes, albums, playlists, genres, file d'attente, paroles synchronisées, téléchargements, et lecture qui continue écran éteint.
-- **Photos** de ton serveur : dossiers, souvenirs, favoris, plein écran avec zoom, diaporama.
+- **Musique** de ton serveur : artistes, albums, playlists, genres, file d'attente, paroles synchronisées, téléchargements, fondu entre les titres, et lecture qui continue écran éteint.
+- **Photos** de ton serveur : dossiers, souvenirs, favoris, plein écran avec zoom, diaporama, et une carte des lieux avec Plex et Jellyfin.
 - **Télé en direct** depuis un abonnement Xtream ou une liste M3U que tu as déjà, avec un guide où l'heure avance de gauche à droite. Une seule chaîne est ouverte à la fois, car beaucoup d'abonnements n'en permettent pas plus. Avec un abonnement à plusieurs connexions, jusqu'à quatre chaînes côte à côte.
 - **Son lu partout** : Tribune apporte ses propres décodeurs (Dolby Digital, Dolby Digital Plus, TrueHD, DTS, MP2, ALAC) pour les appareils qui ne les ont pas.
 - **Chaînes rangées par pays**, avec leurs copies réunies : si une chaîne coupe, une autre copie prend le relais. Listes personnelles, chaînes renommées, dossiers verrouillés par un code, choix des dossiers à lire, guides de secours.
@@ -51,12 +51,14 @@ Les décodeurs de son s'essaient sur un appareil branché :
 
 Ils restent sur l'appareil, chiffrés avec une clé du système. Aucun identifiant, aucune clé et aucune adresse de serveur ne se trouve dans ce dépôt, et l'application ne les écrit pas dans ses journaux.
 
+La carte des photos demande à openstreetmap.org les morceaux de carte affichés à l'écran, et seulement quand on l'ouvre. Les photos et leurs positions ne lui sont pas envoyées, et les positions ne sont pas enregistrées sur l'appareil.
+
 ## Licence
 
 Tribune est une application non officielle et non commerciale, tirée de [Rivulet](https://github.com/l984-451/Rivulet) de Bain Gurley, sous licence [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) (voir `LICENSE`).
 
 Required Notice: Copyright (C) 2025-2026 Bain Gurley
 
-Bibliothèques : Jetpack Compose, Media3, OkHttp, Coil, kotlinx et les icônes Material de Google, sous licence Apache 2.0.
+Bibliothèques : Jetpack Compose, Media3, OkHttp, Coil, kotlinx et les icônes Material de Google, sous licence Apache 2.0. Carte : © les contributeurs d'OpenStreetMap, sous licence ODbL.
 
 Décodeurs de son : [FFmpeg](https://ffmpeg.org) 6.0.2, sous licence LGPL 2.1 (`native/sound/COPYING.LGPLv2.1`), sans aucune partie GPL, relié par le module FFmpeg de Media3 (Apache 2.0). `native/sound/build.sh` télécharge cette version exacte et refait les bibliothèques de `app/src/main/jniLibs` ; on peut y mettre son propre FFmpeg.
