@@ -50,7 +50,12 @@ actor XMLTVParser {
 
     struct ParseResult: Sendable {
         let channels: [String: ParsedXMLTVChannel]  // id -> channel
-        let programs: [String: [ParsedProgram]]      // channelId -> programs
+        /// By channel id, packed as they are read: a big guide holds hundreds of thousands.
+        let packed: [String: PackedProgrammes]
+
+        nonisolated var programs: [String: [ParsedProgram]] {
+            packed.mapValues { $0.programmes(from: .distantPast, to: .distantFuture) }
+        }
     }
 
     /// Which programmes to keep while parsing. A country-wide feed carries thousands of
@@ -161,14 +166,8 @@ actor XMLTVParser {
         startDate: Date,
         endDate: Date
     ) -> [ParsedProgram] {
-        guard let programs = result.programs[channelId] else {
-            return []
-        }
-
-        return programs.filter { program in
-            // Include if program overlaps with the time range
-            program.stop > startDate && program.start < endDate
-        }
+        // Include if program overlaps with the time range
+        result.packed[channelId]?.programmes(from: startDate, to: endDate) ?? []
     }
 }
 
@@ -176,7 +175,9 @@ actor XMLTVParser {
 
 private nonisolated final class XMLTVInternalParser: NSObject, XMLParserDelegate {
     private var channels: [String: XMLTVParser.ParsedXMLTVChannel] = [:]
+    /// Each channel's programmes not packed yet.
     private var programs: [String: [XMLTVParser.ParsedProgram]] = [:]
+    private var packed: [String: PackedProgrammes] = [:]
     private let filter: XMLTVParser.GuideFilter?
     private var keeps: ((String) -> Bool)?
 
@@ -232,7 +233,7 @@ private nonisolated final class XMLTVInternalParser: NSObject, XMLParserDelegate
                 return $0.code == XMLParser.ErrorCode.prematureDocumentEndError.rawValue
                     || $0.code == XMLParser.ErrorCode.spaceRequiredError.rawValue
             } ?? false
-            if !endedEarly || (channels.isEmpty && programs.isEmpty) {
+            if !endedEarly || (channels.isEmpty && programs.isEmpty && packed.isEmpty) {
                 if let error = parseError {
                     throw error
                 }
@@ -240,7 +241,12 @@ private nonisolated final class XMLTVInternalParser: NSObject, XMLParserDelegate
             }
         }
 
-        return XMLTVParser.ParseResult(channels: channels, programs: programs.mapValues(Self.closingOpenEnded))
+        for (id, waiting) in programs { pack(Self.closingOpenEnded(waiting), id) }
+        return XMLTVParser.ParseResult(channels: channels, packed: packed)
+    }
+
+    private func pack(_ programmes: [XMLTVParser.ParsedProgram], _ channelId: String) {
+        packed[channelId, default: PackedProgrammes(channelId: channelId)].append(programmes)
     }
 
     /// `stop` is optional in XMLTV. A programme without one ends where the next
@@ -383,6 +389,12 @@ private nonisolated final class XMLTVInternalParser: NSObject, XMLParserDelegate
                     programs[channelId] = []
                 }
                 programs[channelId]?.append(program)
+                // One with no end waits for the next to start.
+                if let waiting = programs[channelId], waiting.count.isMultiple(of: PackedProgrammes.programmesPerBlock),
+                   !waiting.contains(where: { $0.stop == .distantFuture }) {
+                    pack(waiting, channelId)
+                    programs[channelId] = nil
+                }
             }
             currentProgramChannelId = nil
             skippingProgramme = false

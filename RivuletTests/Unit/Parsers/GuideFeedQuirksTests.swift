@@ -100,4 +100,18 @@ final class GuideFeedQuirksTests: XCTestCase {
         let header = await parser.headerGuideURL
         XCTAssertEqual(header, URL(string: "http://g.test/x.xml"))
     }
+
+    /// Longer than what is packed at once, with airings that have no end: each still ends where the next starts.
+    func test_aLongStationWithoutEnds_keepsEveryAiring() async throws {
+        func airing(_ hour: Int) -> String {
+            let time = String(format: "202401%02d%02d0000 +0000", 15 + hour / 24, hour % 24)
+            let stop = String(format: "202401%02d%02d3000 +0000", 15 + hour / 24, hour % 24)
+            return "<programme start=\"\(time)\" \(hour < 30 ? "stop=\"\(stop)\"" : "") channel=\"a\"><title>\(hour)</title></programme>"
+        }
+        let xml = "<tv><channel id=\"a\"><display-name>A</display-name></channel>\((0..<80).map(airing).joined())</tv>"
+        let programs = try await XMLTVParser().parse(data: Data(xml.utf8)).programs["a"] ?? []
+        XCTAssertEqual(programs.map(\.title), (0..<79).map(String.init), "the last one has nothing to end it")
+        XCTAssertEqual(programs[29].stop.timeIntervalSince(programs[29].start), 1800)
+        XCTAssertEqual(programs[40].stop, programs[41].start)
+    }
 }
