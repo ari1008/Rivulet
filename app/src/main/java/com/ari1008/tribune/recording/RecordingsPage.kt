@@ -73,18 +73,20 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
     val m = LocalMetrics.current
     val context = LocalContext.current
     val shield by app.adults.shield.collectAsStateWithLifecycle()
+    val locked by app.folderLock.state.collectAsStateWithLifecycle()
     val plans by app.recordings.plans.collectAsStateWithLifecycle()
     val every by app.recordings.all.collectAsStateWithLifecycle()
     val live by app.live.state.collectAsStateWithLifecycle()
     val server by app.dispatcharr.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { app.live.open(); while (true) { app.dispatcharr.refresh(); delay(30_000) } }
-    val own = every.filter { !it.channel.isHidden(shield) }
+    val own = every.filter { !it.channel.isHidden(shield, locked.hidden) }
     val running = own.filter { it.isRunning }
     val now = System.currentTimeMillis()
-    val waiting = plans.filter { p -> !p.channel.isHidden(shield) && running.none { it.plan == p.id } }.sortedBy { it.window(now)?.start ?: Long.MAX_VALUE }
+    val waiting = plans.filter { p -> !p.channel.isHidden(shield, locked.hidden) && running.none { it.plan == p.id } }.sortedBy { it.window(now)?.start ?: Long.MAX_VALUE }
     // A channel the lock hides is not in the list: what it recorded on the server is not named either.
     val shown = remember(live.channels) { live.channels.mapTo(HashSet()) { it.id } }
-    val hidesSome by app.adults.locksSomething.collectAsStateWithLifecycle()
+    val hidesAdults by app.adults.locksSomething.collectAsStateWithLifecycle()
+    val hidesSome = hidesAdults || locked.hidden.isNotEmpty()
     val there = server.recordings.filter { it.channelId == null || live.channels.isEmpty() || it.channelId in shown || !hidesSome }
     val first = remember { running.firstOrNull()?.id ?: own.filter { it.isPlayable }.maxByOrNull { it.start }?.id ?: "recorder" }
     var asking by remember { mutableStateOf<String?>(null) }
@@ -115,6 +117,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
                         if (asking == r.id) ActionButton(stringResource(R.string.remove), { app.recordings.delete(r.id); asking = null }, main = true)
                         else {
                             if (r.state == RecordingState.FAILED && r.server != null) RoundButton(Icons.replay, stringResource(R.string.retry), { app.recordings.retry(r.id) }, size = 40.dp)
+                            if (app.recordings.canRepair(r, live.channels.firstOrNull { it.id == r.channel.id }, now)) RoundButton(Icons.replay, stringResource(R.string.recording_repair), { app.recordings.repair(r.id) }, size = 40.dp)
                             RoundButton(Icons.delete, stringResource(R.string.remove), { asking = r.id }, size = 40.dp)
                         }
                     }
@@ -171,7 +174,7 @@ private fun <T> LazyListScope.section(id: String, name: Int, list: List<T>, line
 @Composable
 private fun note(r: Recording): String? = when (r.state) {
     RecordingState.CUT -> stringResource(R.string.recording_cut)
-    RecordingState.COPYING -> r.share?.let { "${(it * 100).toInt()} %" } ?: stringResource(R.string.download_waiting)
+    RecordingState.COPYING -> r.share?.let { "${(it * 100).toInt()} %" } ?: if (r.bytes > 0) null else stringResource(R.string.download_waiting)
     RecordingState.FAILED -> stringResource(when (r.trouble) {
         RecordingTrouble.NO_SPACE -> R.string.download_no_space
         RecordingTrouble.NO_CHANNEL -> R.string.recording_no_channel

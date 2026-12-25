@@ -48,9 +48,9 @@ class LineRisk(val title: String?, val until: Long, val here: Recording?, val se
 /** [channel] is what is about to play: the one this device records is watched from its file, and takes nothing. */
 fun lineRisk(live: LiveState, own: List<Recording>, server: List<ServerRecording>, accepted: Set<Int>, channel: String?, now: Long): LineRisk? {
     val allowed = live.source?.connections ?: return null
-    val here = own.filter { it.isRunning }
+    val here = own.filter { it.takesLine }
     val there = server.filter { it.isOn(now) && it.id !in accepted }
-    if (here.any { it.channel.id == channel } || here.size + there.size < allowed) return null
+    if (here.any { it.isRunning && it.channel.id == channel } || here.size + there.size < allowed) return null
     here.firstOrNull()?.let { return LineRisk(it.title, it.until, it, null) }
     return there.firstOrNull()?.let { LineRisk(it.title.ifEmpty { it.channelName }, it.end, null, it) }
 }

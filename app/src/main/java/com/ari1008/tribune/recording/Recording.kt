@@ -14,8 +14,9 @@ const val MINUTE_MS = 60_000L
 /** What names a channel in a plan or a recording. Its address holds the login, so it is never kept: it is built again to record. */
 @Serializable
 data class ChannelRef(val id: String, val name: String, val group: String? = null, val isAdult: Boolean = false) {
-    constructor(channel: Channel) : this(channel.id, channel.name, channel.group, channel.isAdult)
-    fun isHidden(shield: AdultShield) = shield.hides(listOfNotNull(group), isAdult)
+    constructor(channel: Channel) : this(channel.id, channel.title, channel.group, channel.isAdult)
+    /** [locked] are the folders the person shut away. */
+    fun isHidden(shield: AdultShield, locked: Set<String> = emptySet()) = group in locked || shield.hides(listOfNotNull(group), isAdult)
 }
 
 /** From when to when. */
@@ -57,7 +58,11 @@ data class Recording(
     val bytes: Long = 0, val endedAt: Long? = null,
     /** Dispatcharr's own number for it, when it comes from there. */
     val server: Int? = null, val total: Long? = null,
+    /** Taken from the channel's archive, once the programme was over. */
+    val isReplay: Boolean = false,
 ) {
+    /** Uses the subscription's stream. */
+    val takesLine get() = isRunning || (isReplay && state == RecordingState.COPYING)
     val isRunning get() = state == RecordingState.RECORDING
     val isPlayable get() = bytes > 0 && !isRunning && state != RecordingState.COPYING && (server == null || state == RecordingState.DONE)
     val share: Float? get() = total?.takeIf { it > 0 }?.let { (bytes.toFloat() / it).coerceIn(0f, 1f) }

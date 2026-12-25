@@ -11,6 +11,7 @@ import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.await
 import com.ari1008.tribune.live.Channel
 import com.ari1008.tribune.live.LiveTv
+import com.ari1008.tribune.live.ReplayId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -195,7 +197,55 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
         _all.value.firstOrNull { it.id == id }?.let(::copy)
     }
 
+    // Copies of what a channel's provider kept
+
+    fun copyReplay(channel: Channel, title: String, start: Long, stop: Long) {
+        if (_all.value.any { it.isReplay && it.channel.id == channel.replayId && it.start == start }) return
+        val recording = Recording(UUID.randomUUID().toString(), null, ChannelRef(channel).copy(id = channel.replayId), title, start, stop, RecordingState.COPYING, isReplay = true)
+        _all.update { it + recording }
+        copy(recording)
+    }
+
+    /** Whether a recording that failed or was cut can be taken whole from the channel's archive. */
+    fun canRepair(recording: Recording, channel: Channel?, now: Long): Boolean =
+        recording.server == null && (recording.state == RecordingState.FAILED || recording.state == RecordingState.CUT) && recording.until < now && channel?.archive?.covers(recording.start, now) == true
+
+    fun repair(id: String) {
+        change(id) { it.copy(state = RecordingState.COPYING, trouble = null, endedAt = null, isReplay = true) }
+        _all.value.firstOrNull { it.id == id }?.let(::copy)
+    }
+
+    /** The one stream is asked for once nobody watches: the archive waits, people do not. */
+    private suspend fun fetchReplay(recording: Recording) {
+        val asked = ReplayId(recording.channel.id, recording.start, recording.until, recording.title)
+        val part = File(folder, "${recording.id}.part.ts")
+        try {
+            for (wait in listOf(3_000L, 10_000L, 30_000L, -1L)) {
+                if (oneStream) app.line.isTaken.first { !it }
+                val replay = app.live.replay(asked, evenHidden = true) ?: throw CaptureStopped(RecordingTrouble.NO_CHANNEL)
+                val address = replay.opened(0, System.currentTimeMillis())?.first ?: throw CaptureStopped(RecordingTrouble.NO_CHANNEL)
+                val trouble = try {
+                    if (freeSpace < RecordingRules.MARGIN) throw CaptureStopped(RecordingTrouble.NO_SPACE)
+                    if (oneStream) app.line.takeAlone(recording) else app.line.take(recording)
+                    LiveCapture(app.http, replay.channel.headers).copyWhole(address, part) { bytes -> change(recording.id) { it.copy(bytes = bytes) } }
+                    withContext(Dispatchers.IO) { if (!part.renameTo(file(recording))) throw CaptureStopped(RecordingTrouble.NO_SPACE) }
+                    return
+                } catch (e: CaptureStopped) { e.trouble } catch (_: ServerError) { RecordingTrouble.NO_ANSWER } catch (_: IOException) { RecordingTrouble.NO_ANSWER } finally { app.line.release(recording) }
+                if (wait < 0 || trouble != RecordingTrouble.NO_ANSWER && trouble != RecordingTrouble.REFUSED) throw CaptureStopped(trouble)
+                delay(wait)
+            }
+        } finally { part.delete() }
+    }
+
     private fun copy(recording: Recording) = begin(recording.id) {
+        if (recording.isReplay) {
+            // What a first try recorded is still there when the archive gives nothing.
+            fun left(state: RecordingState, trouble: RecordingTrouble?) = if (file(recording).length() > 0) finish(recording, RecordingState.CUT, null) else finish(recording, state, trouble)
+            try { fetchReplay(recording); finish(recording, RecordingState.DONE, null) }
+            catch (e: CancellationException) { left(RecordingState.FAILED, RecordingTrouble.NO_ANSWER); throw e }
+            catch (e: CaptureStopped) { left(RecordingState.FAILED, e.trouble) }
+            return@begin
+        }
         var tries = 0
         while (true) {
             val before = file(recording).length()

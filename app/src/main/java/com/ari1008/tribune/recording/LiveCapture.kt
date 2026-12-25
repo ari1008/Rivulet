@@ -98,7 +98,16 @@ class LiveCapture(
         }
     }
 
-    private suspend fun connect(url: HttpUrl, out: Output, until: () -> Long) {
+    /** Copies an archive, which ends by itself. Told apart from a drop when the provider says its length, or lists its pieces. */
+    suspend fun copyWhole(address: String, file: File, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
+        val url = address.toHttpUrlOrNull() ?: throw CaptureStopped(RecordingTrouble.NO_CHANNEL)
+        Output(file, progress).use { out ->
+            connect(url, out, { Long.MAX_VALUE }, whole = true)
+            if (out.bytes == 0L) throw CaptureStopped(RecordingTrouble.NO_ANSWER)
+        }
+    }
+
+    private suspend fun connect(url: HttpUrl, out: Output, until: () -> Long, whole: Boolean = false) {
         val list = open(url) { answer ->
             val stream = answer.body.byteStream()
             val piece = ByteArray(1 shl 16)
@@ -114,28 +123,28 @@ class LiveCapture(
             }
             false
         }
-        if (list) follow(url, out, until, depth = 0)
+        if (list) follow(url, out, until, 0, whole)
     }
 
     /** Some panels answer 200 with a page of words when the line is taken. */
     private fun looksLikePage(piece: ByteArray, read: Int) = read > 0 && (piece[0] == '<'.code.toByte() || piece[0] == '{'.code.toByte())
 
-    private suspend fun follow(url: HttpUrl, out: Output, until: () -> Long, depth: Int) {
+    private suspend fun follow(url: HttpUrl, out: Output, until: () -> Long, depth: Int, whole: Boolean) {
         var last: Long? = null
         var hasStart = false
         while (now() < until()) {
             val (text, base) = open(url) { it.body.string() to it.request.url }
             when (val list = HlsList.read(text, base)) {
                 null -> throw CaptureStopped(RecordingTrouble.REFUSED)
-                is HlsList.Master -> return follow(list.streams.firstOrNull()?.takeIf { depth == 0 } ?: throw CaptureStopped(RecordingTrouble.REFUSED), out, until, depth + 1)
+                is HlsList.Master -> return follow(list.streams.firstOrNull()?.takeIf { depth == 0 } ?: throw CaptureStopped(RecordingTrouble.REFUSED), out, until, depth + 1, whole)
                 is HlsList.Media -> {
                     if (list.isEncrypted) throw CaptureStopped(RecordingTrouble.ENCRYPTED)
                     if (!hasStart && list.start != null) { copy(list.start, out); hasStart = true }
                     val seen = last?.takeIf { (list.segments.lastOrNull()?.sequence ?: it) >= it }
                     // A playlist also lists the last minutes: join near its end, where live is.
-                    val fresh = if (seen == null) list.segments.takeLast(3) else list.segments.filter { it.sequence > seen }
+                    val fresh = if (seen == null) (if (whole) list.segments else list.segments.takeLast(3)) else list.segments.filter { it.sequence > seen }
                     for (segment in fresh) { copy(segment.url, out); last = segment.sequence; if (now() >= until()) return }
-                    if (list.hasEnded) return
+                    if (list.hasEnded || whole) return
                     delay((list.seconds * 500).toLong().coerceIn(500, 10_000))
                 }
             }

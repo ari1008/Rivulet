@@ -74,7 +74,7 @@ class RecordingService : Service() {
         scope.launch {
             combine(center.all, (application as TribuneApp).adults.shield) { all, shield ->
                 val current = all.firstOrNull { it.isRunning } ?: all.firstOrNull { it.state == RecordingState.COPYING }
-                Triple(current?.takeIf { !it.channel.isHidden(shield) }?.let { "${it.title} · ${it.channel.name}" }, current?.until?.takeIf { current.isRunning }, current?.isRunning == false)
+                Triple(current?.takeIf { !it.channel.isHidden(shield, (application as TribuneApp).folderLock.state.value.hidden) }?.let { "${it.title} · ${it.channel.name}" }, current?.until?.takeIf { current.isRunning }, current?.isRunning == false)
             }.distinctUntilChanged().collect { (name, until, isCopy) -> manager.notify(ID, notification(name, until, isCopy)) }
         }
         scope.launch { center.isBusy.first { !it }; stopSelf() }
@@ -107,7 +107,7 @@ class RecordingService : Service() {
 
         /** Says how it ended to whoever was not looking. */
         fun tell(context: Context, recording: Recording, shield: AdultShield) {
-            if (recording.channel.isHidden(shield)) return
+            if (recording.channel.isHidden(shield, (context.applicationContext as TribuneApp).folderLock.state.value.hidden)) return
             val title = context.getString(if (recording.state == RecordingState.DONE) R.string.recording_done else R.string.recording_failed)
             runCatching { context.getSystemService(NotificationManager::class.java).notify(recording.id.hashCode(), builder(context).setContentTitle(title).setContentText("${recording.title} · ${recording.channel.name}").setAutoCancel(true).build()) }
         }
