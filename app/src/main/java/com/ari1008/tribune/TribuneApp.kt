@@ -28,10 +28,10 @@ import com.ari1008.tribune.catalog.StreamingGuide
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.AccountStore
 import com.ari1008.tribune.data.EmbyServer
-import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.EmbySignIn
 import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.PlexRoute
 import com.ari1008.tribune.data.PlexServer
 import com.ari1008.tribune.data.PlexSignIn
@@ -48,6 +48,7 @@ import com.ari1008.tribune.live.SubscriptionLine
 import com.ari1008.tribune.locks.AdultLock
 import com.ari1008.tribune.locks.FolderLock
 import com.ari1008.tribune.locks.LockCode
+import com.ari1008.tribune.music.MusicPlayer
 import com.ari1008.tribune.people.PeopleStore
 import com.ari1008.tribune.people.Viewer
 import com.ari1008.tribune.recording.RecordingCenter
@@ -65,12 +66,12 @@ import com.ari1008.tribune.sport.SportsHub
 import com.ari1008.tribune.subtitles.AddedSubtitles
 import com.ari1008.tribune.subtitles.SubtitleAccounts
 import com.ari1008.tribune.subtitles.SubtitleHttp
-import com.ari1008.tribune.transfer.Belongings
 import com.ari1008.tribune.tracking.Scrobbler
 import com.ari1008.tribune.tracking.TokenStore
 import com.ari1008.tribune.tracking.Tracked
 import com.ari1008.tribune.tracking.TrackingHub
 import com.ari1008.tribune.tracking.TrackingService
+import com.ari1008.tribune.transfer.Belongings
 import com.ari1008.tribune.ui.Page
 import com.ari1008.tribune.widgets.WidgetFeed
 import java.util.concurrent.TimeUnit
@@ -116,8 +117,11 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val dispatcharr by lazy { ServerRecorder(vault, http, background) }
 
     val castDevices by lazy { CastBrowser(this) }
+    /** The music, which goes on behind every page and with the screen off. */
+    val music by lazy { MusicPlayer(this, background) }
+
     /** What plays on a Chromecast, for as long as it does. */
-    val cast by lazy { CastController(http, background) { CastService.follow(this, it) } }
+    val cast by lazy { CastController(http, background) { if (it) music.pause(); CastService.follow(this, it) } }
 
     private val services by lazy {
         // A key rides in some addresses, so nothing is kept, and a redirection must stay encrypted.
@@ -217,6 +221,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
 
     fun signOut() {
         val leaving = _server.value ?: return
+        music.stop()
         accounts.save(null)
         _server.value = null
         catalog.follow(null)
