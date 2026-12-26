@@ -142,11 +142,7 @@ struct PinEntrySheet: View {
                                 key: key,
                                 pin: $pin,
                                 isFocused: focusedButton == key,
-                                onSubmit: {
-                                    if pin.count == 4 {
-                                        onSubmit(pin, rememberPin)
-                                    }
-                                }
+                                onSubmit: { onSubmit($0, rememberPin) }
                             )
                             .focused($focusedButton, equals: key)
                         }
@@ -181,11 +177,6 @@ struct PinEntrySheet: View {
         // A wrong PIN is typed again from the start.
         .onChange(of: error) { _, error in
             if error != nil { pin = "" }
-        }
-        .onChange(of: pin) { _, newValue in
-            if newValue.count == 4 {
-                onSubmit(newValue, rememberPin)
-            }
         }
     }
 }
@@ -237,7 +228,7 @@ private struct PinPadButton: View {
     let key: String
     @Binding var pin: String
     let isFocused: Bool
-    let onSubmit: () -> Void
+    let onSubmit: (String) -> Void
 
     var body: some View {
         Button {
@@ -289,11 +280,12 @@ private struct PinPadButton: View {
                 pin.removeLast()
             }
         case "submit":
-            onSubmit()
+            if pin.count == 4 { onSubmit(pin) }
         default:
-            if pin.count < 4 {
-                pin += key
-            }
+            // A digit after a refused PIN starts the next one.
+            let typed = pin.count < 4 ? pin + key : key
+            pin = typed
+            if typed.count == 4 { onSubmit(typed) }
         }
     }
 }

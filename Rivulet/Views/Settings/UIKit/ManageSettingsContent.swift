@@ -26,7 +26,10 @@ extension SettingsContent {
 
     static var manage: [SettingsRowItem] {
         guard let manager = openManager else { return [] }
-        guard manager.hasLoaded else { return [SettingsRowItem(id: "manageLoading", title: "Loading…", kind: .info(value: { "" }))] }
+        guard manager.hasLoaded else {
+            // Selectable, not .info: focus needs somewhere to be until the page is loaded.
+            return [SettingsRowItem(id: "manageLoading", title: "Loading…", kind: .action(destructive: false, handler: { _ in }))]
+        }
         var rows = [SettingsRowItem]()
         if let failure = manager.failure { rows.append(SettingsRowItem(id: "manageFailure", verbatim: failure, kind: .info(value: { "" }))) }
         rows.append(.header("Watching Now"))
@@ -73,7 +76,9 @@ extension SettingsContent {
         guard let manager = openManager, let id = openedUserID, let user = manager.users.first(where: { $0.id == id }) else { return [] }
         let current = { manager.users.first { $0.id == id } ?? user }
         guard manager.canLimit(user) else {
-            return [SettingsRowItem(id: "managedAdministrator", title: "Administrator", kind: .info(value: { String(localized: "No Limit") }))]
+            // Selectable for the same reason: it is the page's only row.
+            return [SettingsRowItem(id: "managedAdministrator", title: "Administrator", kind: .selectable(
+                isSelected: { false }, value: { String(localized: "No Limit") }, handler: { _ in }))]
         }
         func toggle(_ id: String, _ title: String, get: @escaping (ManagedUser) -> Bool,
                     set: @escaping (HomeManager, Bool) async throws -> Void) -> SettingsRowItem {

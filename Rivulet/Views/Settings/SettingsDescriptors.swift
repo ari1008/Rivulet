@@ -54,6 +54,7 @@ enum SettingsDescriptorStore {
         if id.hasPrefix("alim_") { return descriptors["autoplayLimit"] }
         if id.hasPrefix("plexServer_") { return descriptors["plexServerOption"] }
         if id.hasPrefix("lib_") { return descriptors["libraryRow"] }
+        if id.hasPrefix("personUser_") { return descriptors["personUserRow"] }
         if id.hasPrefix("managedUser_") { return descriptors["managedUserRow"] }
         if id.hasPrefix("managedRequest_") { return descriptors["managedRequestRow"] }
         if id.hasPrefix("sb_#livetv") { return descriptors["sidebarLiveTVRow"] }
@@ -668,6 +669,10 @@ enum SettingsDescriptorStore {
         "personChild": SettingDescriptor(
             icon: "figure.child",
             description: "Shows only movies and shows rated for this age, without settings. Your own profile needs a code first."
+        ),
+        "personUserRow": SettingDescriptor(
+            icon: "person.crop.circle",
+            description: "The server account that keeps what this person watched. Add accounts in Settings > Servers first."
         ),
         "personLiveTV": SettingDescriptor(
             icon: "tv",

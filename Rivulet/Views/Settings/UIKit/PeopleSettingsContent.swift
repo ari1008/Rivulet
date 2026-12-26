@@ -30,9 +30,16 @@ extension SettingsContent {
             SettingsRowItem(id: "person_\(viewer.id)", verbatim: viewer.name, kind: .navigationAction(
                 .person, value: { viewer.code == nil ? "" : String(localized: "Has a code") }, prepare: { openedViewerID = viewer.id }))
         } + [
-            SettingsRowItem(id: "addPerson", title: "Add a Person", kind: .textEntry(
-                value: { "" }, placeholder: "", hint: nil, suggestions: [], keyboardType: .default) { ViewerStore.shared.add($0) }),
+            // Not a .textEntry, which would show "Not set" beside a button.
+            SettingsRowItem(id: "addPerson", title: "Add a Person", kind: .action(destructive: false, handler: presentNewPerson)),
         ]
+    }
+
+    private static func presentNewPerson(on vc: UIViewController) {
+        vc.present(TextEntryViewController(title: String(localized: "Add a Person"), message: nil, initialText: "") { [weak vc] name in
+            ViewerStore.shared.add(name)
+            (vc as? SettingsPageViewController)?.reloadRows()
+        }, animated: true)
     }
 
     static var person: [SettingsRowItem] {

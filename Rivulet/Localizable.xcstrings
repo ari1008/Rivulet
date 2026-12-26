@@ -46361,6 +46361,16 @@
         }
       }
     },
+    "The server account that keeps what this person watched. Add accounts in Settings > Servers first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le compte du serveur qui garde ce que cette personne a regardé. Ajoutez d’abord les comptes dans Réglages > Serveurs."
+          }
+        }
+      }
+    },
     "The server can't find this video's file. It may have been moved or deleted." : {
       "localizations" : {
         "de" : {
