@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,17 +75,18 @@ fun PersonPage(app: TribuneApp, id: String, access: Access, navigator: Navigator
         Text(stringResource(R.string.people_code), Modifier.padding(top = 16.dp), style = Type.section)
         val hasCode = id in people.coded
         Text(stringResource(when { hasCode && people.needsCode(id) -> R.string.people_code_kept; hasCode -> R.string.people_code_on; else -> R.string.people_code_off }), color = Palette.secondary)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Drawn anew, so that the remote stays here when the second button goes.
+        key(hasCode) { FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionButton(stringResource(if (hasCode) R.string.adult_change else R.string.people_code_choose), { coding = id }, Modifier.remembersFocus("code"), Icons.lock)
             if (hasCode && !people.needsCode(id)) ActionButton(stringResource(R.string.people_code_remove), { store.setCode(id, null) })
-        }
+        } }
         if (!manages) return@FormPage
 
         Text(stringResource(R.string.people_child), Modifier.padding(top = 16.dp), style = Type.section)
         Text(stringResource(R.string.people_child_about), color = Palette.secondary)
         if (Viewer.FIRST !in people.coded && !viewer.isChild) {
             Text(stringResource(R.string.people_child_needs_code))
-            ActionButton(stringResource(R.string.people_first_code), { coding = Viewer.FIRST }, Modifier.remembersFocus("firstCode"), Icons.lock)
+            ActionButton(stringResource(R.string.people_first_code), { coding = Viewer.FIRST }, Modifier.remembersFocus("adult"), Icons.lock)
         } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(stringResource(R.string.people_adult), !viewer.isChild, { store.setChildAge(id, null) }, Modifier.remembersFocus("adult"))
             for (age in AgeRating.CHOICES) Chip(stringResource(R.string.people_age, age), viewer.childAge == age, { store.setChildAge(id, age) }, Modifier.remembersFocus("age$age"))
@@ -100,10 +102,10 @@ fun PersonPage(app: TribuneApp, id: String, access: Access, navigator: Navigator
         for (home in app.homeAccounts.distinctBy { it.serverId }) {
             val theirs = own.firstOrNull { it.serverId == home.serverId }
             Text("${home.serverName} · ${theirs?.userName ?: stringResource(R.string.people_same_user, home.userName)}", style = Type.label)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            key(theirs != null) { FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionButton(stringResource(if (theirs == null) R.string.people_own_user else R.string.people_other_user), { navigator.open(Page.OwnUser(id, home.serverId)) }, Modifier.remembersFocus("user:${home.serverId}"), Icons.person)
                 if (theirs != null) ActionButton(stringResource(R.string.people_shared_user), { app.takeAccount(id, home.serverId); revision++ })
-            }
+            } }
         }
 
         Text(stringResource(R.string.people_delete), Modifier.padding(top = 16.dp), style = Type.section)

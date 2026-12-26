@@ -21,7 +21,10 @@ Une seule application pour les smartphones, les tablettes et Android TV, à part
 - **Demandes** à ton Jellyseerr ou Overseerr, sans quitter l'application.
 - **Trakt, Simkl et Letterboxd** : ce que tu regardes, tes étoiles et tes « j'aime ».
 - **Widgets** sur le téléphone et la tablette (à regarder, ajouts récents, tes équipes) et rangée « Continuer à regarder » sur l'accueil d'Android TV.
-- **Plusieurs personnes**, chacune avec ses équipes, ses chaînes favorites, ses listes et ses comptes de suivi.
+- **Plusieurs personnes**, chacune avec ses équipes, ses chaînes favorites, ses listes, ses demandes et ses comptes de suivi, et si elle veut un code à quatre chiffres et son propre utilisateur sur le serveur. La première personne règle tout : les autres n'ont la télé en direct que si elle la leur donne, et peuvent ajouter leur propre abonnement.
+- **Profils enfants** : seuls les films et séries classés pour leur âge, sans réglages, et un code pour en sortir.
+- **Une seule ligne** : avant de lancer une chaîne, Tribune demande au fournisseur si quelqu'un d'autre regarde, plutôt que de le couper.
+- **Gérer la maison**, pour qui administre un serveur Emby ou Jellyfin : qui regarde quoi, demandes à accepter, utilisateurs et limites de chacun.
 - **D'un appareil à l'autre** : réglages et connexions copiés par le réseau de la maison, chiffrés, avec un code à comparer sur les deux écrans. Rien à taper sur la télé.
 - **Chromecast** pour les films, les séries et les chaînes, depuis le téléphone et la tablette.
 - **Image dans l'image** sur le téléphone et la tablette.

@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,6 +73,11 @@ fun ManagePage(app: TribuneApp, navigator: Navigator) {
         busy = pending.request.id; error = null
         scope.launch { try { manager.answer(pending, accept) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e }; busy = null }
     }
+    // The last request answered leaves the remote on nothing.
+    val next = remember { FocusRequester() }
+    val isTv = LocalMetrics.current.isTv
+    var hadRequests by remember { mutableStateOf(false) }
+    LaunchedEffect(state.pending.isEmpty()) { if (state.pending.isNotEmpty()) hadRequests = true else if (hadRequests && isTv) runCatching { next.requestFocus() } }
     FormPage(stringResource(R.string.manage), navigator) {
         if (state.servers.any { !it.hasLoaded }) Waiting(Modifier.fillMaxWidth().padding(24.dp))
         val watching = state.servers.flatMap { it.watching }
@@ -92,17 +99,17 @@ fun ManagePage(app: TribuneApp, navigator: Navigator) {
                 Text(listOfNotNull(pending.title.name, pending.title.year).joinToString(" · "), style = Type.label)
                 Text(listOfNotNull(pending.request.requestedBy?.displayName?.let { stringResource(R.string.manage_asked_by, it) }, seasons).joinToString(" · "), color = Palette.secondary, style = Type.small)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton(stringResource(R.string.manage_accept), { answer(pending, true) }, icon = Icons.check, enabled = busy == null)
-                    ActionButton(stringResource(R.string.manage_decline), { answer(pending, false) }, icon = Icons.close, enabled = busy == null)
+                    ActionButton(stringResource(R.string.manage_accept), { answer(pending, true) }, icon = Icons.check)
+                    ActionButton(stringResource(R.string.manage_decline), { answer(pending, false) }, icon = Icons.close)
                 }
             }
         }
-        for (server in state.servers) {
+        for ((i, server) in state.servers.withIndex()) {
             val owner = server.admin.account.owner
             Text(stringResource(R.string.manage_users, server.admin.account.serverName), Modifier.padding(top = 16.dp), style = Type.section)
             server.error?.let { Text(explain(it), color = Palette.progress) }
             for (user in server.users) UserLine(user, server.admin.canLimit(user), Modifier.remembersFocus("$owner|${user.id}", first = user == state.servers.first().users.firstOrNull())) { navigator.open(Page.ManageUser(owner, user.id)) }
-            if (server.hasLoaded) ActionButton(stringResource(R.string.manage_add), { navigator.open(Page.NewUser(owner)) }, Modifier.remembersFocus("add$owner"), Icons.plus)
+            if (server.hasLoaded) ActionButton(stringResource(R.string.manage_add), { navigator.open(Page.NewUser(owner)) }, (if (i == 0) Modifier.focusRequester(next) else Modifier).remembersFocus("add$owner"), Icons.plus)
         }
     }
 }
