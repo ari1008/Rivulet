@@ -40,6 +40,8 @@ sealed class ServerError(message: String? = null) : Exception(message) {
     class NoQuickConnect : ServerError()
     class CodeExpired : ServerError()
     class NotFound : ServerError()
+    /** Signed in, but without the right to do this. */
+    class NotAllowed : ServerError()
     class NotPlayable : ServerError()
     class Http(val status: Int) : ServerError("HTTP $status")
 }

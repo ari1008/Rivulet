@@ -75,7 +75,7 @@ data class SeerrTitle(
 
 /** One request. It names its title by number only. */
 @Serializable
-class SeerrRequest(val id: Int, val status: Int = 0, private val type: String = "movie", private val media: Media = Media(), private val seasons: List<SeasonState>? = null) {
+class SeerrRequest(val id: Int, val status: Int = 0, private val type: String = "movie", private val media: Media = Media(), private val seasons: List<SeasonState>? = null, val requestedBy: SeerrUser? = null) {
     @Serializable class Media(val tmdbId: Int = 0, val status: Int? = null)
     val key get() = TitleKey(type != "tv", media.tmdbId)
     val seasonNumbers: List<Int> get() = seasons.orEmpty().map { it.seasonNumber }.sorted()
@@ -88,7 +88,10 @@ class SeerrRequest(val id: Int, val status: Int = 0, private val type: String = 
     val canCancel get() = status == 1
 }
 
-@Serializable class SeerrUser(val id: Int, val displayName: String? = null)
+@Serializable class SeerrUser(val id: Int, val displayName: String? = null, private val permissions: Int = 0) {
+    /** Seerr's own bits: administrator, or allowed to manage requests. */
+    val canManageRequests get() = permissions and (2 or 16) != 0
+}
 
 /** The sign-in every call carries: Seerr's session cookie, or the server's key, which acts as its owner. */
 @Serializable data class SeerrCredential(val value: String, val isKey: Boolean)
@@ -143,6 +146,10 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
     /** Newest first, and one person's: an administrator would otherwise see everyone's. */
     suspend fun requests(user: Int): List<SeerrRequest> =
         get<Requests>("request", "take" to "40", "skip" to "0", "sort" to "added", "filter" to "all", "requestedBy" to "$user").results
+
+    /** Everyone's that wait for an answer, the oldest first. */
+    suspend fun pending(): List<SeerrRequest> = get<Requests>("request", "take" to "40", "skip" to "0", "sort" to "added", "filter" to "pending").results.reversed()
+    suspend fun answer(request: Int, accept: Boolean) { val answer = raw("POST", "request/$request/${if (accept) "approve" else "decline"}"); if (answer.status !in 200..299) throw failure(answer) }
 
     /** Asks for a film, or for these seasons of a series. */
     suspend fun request(key: TitleKey, seasons: List<Int> = emptyList()) {

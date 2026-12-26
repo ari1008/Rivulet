@@ -855,4 +855,41 @@
     </plurals>
     <string name="people_code_of">Code de « %1$s »</string>
     <string name="people_code_first">Code de « %1$s », pour ouvrir « %2$s »</string>
+    <string name="manage">Gérer la maison</string>
+    <string name="manage_about">Qui regarde quoi, les demandes à accepter, et ce que chaque utilisateur de ton serveur peut faire.</string>
+    <string name="manage_open">Gérer</string>
+    <string name="manage_now">En train de regarder</string>
+    <string name="manage_nobody">Personne ne regarde.</string>
+    <string name="manage_paused">en pause</string>
+    <string name="manage_requests">Demandes à accepter</string>
+    <string name="manage_no_request">Aucune demande en attente.</string>
+    <string name="manage_asked_by">demandé par %1$s</string>
+    <string name="manage_accept">Accepter</string>
+    <string name="manage_decline">Refuser</string>
+    <string name="manage_users">Utilisateurs de %1$s</string>
+    <string name="manage_admin">Administrateur</string>
+    <string name="manage_disabled">Compte désactivé</string>
+    <string name="manage_no_limit">Sans limite</string>
+    <string name="manage_add">Ajouter un utilisateur</string>
+    <string name="manage_add_about">Cette personne se connectera à %1$s avec ce nom et ce mot de passe.</string>
+    <string name="manage_add_save">Créer le compte</string>
+    <string name="manage_user_about">Sur %1$s, dans cette app comme dans les autres.</string>
+    <string name="manage_allowed">Compte actif</string>
+    <string name="manage_allowed_about">Désactivé, il ne peut plus ni se connecter ni regarder.</string>
+    <string name="manage_live">TV en direct du serveur</string>
+    <string name="manage_live_about">Les chaînes du serveur, pas l’abonnement IPTV.</string>
+    <string name="manage_downloads">Téléchargements</string>
+    <string name="manage_downloads_about">Garder des films et séries sur un appareil.</string>
+    <string name="manage_away">Regarder hors de la maison</string>
+    <string name="manage_away_about">Sans cela, le serveur ne répond que sur le réseau de la maison.</string>
+    <string name="manage_limit">Écrans en même temps</string>
+    <string name="error_not_allowed">Le serveur a refusé.</string>
+    <plurals name="manage_seasons">
+        <item quantity="one">Saison %2$s</item>
+        <item quantity="other">Saisons %2$s</item>
+    </plurals>
+    <plurals name="manage_screens">
+        <item quantity="one">%1$d écran à la fois</item>
+        <item quantity="other">%1$d écrans à la fois</item>
+    </plurals>
 </resources>

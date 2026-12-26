@@ -28,7 +28,7 @@ data class Access(
         is Page.Detail -> allows(page.id)
         Page.Adults, is Page.FolderCode -> hasLive && !isChild
         Page.LiveSettings, Page.LiveFolders -> ownsLive
-        Page.Recorder, Page.Subtitles, Page.SendSettings, Page.ReceiveSettings, Page.AddServer, Page.People, is Page.OwnUser -> isManager
+        Page.Recorder, Page.Subtitles, Page.SendSettings, Page.ReceiveSettings, Page.AddServer, Page.People, is Page.OwnUser, Page.Manage, is Page.ManageUser, is Page.NewUser -> isManager
         Page.Services -> isManager
         is Page.PersonSettings -> isManager || !isChild && page.id == people.activeId
         Page.OwnLive -> !isManager && !isChild && (!hasLive || ownsLive)

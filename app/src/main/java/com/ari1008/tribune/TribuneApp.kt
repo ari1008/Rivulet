@@ -4,7 +4,11 @@
 package com.ari1008.tribune
 
 import kotlinx.coroutines.flow.StateFlow
+import com.ari1008.tribune.data.EmbyClient
 import com.ari1008.tribune.live.Subscription
+import com.ari1008.tribune.manage.HomeManager
+import com.ari1008.tribune.manage.ServerAdmin
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import com.ari1008.tribune.data.ChildSafeServer
 import com.ari1008.tribune.catalog.ChildCatalog
 import android.app.Application
@@ -296,6 +300,9 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     fun server(owner: String): MediaServer? = _server.value?.parts?.firstOrNull { it.owner == owner } ?: others.getOrPut(owner) {
         (signedIn.accounts + people.state.value.viewers.flatMap { accounts.own(it.suffix) }).firstOrNull { it.owner == owner }?.let { open(it, signedIn.tag(owner), null) }
     }
+
+    /** What the first person runs for everyone. */
+    val manager by lazy { HomeManager({ signedIn.accounts }, { ServerAdmin(it, EmbyClient(it.serverUrl.toHttpUrl(), it.token, device, http, it.kind)) }) { requests(null) } }
 
     /** The servers of the home, which the first person signed in to. */
     val homeAccounts: List<Account> get() = signedIn.accounts

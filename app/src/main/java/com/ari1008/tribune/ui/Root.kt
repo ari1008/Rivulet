@@ -9,6 +9,9 @@ import com.ari1008.tribune.people.OwnLivePage
 import com.ari1008.tribune.people.OwnUserPage
 import com.ari1008.tribune.people.PersonPage
 import com.ari1008.tribune.people.WhoPage
+import com.ari1008.tribune.manage.ManagePage
+import com.ari1008.tribune.manage.ManageUserPage
+import com.ari1008.tribune.manage.NewUserPage
 import com.ari1008.tribune.people.PeopleStore
 import com.ari1008.tribune.people.Access
 import androidx.activity.compose.BackHandler
@@ -163,6 +166,10 @@ sealed interface Page {
     @Serializable data class PersonSettings(val id: String) : Page
     /** The server user someone gets of their own. */
     @Serializable data class OwnUser(val who: String, val server: String) : Page
+    /** Who watches what, the requests to answer and the servers' users, for whoever runs a server. */
+    @Serializable data object Manage : Page
+    @Serializable data class ManageUser(val owner: String, val user: String) : Page
+    @Serializable data class NewUser(val owner: String) : Page
     /** The subscription someone adds for themselves. */
     @Serializable data object OwnLive : Page
     @Serializable data object AddServer : Page
@@ -332,6 +339,9 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                     is Page.PersonSettings -> PersonPage(app, page.id, access, navigator)
                     is Page.OwnUser -> OwnUserPage(app, page.who, page.server, navigator)
                     Page.OwnLive -> OwnLivePage(app, navigator)
+                    Page.Manage -> ManagePage(app, navigator)
+                    is Page.ManageUser -> ManageUserPage(app, page.owner, page.user, navigator)
+                    is Page.NewUser -> NewUserPage(app, page.owner, navigator)
                     Page.Tracking -> TrackingPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(app, server, page, navigator)

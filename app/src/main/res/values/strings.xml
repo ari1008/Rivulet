@@ -852,4 +852,41 @@
     </plurals>
     <string name="people_code_of">Code of “%1$s”</string>
     <string name="people_code_first">Code of “%1$s”, to open “%2$s”</string>
+    <string name="manage">Manage the home</string>
+    <string name="manage_about">Who is watching, requests to answer, and what each user of your server may do.</string>
+    <string name="manage_open">Manage</string>
+    <string name="manage_now">Watching now</string>
+    <string name="manage_nobody">Nobody is watching.</string>
+    <string name="manage_paused">paused</string>
+    <string name="manage_requests">Requests to answer</string>
+    <string name="manage_no_request">No request is waiting.</string>
+    <string name="manage_asked_by">asked by %1$s</string>
+    <string name="manage_accept">Accept</string>
+    <string name="manage_decline">Decline</string>
+    <string name="manage_users">Users of %1$s</string>
+    <string name="manage_admin">Administrator</string>
+    <string name="manage_disabled">Account turned off</string>
+    <string name="manage_no_limit">No limit</string>
+    <string name="manage_add">Add a user</string>
+    <string name="manage_add_about">They will sign in to %1$s with this name and password.</string>
+    <string name="manage_add_save">Create the account</string>
+    <string name="manage_user_about">On %1$s, in this app and in any other.</string>
+    <string name="manage_allowed">Account turned on</string>
+    <string name="manage_allowed_about">Turned off, it can no longer sign in or watch.</string>
+    <string name="manage_live">Live TV of the server</string>
+    <string name="manage_live_about">The server’s own channels, not the IPTV subscription.</string>
+    <string name="manage_downloads">Downloads</string>
+    <string name="manage_downloads_about">Keep films and series on a device.</string>
+    <string name="manage_away">Watch away from home</string>
+    <string name="manage_away_about">Without it, the server only answers on the home network.</string>
+    <string name="manage_limit">Screens at the same time</string>
+    <string name="error_not_allowed">The server didn’t allow this.</string>
+    <plurals name="manage_seasons">
+        <item quantity="one">Season %2$s</item>
+        <item quantity="other">Seasons %2$s</item>
+    </plurals>
+    <plurals name="manage_screens">
+        <item quantity="one">%1$d screen at a time</item>
+        <item quantity="other">%1$d screens at a time</item>
+    </plurals>
 </resources>

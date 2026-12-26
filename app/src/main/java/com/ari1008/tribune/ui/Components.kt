@@ -310,6 +310,7 @@ fun explain(error: Throwable): String = when (error) {
     is ServerError.WrongPassword -> stringResource(R.string.error_password)
     is ServerError.Refused -> error.reason.ifEmpty { stringResource(R.string.error_password) }
     is ServerError.SignedOut -> stringResource(R.string.error_signed_out)
+    is ServerError.NotAllowed -> stringResource(R.string.error_not_allowed)
     is ServerError.NotFound -> stringResource(R.string.error_not_found)
     is ServerError.NotPlayable -> stringResource(R.string.error_not_playable)
     is ConnectError.WrongPassword -> stringResource(R.string.error_connect_password)

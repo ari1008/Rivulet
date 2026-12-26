@@ -62,6 +62,13 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
             }
         }
         if (access.isManager) {
+            val home by app.manager.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { app.manager.look() }
+            if (home.isOffered) {
+                Text(stringResource(R.string.manage), Modifier.padding(top = 4.dp), style = Type.section)
+                Text(stringResource(R.string.manage_about), color = Palette.secondary)
+                ActionButton(stringResource(R.string.manage_open), { navigator.open(Page.Manage) }, Modifier.remembersFocus("manage"), Icons.shield)
+            }
             for (one in server.parts) SignedInServer(app, server, one)
             Text(stringResource(R.string.server_add_about), color = Palette.secondary)
             ActionButton(stringResource(R.string.server_add), { navigator.open(Page.AddServer) }, Modifier.remembersFocus("addServer"), Icons.plus)
