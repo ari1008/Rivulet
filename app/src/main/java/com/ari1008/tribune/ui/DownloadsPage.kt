@@ -92,7 +92,7 @@ fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     // The subscription may be read from the device after this page opens.
     val live by app.live.state.collectAsStateWithLifecycle()
     val owners = remember(live.source, server) { server.parts.mapTo(hashSetOf(app.films.owner)) { it.owner } }
-    val mine = every.filter { it.owner in owners && !it.isHidden(shield) }
+    val mine = every.filter { it.owner in owners && !it.isHidden(shield) && app.downloads.suits(it) }
     val others = every.filter { it.owner !in owners }
     var removing by remember { mutableStateOf<String?>(null) }
     var removingAll by remember { mutableStateOf(false) }
@@ -114,8 +114,8 @@ fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
             item("settings") { Settings(app, settings) }
             if (every.isNotEmpty()) item("room") {
                 Column(Modifier.padding(top = 22.dp).widthIn(max = 620.dp), Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.downloads_room, size(every)), style = Type.label)
-                    if (others.isNotEmpty()) {
+                    Text(stringResource(R.string.downloads_room, size(if (app.people.state.value.isManager) every else mine)), style = Type.label)
+                    if (others.isNotEmpty() && app.people.state.value.isManager) {
                         Text(stringResource(R.string.downloads_others, others.size, size(others)), color = Palette.secondary, style = Type.small)
                         ActionButton(stringResource(R.string.downloads_remove_others), { app.downloads.remove(others.map { it.id }) }, icon = Icons.delete)
                     }
@@ -309,7 +309,7 @@ fun NoAnswer(app: TribuneApp, server: MediaServer, error: Throwable, onRetry: ()
     Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Text(explain(error), color = Palette.secondary, textAlign = TextAlign.Center)
         ActionButton(stringResource(R.string.retry), onRetry, icon = Icons.replay, main = true)
-        if (!LocalMetrics.current.isTv && all.any { it.state == DownloadState.DONE && (it.isPanel || server.parts.any { s -> s.owner == it.owner }) && !it.isHidden(shield) })
+        if (!LocalMetrics.current.isTv && all.any { it.state == DownloadState.DONE && (it.isPanel || server.parts.any { s -> s.owner == it.owner }) && !it.isHidden(shield) && app.downloads.suits(it) })
             ActionButton(stringResource(R.string.downloads_open), { navigator.open(Page.Downloads) }, icon = Icons.download)
     }
 }

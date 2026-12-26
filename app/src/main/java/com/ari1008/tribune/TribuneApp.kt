@@ -3,6 +3,10 @@
 
 package com.ari1008.tribune
 
+import kotlinx.coroutines.flow.StateFlow
+import com.ari1008.tribune.live.Subscription
+import com.ari1008.tribune.data.ChildSafeServer
+import com.ari1008.tribune.catalog.ChildCatalog
 import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
@@ -106,16 +110,44 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val folderLock by lazy { FolderLock(getSharedPreferences("folderLock", Context.MODE_PRIVATE), LockCode(vault, "folderCode")) }
     /** Who shares the app. */
     val people: PeopleStore by lazy {
-        PeopleStore(getSharedPreferences("people", Context.MODE_PRIVATE), switched = { sport.reload(); live.reload(); films.reload(); tracking.retryPending() }) { who ->
-            sport.forget(who); live.forget(who); films.forget(who); hub(who).forget(); hubs.remove(who)
+        PeopleStore(getSharedPreferences("people", Context.MODE_PRIVATE), { LockCode(vault, "code_$it") }, ::personChanged) { who ->
+            sport.forget(who); home.live.forget(who); home.films.forget(who); hub(who).forget(); hubs.remove(who)
+            requests(who).signOut(); centers.remove(who)
+            recordings.removeAll(who); subscriptions.remove(who)?.discard()
+            accounts.keepOwn(who, emptyList())
         }
     }
-    private val viewer get() = people.state.value.suffix
-    val live by lazy {
-        LiveTv(this, vault, http, background, adults, folderLock, isMetered = { getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false }, inUse = { recordings.plans.value.mapTo(HashSet()) { it.channel.id } }, viewer = { viewer })
+    private fun personChanged() {
+        adults.shut(); folderLock.shut(); music.stop()
+        _subscription.value = theirs()
+        sport.reload(); subscriptions.values.forEach { it.live.reload(); it.films.reload() }; tracking.retryPending()
+        gather()
     }
+    private val viewer get() = people.state.value.suffix
+
+    // Live TV: the home's subscription, and one each person may add for themselves
+
+    private val subscriptions = HashMap<String?, Subscription>()
+    /** [who] added it for themselves; null for the home's. */
+    fun subscription(who: String?): Subscription = subscriptions.getOrPut(who) {
+        val live = LiveTv(this, vault, http, background, adults, folderLock, isMetered = { getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false }, inUse = { recordings.plans.value.filter { it.who == who }.mapTo(HashSet()) { it.channel.id } }, viewer = { viewer }, own = who)
+        val broadcasts = BroadcastGuide(live, background)
+        Subscription(who, live, IptvFilms(this, live, adults, background, who) { viewer }, broadcasts, SportsHub(sports, broadcasts, sport))
+    }
+    val home get() = subscription(null)
+    /** The home's for who was given it, or else their own, which may have nothing in it. */
+    private fun theirs(): Subscription {
+        val people = people.state.value
+        return if (people.isManager || people.active?.seesLive == true && home.live.hasSource.value) home else subscription(people.suffix)
+    }
+    private val _subscription by lazy { MutableStateFlow(theirs()) }
+    /** What the person here watches. */
+    val subscription: StateFlow<Subscription> get() = _subscription
+    val live get() = subscription.value.live
     /** The films and series of the subscription, which are never mixed with the server's. */
-    val films by lazy { IptvFilms(this, live, adults, background) { viewer } }
+    val films get() = subscription.value.films
+    /** Whose films are kept on this device: they go on downloading whoever is here. */
+    fun films(owner: String): IptvFilms? = listOf(home, subscription.value).firstOrNull { it.films.owner == owner }?.films
 
     /** The one stream a subscription often allows, and who has it. */
     val line = SubscriptionLine()
@@ -142,7 +174,11 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** The person's keys for the services that ask for nothing else. */
     val keys by lazy { ServiceKeys(vault, serviceHttp) }
     /** The person's Seerr, at the address they typed. */
-    val requests by lazy { RequestCenter(vault, ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()), background, { keys.mdbList }, { Belongings.isShared(this) }) }
+    val requests: RequestCenter get() = requests(viewer)
+    /** One account for each person: the server then knows who asked. */
+    private val centers = HashMap<String?, RequestCenter>()
+    private val requestHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()) }
+    fun requests(who: String?) = centers.getOrPut(who) { RequestCenter(vault, requestHttp, background, { keys.mdbList }, { Belongings.isShared(this) }, who) }
     val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.client) } }
 
     /** The person's Trakt and Simkl accounts, and what they said of what they watched. */
@@ -160,6 +196,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** A title as the services outside know it. Null for what they must not hear of. */
     suspend fun tracked(title: Title): Tracked? {
         val source = source(server.value ?: return null, title.id)
+        val films = this.films
         if (source === films) {
             val (folders, isMarked) = films.place(title)
             if (adults.shield.value.copy(isOpen = false).hides(folders, isMarked)) return null
@@ -183,8 +220,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private val sportsHttp by lazy { SportsHttp(sportHttp) }
     val sport by lazy { SportStore(getSharedPreferences("sport", Context.MODE_PRIVATE)) { viewer } }
     val sports: SportsFeed by lazy { SportsDirectory(sportsHttp) }
-    val broadcasts by lazy { BroadcastGuide(live, background) }
-    val sportsHub by lazy { SportsHub(sports, broadcasts, sport) }
+    val broadcasts get() = subscription.value.broadcasts
+    val sportsHub get() = subscription.value.hub
     val releases by lazy { PublicReleaseSource(sportsHttp) { resources.configuration.locales[0].language } }
     val alerts by lazy { AlertCenter(this) }
     /** A score in a notification must be of now, or say that it is not. */
@@ -220,24 +257,60 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         widgets.start()
     }
 
-    private fun open(account: Account, tag: ServerTag?): MediaServer {
-        val server = when (account.kind) {
-            ServerKind.PLEX -> PlexServer(account, device, http, plexRoute, tag) { known -> plexSignIn.again(known)?.also { withContext(Dispatchers.Main) { keep(signedIn.updated(it)) } } }.also { background.launch { it.settle() } }
+    private var openedFor: Int? = null
+
+    private fun open(account: Account, tag: ServerTag?, age: Int?): MediaServer {
+        val whole = when (account.kind) {
+            ServerKind.PLEX -> PlexServer(account, device, http, plexRoute, tag) { known -> plexSignIn.again(known)?.also { withContext(Dispatchers.Main) { moved(it) } } }.also { background.launch { it.settle() } }
             else -> EmbyServer(account, device, http)
         }
+        val server = age?.let { ChildSafeServer(whole, it) } ?: whole
         return if (tag == null) server else TaggedServer(server, tag)
+    }
+    private fun moved(account: Account) {
+        keep(signedIn.updated(account))
+        for (person in people.state.value.viewers) person.suffix?.let { who ->
+            val own = accounts.own(who)
+            if (own.any { it.owner == account.owner }) accounts.keepOwn(who, own.map { if (it.owner == account.owner) account else it })
+        }
     }
 
     private fun keep(accounts: SignedIn) { signedIn = accounts; this.accounts.save(accounts) }
 
     /** Makes one server of all those signed in to. Those already open stay as they are, but for [fresh]. */
     private fun gather(fresh: String? = null) {
-        val open = _server.value?.parts.orEmpty().filter { it.owner != fresh }.associateBy { it.owner }
-        val servers = signedIn.accounts.map { open[it.owner] ?: open(it, signedIn.tag(it.owner)) }
+        // The same servers seen by a child are others.
+        val age = people.state.value.childAge
+        val open = if (age != openedFor) emptyMap() else _server.value?.parts.orEmpty().filter { it.owner != fresh }.associateBy { it.owner }
+        openedFor = age
+        val servers = signedIn.seenBy(accounts.own(viewer)).map { open[it.owner] ?: open(it, signedIn.tag(it.owner), age) }
         together?.cancel()
         together = null
         _server.value = if (servers.size < 2) servers.firstOrNull() else AllServers(servers, CoroutineScope(SupervisorJob(background.coroutineContext[Job]) + Dispatchers.Main.immediate).also { together = it })
-        catalog.follow(_server.value)
+        catalog.follow(_server.value?.let { if (age == null) it else ChildCatalog(it, age) })
+        others.clear()
+    }
+
+    private val others = HashMap<String, MediaServer?>()
+    /** A server by the account that signed in to it, whoever is here: what someone began to download goes on. */
+    fun server(owner: String): MediaServer? = _server.value?.parts?.firstOrNull { it.owner == owner } ?: others.getOrPut(owner) {
+        (signedIn.accounts + people.state.value.viewers.flatMap { accounts.own(it.suffix) }).firstOrNull { it.owner == owner }?.let { open(it, signedIn.tag(owner), null) }
+    }
+
+    /** The servers of the home, which the first person signed in to. */
+    val homeAccounts: List<Account> get() = signedIn.accounts
+    /** The server users someone has of their own; the first person's serve for the rest. */
+    fun ownAccounts(who: String): List<Account> = accounts.own(who)
+    fun giveAccount(who: String, account: Account) = accounts.keepOwn(who, accounts.own(who).filter { it.serverId != account.serverId } + account)
+    fun takeAccount(who: String, server: String) = accounts.keepOwn(who, accounts.own(who).filter { it.serverId != server })
+
+    /** Signs in again to one of the home's servers, which proves it is the first person. False for any other account. */
+    fun provedFirst(account: Account): Boolean {
+        if (signedIn.accounts.none { it.owner == account.owner }) return false
+        // The server may have replaced the old sign-in with this one.
+        keep(signedIn.with(account)); gather(fresh = account.owner)
+        people.forgetFirstCode()
+        return true
     }
 
     /** Beside the servers already there, or in the place of the old sign-in to the same one. */
@@ -250,6 +323,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     fun signOut(leaving: MediaServer) {
         music.stop()
         keep(signedIn.without(leaving.owner))
+        if (signedIn.accounts.none { it.serverId == leaving.account.serverId }) for (person in people.state.value.viewers) person.suffix?.let { takeAccount(it, leaving.account.serverId) }
         gather()
         background.launch(Dispatchers.IO) { CatalogFiles(cacheDir.resolve("catalog")).remove(leaving.owner) }
         // The server may be off: the device is signed out either way.

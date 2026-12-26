@@ -52,6 +52,9 @@ object XtreamReply {
         )
     }
 
+    /** How many streams of the account play now. */
+    fun linesInUse(reply: String): Int? = (root(reply)?.get("user_info") as? JsonObject)?.number("active_cons")?.toInt()
+
     /** One entry at a time: the whole list can weigh 30 MB. An empty list may come as `{}`, `false` or `null`. */
     internal fun entries(input: InputStream): Sequence<JsonObject> {
         val text = BufferedInputStream(input, 1 shl 16)

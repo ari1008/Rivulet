@@ -71,9 +71,14 @@ data class LiveState(
 class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, private val scope: CoroutineScope, private val adults: AdultLock,
     private val locks: FolderLock, private val isMetered: () -> Boolean = { false }, /** Channels planned to be recorded: always read. */ private val inUse: () -> Set<String> = { emptySet() },
     /** Whose favorites and lists: null for the first person. */ private val viewer: () -> String? = { null },
+    /** Who added this subscription for themselves; null for the home's. */ private val own: String? = null,
 ) {
-    private val database by lazy { LiveDatabase(context) }
-    private val saved = context.getSharedPreferences("live", Context.MODE_PRIVATE)
+    private val database by lazy { LiveDatabase(context, name("live") + ".db") }
+    private fun name(base: String) = Viewer.key(base, own)
+    private val saved = context.getSharedPreferences(name("live"), Context.MODE_PRIVATE)
+    private val _hasSource = MutableStateFlow(name("live") in vault.names())
+    /** Known at once, before anything is read. */
+    val hasSource = _hasSource.asStateFlow()
     // A panel can take a minute to write its guide.
     private val http = http.newBuilder().readTimeout(120, TimeUnit.SECONDS).build()
     private val _state = MutableStateFlow(LiveState())
@@ -96,11 +101,11 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         if (job?.isActive == true) return
         job = scope.launch {
             if (!_state.value.opened) {
-                val source = withContext(Dispatchers.IO) { vault.read("live")?.let { runCatching { EmbyJson.decodeFromString<LiveSource>(it) }.getOrNull() } }
+                val source = withContext(Dispatchers.IO) { vault.read(name("live"))?.let { runCatching { EmbyJson.decodeFromString<LiveSource>(it) }.getOrNull() } }
                 val choices = kept().copy(lists = lists(viewer()))
-                val backups = withContext(Dispatchers.IO) { vault.read("guides")?.let { runCatching { EmbyJson.decodeFromString<List<BackupGuide>>(it) }.getOrNull() }.orEmpty() }
+                val backups = withContext(Dispatchers.IO) { vault.read(name("guides"))?.let { runCatching { EmbyJson.decodeFromString<List<BackupGuide>>(it) }.getOrNull() }.orEmpty() }
                 val tallies = saved.getString("folders", null)?.let { runCatching { EmbyJson.decodeFromString<List<FolderTally>>(it) }.getOrNull() }.orEmpty()
-                links = withContext(Dispatchers.IO) { runCatching { database.links() }.getOrDefault(emptyMap()) }
+                if (source != null) links = withContext(Dispatchers.IO) { runCatching { database.links() }.getOrDefault(emptyMap()) }
                 val channels = if (source == null) emptyList() else withContext(Dispatchers.IO) { runCatching { database.channels() }.getOrDefault(emptyList()) }
                 _state.update { it.copy(source = source, favorites = favorites(viewer()), choices = choices, backups = backups, tallies = tallies, opened = true) }
                 arrange()
@@ -127,7 +132,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         val hasLineup = _state.value.lineup != null
         val (visible, groups, lineup) = withContext(Dispatchers.Default) {
             val tallies = given.ifEmpty { FolderTally.of(channels) }
-            adults.note(AdultFound.of(tallies.associate { it.name to FolderCount(it.channels, it.adult) }), "channels")
+            adults.note(AdultFound.of(tallies.associate { it.name to FolderCount(it.channels, it.adult) }), name("channels"))
             val shield = adults.shield.value
             val locked = locks.state.value.hidden
             shownThrough = shield to locked
@@ -226,7 +231,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
 
     fun changeBackups(guides: List<BackupGuide>) {
         val gone = _state.value.backups - guides.toSet()
-        vault.write("guides", if (guides.isEmpty()) null else EmbyJson.encodeToString(guides))
+        vault.write(name("guides"), if (guides.isEmpty()) null else EmbyJson.encodeToString(guides))
         _state.update { it.copy(backups = guides, failedGuides = it.failedGuides - gone.mapTo(HashSet()) { g -> g.key }) }
         saved.edit { gone.forEach { remove("read:${it.key}") } }
         arrange(); reread()
@@ -250,7 +255,8 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
             checked to list(checked)
         } else source to list(source)
         job?.cancel()
-        withContext(Dispatchers.IO) { database.clear(); vault.write("live", EmbyJson.encodeToString(checked)) }
+        withContext(Dispatchers.IO) { database.clear(); vault.write(name("live"), EmbyJson.encodeToString(checked)) }
+        _hasSource.value = true
         forgetReadings()
         every = emptyList(); links = emptyMap()
         _state.update { LiveState(checked, favorites = it.favorites, choices = it.choices, backups = it.backups, opened = true) }
@@ -259,13 +265,21 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
 
     fun disconnect() {
         job?.cancel()
-        vault.write("live", null); vault.write("guides", null); vault.write("listGuide", null)
+        vault.write(name("live"), null); vault.write(name("guides"), null); vault.write(name("listGuide"), null)
+        _hasSource.value = false
         saved.edit { clear() }
         recent.evictAll()
         every = emptyList(); links = emptyMap(); index = null
-        adults.forget(); locks.forget()
+        // The locks are the home's.
+        if (own == null) { adults.forget(); locks.forget() }
         _state.value = LiveState(opened = true)
         scope.launch(Dispatchers.IO) { runCatching { database.clear() } }
+    }
+
+    /** How many streams the subscription plays now, everywhere, as the panel counts them. Null when it does not say, or not at once. */
+    suspend fun linesInUse(): Int? {
+        val source = _state.value.source?.takeIf { it.isXtream } ?: return null
+        return withTimeoutOrNull(3_000) { try { XtreamReply.linesInUse(ask(source.api(null)?.toString()) { it.readBytes().decodeToString() }) } catch (_: LiveError) { null } catch (_: ServerError) { null } }
     }
 
     fun toggleFavorite(channel: Channel) {
@@ -312,7 +326,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     private suspend fun renewed(source: LiveSource): LiveSource {
         if (!source.isXtream) return source
         val now = try { XtreamReply.account(source, ask(source.api(null)?.toString()) { it.readBytes().decodeToString() }, System.currentTimeMillis()) } catch (_: LiveError) { return source }
-        if (now != source) { withContext(Dispatchers.IO) { vault.write("live", EmbyJson.encodeToString(now)) }; _state.update { it.copy(source = now) } }
+        if (now != source) { withContext(Dispatchers.IO) { vault.write(name("live"), EmbyJson.encodeToString(now)) }; _state.update { it.copy(source = now) } }
         return now
     }
 
@@ -323,7 +337,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
             ask(source.api("get_live_streams")?.toString()) { XtreamReply.channels(it, folders) }
         } else {
             val list = ask(source.address, Playlist::read)
-            vault.write("listGuide", list.guide)
+            vault.write(name("listGuide"), list.guide)
             list.channels
         }
         return channels.ifEmpty { throw LiveError.NotAList() }
@@ -366,7 +380,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
             readAgain = false
             val now = System.currentTimeMillis()
             val old = now - FRESH_MS
-            val address = source.guideUrl ?: withContext(Dispatchers.IO) { vault.read("listGuide") }
+            val address = source.guideUrl ?: withContext(Dispatchers.IO) { vault.read(name("listGuide")) }
             val channels = every
             val folders = HashMap<String, String?>()
             val home = CountryLineup.homeCountries().firstOrNull()

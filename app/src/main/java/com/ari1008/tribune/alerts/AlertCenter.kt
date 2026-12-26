@@ -3,6 +3,8 @@
 
 package com.ari1008.tribune.alerts
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -68,7 +70,7 @@ class AlertCenter(private val app: TribuneApp) {
         show()
         // Someone may star several teams in a row.
         app.background.launch { var waiting: Job? = null; app.sport.follows.drop(1).collect { waiting?.cancel(); waiting = launch { delay(2_000); refresh(force = true) } } }
-        app.background.launch { app.live.state.map { it.guide }.drop(1).collect { if (planned > 0) refresh(force = true) } }
+        app.background.launch { app.subscription.flatMapLatest { it.live.state }.map { it.guide }.distinctUntilChanged().drop(1).collect { if (planned > 0) refresh(force = true) } }
     }
 
     fun wantMatches(isOn: Boolean) { saved.edit { putBoolean("wantsMatches", isOn) }; _state.value = _state.value.copy(matches = isOn); changed() }

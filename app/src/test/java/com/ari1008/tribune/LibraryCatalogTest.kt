@@ -118,17 +118,18 @@ class LibraryCatalogTest {
         assertTrue(catalog.state.value.titles > before)
     }
     @Test fun `where titles stream is asked once a week`() = runBlocking {
-        var asked = 0
-        val guide = StreamingGuide(folder.resolve("guide.json"), scope, { clock }) { PlatformSource { _, id -> asked++; if (id == 2) throw IOException() else setOf(StreamingPlatform.HULU) } }
+        // Several are asked at once.
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val guide = StreamingGuide(folder.resolve("guide.json"), scope, { clock }) { PlatformSource { _, id -> asked.incrementAndGet(); if (id == 2) throw IOException() else setOf(StreamingPlatform.HULU) } }
         val entries = listOf(entry("A", ids = Ids(tmdb = 1)), entry("B", ids = Ids(tmdb = 2)), entry("C"), entry("D", ids = Ids(tmdb = 1)))
         var changes = 0
         guide.update(entries) { changes++ }; guide.waitForUpdate()
-        assertEquals(2, asked); assertEquals(1, changes)
+        assertEquals(2, asked.get()); assertEquals(1, changes)
         assertEquals(mapOf("movie/1" to setOf(StreamingPlatform.HULU)), guide.platforms())
         guide.update(entries) { changes++ }; guide.waitForUpdate()
-        assertEquals(3, asked)
+        assertEquals(3, asked.get())
         clock += 8 * 24 * 3_600_000L
         guide.update(entries) { changes++ }; guide.waitForUpdate()
-        assertEquals(5, asked)
+        assertEquals(5, asked.get())
     }
 }

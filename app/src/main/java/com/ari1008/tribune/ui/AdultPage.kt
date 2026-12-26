@@ -51,6 +51,8 @@ fun AdultPage(app: TribuneApp, navigator: Navigator) {
             changing && shield.isOpen -> NewCode(R.string.adult_change, R.string.adult_create_about, R.string.adult_change_button) { app.adults.changeCode(it); changing = false }
             shield.isOpen -> OpenLock(app, shield, onChange = { changing = true }, onShut = { app.adults.shut(); navigator.back() })
             // Opened from a list or from Account: back there, now that it shows everything.
+            // Whoever chooses it could shut the first person out.
+            app.adults.needsCode && !app.people.state.value.isManager -> Form { Text(stringResource(R.string.adult_first_only), color = Palette.secondary) }
             app.adults.needsCode -> NewCode(R.string.adult_create, R.string.adult_create_about, R.string.adult_create_button) { app.adults.create(it) }
             else -> TypeCode(R.string.adult_about) { app.adults.open(it) }
         }

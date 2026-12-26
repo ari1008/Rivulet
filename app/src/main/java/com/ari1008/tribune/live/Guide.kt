@@ -228,8 +228,9 @@ private fun rememberRecordingMarks(app: TribuneApp): Map<String, List<Window>> {
     val server by app.dispatcharr.state.collectAsStateWithLifecycle()
     return remember(plans, server.recordings) {
         val now = System.currentTimeMillis()
-        val own = plans.mapNotNull { plan -> plan.window(now)?.let { plan.channel.id to plan.core(it) } }
-        val there = server.recordings.filter { !it.isOver && it.channelId != null }.map { it.channelId!! to Window(it.start, it.end) }
+        val subscription = app.subscription.value
+        val own = plans.filter { it.who == subscription.who }.mapNotNull { plan -> plan.window(now)?.let { plan.channel.id to plan.core(it) } }
+        val there = server.recordings.filter { subscription.isHome && !it.isOver && it.channelId != null }.map { it.channelId!! to Window(it.start, it.end) }
         (own + there).groupBy({ it.first }, { it.second })
     }
 }

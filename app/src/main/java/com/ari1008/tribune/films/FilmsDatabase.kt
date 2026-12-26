@@ -27,7 +27,7 @@ data class Listed(val title: Title, val container: String?)
  * The films and series of the subscription, on the device: a launch shows them at once, and 60,000 titles stay out of
  * memory. Beside them, what was watched and kept. The lists hold no login.
  */
-class FilmsDatabase(context: Context) : SQLiteOpenHelper(context, "films.db", null, 1) {
+class FilmsDatabase(context: Context, name: String = "films.db") : SQLiteOpenHelper(context, name, null, 1) {
     init { setWriteAheadLoggingEnabled(true) }
 
     override fun onCreate(db: SQLiteDatabase) {

@@ -3,6 +3,9 @@
 
 package com.ari1008.tribune.downloads
 
+import com.ari1008.tribune.films.IptvFilms
+import com.ari1008.tribune.people.AgeRating
+import kotlinx.coroutines.flow.flatMapLatest
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -110,8 +113,8 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         scope.launch { app.line.isTaken.collect { if (it) giveUpTheLine() else { delay(LINE_REST_MS); wake() } } }
         scope.launch { app.server.collect { if (it != null) { wake(); tell() } } }
         // The subscription is read from the device before its films can be asked for.
-        if (first.downloads.any { it.isPanel && !it.isOver }) app.live.open()
-        scope.launch { app.live.state.map { it.source != null }.distinctUntilChanged().collect { if (it) wake() } }
+        if (first.downloads.any { it.isPanel && !it.isOver }) app.home.live.open()
+        scope.launch { app.subscription.flatMapLatest { it.live.state }.map { it.source != null }.distinctUntilChanged().collect { if (it) wake() } }
     }
 
     private fun write(file: DownloadsFile) {
@@ -128,10 +131,13 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
     // What the person asks
 
     fun owner(server: MediaServer?, id: String): String? = if (id.startsWith(PanelId.SOURCE)) app.films.owner else server?.of(id)?.owner
-    private fun server(owner: String): MediaServer? = app.server.value?.parts?.firstOrNull { it.owner == owner }
+    private fun server(owner: String): MediaServer? = app.server(owner)
     fun find(owner: String?, title: String): Download? = _all.value.firstOrNull { it.owner == owner && it.title.id == title }
     /** The finished file of a title, if it is here. */
     fun ready(owner: String?, title: String): Download? = find(owner, title)?.takeIf { it.state == DownloadState.DONE && file(it)?.exists() == true }
+    /** Whether the person here is a child this title is not for. Only what is on the device can tell: a server is asked by itself. */
+    fun isNotForChild(id: String): Boolean = _all.value.firstOrNull { it.title.id == id }?.let { !suits(it) } ?: false
+    fun suits(download: Download): Boolean { val age = app.people.state.value.childAge ?: return true; return !download.isPanel && AgeRating.suits(download.title.ageRating, age) }
     fun file(download: Download): File? = download.file?.let { File(folder, it) }
     fun side(file: SideFile) = File(folder, file.file)
 
@@ -174,7 +180,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
 
     /** With the subscription goes the lock's code: what it hid could never be reached again. */
     fun removeAdults() = remove(adults().map { it.id })
-    fun adults() = _all.value.filter { it.isHidden(app.adults.shield.value.copy(isOpen = false)) }
+    fun adults() = _all.value.filter { it.owner == app.home.films.owner && it.isHidden(app.adults.shield.value.copy(isOpen = false)) }
 
     private fun change(id: String, how: (Download) -> Download) = _all.update { list -> list.map { if (it.id == id) how(it) else it } }
 
@@ -202,7 +208,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         else if (network.activeNetwork != null) lanes.forEach { it.job?.cancel() }.also { wake() }
     }
 
-    private fun waiting(panel: Boolean) = _all.value.filter { !it.isOver && it.isPanel == panel && if (panel) it.owner == app.films.owner else server(it.owner) != null }
+    private fun waiting(panel: Boolean) = _all.value.filter { !it.isOver && it.isPanel == panel && if (panel) app.films(it.owner) != null else server(it.owner) != null }
     private val hasWork get() = waiting(false).isNotEmpty() || waiting(true).isNotEmpty()
 
     /** Goes on with whatever can go on. Harmless when nothing can. */
@@ -234,7 +240,10 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
     fun stop() = lanes.forEach { it.job?.cancel() }
 
     /** What was cut short is waiting again, unless the person paused it. */
-    private fun settle(panel: Boolean) = _all.update { list ->
+    private fun settle(panel: Boolean) { if (panel) app.line.touch(); waitAgain(panel) }
+    /** Uses the subscription's stream now. */
+    val takesLine get() = lanes[1].current != null
+    private fun waitAgain(panel: Boolean) = _all.update { list ->
         list.map { if (it.isPanel == panel && it.state == DownloadState.RUNNING) it.copy(state = if (panel && app.line.isTaken.value) DownloadState.LINE_BUSY else DownloadState.WAITING) else it }
     }
 
@@ -305,17 +314,18 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         }
     }
 
+    private fun films(download: Download) = app.films(download.owner) ?: throw ServerError.NotFound()
     /** Takes one download as far as it can go now. */
     private suspend fun advance(id: String) {
         var download = _all.value.firstOrNull { it.id == id } ?: return
         if (download.isPanel) {
             if (download.file == null) {
-                val file = "$id.${app.films.address(download.title).substringBefore('?').substringAfterLast('.')}"
+                val file = "$id.${films(download).address(download.title).substringBefore('?').substringAfterLast('.')}"
                 val kept = keepPicture(download)
                 change(id) { it.copy(file = file, title = kept) }
             }
             // The address holds the login: made here, and never kept.
-            val request = Request.Builder().url(app.films.address(download.title)).header("User-Agent", LiveTv.USER_AGENT)
+            val request = Request.Builder().url(films(download).address(download.title)).header("User-Agent", LiveTv.USER_AGENT)
             fetch(id, request)
             return done(id)
         }
@@ -515,7 +525,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
     fun watched(download: Download, positionMs: Long, durationMs: Long, isOver: Boolean) {
         val isPlayed = WatchRules.isFinished(positionMs, durationMs)
         if (download.isPanel) {
-            app.background.launch { runCatching { if (isPlayed && isOver) app.films.finished(download.title) else if (!isPlayed) app.films.progress(download.title, positionMs, durationMs) } }
+            app.background.launch { runCatching { if (isPlayed && isOver) films(download).finished(download.title) else if (!isPlayed) films(download).progress(download.title, positionMs, durationMs) } }
         } else if (isPlayed || WatchRules.hasResumePoint(positionMs, durationMs)) {
             seen.update { DownloadRules.note(it, Seen(download.owner, download.title.id, if (isPlayed) 0 else positionMs, durationMs, isPlayed, System.currentTimeMillis())) }
         }
@@ -529,7 +539,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
 
     /** Tells the server what was watched without it, unless it saw something later from another device. */
     private suspend fun tell() = telling.withLock {
-        for (server in app.server.value?.parts.orEmpty()) tell(server)
+        for (owner in seen.value.map { it.owner }.distinct()) app.server(owner)?.let { tell(it) }
     }
 
     private suspend fun tell(server: MediaServer) {

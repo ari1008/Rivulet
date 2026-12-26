@@ -3,6 +3,14 @@
 
 package com.ari1008.tribune.ui
 
+import androidx.compose.runtime.setValue
+import com.ari1008.tribune.recording.LineCheck
+import com.ari1008.tribune.people.OwnLivePage
+import com.ari1008.tribune.people.OwnUserPage
+import com.ari1008.tribune.people.PersonPage
+import com.ari1008.tribune.people.WhoPage
+import com.ari1008.tribune.people.PeopleStore
+import com.ari1008.tribune.people.Access
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -151,6 +159,12 @@ sealed interface Page {
     @Serializable data object ReceiveSettings : Page
     /** Who shares the app. */
     @Serializable data object People : Page
+    /** One of them: their code, and what the first person lets them do. */
+    @Serializable data class PersonSettings(val id: String) : Page
+    /** The server user someone gets of their own. */
+    @Serializable data class OwnUser(val who: String, val server: String) : Page
+    /** The subscription someone adds for themselves. */
+    @Serializable data object OwnLive : Page
     @Serializable data object AddServer : Page
     /** Trakt, Simkl and Letterboxd. */
     @Serializable data object Tracking : Page
@@ -208,15 +222,26 @@ fun TribuneRoot(app: TribuneApp) = TribuneTheme {
         val current = server
         if (current == null) SignInPage(app)
         else {
-            // Every page starts afresh for whoever takes the app.
             val people by app.people.state.collectAsStateWithLifecycle()
-            key(people.activeId) { SignedIn(app, current) }
+            val question by app.people.question.collectAsStateWithLifecycle()
+            val subscription by app.subscription.collectAsStateWithLifecycle()
+            // Every page starts afresh for whoever takes the app; the same person finds theirs where they left them.
+            val pages = rememberSaveableStateHolder()
+            var here by rememberSaveable { mutableStateOf(people.activeId) }
+            if (here != people.activeId) { pages.removeState(here); here = people.activeId }
+            if (question != PeopleStore.Question.NONE) WhoPage(app)
+            else pages.SaveableStateProvider(here) {
+                key(here) {
+                    val hasLive by subscription.live.hasSource.collectAsStateWithLifecycle()
+                    SignedIn(app, current, Access(people, people.isManager || hasLive, people.isManager || !subscription.isHome))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SignedIn(app: TribuneApp, server: MediaServer) {
+private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     val navigator = rememberSaveable(server, saver = Navigator.saver) { Navigator(listOf(Page.Home)) }
     val saved = rememberSaveableStateHolder()
     BackHandler(navigator.pages.size > 1) { navigator.back() }
@@ -225,7 +250,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
     val asked by app.asked.collectAsStateWithLifecycle()
     LaunchedEffect(asked) { asked?.let { app.asked.value = null; navigator.open(it) } }
 
-    val page = navigator.top
+    val page = navigator.top.takeIf { access.allows(it) && !(it is Page.Play && app.downloads.isNotForChild(it.id)) } ?: Page.Home
     // The remote control takes the place of the player.
     val remote = { navigator.back(); navigator.open(Page.Cast) }
     if (page is Page.Play) {
@@ -237,7 +262,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
                 val player = @Composable { PlayerPage(app, server, page, onClose = navigator::back, onCast = remote, onOther = { navigator.back(); navigator.open(it) }) }
                 // A downloaded film takes no stream.
                 val takesLine = remember { ReplayId.isOne(page.id) || page.id.startsWith(PanelId.SOURCE) && app.downloads.ready(app.films.owner, page.id) == null }
-                if (takesLine) LineGuard(app, navigator::back, player) else player()
+                if (takesLine) LineCheck(app, null, navigator::back) { LineGuard(app, navigator::back, player) } else player()
             }
         }
         return
@@ -245,12 +270,12 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
     if (page is Page.Watch) {
         key(page) {
             val away = remember { app.cast.isActive }
-            if (away) LineGuard(app, navigator::back) { CastAway(app, server, page, onDone = remote, onClose = navigator::back) } else WatchPage(app, page, onCast = remote, onOpen = { if (it is Page.Multiview) navigator.replace(it) else navigator.open(it) }, onClose = navigator::back)
+            LineCheck(app, page.channel, navigator::back) { if (away) LineGuard(app, navigator::back) { CastAway(app, server, page, onDone = remote, onClose = navigator::back) } else WatchPage(app, page, onCast = remote, onOpen = { if (it is Page.Multiview) navigator.replace(it) else navigator.open(it) }, onClose = navigator::back) }
         }
         return
     }
     if (page is Page.Multiview) {
-        LineGuard(app, navigator::back) { MultiviewPage(app, page.channels, navigator) }
+        LineCheck(app, null, navigator::back) { LineGuard(app, navigator::back) { MultiviewPage(app, page.channels, navigator) } }
         return
     }
     if (page is Page.Cast) {
@@ -282,7 +307,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
                     is Page.Team -> TeamPage(app, page.team, navigator)
                     is Page.Library -> LibraryPage(app, server, page.id, navigator)
                     Page.Search -> SearchPage(app, server, navigator)
-                    Page.Account -> AccountPage(app, server, navigator)
+                    Page.Account -> AccountPage(app, server, access, navigator)
                     Page.Downloads -> DownloadsPage(app, server, navigator)
                     Page.Recordings -> RecordingsPage(app, navigator)
                     Page.Recorder -> RecorderPage(app, navigator)
@@ -304,6 +329,9 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
                     Page.ReceiveSettings -> FormPage(stringResource(R.string.transfer_receive), navigator) { ReceiveForm(app) }
                     Page.AddServer -> FormPage(stringResource(R.string.server_add), navigator) { SignInForms(app, takesFocus = true) }
                     Page.People -> PeoplePage(app, navigator)
+                    is Page.PersonSettings -> PersonPage(app, page.id, access, navigator)
+                    is Page.OwnUser -> OwnUserPage(app, page.who, page.server, navigator)
+                    Page.OwnLive -> OwnLivePage(app, navigator)
                     Page.Tracking -> TrackingPage(app, navigator)
                     is Page.Detail -> DetailPage(app, app.source(server, page.id), page.id, navigator)
                     is Page.Person -> PersonPage(app, server, page, navigator)
@@ -333,28 +361,28 @@ private fun SignedIn(app: TribuneApp, server: MediaServer) {
         metrics.isPhone -> Column {
             Box(Modifier.weight(1f)) { content() }
             bars()
-            BottomBar(tab, navigator)
+            BottomBar(tab, access, navigator)
         }
         // A page opened from another has the whole screen, and Back to leave it.
         tab == null -> Column { Box(Modifier.weight(1f)) { content() }; bars() }
         metrics.isTv -> Column {
-            TopBar(tab, navigator, Modifier.padding(top = 20.dp, bottom = 10.dp).align(Alignment.CenterHorizontally))
+            TopBar(tab, access, navigator, Modifier.padding(top = 20.dp, bottom = 10.dp).align(Alignment.CenterHorizontally))
             Box(Modifier.weight(1f)) { content() }
             bars()
         }
         else -> Box {
             Column { Box(Modifier.weight(1f)) { content() }; bars() }
-            TopBar(tab, navigator, Modifier.statusBarsPadding().padding(start = metrics.margin, top = 12.dp))
+            TopBar(tab, access, navigator, Modifier.statusBarsPadding().padding(start = metrics.margin, top = 12.dp))
         }
     }
 }
 
 @Composable
-private fun BottomBar(tab: Tab?, navigator: Navigator) {
+private fun BottomBar(tab: Tab?, access: Access, navigator: Navigator) {
     Row(Modifier.fillMaxWidth().background(Color(0xFF101012)).navigationBarsPadding().padding(vertical = 6.dp), Arrangement.SpaceEvenly) {
-        // Five is what fits: Sport opens from Live.
-        TABS.filter { it.page != Page.Sport }.forEach { item ->
-            val here = item == tab || item.page == Page.Live && tab?.page == Page.Sport
+        // Five is what fits: Sport opens from Live, or takes its place for who has none.
+        TABS.filter { it.page != if (access.hasLive) Page.Sport else Page.Live }.forEach { item ->
+            val here = item == tab || access.hasLive && item.page == Page.Live && tab?.page == Page.Sport
             Pressable({ navigator.tab(item.page) }, Modifier.weight(1f)) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
                     val ink = if (here) Palette.text else Palette.secondary
@@ -367,12 +395,12 @@ private fun BottomBar(tab: Tab?, navigator: Navigator) {
 }
 
 @Composable
-private fun TopBar(tab: Tab?, navigator: Navigator, modifier: Modifier) {
+private fun TopBar(tab: Tab?, access: Access, navigator: Navigator, modifier: Modifier) {
     // Coming up from a page, the remote lands on that page's tab and not on the nearest one.
     val current = remember { FocusRequester() }
     val enter = if (tab == null) Modifier else Modifier.focusProperties { onEnter = { current.requestFocus() } }.focusGroup()
     Row(modifier.then(enter).background(Palette.surface.copy(alpha = 0.92f), CircleShape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
-        TABS.forEach { item ->
+        TABS.filter { access.allows(it.page) }.forEach { item ->
             val here = item == tab
             Pressable({ if (!here || navigator.top != item.page) navigator.tab(item.page) }, if (here) Modifier.focusRequester(current) else Modifier, CircleShape, grows = false, label = stringResource(item.label)) { focused ->
                 // On a TV white is where the remote is, as for the chips.

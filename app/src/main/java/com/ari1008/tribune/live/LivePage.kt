@@ -186,7 +186,7 @@ private fun LiveContent(app: TribuneApp, live: LiveTv, state: LiveState, navigat
 
     if (choosing) {
         BackHandler { choosing = false }
-        Folders(live, state, navigator, locked, onHold = { heldScope = it }, onHoldChannel = { held = it }, onPick = { group = it; choosing = false })
+        Folders(app, state, navigator, locked, onHold = { heldScope = it }, onHoldChannel = { held = it }, onPick = { group = it; choosing = false })
         return
     }
     Column(Modifier.fillMaxSize().underBar()) {
@@ -216,7 +216,7 @@ private fun LiveContent(app: TribuneApp, live: LiveTv, state: LiveState, navigat
                 val countries = state.lineup?.countries.orEmpty().filter { it.code != null }
                 items(countries.filterIndexed { i, c -> i < 4 || COUNTRY_MARK + c.key == shown }, key = { "c:${it.key}" }) { c -> Chip(c.label(), shown == COUNTRY_MARK + c.key, { group = COUNTRY_MARK + c.key }) }
                 if (countries.size > 4) item("countries") { Chip(stringResource(R.string.live_all_countries), false, { choosing = true }) }
-                if (locked.hidden.isNotEmpty()) item("locked") { Chip(stringResource(R.string.live_locked_folders), false, { navigator.open(Page.FolderCode()) }, Modifier.remembersFocus("locked"), Icons.lock) }
+                if (locked.hidden.isNotEmpty() && app.people.state.value.childAge == null) item("locked") { Chip(stringResource(R.string.live_locked_folders), false, { navigator.open(Page.FolderCode()) }, Modifier.remembersFocus("locked"), Icons.lock) }
                 items(state.groups.filter { it !in pinned }, key = { "g:$it" }) { Chip(it, shown == it, { group = it }, onLong = { heldScope = it }) }
             }
         }
@@ -364,8 +364,9 @@ private fun Preview(live: LiveTv, state: LiveState, channel: Channel?, modifier:
 
 /** Every folder in one list, and any channel by its name. A subscription can have hundreds of the first and 50,000 of the second. */
 @Composable
-private fun Folders(live: LiveTv, state: LiveState, navigator: Navigator, locked: LockedFolders, onHold: (String) -> Unit, onHoldChannel: (Channel) -> Unit, onPick: (String) -> Unit) {
+private fun Folders(app: TribuneApp, state: LiveState, navigator: Navigator, locked: LockedFolders, onHold: (String) -> Unit, onHoldChannel: (Channel) -> Unit, onPick: (String) -> Unit) {
     val m = LocalMetrics.current
+    val live = app.live
     var text by rememberSaveable { mutableStateOf("") }
     val names = remember(state.channels) { arrayOfNulls<String>(state.channels.size) }
     val found by produceState<List<Channel>>(emptyList(), text, state.channels) {
@@ -395,7 +396,7 @@ private fun Folders(live: LiveTv, state: LiveState, navigator: Navigator, locked
                         items(countries, key = { "c:${it.key}" }) { c -> FolderLine(c.label(), c.stations.size) { onPick(COUNTRY_MARK + c.key) } }
                         item("folders") { Text(stringResource(R.string.live_folders), Modifier.padding(horizontal = 8.dp).padding(top = 18.dp, bottom = 8.dp), style = Type.section) }
                     }
-                    if (locked.hidden.isNotEmpty()) item("locked") { FolderLine(stringResource(R.string.live_locked_folders), null) { navigator.open(Page.FolderCode()) } }
+                    if (locked.hidden.isNotEmpty() && app.people.state.value.childAge == null) item("locked") { FolderLine(stringResource(R.string.live_locked_folders), null) { navigator.open(Page.FolderCode()) } }
                     items(state.groups, key = { "f:$it" }) { name -> FolderLine(name, null, { onHold(name) }) { onPick(name) } }
                 }
             }
@@ -414,7 +415,7 @@ private fun FolderLine(name: String, count: Int?, onLong: (() -> Unit)? = null, 
 }
 
 @Composable
-private fun AddSource(live: LiveTv) {
+internal fun AddSource(live: LiveTv) {
     var isXtream by rememberSaveable { mutableStateOf(true) }
     // Not saved by the system: a list's address often holds the login.
     var address by remember { mutableStateOf("") }

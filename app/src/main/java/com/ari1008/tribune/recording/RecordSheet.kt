@@ -94,7 +94,7 @@ fun RecordSheet(app: TribuneApp, channel: Channel, programme: Programme?, onClos
     val opened = remember { System.currentTimeMillis() }
     val live by app.live.state.collectAsStateWithLifecycle()
     val server by app.dispatcharr.state.collectAsStateWithLifecycle()
-    val hasServer = remember(server.link) { app.dispatcharr.canRecord(channel) }
+    val hasServer = remember(server.link) { app.subscription.value.isHome && app.dispatcharr.canRecord(channel) }
     var onServer by remember { mutableStateOf(hasServer) }
     var start by remember { mutableLongStateOf(programme?.start ?: opened) }
     var minutes by remember { mutableIntStateOf(programme?.let { ((it.stop - it.start + MINUTE_MS - 1) / MINUTE_MS).toInt().coerceAtLeast(1) } ?: 60) }
@@ -112,10 +112,10 @@ fun RecordSheet(app: TribuneApp, channel: Channel, programme: Programme?, onClos
     LaunchedEffect(Unit) { runCatching { button.requestFocus() } }
     // Asked only once Dispatcharr is chosen, and nothing is made there before the button is pressed.
     val series by produceState(emptyList<Boolean>(), onServer) { value = if (onServer && programme != null) runCatching { app.dispatcharr.series(channel, programme) }.getOrDefault(emptyList()) else emptyList() }
-    val plan = RecordingPlan("new", ChannelRef(channel), programme?.title ?: channel.name, start, minutes, days, early, late)
+    val plan = RecordingPlan("new", ChannelRef(channel), programme?.title ?: channel.name, start, minutes, days, early, late, who = app.subscription.value.who)
     val window = plan.window(opened)
     val oneStream = live.source?.connections == 1
-    val clash = oneStream && window != null && (RecordingRules.overlap(plan.core(window), app.recordings.windowsBeside(null)) || server.recordings.any { !it.isOver && it.start < window.end && it.end > window.start })
+    val clash = oneStream && window != null && (RecordingRules.overlap(plan.core(window), app.recordings.windowsBeside(null)) || app.subscription.value.isHome && server.recordings.any { !it.isOver && it.start < window.end && it.end > window.start })
 
     fun record() {
         if (busy || window == null) return

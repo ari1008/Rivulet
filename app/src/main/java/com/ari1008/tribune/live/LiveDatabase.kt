@@ -10,7 +10,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import android.database.sqlite.SQLiteStatement
 
 /** The last channel list and guide, on the device: a launch shows them at once, and a guide of any size stays out of memory. */
-class LiveDatabase(context: Context) : SQLiteOpenHelper(context, "live.db", null, 3) {
+class LiveDatabase(context: Context, name: String = "live.db") : SQLiteOpenHelper(context, name, null, 3) {
     init { setWriteAheadLoggingEnabled(true) }
 
     override fun onCreate(db: SQLiteDatabase) {

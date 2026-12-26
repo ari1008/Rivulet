@@ -12,6 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import com.ari1008.tribune.ui.Chip
+import com.ari1008.tribune.ui.LocalMetrics
+import com.ari1008.tribune.ui.Page
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -30,15 +35,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.live.NameSheet
-import com.ari1008.tribune.live.SheetFrame
-import com.ari1008.tribune.live.SheetLine
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.FormPage
 import com.ari1008.tribune.ui.Icons
 import com.ari1008.tribune.ui.Navigator
 import com.ari1008.tribune.ui.Palette
 import com.ari1008.tribune.ui.Pressable
-import com.ari1008.tribune.ui.RoundButton
 import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.remembersFocus
 
@@ -51,41 +53,57 @@ fun ViewerBadge(viewer: Viewer, size: Dp = 34.dp) {
     Box(Modifier.size(size).background(color, CircleShape), Alignment.Center) { Text(viewer.name.take(1).uppercase(), color = Color.White, style = Type.label) }
 }
 
-/** Who shares the app, and who is using it now. */
+/** Who shares the app. Only the first person comes here. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PeoplePage(app: TribuneApp, navigator: Navigator) {
     val store = app.people
     val people by store.state.collectAsStateWithLifecycle()
+    val askAfter by store.askAfter.collectAsStateWithLifecycle()
     var isAdding by remember { mutableStateOf(false) }
-    var chosen by remember { mutableStateOf<Viewer?>(null) }
-    val me = stringResource(R.string.people_me)
+    // Until they choose another: the name their server has.
+    val me = app.homeAccounts.firstOrNull()?.userName?.ifBlank { null } ?: stringResource(R.string.people_me)
     FormPage(stringResource(R.string.people), navigator) {
         Text(stringResource(R.string.people_about), color = Palette.secondary)
-        for (viewer in people.viewers) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            val isHere = viewer.id == people.activeId
-            Pressable({ store.use(viewer.id) }, Modifier.weight(1f).remembersFocus(viewer.id, first = isHere), RoundedCornerShape(14.dp), grows = false) { focused ->
-                val ink = if (focused) Palette.onWhite else Palette.text
-                Row(Modifier.fillMaxWidth().background(if (focused) Color.White else Palette.surface).padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    ViewerBadge(viewer)
-                    Text(viewer.name, Modifier.weight(1f), ink, style = Type.label)
-                    if (isHere) Icon(Icons.check, stringResource(R.string.people_here), Modifier.size(20.dp), ink)
-                }
-            }
-            RoundButton(Icons.edit, stringResource(R.string.people_edit, viewer.name), { chosen = viewer })
-        }
+        if (people.isOpenToChildren) Text(stringResource(R.string.people_open_to_children), color = Palette.progress)
+        for (viewer in people.viewers) PersonLine(viewer, role(viewer), Modifier.remembersFocus(viewer.id, first = viewer.isFirst)) { navigator.open(Page.PersonSettings(viewer.id)) }
         ActionButton(stringResource(R.string.people_add), { isAdding = true }, Modifier.remembersFocus("add", first = people.viewers.isEmpty()), Icons.plus)
+        if (people.isShared) {
+            Text(stringResource(R.string.people_ask), Modifier.padding(top = 16.dp), style = Type.section)
+            Text(stringResource(R.string.people_ask_about), color = Palette.secondary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (time in PeopleStore.ASK_CHOICES) Chip(
+                    when { time == null -> stringResource(R.string.people_ask_never); time == 0L -> stringResource(R.string.people_ask_always); time < 60_000 -> stringResource(R.string.people_ask_seconds, (time / 1000).toInt()); else -> stringResource(R.string.people_ask_minutes, (time / 60_000).toInt()) },
+                    time == askAfter, { store.askAfter(time) }, Modifier.remembersFocus("ask$time"),
+                )
+            }
+        }
     }
-    if (isAdding) NameSheet(stringResource(R.string.people_add), null, "", stringResource(R.string.people_name), onClose = { isAdding = false }) { isAdding = false; store.add(it, me) }
-    chosen?.let { viewer -> EditSheet(store, viewer) { chosen = null } }
+    if (isAdding) NameSheet(stringResource(R.string.people_add), null, "", stringResource(R.string.people_name), onClose = { isAdding = false }) { name -> isAdding = false; store.add(name, me)?.let { navigator.open(Page.PersonSettings(it)) } }
+}
+
+/** What someone is at home, in a few words. */
+@Composable
+private fun role(viewer: Viewer): String {
+    val live = stringResource(R.string.people_has_live)
+    return when {
+        viewer.isFirst -> stringResource(R.string.people_role_first)
+        viewer.isChild -> listOfNotNull(stringResource(R.string.people_role_child, viewer.childAge ?: 0), live.takeIf { viewer.seesLive }).joinToString(" · ")
+        else -> listOfNotNull(stringResource(R.string.people_role_member), live.takeIf { viewer.seesLive }).joinToString(" · ")
+    }
 }
 
 @Composable
-private fun EditSheet(store: PeopleStore, viewer: Viewer, onClose: () -> Unit) {
-    var isNaming by remember { mutableStateOf(viewer.isFirst) }
-    var isSure by remember { mutableStateOf(false) }
-    if (isNaming) return NameSheet(stringResource(R.string.people_rename), null, viewer.name, stringResource(R.string.people_name), onClose = onClose) { store.rename(viewer.id, it); onClose() }
-    SheetFrame(viewer.name, if (isSure) stringResource(R.string.people_delete_about, viewer.name) else null, onClose) { first ->
-        SheetLine(stringResource(R.string.people_rename), Icons.edit, Modifier.focusRequester(first)) { isNaming = true }
-        SheetLine(stringResource(if (isSure) R.string.people_delete_sure else R.string.people_delete), Icons.delete) { if (isSure) { store.delete(viewer.id); onClose() } else isSure = true }
+private fun PersonLine(viewer: Viewer, about: String, modifier: Modifier, onClick: () -> Unit) {
+    Pressable(onClick, modifier.fillMaxWidth(), RoundedCornerShape(14.dp), grows = false) { focused ->
+        val lit = focused && LocalMetrics.current.isTv
+        Row(Modifier.fillMaxWidth().background(if (lit) Color.White else Palette.surface).padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            ViewerBadge(viewer, 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(viewer.name, color = if (lit) Palette.onWhite else Palette.text, style = Type.label)
+                Text(about, color = if (lit) Color(0xFF55555B) else Palette.secondary, style = Type.small)
+            }
+            Icon(Icons.chevron, null, Modifier.size(20.dp), if (lit) Palette.onWhite else Palette.secondary)
+        }
     }
 }

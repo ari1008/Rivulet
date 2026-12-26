@@ -3,6 +3,11 @@
 
 package com.ari1008.tribune.recording
 
+import kotlinx.coroutines.flow.first
+import com.ari1008.tribune.ui.Waiting
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,12 +63,14 @@ fun lineRisk(live: LiveState, own: List<Recording>, server: List<ServerRecording
 @Composable
 fun rememberLineRisk(app: TribuneApp, channel: String?): LineRisk? {
     val live by app.live.state.collectAsStateWithLifecycle()
-    val own by app.recordings.all.collectAsStateWithLifecycle()
+    val every by app.recordings.all.collectAsStateWithLifecycle()
+    val subscription = app.subscription.value
+    val own = every.filter { it.who == subscription.who }
     val server by app.dispatcharr.state.collectAsStateWithLifecycle()
     val shield by app.adults.shield.collectAsStateWithLifecycle()
     val now by rememberNow()
     LaunchedEffect(Unit) { app.dispatcharr.refresh(force = false) }
-    val risk = lineRisk(live, own, server.recordings, app.dispatcharr.accepted, channel, now)
+    val risk = lineRisk(live, own, if (subscription.isHome) server.recordings else emptyList(), app.dispatcharr.accepted, channel, now)
     return if (risk?.here?.channel?.isHidden(shield) == true) LineRisk(null, risk.until, risk.here, null) else risk
 }
 
@@ -88,4 +95,41 @@ fun LineQuestion(app: TribuneApp, risk: LineRisk, onBack: () -> Unit) {
 fun LineGuard(app: TribuneApp, onBack: () -> Unit, content: @Composable () -> Unit) {
     val risk = rememberLineRisk(app, null)
     if (risk != null) LineQuestion(app, risk, onBack) else content()
+}
+
+/** Whether the subscription has no stream left for this device: [inUse] play somewhere, and [allowed] may. */
+internal fun isLineFull(inUse: Int?, allowed: Int?) = inUse != null && allowed != null && inUse >= allowed
+
+/**
+ * Before the first picture, asks the panel whether someone else at home has the stream: starting here would cut theirs. A
+ * panel that does not say costs nothing.
+ */
+@Composable
+fun LineCheck(app: TribuneApp, channel: String?, onBack: () -> Unit, content: @Composable () -> Unit) {
+    var isFull by remember { mutableStateOf(if (app.line.isOurs() || app.downloads.takesLine) false else null) }
+    var round by remember { mutableIntStateOf(0) }
+    val risk = rememberLineRisk(app, channel)
+    LaunchedEffect(round) {
+        if (isFull != null) return@LaunchedEffect
+        val live = app.live
+        live.open()
+        val source = live.state.first { it.opened }.source
+        val now = System.currentTimeMillis()
+        // What Dispatcharr records has a question of its own.
+        val isRecorded = app.subscription.value.isHome && app.dispatcharr.state.value.recordings.any { it.isOn(now) }
+        isFull = source?.connections != null && !isRecorded && isLineFull(live.linesInUse(), source.connections)
+    }
+    if (risk != null || isFull == false) return content()
+    if (isFull == null) return Box(Modifier.fillMaxSize().background(Palette.background)) { Waiting() }
+    val allowed = app.live.state.value.source?.connections ?: 1
+    val back = remember { FocusRequester() }
+    LaunchedEffect(round) { runCatching { back.requestFocus() } }
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().background(Palette.background).padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.line_taken), style = Type.page, textAlign = TextAlign.Center)
+        Text(pluralStringResource(R.plurals.line_taken_about, allowed, allowed), Modifier.widthIn(max = 520.dp), Palette.secondary, textAlign = TextAlign.Center)
+        ActionButton(stringResource(R.string.back), onBack, Modifier.focusRequester(back), main = true)
+        ActionButton(stringResource(R.string.line_ask_again), { isFull = null; round++ }, icon = Icons.replay)
+        ActionButton(stringResource(R.string.recording_watch_anyway), { isFull = false })
+    }
 }

@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune
 
+import android.os.SystemClock
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
@@ -40,7 +41,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as TribuneApp).run { catalog.refresh(); background.launch { alerts.refresh() }; background.launch { scores.cameForward() } }
+        (application as TribuneApp).run {
+            people.came(SystemClock.elapsedRealtime(), isBusy = cast.isActive || music.isPlaying)
+            catalog.refresh(); background.launch { alerts.refresh() }; background.launch { scores.cameForward() }
+        }
     }
 
     /** While a TV plays, the keys on the side of the phone are its volume. */
@@ -59,7 +63,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // Whoever opens the app next may not be the one who knows the code.
-        if (!isChangingConfigurations) (application as TribuneApp).run { adults.shut(); folderLock.shut() }
+        if (!isChangingConfigurations) (application as TribuneApp).run { adults.shut(); folderLock.shut(); people.left(SystemClock.elapsedRealtime()) }
     }
 
     companion object { const val OPEN_MUSIC = "com.ari1008.tribune.MUSIC" }

@@ -19,5 +19,7 @@ data class SignedIn(val accounts: List<Account> = emptyList(), val plain: String
     fun without(owner: String) = copy(accounts = accounts.filter { it.owner != owner })
     /** One that moved, unless it was signed out meanwhile. */
     fun updated(account: Account) = copy(accounts = accounts.map { if (it.owner == account.owner) account else it })
+    /** The servers as one person has them: with their own user where they have one. */
+    fun seenBy(own: List<Account>): List<Account> = accounts.map { home -> own.firstOrNull { it.serverId == home.serverId } ?: home }.distinctBy { it.owner }
     fun tag(owner: String): ServerTag? = if (owner == plain) null else ServerTag.of(owner)
 }

@@ -53,7 +53,8 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
     private val jobs = HashMap<String, Job>()
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
-    private val oneStream get() = app.live.state.value.source?.connections == 1
+    private fun live(who: String?) = app.subscription(who).live
+    private fun oneStream(who: String?) = live(who).state.value.source?.connections == 1
 
     fun start() {
         scope.launch(Dispatchers.IO) {
@@ -66,8 +67,10 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
         if (_plans.value.isEmpty()) return
         arm()
         // How many streams the subscription allows is known a moment later, and decides of the margins.
-        app.live.open()
-        scope.launch { app.live.state.map { it.source?.connections }.distinctUntilChanged().collect { arm() } }
+        for (live in _plans.value.map { it.who }.distinct().map(::live)) {
+            live.open()
+            scope.launch { live.state.map { it.source?.connections }.distinctUntilChanged().collect { arm() } }
+        }
     }
 
     private fun write(file: RecordingsFile) {
@@ -78,7 +81,7 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
     fun file(recording: Recording) = File(folder, recording.file)
     val freeSpace get() = folder.usableSpace
     /** The recording of this channel that runs now: what is watched then comes from its file, and the stream is opened once. */
-    fun running(channel: String): Recording? = _all.value.firstOrNull { it.isRunning && it.channel.id == channel }
+    fun running(channel: String): Recording? = _all.value.firstOrNull { it.isRunning && it.channel.id == channel && it.who == app.subscription.value.who }
     private fun change(id: String, how: (Recording) -> Recording) = _all.update { list -> list.map { if (it.id == id) how(it) else it } }
 
     // Plans
@@ -86,7 +89,7 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
     fun schedule(plan: RecordingPlan) { _plans.update { list -> list.filterNot { it.id == plan.id } + plan }; arm() }
 
     fun recordNow(channel: Channel, title: String, start: Long, minutes: Int) =
-        schedule(RecordingPlan(UUID.randomUUID().toString(), ChannelRef(channel), title, start, minutes))
+        schedule(RecordingPlan(UUID.randomUUID().toString(), ChannelRef(channel), title, start, minutes, who = app.subscription.value.who))
 
     fun cancel(plan: RecordingPlan) {
         _all.value.firstOrNull { it.isRunning && it.plan == plan.id }?.let { stop(it.id) }
@@ -94,8 +97,9 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
         arm()
     }
 
-    private fun windows() = RecordingRules.windows(_plans.value, System.currentTimeMillis(), oneStream)
-    fun windowsBeside(id: String?): Collection<Window> = windows().filterKeys { it.id != id }.values
+    /** Each subscription has its own streams. */
+    private fun windows(): Map<RecordingPlan, Window> = _plans.value.groupBy { it.who }.flatMap { (who, plans) -> RecordingRules.windows(plans, System.currentTimeMillis(), oneStream(who)).toList() }.toMap()
+    fun windowsBeside(id: String?): Collection<Window> = windows().filterKeys { it.id != id && it.who == app.subscription.value.who }.values
 
     /** Starts what is due and sets the alarm for what follows. Asking twice changes nothing. */
     fun arm() {
@@ -118,14 +122,15 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
 
     private fun run(plan: RecordingPlan, window: Window) {
         val now = System.currentTimeMillis()
-        val recording = Recording(UUID.randomUUID().toString(), plan.id, plan.channel, plan.title, maxOf(now, window.start), window.end, RecordingState.RECORDING)
+        val recording = Recording(UUID.randomUUID().toString(), plan.id, plan.channel, plan.title, maxOf(now, window.start), window.end, RecordingState.RECORDING, who = plan.who)
         _all.update { it + recording }
         begin(recording.id) {
             val trouble = try {
                 if (freeSpace < RecordingRules.MARGIN) throw CaptureStopped(RecordingTrouble.NO_SPACE)
-                val channel = app.live.find(plan.channel.id)
-                val address = channel?.let { it.url ?: app.live.state.value.source?.stream(it.id.removePrefix("xc")) } ?: throw CaptureStopped(RecordingTrouble.NO_CHANNEL)
-                if (oneStream) {
+                val live = live(plan.who)
+                val channel = live.find(plan.channel.id)
+                val address = channel?.let { it.url ?: live.state.value.source?.stream(it.id.removePrefix("xc")) } ?: throw CaptureStopped(RecordingTrouble.NO_CHANNEL)
+                if (oneStream(plan.who)) {
                     // What was planned goes before a channel left on the TV.
                     if (app.cast.source is LiveCastSource) withContext(Dispatchers.Main) { app.cast.stop() }
                     app.line.takeAlone(recording)
@@ -146,8 +151,8 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
 
     /** A plan added since can take the end of the margin. */
     private fun until(plan: RecordingPlan, recording: Recording): Long {
-        if (!oneStream) return recording.until
-        val end = _plans.value.filter { it.id != plan.id }.mapNotNull { other -> other.window(System.currentTimeMillis())?.let { other.core(it).start } }.filter { it >= recording.until - plan.late * MINUTE_MS }.minOrNull()
+        if (!oneStream(plan.who)) return recording.until
+        val end = _plans.value.filter { it.id != plan.id && it.who == plan.who }.mapNotNull { other -> other.window(System.currentTimeMillis())?.let { other.core(it).start } }.filter { it >= recording.until - plan.late * MINUTE_MS }.minOrNull()
         return minOf(recording.until, end ?: recording.until)
     }
 
@@ -168,9 +173,12 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
     /** Nothing says any more which ones they are once the subscription is gone. */
     fun removeAdults() {
         val shield = app.adults.shield.value.copy(isOpen = false)
-        _all.value.filter { it.channel.isHidden(shield) }.forEach { delete(it.id) }
-        _plans.value.filter { it.channel.isHidden(shield) }.forEach(::cancel)
+        _all.value.filter { it.who == null && it.channel.isHidden(shield) }.forEach { delete(it.id) }
+        _plans.value.filter { it.who == null && it.channel.isHidden(shield) }.forEach(::cancel)
     }
+
+    /** All that came from the subscription someone had for themselves. */
+    fun removeAll(who: String) { _all.value.filter { it.who == who }.forEach { delete(it.id) }; _plans.value.filter { it.who == who }.forEach(::cancel) }
 
     private fun begin(id: String, work: suspend CoroutineScope.() -> Unit) {
         _isBusy.value = true
@@ -200,8 +208,9 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
     // Copies of what a channel's provider kept
 
     fun copyReplay(channel: Channel, title: String, start: Long, stop: Long) {
-        if (_all.value.any { it.isReplay && it.channel.id == channel.replayId && it.start == start }) return
-        val recording = Recording(UUID.randomUUID().toString(), null, ChannelRef(channel).copy(id = channel.replayId), title, start, stop, RecordingState.COPYING, isReplay = true)
+        val who = app.subscription.value.who
+        if (_all.value.any { it.isReplay && it.who == who && it.channel.id == channel.replayId && it.start == start }) return
+        val recording = Recording(UUID.randomUUID().toString(), null, ChannelRef(channel).copy(id = channel.replayId), title, start, stop, RecordingState.COPYING, isReplay = true, who = who)
         _all.update { it + recording }
         copy(recording)
     }
@@ -221,12 +230,12 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
         val part = File(folder, "${recording.id}.part.ts")
         try {
             for (wait in listOf(3_000L, 10_000L, 30_000L, -1L)) {
-                if (oneStream) app.line.isTaken.first { !it }
-                val replay = app.live.replay(asked, evenHidden = true) ?: throw CaptureStopped(RecordingTrouble.NO_CHANNEL)
+                if (oneStream(recording.who)) app.line.isTaken.first { !it }
+                val replay = live(recording.who).replay(asked, evenHidden = true) ?: throw CaptureStopped(RecordingTrouble.NO_CHANNEL)
                 val address = replay.opened(0, System.currentTimeMillis())?.first ?: throw CaptureStopped(RecordingTrouble.NO_CHANNEL)
                 val trouble = try {
                     if (freeSpace < RecordingRules.MARGIN) throw CaptureStopped(RecordingTrouble.NO_SPACE)
-                    if (oneStream) app.line.takeAlone(recording) else app.line.take(recording)
+                    if (oneStream(recording.who)) app.line.takeAlone(recording) else app.line.take(recording)
                     LiveCapture(app.http, replay.channel.headers).copyWhole(address, part) { bytes -> change(recording.id) { it.copy(bytes = bytes) } }
                     withContext(Dispatchers.IO) { if (!part.renameTo(file(recording))) throw CaptureStopped(RecordingTrouble.NO_SPACE) }
                     return

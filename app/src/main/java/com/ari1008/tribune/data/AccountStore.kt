@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.data
 
+import com.ari1008.tribune.people.Viewer
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
@@ -67,6 +68,10 @@ class AccountStore(private val vault: Vault) {
     fun load(): SignedIn = vault.read("servers")?.let { runCatching { EmbyJson.decodeFromString<SignedIn>(it) }.getOrNull() }
         ?: vault.read("emby")?.let { runCatching { EmbyJson.decodeFromString<Account>(it) }.getOrNull() }?.let { SignedIn().with(it) } ?: SignedIn()
     fun save(all: SignedIn) { vault.write("servers", EmbyJson.encodeToString(all)); vault.write("emby", null) }
+
+    /** The server users of one person, in place of the first person's; none for the first person. */
+    fun own(who: String?): List<Account> = who?.let { vault.read(Viewer.key("servers", it)) }?.let { runCatching { EmbyJson.decodeFromString<List<Account>>(it) }.getOrNull() }.orEmpty()
+    fun keepOwn(who: String, accounts: List<Account>) = vault.write(Viewer.key("servers", who), if (accounts.isEmpty()) null else EmbyJson.encodeToString(accounts))
 }
 
 /** An id of this install, not of the hardware, and the name the person gave the device. */

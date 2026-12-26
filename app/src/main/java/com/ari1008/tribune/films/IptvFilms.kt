@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.films
 
+import com.ari1008.tribune.people.Viewer
 import android.content.Context
 import android.util.LruCache
 import androidx.core.content.edit
@@ -55,10 +56,12 @@ data class FilmsState(
  * day and kept on the device; the details are asked for one title at a time, never in a loop, as panels ban for that.
  */
 class IptvFilms(context: Context, private val live: LiveTv, private val adults: AdultLock, private val scope: CoroutineScope,
+    /** Who added this subscription for themselves; null for the home's. */ own: String? = null,
     /** Whose watched films: null for the first person. */ private val viewer: () -> String? = { null },
 ) : TitleSource {
-    private val database by lazy { FilmsDatabase(context).also { it.use(viewer()) } }
-    private val saved = context.getSharedPreferences("films", Context.MODE_PRIVATE)
+    private val database by lazy { FilmsDatabase(context, "$name.db").also { it.use(viewer()) } }
+    private val name = Viewer.key("films", own)
+    private val saved = context.getSharedPreferences(name, Context.MODE_PRIVATE)
     private val folder = context.cacheDir
     private val _state = MutableStateFlow(FilmsState(isOn = saved.getBoolean("on", true)))
     val state: StateFlow<FilmsState> = _state.asStateFlow()
@@ -114,7 +117,7 @@ class IptvFilms(context: Context, private val live: LiveTv, private val adults: 
     }
 
     private fun note() {
-        adults.note(AdultFound.of(database.counts()), "films")
+        adults.note(AdultFound.of(database.counts()), name)
         database.apply(adults.shield.value)
     }
 
@@ -170,7 +173,7 @@ class IptvFilms(context: Context, private val live: LiveTv, private val adults: 
         try {
             live.ask(source.api(if (ofSeries) "get_series" else "get_vod_streams")?.toString()) { input -> file.outputStream().use { input.copyTo(it, 1 shl 16) } }
             withContext(Dispatchers.IO) {
-                database.replace(ofSeries, folders, { counts -> adults.note(AdultFound.of(counts), "films"); adults.shield.value }) { add ->
+                database.replace(ofSeries, folders, { counts -> adults.note(AdultFound.of(counts), name); adults.shield.value }) { add ->
                     file.inputStream().use { PanelReply.titles(it, ofSeries, add) }
                 }
             }

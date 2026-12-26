@@ -48,7 +48,7 @@ import com.ari1008.tribune.data.Title
 fun HomePage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     LaunchedEffect(Unit) { app.live.open(); app.films.read() }
     val films by app.films.state.collectAsStateWithLifecycle()
-    val panel = if (films.films > 0) rememberLoaded(app.films, "newest") { app.films.titles(Library(PANEL_FILMS, "", Kind.MOVIE), Sort.ADDED, false, 0, 24).titles }.value.orEmpty() else emptyList()
+    val panel = if (films.films > 0 && app.people.state.value.childAge == null) rememberLoaded(app.films, "newest") { app.films.titles(Library(PANEL_FILMS, "", Kind.MOVIE), Sort.ADDED, false, 0, 24).titles }.value.orEmpty() else emptyList()
     val home = rememberLoaded(server, "home") { server.home() }
     val value = home.value
     when {
@@ -82,7 +82,7 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
                 item { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }, Modifier.remembersFocus("tonight"), Icons.calendar) }
                 item { Chip(stringResource(R.string.collections), false, { navigator.open(Page.Collections) }, Modifier.remembersFocus("collections"), Icons.tiles) }
                 items(others, key = { "library:${it.id}" }) { Chip(it.name, false, { navigator.tab(Page.Library(it.id)) }, Modifier.remembersFocus("library:${it.id}"), if (it.kind == Kind.MUSIC) Icons.note else Icons.photo) }
-                if (seerr != null) item { Chip(stringResource(R.string.requests), false, { navigator.open(Page.Requests()) }, Modifier.remembersFocus("requests"), Icons.plus) }
+                if (seerr != null && app.people.state.value.childAge == null) item { Chip(stringResource(R.string.requests), false, { navigator.open(Page.Requests()) }, Modifier.remembersFocus("requests"), Icons.plus) }
             }
         }
         if (home.resume.isNotEmpty()) item("resume") {

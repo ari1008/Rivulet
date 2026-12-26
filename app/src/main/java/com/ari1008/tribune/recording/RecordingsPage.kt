@@ -74,8 +74,12 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
     val context = LocalContext.current
     val shield by app.adults.shield.collectAsStateWithLifecycle()
     val locked by app.folderLock.state.collectAsStateWithLifecycle()
-    val plans by app.recordings.plans.collectAsStateWithLifecycle()
-    val every by app.recordings.all.collectAsStateWithLifecycle()
+    val allPlans by app.recordings.plans.collectAsStateWithLifecycle()
+    val all by app.recordings.all.collectAsStateWithLifecycle()
+    val subscription = app.subscription.value
+    val plans = allPlans.filter { it.who == subscription.who }
+    val every = all.filter { it.who == subscription.who }
+    val people by app.people.state.collectAsStateWithLifecycle()
     val live by app.live.state.collectAsStateWithLifecycle()
     val server by app.dispatcharr.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { app.live.open(); while (true) { app.dispatcharr.refresh(); delay(30_000) } }
@@ -87,7 +91,8 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
     val shown = remember(live.channels) { live.channels.mapTo(HashSet()) { it.id } }
     val hidesAdults by app.adults.locksSomething.collectAsStateWithLifecycle()
     val hidesSome = hidesAdults || locked.hidden.isNotEmpty()
-    val there = server.recordings.filter { it.channelId == null || live.channels.isEmpty() || it.channelId in shown || !hidesSome }
+    val showsServer = subscription.isHome && people.childAge == null && (people.isManager || server.link != null)
+    val there = if (!showsServer) emptyList() else server.recordings.filter { it.channelId == null || live.channels.isEmpty() || it.channelId in shown || !hidesSome }
     val first = remember { running.firstOrNull()?.id ?: own.filter { it.isPlayable }.maxByOrNull { it.start }?.id ?: "recorder" }
     var asking by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<Throwable?>(null) }
@@ -123,8 +128,9 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
                     }
                 }
 
-                item("server") { Text("Dispatcharr", Modifier.padding(top = 24.dp, bottom = 6.dp), style = Type.section) }
-                if (server.link == null) item("link") {
+                if (showsServer) item("server") { Text("Dispatcharr", Modifier.padding(top = 24.dp, bottom = 6.dp), style = Type.section) }
+                if (!showsServer) Unit
+                else if (server.link == null) item("link") {
                     Column(Modifier.widthIn(max = 620.dp), Arrangement.spacedBy(10.dp)) {
                         Text(stringResource(R.string.dispatcharr_about), color = Palette.secondary)
                         ActionButton(stringResource(R.string.dispatcharr_connect), { navigator.open(Page.Recorder) }, Modifier.remembersFocus("recorder", first == "recorder"))
@@ -155,7 +161,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
                     items(server.rules, key = { "r$it" }) { rule ->
                         Line(rule.title ?: rule.tvgId, stringResource(if (rule.onlyNew) R.string.record_new else R.string.record_series), key = "r$rule") { RoundButton(Icons.delete, stringResource(R.string.remove), { onServer { app.dispatcharr.remove(rule) } }, size = 40.dp) }
                     }
-                    item("manage") { ActionButton(stringResource(R.string.dispatcharr_manage), { navigator.open(Page.Recorder) }, Modifier.padding(top = 14.dp).remembersFocus("recorder")) }
+                    if (people.isManager) item("manage") { ActionButton(stringResource(R.string.dispatcharr_manage), { navigator.open(Page.Recorder) }, Modifier.padding(top = 14.dp).remembersFocus("recorder")) }
                 }
                 item("room") { Text(stringResource(R.string.recordings_room, Formatter.formatShortFileSize(context, every.sumOf { it.bytes }), Formatter.formatShortFileSize(context, app.recordings.freeSpace)), Modifier.padding(top = 26.dp), Palette.secondary, style = Type.small) }
             }

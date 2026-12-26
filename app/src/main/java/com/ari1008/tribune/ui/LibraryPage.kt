@@ -113,7 +113,7 @@ private fun LibraryContent(app: TribuneApp, server: MediaServer, libraries: List
     var unwatched by rememberSaveable { mutableStateOf(false) }
     val library = libraries.firstOrNull { it.id == chosen }
 
-    val panel = listOfNotNull(PANEL_FILMS.takeIf { films.films > 0 }, PANEL_SERIES.takeIf { films.series > 0 })
+    val panel = if (app.people.state.value.childAge != null) emptyList() else listOfNotNull(PANEL_FILMS.takeIf { films.films > 0 }, PANEL_SERIES.takeIf { films.series > 0 })
     val names = mapOf(FAVORITES to stringResource(R.string.my_list), PANEL_FILMS to stringResource(R.string.iptv_films), PANEL_SERIES to stringResource(R.string.iptv_series), COLLECTIONS to stringResource(R.string.collections))
 
     Column(Modifier.fillMaxSize().underBar(), Arrangement.spacedBy(10.dp)) {
@@ -213,7 +213,7 @@ fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
         if (asked.isEmpty()) { hits = SearchHits(); panel = emptyList(); answered = null; return@LaunchedEffect }
         val instant = app.catalog.search(asked).once()
         if (!instant.isEmpty || asked != answered) hits = instant
-        panel = if (asked.length < 2) emptyList() else runCatching { app.films.search(asked) }.getOrDefault(emptyList())
+        panel = if (asked.length < 2 || app.people.state.value.childAge != null) emptyList() else runCatching { app.films.search(asked) }.getOrDefault(emptyList())
         if (asked.length < 2) { answered = asked; return@LaunchedEffect }
         // Not one request per letter.
         delay(300)

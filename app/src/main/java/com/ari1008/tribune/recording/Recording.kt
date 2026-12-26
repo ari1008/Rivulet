@@ -31,6 +31,8 @@ data class RecordingPlan(
     val early: Int = 0, val late: Int = 0,
     /** The start of the last window that is over: a plan never records the same one twice. */
     val done: Long? = null,
+    /** Who added the subscription it records from for themselves; null for the home's. */
+    val who: String? = null,
 ) {
     /** The window open at [now], or the next one. At the same time of the day whatever the season does to the clocks. */
     fun window(now: Long, zone: ZoneId = ZoneId.systemDefault()): Window? {
@@ -60,6 +62,8 @@ data class Recording(
     val server: Int? = null, val total: Long? = null,
     /** Taken from the channel's archive, once the programme was over. */
     val isReplay: Boolean = false,
+    /** As for its plan. */
+    val who: String? = null,
 ) {
     /** Uses the subscription's stream. */
     val takesLine get() = isRunning || (isReplay && state == RecordingState.COPYING)
@@ -100,7 +104,7 @@ object RecordingRules {
     /** What a plan leaves when its time went by with the device off: a line that says so, rather than nothing at all. */
     fun missed(plans: List<RecordingPlan>, recordings: List<Recording>, now: Long): List<Recording> =
         plans.filter { p -> p.window(now) == null && recordings.none { it.plan == p.id } }
-            .map { Recording("missed-${it.id}", it.id, it.channel, it.title, it.start, it.start + it.minutes * MINUTE_MS, RecordingState.FAILED, RecordingTrouble.MISSED, endedAt = now) }
+            .map { Recording("missed-${it.id}", it.id, it.channel, it.title, it.start, it.start + it.minutes * MINUTE_MS, RecordingState.FAILED, RecordingTrouble.MISSED, endedAt = now, who = it.who) }
 
     /** What a closed app leaves: a file cut short, or nothing. A copy starts again by itself. */
     fun reopened(recording: Recording, bytes: Long, now: Long): Recording = when (recording.state) {

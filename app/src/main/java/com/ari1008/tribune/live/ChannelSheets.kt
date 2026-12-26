@@ -150,6 +150,8 @@ internal fun ScopeSheet(app: TribuneApp, navigator: Navigator, scope: String, on
     val isPinned = scope in state.choices.pins
     SheetFrame(scope, null, onClose) { first ->
         SheetLine(stringResource(if (isPinned) R.string.live_unpin else R.string.live_pin), if (isPinned) Icons.star else Icons.starOutline, Modifier.focusRequester(first)) { live.choose { it.pinned(scope) }; onClose() }
+        // One code for the home, which the first person keeps.
+        if (!app.people.state.value.isManager) return@SheetFrame
         if (scope in locked.folders) SheetLine(stringResource(R.string.live_unlock_folder), Icons.lock) { app.folderLock.unlock(scope); onClose() }
         else SheetLine(stringResource(R.string.live_lock_folder), Icons.lock) { onClose(); if (app.folderLock.needsCode) navigator.open(Page.FolderCode(scope)) else app.folderLock.lock(scope) }
     }

@@ -274,7 +274,8 @@ fun SeerrAccountPage(app: TribuneApp, navigator: Navigator) {
     val center = app.requests
     val account by center.account.collectAsStateWithLifecycle()
     var method by rememberSaveable { mutableStateOf(RequestCenter.Method.MEDIA_SERVER) }
-    var address by rememberSaveable { mutableStateOf("") }
+    // Everyone at home asks the same server, each under their own name.
+    var address by rememberSaveable { mutableStateOf(app.requests(null).account.value?.address?.toString().orEmpty()) }
     var name by rememberSaveable { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }

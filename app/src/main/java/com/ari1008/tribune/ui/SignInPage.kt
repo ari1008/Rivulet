@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.ConnectServer
 import com.ari1008.tribune.data.PlexDevice
 import com.ari1008.tribune.data.PlexError
@@ -104,7 +105,7 @@ fun SignInPage(app: TribuneApp) {
 
 /** Emby Connect first, since nobody has an address to type there, a server's own address, or Plex. */
 @Composable
-fun SignInForms(app: TribuneApp, takesFocus: Boolean = false) {
+fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account with no password would prove nothing. */ needsPassword: Boolean = false, onAccount: (Account) -> Unit = app::signedIn) {
     var way by rememberSaveable { mutableStateOf(Way.CONNECT) }
     val byAddress = way == Way.ADDRESS
     var address by rememberSaveable { mutableStateOf("") }
@@ -127,13 +128,13 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false) {
         }
     }
     fun submit() = attempt {
-        if (byAddress) app.signedIn(app.signIn.withPassword(address, name, password))
+        if (byAddress) onAccount(app.signIn.withPassword(address, name, password))
         else {
             val servers = app.signIn.connectServers(name, password)
-            if (servers.size == 1) app.signedIn(app.signIn.withConnect(servers[0])) else choices = servers
+            if (servers.size == 1) onAccount(app.signIn.withConnect(servers[0])) else choices = servers
         }
     }
-    val ready = name.isNotBlank() && (!byAddress || address.isNotBlank()) && !busy
+    val ready = name.isNotBlank() && (!byAddress || address.isNotBlank()) && (!needsPassword || password.isNotEmpty()) && !busy
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val shown = code
@@ -144,7 +145,7 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false) {
         } else if (choices.isNotEmpty()) {
             Text(stringResource(R.string.choose_server), style = Type.section)
             Column(Modifier.widthIn(max = 420.dp).padding(top = 16.dp), Arrangement.spacedBy(10.dp)) {
-                choices.forEach { server -> ActionButton(server.name, { attempt { app.signedIn(app.signIn.withConnect(server)) } }, Modifier.fillMaxWidth(), enabled = !busy) }
+                choices.forEach { server -> ActionButton(server.name, { attempt { onAccount(app.signIn.withConnect(server)) } }, Modifier.fillMaxWidth(), enabled = !busy) }
                 ActionButton(stringResource(R.string.cancel), { choices = emptyList(); error = null }, Modifier.fillMaxWidth())
             }
         } else {
@@ -153,14 +154,14 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false) {
                 Chip(stringResource(R.string.sign_in_address), byAddress, { way = Way.ADDRESS; error = null })
                 Chip("Plex", way == Way.PLEX, { way = Way.PLEX; error = null })
             }
-            if (way == Way.PLEX) Column(Modifier.widthIn(max = 420.dp).padding(top = 16.dp)) { PlexForm(app) }
+            if (way == Way.PLEX) Column(Modifier.widthIn(max = 420.dp).padding(top = 16.dp)) { PlexForm(app, onAccount) }
             else Column(Modifier.widthIn(max = 420.dp).padding(top = 16.dp), Arrangement.spacedBy(10.dp)) {
                 if (byAddress) Field(address, { address = it }, stringResource(R.string.field_address), KeyboardType.Uri)
                 Field(name, { name = it }, stringResource(if (byAddress) R.string.field_username else R.string.field_email),
                     if (byAddress) KeyboardType.Text else KeyboardType.Email, ContentType.Username)
                 Field(password, { password = it }, stringResource(R.string.field_password), KeyboardType.Password, ContentType.Password, last = true, onDone = { if (ready) submit() })
                 ActionButton(stringResource(if (busy) R.string.signing_in else R.string.sign_in), ::submit, Modifier.fillMaxWidth(), main = true, enabled = ready)
-                if (byAddress) ActionButton(stringResource(R.string.quick_connect), { attempt { app.signedIn(app.signIn.withQuickConnect(address) { code = it }) } }, Modifier.fillMaxWidth(), enabled = address.isNotBlank() && !busy)
+                if (byAddress) ActionButton(stringResource(R.string.quick_connect), { attempt { onAccount(app.signIn.withQuickConnect(address) { code = it }) } }, Modifier.fillMaxWidth(), enabled = address.isNotBlank() && !busy)
             }
         }
         error?.let { Text(explain(it), Modifier.widthIn(max = 420.dp).padding(top = 14.dp), Palette.progress, textAlign = TextAlign.Center) }
@@ -169,7 +170,7 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false) {
 
 /** Plex's own way in: a code typed on plex.tv, then who is watching and which server, when there is a choice. */
 @Composable
-private fun PlexForm(app: TribuneApp) {
+internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit) {
     var pin by remember { mutableStateOf<PlexPin?>(null) }
     var token by remember { mutableStateOf<String?>(null) }
     var members by remember { mutableStateOf<List<PlexMember>>(emptyList()) }
@@ -187,7 +188,7 @@ private fun PlexForm(app: TribuneApp) {
         error = null
         work = scope.launch { try { what() } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e; pin = null } finally { work = null } }
     }
-    suspend fun open(server: PlexDevice) = app.signedIn(app.plexSignIn.account(server, token!!))
+    suspend fun open(server: PlexDevice) = onAccount(app.plexSignIn.account(server, token!!))
     suspend fun choose() {
         val found = app.plexSignIn.servers(token!!)
         members = emptyList(); locked = null
