@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.catalog.PersonCard
@@ -113,7 +114,7 @@ private fun LibraryContent(app: TribuneApp, server: MediaServer, libraries: List
     var unwatched by rememberSaveable { mutableStateOf(false) }
     val library = libraries.firstOrNull { it.id == chosen }
 
-    val panel = if (app.people.state.value.childAge != null) emptyList() else listOfNotNull(PANEL_FILMS.takeIf { films.films > 0 }, PANEL_SERIES.takeIf { films.series > 0 })
+    val panel = if (peopleHere(app).childAge != null) emptyList() else listOfNotNull(PANEL_FILMS.takeIf { films.films > 0 }, PANEL_SERIES.takeIf { films.series > 0 })
     val names = mapOf(FAVORITES to stringResource(R.string.my_list), PANEL_FILMS to stringResource(R.string.iptv_films), PANEL_SERIES to stringResource(R.string.iptv_series), COLLECTIONS to stringResource(R.string.collections))
 
     Column(Modifier.fillMaxSize().underBar(), Arrangement.spacedBy(10.dp)) {

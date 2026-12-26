@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.Kind
@@ -114,8 +115,8 @@ fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
             item("settings") { Settings(app, settings) }
             if (every.isNotEmpty()) item("room") {
                 Column(Modifier.padding(top = 22.dp).widthIn(max = 620.dp), Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.downloads_room, size(if (app.people.state.value.isManager) every else mine)), style = Type.label)
-                    if (others.isNotEmpty() && app.people.state.value.isManager) {
+                    Text(stringResource(R.string.downloads_room, size(if (peopleHere(app).isManager) every else mine)), style = Type.label)
+                    if (others.isNotEmpty() && peopleHere(app).isManager) {
                         Text(stringResource(R.string.downloads_others, others.size, size(others)), color = Palette.secondary, style = Type.small)
                         ActionButton(stringResource(R.string.downloads_remove_others), { app.downloads.remove(others.map { it.id }) }, icon = Icons.delete)
                     }

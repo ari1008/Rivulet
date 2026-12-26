@@ -4,6 +4,7 @@
 package com.ari1008.tribune.recording
 
 import kotlinx.coroutines.flow.first
+import com.ari1008.tribune.people.subscriptionHere
 import com.ari1008.tribune.ui.Waiting
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,7 +65,7 @@ fun lineRisk(live: LiveState, own: List<Recording>, server: List<ServerRecording
 fun rememberLineRisk(app: TribuneApp, channel: String?): LineRisk? {
     val live by app.live.state.collectAsStateWithLifecycle()
     val every by app.recordings.all.collectAsStateWithLifecycle()
-    val subscription = app.subscription.value
+    val subscription = subscriptionHere(app)
     val own = every.filter { it.who == subscription.who }
     val server by app.dispatcharr.state.collectAsStateWithLifecycle()
     val shield by app.adults.shield.collectAsStateWithLifecycle()

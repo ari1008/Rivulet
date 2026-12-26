@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ari1008.tribune.people.subscriptionHere
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.ui.ActionButton
@@ -76,7 +77,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
     val locked by app.folderLock.state.collectAsStateWithLifecycle()
     val allPlans by app.recordings.plans.collectAsStateWithLifecycle()
     val all by app.recordings.all.collectAsStateWithLifecycle()
-    val subscription = app.subscription.value
+    val subscription = subscriptionHere(app)
     val plans = allPlans.filter { it.who == subscription.who }
     val every = all.filter { it.who == subscription.who }
     val people by app.people.state.collectAsStateWithLifecycle()

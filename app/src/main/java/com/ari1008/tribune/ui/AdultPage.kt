@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.locks.AdultShield
@@ -52,7 +53,7 @@ fun AdultPage(app: TribuneApp, navigator: Navigator) {
             shield.isOpen -> OpenLock(app, shield, onChange = { changing = true }, onShut = { app.adults.shut(); navigator.back() })
             // Opened from a list or from Account: back there, now that it shows everything.
             // Whoever chooses it could shut the first person out.
-            app.adults.needsCode && !app.people.state.value.isManager -> Form { Text(stringResource(R.string.adult_first_only), color = Palette.secondary) }
+            app.adults.needsCode && !peopleHere(app).isManager -> Form { Text(stringResource(R.string.adult_first_only), color = Palette.secondary) }
             app.adults.needsCode -> NewCode(R.string.adult_create, R.string.adult_create_about, R.string.adult_create_button) { app.adults.create(it) }
             else -> TypeCode(R.string.adult_about) { app.adults.open(it) }
         }

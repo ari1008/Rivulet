@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.catalog.PlatformShelf
@@ -48,7 +49,7 @@ import com.ari1008.tribune.data.Title
 fun HomePage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     LaunchedEffect(Unit) { app.live.open(); app.films.read() }
     val films by app.films.state.collectAsStateWithLifecycle()
-    val panel = if (films.films > 0 && app.people.state.value.childAge == null) rememberLoaded(app.films, "newest") { app.films.titles(Library(PANEL_FILMS, "", Kind.MOVIE), Sort.ADDED, false, 0, 24).titles }.value.orEmpty() else emptyList()
+    val panel = if (films.films > 0 && peopleHere(app).childAge == null) rememberLoaded(app.films, "newest") { app.films.titles(Library(PANEL_FILMS, "", Kind.MOVIE), Sort.ADDED, false, 0, 24).titles }.value.orEmpty() else emptyList()
     val home = rememberLoaded(server, "home") { server.home() }
     val value = home.value
     when {
